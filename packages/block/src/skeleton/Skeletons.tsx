@@ -370,7 +370,14 @@ export function TitleDetailSkeleton(props: TitleDetailSkeletonProps): Element {
       ) : (
         bar("display", Math.round(textWidth * 0.5))
       );
-    const meta = () => (props.meta?.length ? <Text {...textOf(theme, "md", quiet)}>{props.meta.join(" · ")}</Text> : bar("md", Math.round(line * 0.3)));
+    const meta = () =>
+      props.meta?.length ? (
+        <Text {...textOf(theme, "md", quiet)} width={narrow ? textWidth : undefined} maxLines={narrow ? 2 : undefined}>
+          {props.meta.join(" · ")}
+        </Text>
+      ) : (
+        bar("md", Math.round((narrow ? textWidth : line) * 0.3))
+      );
     const tags = () =>
       props.tags?.length ? (
         <Text {...textOf(theme, "sm", quiet)} width={narrow ? textWidth : undefined} maxLines={narrow ? 2 : undefined}>

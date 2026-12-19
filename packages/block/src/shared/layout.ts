@@ -98,6 +98,15 @@ export const detailTextWidth = (theme: ThemeTokens, width: number, poster: boole
 export const DETAIL_NARROW_LINES = 8;
 /** The widest a title page's description and credits run. */
 export const DETAIL_LINE = 1100;
+/**
+ * The width a title page `width` wide gives its description (and credits): across the page on a narrow
+ * page, else the text column, at most `DETAIL_LINE`. An app measures a long text against it (core's
+ * `wrapText`) to know whether it is cut, and so whether to offer a "More" action.
+ */
+export const detailDescriptionWidth = (theme: ThemeTokens, width: number, poster: boolean, inset = sideInset(theme, width)): number =>
+  detailNarrow(theme, width) ? width - 2 * inset : Math.min(detailTextWidth(theme, width, poster, inset), DETAIL_LINE);
+/** The lines a title page `width` wide shows of its description by default: 4, or `DETAIL_NARROW_LINES` on a narrow page. */
+export const detailDescriptionLines = (theme: ThemeTokens, width: number): number => (detailNarrow(theme, width) ? DETAIL_NARROW_LINES : 4);
 
 /** The size of a key of the search screen's keyboard, and the keys to a row of its default one. */
 export const SEARCH_KEY = 72;

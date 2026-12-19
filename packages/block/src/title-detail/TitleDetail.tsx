@@ -3,7 +3,7 @@ import { sideInset, withAlpha, type ScrollMargin } from "@tv-ui/core";
 import { Box, List, Text, useScrollBar, useTheme, useViewport, type HostNode, type ScrollBarFeature } from "@tv-ui/component";
 import { Artwork } from "../card";
 import { textOf } from "../shared/style";
-import { DETAIL_LINE, DETAIL_NARROW_LINES, actionsHeight, detailHeroHeight, detailNarrow, detailNarrowGap, detailPosterWidth, detailTextWidth } from "../shared/layout";
+import { actionsHeight, detailDescriptionLines, detailDescriptionWidth, detailHeroHeight, detailNarrow, detailNarrowGap, detailPosterWidth, detailTextWidth } from "../shared/layout";
 
 export interface TitleDetailProps {
   title: string;
@@ -23,6 +23,12 @@ export interface TitleDetailProps {
   /** Genres, moods or tags, in a second, quieter line. */
   tags?: readonly string[];
   description?: string;
+  /**
+   * The lines the description shows at most, cut with an ellipsis after the last: 4 by default, 8 on a
+   * narrow page. `0` shows it whole. Changing it (a "More" button in `actions` that expands a long
+   * biography) lays the header out again in place: the focus, the page's scroll and the sections stay.
+   */
+  descriptionLines?: number;
   /** Credits: "Starring …", "Created by …". */
   credits?: string;
   /**
@@ -118,7 +124,10 @@ export function TitleDetail(props: TitleDetailProps) {
           </Box>
         }
       >
-        <Text {...textOf(theme, "md", muted)}>{props.meta!.join(" · ")}</Text>
+        {/* On a narrow page the line wraps beside the poster, as the tags do: a long fact (a date of birth and an age) stays on the screen. */}
+        <Text {...textOf(theme, "md", muted)} width={narrow() ? textWidth() : undefined} maxLines={narrow() ? 2 : undefined}>
+          {props.meta!.join(" · ")}
+        </Text>
       </Show>
     </Show>
   );
@@ -129,10 +138,14 @@ export function TitleDetail(props: TitleDetailProps) {
       </Text>
     </Show>
   );
-  const line = () => (narrow() ? full() : Math.min(textWidth(), DETAIL_LINE));
+  const line = () => detailDescriptionWidth(theme, width(), !!props.poster, inset());
+  const descriptionLines = () => {
+    const lines = props.descriptionLines ?? detailDescriptionLines(theme, width());
+    return lines > 0 ? lines : undefined;
+  };
   const description = () => (
     <Show when={props.description}>
-      <Text {...textOf(theme, "md")} width={line()} maxLines={narrow() ? DETAIL_NARROW_LINES : 4}>
+      <Text {...textOf(theme, "md")} width={line()} maxLines={descriptionLines()}>
         {props.description}
       </Text>
     </Show>

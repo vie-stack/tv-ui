@@ -45,9 +45,10 @@ import { TitleDetail } from "@tv-ui/block/title-detail";
 | `title` | `string` | required | Up to two lines. |
 | `backdrop` | `string` | | Backdrop URL, drawn dimmed behind the page. On a narrow page: a 16:9 picture across the page's top, its lower 60% fading into `colors.background`, scrolling with the page. |
 | `poster` | `string` | | Poster URL (2:3), beside the text: 320 wide, or a quarter of the width on a narrower stage; on a narrow page 28% of its width, beside the title. Without it the text takes the full width. |
-| `meta` | `readonly (string \| Element)[]` | | Facts, joined by " · ". A fact may be an element (a rating with a star icon): the line is then a row, the facts apart by "·". |
+| `meta` | `readonly (string \| Element)[]` | | Facts, joined by " · ". A fact may be an element (a rating with a star icon): the line is then a row, the facts apart by "·". On a narrow page a line of text facts wraps beside the poster, at most two lines. |
 | `tags` | `readonly string[]` | | Genres or moods, joined by commas. |
-| `description` | `string` | | Up to four lines. |
+| `description` | `string` | | Up to four lines (eight on a narrow page), cut with an ellipsis. |
+| `descriptionLines` | `number` | `4`, `8` on a narrow page | The lines the description shows at most; `0` shows it whole. A change lays the header out again in place (a "More" button in `actions` that expands a long biography): the focus, the page's scroll and the sections stay. |
 | `credits` | `string` | | Up to two lines. |
 | `actions` | `Element` | | The main buttons, in a horizontal `List`. On a narrow page the row is as wide as the page: a button with `grow` fills it. |
 | `autofocus` | `boolean` | `true` | The actions take focus on mount. |
@@ -58,11 +59,43 @@ import { TitleDetail } from "@tv-ui/block/title-detail";
 | `top` | `number` | the side inset | Where the page's first row starts, from the screen's top, where no backdrop runs across the top (every page but a narrow one with a `backdrop`): room for a Back button over the page's top left corner (`backButtonRoom` of `@tv-ui/app/back-button`, see "A Back button on a screen with no menu bar" on the [Back](/docs/back) page). The page scrolls up past it. `TitleDetailSkeleton` takes the same `top`. |
 | `scrollBar` | `ScrollBarFeature` | the app's default bar | A scroll bar over the screen's right edge, for the pointer and the finger: `scrollBar()` from [`@tv-ui/component/scroll-bar`](/components/scroll-bar). Without it, the default bar of the nearest [`ScrollBarProvider`](/components/scroll-bar) (`bar`); without that, none. |
 
+## A description that expands
+
+`detailDescriptionWidth(theme, width, poster)` and `detailDescriptionLines(theme, width)`, from the same subpath, give the width the description runs and the lines it shows by default on a page `width` wide. Measure the text against them (core's `wrapText` with the adapter's `measureText`) to offer a "More" action only when it is cut:
+
+```tsx
+const { measureText } = useHost();
+const font = {
+  fontFamily: theme.typography.fontFamily,
+  fontSize: theme.typography.md.fontSize,
+};
+const cut = () =>
+  wrapText(bio, detailDescriptionWidth(theme, width, true), (s) =>
+    measureText(s, font),
+  ).length > detailDescriptionLines(theme, width);
+const [open, setOpen] = createSignal(false);
+
+<TitleDetail
+  title={name}
+  poster={photo}
+  description={bio}
+  descriptionLines={open() ? 0 : undefined}
+  actions={
+    cut() ? (
+      <Button onPress={() => setOpen(!open())}>
+        {open() ? "Less" : "More"}
+      </Button>
+    ) : undefined
+  }
+/>;
+```
+
 ## Focus and remote keys
 
 - The page starts on the first action.
 - **Left / Right** move between the actions, or within a section.
 - **Down / Up** move from the actions to each section and back; the page scrolls with the focus.
+- A "More" button that expands the description is one of the actions: OK on it sets `descriptionLines` to `0`, and the focus stays on it.
 - **Back** is the app's: see [the OTT app](/blocks/ott-demo) for a screen stack.
 
 ## Mouse and pointer

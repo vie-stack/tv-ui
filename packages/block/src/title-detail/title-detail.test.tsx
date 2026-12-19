@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { createTestHost, mount } from "@tv-ui/adapter-test";
 import { Box, Button, darkTheme, type ScrollBarFeature, type ScrollBarSlot } from "@tv-ui/component";
 import { ScrollBarProvider } from "@tv-ui/component/scroll-bar";
-import { TitleDetail } from ".";
+import { TitleDetail, detailDescriptionLines, detailDescriptionWidth } from ".";
 import { EpisodeList } from "../episodes";
 
 const seasons = [
@@ -129,6 +129,49 @@ test("a narrow page (a phone held upright): the backdrop across the top, fading 
   expect(description.props.width).toBe(960 - 2 * inset);
   // The actions' row is as wide as the page, so a button with grow fills it.
   expect(all.find((n) => n.kind === "list" && n.props.orientation === "horizontal")!.props.width).toBe(960 - 2 * inset);
+});
+
+test("descriptionLines: 4 lines by default, 0 shows the description whole, changed in place with the focus kept", async () => {
+  const { createSignal } = await import("solid-js");
+  const [lines, setLines] = createSignal(4, { ownedWrite: true });
+  const { root, host } = await mount(() => (
+    <TitleDetail title="A. Example" description="A long biography." descriptionLines={lines()} actions={<Button onPress={() => setLines(lines() ? 0 : 4)}>More</Button>} />
+  ));
+  await Promise.resolve();
+  const bio = () => [...root.walk()].find((n) => n.kind === "text" && n.text === "A long biography.")!;
+  const first = bio();
+  expect(first.props.maxLines).toBe(4);
+  const more = host.focused();
+  host.key("enter");
+  await Promise.resolve();
+  expect(bio()).toBe(first);
+  expect(bio().props.maxLines).toBeUndefined();
+  expect(host.focused()).toBe(more);
+  const narrow = createTestHost();
+  narrow.viewport = () => ({ width: 960, height: 2000 });
+  const phone = await mount(() => <TitleDetail title="A. Example" description="A long biography." />, narrow);
+  expect([...phone.root.walk()].find((n) => n.kind === "text" && n.text === "A long biography.")!.props.maxLines).toBe(8);
+});
+
+test("detailDescriptionWidth and detailDescriptionLines give the description's width and default lines, wide and narrow", async () => {
+  for (const [width, height] of [[1920, 1080], [960, 2000]]) {
+    const host = createTestHost();
+    host.viewport = () => ({ width, height });
+    const { root } = await mount(() => <TitleDetail title="A. Example" poster="p.jpg" description="Bio." />, host);
+    const text = [...root.walk()].find((n) => n.kind === "text" && n.text === "Bio.")!;
+    expect(text.props.width).toBe(detailDescriptionWidth(darkTheme, width, true));
+    expect(text.props.maxLines).toBe(detailDescriptionLines(darkTheme, width));
+  }
+  expect(detailDescriptionWidth(darkTheme, 1920, true)).toBe(1100);
+});
+
+test("on a narrow page the facts line wraps beside the poster, at most two lines, as the tags do", async () => {
+  const host = createTestHost();
+  host.viewport = () => ({ width: 960, height: 2000 });
+  const { root } = await mount(() => <TitleDetail title="A. Example" poster="p.jpg" meta={["Acting", "Born 18 December 1963 (age 63)"]} />, host);
+  const meta = [...root.walk()].find((n) => n.kind === "text" && n.text === "Acting · Born 18 December 1963 (age 63)")!;
+  expect(meta.props.width).toBeGreaterThan(0);
+  expect(meta.props.maxLines).toBe(2);
 });
 
 test("top: the page's first row starts there (room for a Back button over its top left corner); a narrow page's backdrop still runs across the top", async () => {
