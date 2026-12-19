@@ -243,6 +243,15 @@ padding, so at its end the space below the last row is the space on its sides. C
 screen at a short window (1280x720), a phone held both ways and a tablet: it must scroll to its end
 by every input, or fit.
 
+**Overlays.** A Dialog, an AlertDialog or a Sheet from `@tv-ui/component` opens and closes with the
+theme's motion by itself (a dialog grows in from 96% and fades, a sheet slides; reduced motion only
+fades). One the user may close by hand (details, info, a picker, a sheet of options) also takes
+`drag={dragToClose()}` from `@tv-ui/component/dialog/drag`: on a phone or a tablet it docks at the
+bottom with a pill a finger drags down to close, with a mouse it stays centered with the same pill,
+and a TV with only its remote gets nothing (`apps/viestack`'s "More info" dialog). A blocking confirm
+that needs an explicit answer (an AlertDialog that deletes, signs out or loses work, `@tv-ui/app`'s
+`ExitConfirm`) gets no `drag`. Only an app that has such an overlay imports the drag module.
+
 ## Phones and tablets
 
 Every app on `@tv-ui/app` runs on a phone or a tablet too (`isTouch` in
