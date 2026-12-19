@@ -261,17 +261,18 @@ export function Stepper(props: StepperProps) {
   };
 
   const steps = () => (
-    <For each={props.steps}>
+    // By place: new step objects (labels in another language) keep their steps and the focus.
+    <For each={props.steps} keyed={false}>
       {(step, index) => (
         <>
-          <Show when={index() > 0}>
+          <Show when={index > 0}>
             {props.interactive ? (
-              <Inert>{(props.connector ?? line)(stepper.status(index() - 1) === "complete")}</Inert>
+              <Inert>{(props.connector ?? line)(stepper.status(index - 1) === "complete")}</Inert>
             ) : (
-              (props.connector ?? line)(stepper.status(index() - 1) === "complete")
+              (props.connector ?? line)(stepper.status(index - 1) === "complete")
             )}
           </Show>
-          <Step step={step} index={index} />
+          <Step step={step()} index={() => index} />
         </>
       )}
     </For>

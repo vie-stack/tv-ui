@@ -3,12 +3,16 @@ import { createRenderEffect, omit, runWithOwner, untrack, type Element } from "s
 import { Config, ElementNode, isFocused } from "@solidtv/solid";
 import { Column, Row, VirtualColumn, VirtualRow } from "@solidtv/solid/primitives";
 import type { BoxProps, FocusableProps, ListProps, TextProps, VirtualListProps } from "@tv-ui/base";
-import { toNodeProps } from "./translate";
+import { placeChildren, restyle, toNodeProps } from "./translate";
 import { toHostKey, type KeyLike } from "./text";
 import { textHooks } from "./text-hooks";
 import { modsOf, setPressTarget, takeOffered, type PressTarget } from "./press";
-import { listHooks } from "./list-hooks";
+import { appSelected, listHooks } from "./list-hooks";
 import { microtask } from "@tv-ui/core";
+
+// A later state wins, as under every adapter: the press over the hover look, the focus look over both (a
+// focused control keeps its focus fill and takes the press's fade), disabled over everything.
+const STATE_ORDER: `$${string}`[] = ["$hover", "$active", "$focus", "$pressed", "$disabled"];
 
 // The focus manager and the pointer call handlers under their owner, where Solid 2.0 refuses signal
 // writes; app callbacks run with none, as an ordinary event handler runs.
@@ -42,10 +46,22 @@ export function firstFocusable(node: ElementNode): ElementNode | undefined {
 /**
  * A size the kit changes is a layout change: @solidtv/solid lays a line of boxes out again when its
  * children are added or a text resizes, not when a child's width or height is written. So after the
- * first render, a change of either lays the parent's line out again. Returns the ref to put on the node.
+ * first render, a change of either lays the parent's line out again. A style sheet that changes is
+ * drawn by `restyle` (@solidtv/solid takes a node's style once). Returns the ref to put on the node.
  */
 function relayoutOnResize(props: BoxProps): (node: ElementNode) => void {
   let node: ElementNode | undefined;
+  if (untrack(() => "style" in props)) {
+    let made = false;
+    createRenderEffect(
+      () => props.style,
+      (sheet) => {
+        // The first sheet is the node's own style.
+        if (made && node) restyle(node, props, sheet);
+        made = true;
+      },
+    );
+  }
   createRenderEffect(
     () => `${props.width ?? props.style?.width},${props.height ?? props.style?.height}`,
     (_, previous) => {
@@ -66,7 +82,9 @@ function relayoutOnResize(props: BoxProps): (node: ElementNode) => void {
 /** A kit box as a @solidtv/solid `<view>`. */
 export function Box(props: BoxProps): Element {
   const ref = relayoutOnResize(props);
-  return <view forwardFocus={boxForwardFocus} {...toNodeProps(props, ["ref"])} ref={ref} />;
+  // Made once, outside the JSX: a spread call there runs again each time a prop changes.
+  const native = toNodeProps(props, ["ref"]);
+  return <view forwardFocus={boxForwardFocus} {...native} ref={ref} />;
 }
 
 /**
@@ -141,17 +159,19 @@ export function Focusable(props: FocusableProps): Element {
     props,
   };
   const relayout = relayoutOnResize(props);
+  const native = toNodeProps(rest);
   const ref = (node: ElementNode) => {
     setPressTarget(node, presses);
     relayout(node);
   };
   return (
     <view
-      {...toNodeProps(rest)}
+      {...native}
       ref={ref}
       skipFocus={!!props.disabled}
       announce={props.label}
       states={{ ...props.states, $disabled: !!props.disabled }}
+      stateOrder={STATE_ORDER}
       onEnter={function (this: ElementNode, ...args: unknown[]) {
         // A handler of the app's own (a @solidtv/solid prop) runs first and may consume Enter.
         if ((props.onEnter as Function | undefined)?.apply(this, args)) return true;
@@ -250,13 +270,20 @@ export function List(props: ListProps): Element {
     // The kit's onLayout, as toNodeProps translated it.
     ((native as { onLayout?: Function }).onLayout)?.call(this, node, ...args);
     holdWhileFits(node, vertical, props.scroll);
+    // Its children now know where they are: those with a kit onLayout hear it.
+    placeChildren(node);
     listHooks.laidOut?.(node);
   };
   const onFocusChanged = function (this: ElementNode, hasFocus: boolean, focused: ElementNode | undefined, ...args: unknown[]) {
     (props.onFocusChanged as Function | undefined)?.call(this, hasFocus, focused, ...args);
     followFocus.call(this, hasFocus, focused);
   };
-  const ref = relayoutOnResize(props as BoxProps);
+  const relayout = relayoutOnResize(props as BoxProps);
+  const sets = untrack(() => props.selected !== undefined);
+  const ref = (node: ElementNode) => {
+    if (sets) appSelected.add(node);
+    relayout(node);
+  };
   return vertical ? (
     <Column {...native} ref={ref} onLayout={onLayout} onSelectedChanged={onSelectedChanged} onFocusChanged={onFocusChanged} />
   ) : (

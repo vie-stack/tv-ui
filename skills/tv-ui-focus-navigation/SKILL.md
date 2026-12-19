@@ -63,7 +63,7 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   focused node when `items` changes (a next page appended, the list fetched again as new objects,
   items put in front): never derive new arrays (rows cut with a `chunk()`) into a `For` keyed by
   object, which makes every node again and leaves the focus on a removed node (null under
-  `@tv-ui/adapter-tvstack`, a dead node under `@tv-ui/adapter-solidtv`). Rows of a grid are kept by
+  `@tv-ui/adapter-viestack`, a dead node under `@tv-ui/adapter-solidtv`). Rows of a grid are kept by
   place (`<Repeat count>`, cells `<For keyed={false}>`, `CardGrid` and `OnScreenKeyboard`); a single
   row by `id` (`<For keyed={(item) => item.id}>`, `ContentRail`). When the focused node does go
   (fewer items), give the focus to its list (focusing a `List` lands on its selected child), as
@@ -72,11 +72,13 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   previous screen shows on its first frame already scrolled to the kept position of every list on
   the screen (every rail, vertical list, and the page list itself), with the kept item focused and
   every list's remembered selection restored, with no scroll animation and no focus transition;
-  only the user's later moves animate. Restore the lists' offsets and the focus before the screen is
+  only the user's later moves animate. A card a click or a tap focused and opened in the same update
+  is kept too: the focus memory reads the way to a new focus, and the lists around it, as the focus
+  changes, before the update's nodes go in or out. Restore the lists' offsets and the focus before the screen is
   drawn, never by animating a reveal. `@tv-ui/app`'s focus memory does it with `listState` /
   `restoreList` (added by the `reveal` extension on both browser adapters, and `onScroll` passing
   the scrolled lists) and `focus(node, { instant: true })` (the `focusScope` extension on
-  `@tv-ui/adapter-solidtv`, built in on `@tv-ui/adapter-tvstack`): outer lists restore first,
+  `@tv-ui/adapter-solidtv`, built in on `@tv-ui/adapter-viestack`): outer lists restore first,
   notifying `onScroll` so windowed rails and grids build the items at the restored offsets, and
   lists whose restored offset is past the first page keep retrying as more pages load until they
   reach it or the user interacts. Use `focus(node, { instant: true })` only for focus that should
@@ -85,10 +87,13 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   `useFocus` to a far item) never stays hidden: the solidtv adapter scrolls every list around the
   focused node that leaves it hidden to where its arrows would rest it, and selects it there, so the
   next arrow goes on from it (`revealNode` in `packages/adapter-solidtv/src/reveal.ts`; once per focus
-  change). A click's focus is revealed its own way: only a list that cuts the clicked item (on the
-  stage or in a clipping parent, read through `view`) scrolls, eased, as little as it takes, leaving
-  the list's start padding and, at its end, its inset from the stage's start around it (`clickOffset`
-  and `revealClicked` in each adapter's `reveal.ts`); an item in full view stays. It is the opt-in `reveal` extension
+  change). A click's or a tap's focus scrolls no list, not even one that cuts the item at an edge:
+  the item stays where it shows (the reveal, `fixedFocus` and `scrollMargin` all leave the pointer's
+  focus alone, `listHooks.pointerFocus` / `byPointer`), so the row a card was opened from is where it
+  was on Back. Never add a scroll for a click, with one exception the reveal holds: a list whose
+  `selected` the app sets (genre or filter chips, Tabs, a top nav: the press chooses) brings an item a
+  click or a tap chose into view, eased, in that list alone. A list not drawn yet (its first layout,
+  before the next frame) moves at once, so a page loaded on a chosen chip shows it on its first frame. It is the opt-in `reveal` extension
   (`@tv-ui/adapter-solidtv/reveal`), which `scroll` applies too; the host's lists call it only
   through `listHooks` (`src/list-hooks.ts`), so a plain app ships none of it. Do not scroll a list by
   hand to show focus.
@@ -132,7 +137,11 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
 - Key names are the keyboard event's `key`: `"Enter"`, `"ArrowLeft"`, `"Home"`, `"Escape"`,
   `"Backspace"`, a printable character. The remote's Back key always arrives as `"Back"`. Test
   for Back with `isBackKey(event)` (`packages/base/src/overlay/index.tsx`) in base code, or
-  `isDismissKey(key)` (`packages/core/src/feedback.ts`) in core. Both accept `"Back"` and `"Escape"`.
+  `isDismissKey(key)` (`packages/core/src/feedback.ts`) in core. Both accept `"Back"` and `"Escape"`;
+  `isBackKey` also `"Backspace"`, as the app's frame does (a field that is editing takes Backspace
+  first). Every other way back (the browser's Back, the mouse's back button, Alt+Left, a phone
+  shell's Back) reaches the app as an Escape key down the focus path (`@tv-ui/app/back`), so a
+  layer closes on it before the screen goes back.
 - `event.repeat` is true while a key is held. The Slider counts repeats to step faster
   (`repeatSteps` from `packages/core/src/range.ts`, used in `packages/base/src/slider/Slider.tsx`). An action that must not run twice should
   ignore repeats.
@@ -144,17 +153,37 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   - it takes focus when it opens (`autofocus`: its first focusable, or the node a function returns);
   - with `trap` the arrows cannot leave it (`Dialog` traps by default:
     `packages/base/src/dialog/Dialog.tsx`);
-  - Back or Escape left over inside it calls `onBack`, which closes it;
+  - Back, Escape or Backspace left over inside it calls `onBack`, which closes it;
   - it gives focus back to the node that opened it when it closes (`restoreFocus`, default `true`),
     as its exit starts (`active` false): a layer that is animating out holds no focus and takes no
     key or press.
-- Drag to close (`@tv-ui/base/dialog/drag`, opt-in) adds a strip `Focusable` (the pill's row, 48
-  high, the panel's width) at the top of a Dialog or Sheet on a touch screen (docked) or with a
+- Drag to close (`@tv-ui/base/dialog/drag`, opt-in) adds a strip `Focusable` (the pill's row,
+  `2.5 × spacing.xs` plus the pill's height, the pill `spacing.xs / 2` above the header so the title sits
+  right under it; the panel's width) at the top of a Dialog or Sheet on a touch screen (docked) or with a
   mouse (a Dialog stays centered); never on a TV with only its remote. The first focus still goes to
   the content: it sits in a box that `autofocus` targets, never the pill. OK on the pill closes, like
   a tap or a click; while it has the focus the pill (not the strip) takes the focus fill.
+  With the adapter's `pointerTarget` extension the header (the title region) drags it too, for the
+  pointer only: it takes no focus and no key, its × keeps its own press, and a tap there closes nothing.
+- Several fingers on one box (a pinch) need the adapter's opt-in `gestures` extension:
+  `host.gestureTarget(node, target)` hands the box every pointer that lands on it where no focusable is
+  (a button over it keeps its press), each with its `id`, a second finger to the target that holds the
+  first, and the wheel over it (a trackpad's pinch comes with `ctrl`). Read a finger's points once a frame
+  with core's `resample`, as the Picture Viewer (`@tv-ui/block/picture-viewer`) does; keep the remote's keys
+  working without the extension (a TV loads none of it).
+- Overlay motion comes from the theme: a dialog on `motion` (in and out; its height eased while open
+  with the opt-in `resize={dialogResize()}`), a side sheet on `motion.sheet` (`enter`, `exit`, `scrim`;
+  the styled Sheet's fallback is 300 ms in, 200 ms out), each scrim on `colors.overlay` /
+  `colors.sheetOverlay`. Give a hand-built overlay the same tokens (`exitMotion`, `scrimMotion` on the
+  base Sheet), never literal durations or curves; move only `x`/`y`, `scale` and `alpha`, and let reduced
+  motion fade it.
 - An overlay's close reason says why it closed: Back, a press outside, a timer, or its × button (see
   `packages/core/src/overlay/index.ts`).
+- A press on the control that opened a menu closes it (a Select's field or its label), as a web
+  page's select does: the press outside the menu that comes with it, before or after the control's own
+  `onPointerDown` by adapter, must not leave the click to open it again (see `pressedOpen` in
+  `packages/base/src/select/Select.tsx`). A label that presses like its control is a `Focusable` placed
+  after the control in the tree, so focus given to the pair lands on the control.
 - Overlay components need the adapter's `overlay` and `focus-scope` extensions. See the
   `tv-ui-opt-in-features` skill.
 
@@ -183,7 +212,9 @@ both smoothed edges let the page through, a hairline in a light picture's corner
 with a focus mask (`focusMask()`, an import of its own that every app with fixed focus turns on). Button-like controls (buttons, tabs, keys, chips, nav and menu items, list rows)
 change their fill instead: `focusFill(theme)` (`colors.focus`, text `colors.focusForeground`) when
 `focusFills(theme, props.focusStyle)` (`focus.buttons`, `"fill"` by default). `focus.ring: "inner"`
-moves the ring inside; `focus.buttons: "ring"` or `focusStyle="ring"` gives a button the ring. An
+moves the ring inside; `focus.buttons: "ring"` or `focusStyle="ring"` gives a button the ring (the
+styled AlertDialog's Cancel and main action do, by the owner's choice: their gray and white fills
+tell them apart, so the focus fill would hide which is which; the exit question is that dialog). An
 outer ring takes no space but a clipping list cuts it: leave `ringReach(theme)` of room.
 `focus.scale` is 1 in `darkTheme` and `lightTheme`: focused items never scale (owner rule 3 in
 `AGENTS.md`), and the ring (or outline) with a fill or brightness change shows focus without moving
@@ -209,15 +240,18 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
 - Opt-in `focusVisible` (`@tv-ui/adapter-solidtv/focus-visible`, runs with `usePointer`) hides the
   focus look while the pointer is in use (mouse move, button, wheel, touch) by taking `$focus` off
   the focused node, and gives it back at the next real key (not a lone modifier) before the key acts.
-  Focus and `selected` never change for it; hover shows on the focused node meanwhile. The adapter's
+  Focus and `selected` never change for it; the focused node takes no hover look meanwhile either. The adapter's
   `focusVisible()` turns `false` meanwhile; a component that draws a focus look from its own focus
   signal gates it with `useFocusVisible()` from base (always `true` without the extension), so every
   focus look hides alike. Test it through `node.states.has("$focus")`
-  (`packages/adapter-solidtv/test/focus-visible.test.tsx`).
+  (`packages/adapter-solidtv/test/focus-visible.test.tsx`). `createFocusVisible({ pointer: true })`
+  starts with the look hidden (no ring until the first key); `@tv-ui/app`'s starts pass it
+  `startsWithPointer()` (not a TV, with a mouse, a trackpad or a touch screen), so a page opened with a
+  mouse or a finger never flashes the ring, and a TV still shows it from the first frame.
 - Fixed focus (opt-in): `<List fixedFocus={1} onFocusPlace={setPlace}>` keeps the focus at the
   place of item 1 while the list scrolls under it (near the ends the focus moves along; entry and
-  Back are brought to the place, and so is a click's item; the wheel and a drag scroll by pixels and the next
-  arrow brings it back), and reports where the focus shows. `FocusMask` from
+  Back are brought to the place; a click's or a tap's item stays where it shows and the mask goes to
+  it; the wheel and a drag scroll by pixels and the next arrow brings it back), and reports where the focus shows. `FocusMask` from
   `@tv-ui/base/list/focus-mask` (styled: `@tv-ui/component/list/focus-mask`) draws the ring once at
   that place, after the List in a box without a `direction`: still while the place is, sliding when it
   changes, at once when `instant`, hidden off the list and under `useFocusVisible()`. The styled mask
@@ -239,8 +273,11 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   every item comes to the start) and the mask never slides there. It is its own extension,
   `scrollPastEnd` (`@tv-ui/adapter-<name>/scroll-past-end`, applying `fixedFocus`), so fixed focus
   alone costs nothing more. It lengthens the list itself (adapter-solidtv: the list's end padding,
-  which @solidtv/solid's flex fits it to; adapter-tvstack: it wraps `k.geometry`), so the keys, the
-  wheel, a drag, a bar, `listState` and focus memory all stop where the last child sits at the place.
+  which @solidtv/solid's flex fits it to; adapter-viestack: it wraps `k.geometry`), so the keys, the
+  reveal, `listState` and focus memory all stop where the last child sits at the place. The pointer
+  (the wheel, a trackpad, a drag, its glide, a swipe, a bar) does not: it stops at the list's own
+  end, the last child as far before it as the first starts after the view's start (`listHooks.pastEnd`
+  / `k.ownGeometry`, read by each adapter's `scrollMetrics`).
   When the slot's `frame` clips,
   `focusMask()` puts the List alone in the clip box and draws the mask above it, in a box
   `focus.ringWidth` larger on every side: the ring of an item at the clip's edge shows whole, the
@@ -258,20 +295,21 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   moves as little as it takes for the margins; a child longer than the room between them is held by
   its focused node. The view is the list's (from where it rests to its clipping parent's end, else the
   stage's). Focus given at once (Back) lands there on the first frame; `nearestVisible` counts only
-  what shows between the margins (`zoneOf` in adapter-solidtv's `view.ts`, `k.zone` in adapter-tvstack),
+  what shows between the margins (`zoneOf` in adapter-solidtv's `view.ts`, `k.zone` in adapter-viestack),
   so the arrow after a pointer scroll lands clear of them and nothing moves; the wheel, a drag and a
-  bar scroll as always, and a click follows the reveal (only a cut child moves). `fixedFocus` wins over
+  bar scroll as always, and a click or a tap moves no list. `fixedFocus` wins over
   it. It is the adapter's `scrollMargin` extension (`@tv-ui/adapter-<name>/scroll-margin`, applying
   `reveal`): adapter-solidtv keeps the list's own scrolling off (`scroll="none"`, its mode kept apart)
-  and moves it with `restList`; adapter-tvstack moves it on from the core's offset in `hooks.focused`
+  and moves it with `restList`; adapter-viestack moves it on from the core's offset in `hooks.focused`
   and `hooks.laidOut`. `NavLayout` and `TitleDetail` pass `scrollMargin` to their page list, and
   `CardGrid` (it takes List props) to its rows. Specs `scrollMargin:` in `test/features.tsx`.
   With `align: "center"` (`scrollMargin={{ start, end, align: "center" }}`; core's `centerInMargin`)
-  each key puts the focused row at the view's middle instead: the row is the innermost child of a
+  each key puts the focused row at the view's middle instead (a first child that fits in the view, a
+  billboard, is centred whole, so the rows inside it never scroll the page past its start): the row is the innermost child of a
   list along the same axis around the focus (a rail, a grid's row), so Left and Right in a row and a
   turn back keep to one row's step; it never scrolls before 0 nor past where the margins rest the last
   child (`last - view + end`, or the list's max), so the end is as without it. A list inside it along
-  the same axis whose own box holds all its rows (a grid) does not scroll itself (adapter-tvstack:
+  the same axis whose own box holds all its rows (a grid) does not scroll itself (adapter-viestack:
   `hooks.geometry`; adapter-solidtv: `scroll="none"` in `listHooks.selected`), unless a clip box between
   the two is shorter than its rows (`heldBy`: a list with no height showing 4 of 10 rows): that list
   scrolls itself and the page goes where the focused row shows in the box, so it stays still meanwhile,
@@ -283,11 +321,11 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   align "center"…` (300 ms keys, 100 ms frames held).
 - One key is one eased step. A focus change gives each list around the focus one target, its
   scroll margin included, and the list eases there from where it draws (250 ms ease-out on
-  adapter-tvstack). The held-key catch-up (`catchUp`, at most `SCROLL_LAG` steps behind) measures the
+  adapter-viestack). The held-key catch-up (`catchUp`, at most `SCROLL_LAG` steps behind) measures the
   step from where the list was before the change, never from a target set a moment earlier in the
   same change, and never for a layout correction (a row that grew): a list that only laid out again
-  goes on from where it draws. adapter-tvstack keeps this in `setFocus`/`setOffset`
-  (`packages/adapter-tvstack/src/adapter.ts`); adapter-solidtv sets an edge page's target once,
+  goes on from where it draws. adapter-viestack keeps this in `setFocus`/`setOffset`
+  (`packages/adapter-viestack/src/adapter.ts`); adapter-solidtv sets an edge page's target once,
   margins included (`keep` in its `scroll-margin.ts`). For anyone touching adapter scroll code or
   adding a scroll extension:
   - Set a list's target once per key. If an extension must send it on again in the same focus change
@@ -322,11 +360,11 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   lag). It applies `reveal` first, so its `easing` hook wraps the reveal's whatever the extensions'
   order (the catch-up the reveal's wrapper runs after its own would otherwise jump the page). A List's `springScroll` (`true`, ms, a
   preset, `false`) overrides the app's; `all: false` leaves every list that does not ask on the ease.
-  Only trusted keys glide (adapter-tvstack: a key layer, which hears no wheel; adapter-solidtv: a
+  Only trusted keys glide (adapter-viestack: a key layer, which hears no wheel; adapter-solidtv: a
   capture `keydown` on the window that skips `isTrusted === false`, so the wheel's synthetic keys
   ease); the wheel, a drag, touch, a bar, a click, Back and `useFocus` scroll as before. In a page
   whose grid holds all its rows in its own box (a few rows of a `CardGrid`), the grid does not scroll
-  itself (adapter-tvstack: `hooks.geometry` gives it no room to scroll; adapter-solidtv: its `scroll`
+  itself (adapter-viestack: `hooks.geometry` gives it no room to scroll; adapter-solidtv: its `scroll`
   set to `"none"` in `listHooks.selected`; a list in a clip box shorter than its rows, `heldBy`, scrolls
   itself and is one row of the page) and the page keeps the focused grid row (not only the card)
   between its margins with `keepInMargin`, from where the page was going when the key came (the reveal
@@ -335,22 +373,76 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   still frame; a row in full view (a turn back, Left and Right) moves nothing, and the page never moves
   against the key (v1 and v2 snapped the row to the margin on the key's side, which moved it 310 px the
   wrong way on a turn and 587 px on Right). Its hooks:
-  adapter-tvstack's `hooks.scroll` (called by `setOffset` before it tweens; true takes the scroll over,
+  adapter-viestack's `hooks.scroll` (called by `setOffset` before it tweens; true takes the scroll over,
   on the core's own animator) and `hooks.geometry`; adapter-solidtv's `listHooks.scrolling` (called
   by `trailAtMost` before its catch-up). Specs `springScroll:` in `test/features.tsx`, and
   `packages/adapter-solidtv/test/spring-scroll.test.ts` for the frames under adapter-solidtv.
 - The hover look: under a theme and once `usePointer` runs (it sets the look, so an app without a
-  pointer carries none of its code), base `Focusable` adds to a style sheet without its own `$hover`
-  a color change, never a ring (the ring is the focus's alone): a control with its own inner border
-  (a Select's frame) turns that border `colors.mutedForeground` at the same width; any other with a
-  fill tints it `HOVER_TINT` (12%) toward `colors.foreground`, or `colors.background` for a fill near
-  the foreground (`hoverTint`, `packages/core/src/color.ts`; a transparent fill becomes a faint foreground); one with neither gets none. The focused node shows
-  no hover look (its `$focus`, added later, wins). Give a style sheet its own `$hover` to change it
-  (`Card` keeps a ring on its artwork, the theme's `borderWidth` wide, where a tint would not show).
+  pointer carries none of its code), base `Focusable` adds to a style sheet without its own `$hover` the
+  theme's `focus.hover`, else core's `hoverFill`: the background changes alone, the fill (`color`) tinted
+  `HOVER_FILL_TINT` (0.12) through `hoverTint` (a clear one, or none, a faint foreground), no ring or
+  border, a field's frame unchanged. The node that holds the focus never takes `$hover`, its focus look
+  shown or hidden by the pointer. Rows in a panel (menu items, tree and accordion rows) give their own
+  `$hover` fill (`hoverColor` in a Menu's or an edit menu's look, `HOVER_TINT` through `hoverTint`);
+  pictures dim a step through `pictureHover(theme)` (a `Card`'s image tint, the hero's thumbnails at
+  `alpha` 0.88). The outline is opt-in: `focus.hover: hoverOutline` (core, an opt-in import) draws the hover
+  ring, `hoverRing(theme)`: outside the control like the focus ring, half its width (`hoverWidth`) in
+  `hoverColor` (`colors.hover`, else the foreground at 40%); a control with its own inner border (a
+  Select's frame) then turns that border `colors.mutedForeground` at the same width, and pictures take
+  `imageRing` in that color and width. Specs "hover: by default the hover tints…" and "hover: under a
+  theme with focus.hover hoverOutline…". Give a style sheet its own `$hover` to change it.
+- A card's title opens the card: `Card`'s focusable holds its artwork and, with `showText`, its title
+  and subtitle (a box under the artwork, inside it), so a click or a tap on the text presses the card
+  through the adapter's own hit test and a drag or a swipe that starts on it is the row's, with the
+  same thresholds as on the artwork; its ring and hover look stay on the artwork (`forwardStates`), and a
+  focus mask keeps the slot's height. While the mouse is over a card that opens something (`onPress` or
+  `href`), its title is `linkHoverColor(theme)` (core `focus-look.ts`: the optional `colors.linkHover`,
+  else `colors.ring`), from the card's `onHover` (the adapter's `hover` extension, chained before a
+  `titleMarquee`'s): a finger and the remote's focus never set it, and a card that opens nothing keeps its
+  title. Text beside the artwork (a list row's title and overview) goes in the card as `children` (a
+  function gets `hovered`) with an `area` that holds it. `ProfilePicker`'s tile is one focusable the same
+  way (the ring on the avatar's box, the name in `linkHoverColor` under the mouse). Specs "card title: …"
+  in `test/features.tsx` and "a card's title and subtitle lie in its focusable…" and "a profile's name
+  lies in its focusable…" in `test/conformance.tsx`.
+- The press look (CSS's `:active`), a finger's or a pen's only: each adapter's pointer gives the enabled
+  focusable a touch press is on the `$active` state `PRESS_DELAY` (80 ms) after the finger comes down, through
+  core's `createPressTiming` (`packages/core/src/press-timing.ts`; `showsPress(pointerType)`), and takes it
+  off at the release (a tap shorter than the delay shows it for `PRESS_TAP`, 100 ms, first), a cancel
+  (`touchcancel`, `pointercancel`, the window's blur, a second finger) or when the press turns into a drag or a
+  swipe (adapter-viestack: `cancelClick`, which `dragScroll`, `touch` and a caught glide call;
+  adapter-solidtv: `pressHooks.cancel`, called by `dragScroll`, `touch` and a scroll bar's press). The mouse
+  and the remote never set it. As it goes, the keys its look set ease back over `PRESS_FADE` (150 ms,
+  ease-out): adapter-viestack through `k.pressMotion` (read by the core's `styleBox`), adapter-solidtv by `fadeOut` in `src/touch.ts`
+  (the node's and its forwarded children's `transition` widened for `color` and `alpha` for that long, one
+  settings object so a write meanwhile retargets it). adapter-viestack forwards `$active` through
+  `Forward.active` as @solidtv/solid's `forwardStates` does. `$pressed` stays a component's own on state (a
+  Switch that is on). All of it is in each adapter's opt-in `touch` extension, which also sets
+  `HostAdapter.pressLook` (core's `pressStyle`); under a theme, base `Focusable` hands it a style sheet without
+  its own `$active`, which adds the press fill: its `color` (clear when none) through `pressFill(color, theme)`, tinted
+  `pressTint(theme)` (`focus.pressTint`, else `PRESS_FILL_TINT` 0.24) toward `colors.pressed`, else as
+  `hoverTint`; `focus.pressAlpha` (default 1) fades it too; `pressTint` 0 turns it off. Pictures darken in
+  every theme under `PressShade` (`packages/block/src/shared/press-shade.tsx`, core's `pressShade`: black at
+  `pressTint`) over Card's artwork, ProfilePicker's avatar and the hero's thumbnails, made only where
+  `pressLook` is set; their focusable takes `$active: {}` and forwards its states. `$active: {}` opts a control out. States order on both adapters: hover, active,
+  focus, pressed, disabled, so a focused control keeps its focus fill. Never scales, no ring.
+  Specs `press:` in `test/features.tsx` (the probes' `active(node)` and `touchCancel`).
+- A layer with a scrim (Dialog, AlertDialog, Sheet, your own `Layer` with `scrim`) is modal: until
+  its exit ends, nothing behind it takes a press, hover, cursor, right click, drag, wheel or touch. A
+  press lands in the layer it went down on, so the click of a press on a scrim that closes its dialog
+  presses nothing behind it; `onPressOutside` reaches only the layers above the one pressed (a dialog
+  over a sheet closes alone), for the main button only. Never add a full-stage Focusable or a listener
+  of your own to block the app: give the layer a scrim (`"#00000000"` to not dim). A Popover, with no
+  scrim, lets a press outside go on after it closes. Specs `modal:` in `test/features.tsx`.
+- A Scroll Bar is a 5-pixel track and thumb in a 16-pixel strip the pointer takes (`thickness`,
+  `hitThickness`); hover and a drag change only the thumb's color (`thumbActive`, `thumbPressed`, from
+  the theme's `scrollBar` tokens in the styled kit), never the bar's size. Do not make it grow.
 - With the adapter's `scroll` extension and a Scroll Bar on a list (`scrollBar` prop or
   `<ScrollBar target>`), the wheel and the trackpad scroll that list by pixels instead, and focus
   stays where it was: the innermost list that can still move along the wheel's axis takes the
-  gesture (Shift or a sideways swipe scrolls a rail). The next arrow goes on from the focused item
+  gesture (Shift or a sideways swipe scrolls a rail), among the lists of the topmost layer under the
+  pointer only (an open dialog's, never the screen behind it; nothing over its scrim). A dialog's or a
+  sheet's scrolling body (`ScrollBody`, the styled `bodyHeight`) is such a list: the wheel, its bar
+  (the app's default), a drag and a swipe scroll it, and the keys step it. The next arrow goes on from the focused item
   as if it showed, in one press (Down to the row below, Right to the neighbour), and the reveal
   scrolls the item it lands on into view. OK on a focused item out of view, or an arrow that moves
   nothing, scrolls it back into view first (`revealFocus`; OK is consumed, so it never presses what
@@ -371,7 +463,7 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   press only lands; the rail stays where the pointer left it; Up and Down still leave the rail;
   `nearestAlong`). A list with `fixedFocus` takes, in every case, the item or row that shows in full
   nearest its slot (`slotCenter`), so it moves only the pixels that hold it there and its mask
-  slides; `fixedSlot` lives in `view.ts` (tvstack: `reveal.ts`) so `nearestVisible` carries none of
+  slides; `fixedSlot` lives in `view.ts` (viestack: `reveal.ts`) so `nearestVisible` carries none of
   the fixed-focus module. Inside a list whose focused item still shows in full, an arrow still
   moves one step from the focus. Pointer
   scrolling must never move focus; only a key does, in either mode.
@@ -400,8 +492,15 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   the same end (`trail`) and lives in the opt-in module so plain apps do not pay for it. Change the
   two together. The list's own end `padding` adds to it: a list at the stage's edge or in a
   clipping box that needs space after its last row gets end `padding` (as `TitleDetail` and the OTT
-  app's page list do). A screen's page list ends with the screen's side inset (`spacing.xl`, 64),
+  app's page list do). A screen's page list ends with the screen's side inset (`sideInset`: `spacing.xl`, 64, on a 1920 stage),
   so the space below its last row at the end is the space on its sides, by every input. Test both ends (`packages/adapter-solidtv/test/scroll.test.tsx`).
+  For the pointer a row also leaves after its last child at least the gap before its first, measured
+  from where its view starts (its nearest clipping ancestor's start, else the stage's): its inset and
+  its start padding count on both sides (`rowView` in adapter-solidtv's `scroll.ts`, `reach` in
+  adapter-viestack's `geometry`). A title page's rails (64 in from the clipping box the page scrolls
+  in) and a row as wide as the stage with the gutter as its `padding` stop 64 before the end, never
+  flush. The keys keep their own end; spec "scroll: scrolled to its end by a drag, its glide, a swipe
+  or the wheel, a row leaves after its last item the gap…" in `test/features.tsx`.
 - Press and drag scrolling is opt-in: the adapter's `dragScroll` extension (after `scroll`). It drags
   every list whose items reach past where it shows, with a bar or without one (a row of chips, a
   tab row): a list with no bar moves through `scroll.scrollTo` (`ownArea` in each adapter's
@@ -417,7 +516,15 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   one end; never move the list from the drag code itself. Its listeners are in the bubble phase, so a field's or a bar's press (taken in
   the capture phase) never becomes a drag. It works for mouse, touch and pen; a wheel or a key
   stops a glide (`packages/adapter-solidtv/src/drag-scroll.ts`). A finger's slop is 10 CSS pixels
-  (`TOUCH_SLOP`, counted on the screen, not the stage) and its glide uses `TOUCH_INERTIA_TIME`; a
+  (`TOUCH_SLOP`, counted on the screen, not the stage) and its glide uses `TOUCH_INERTIA_TIME`. A finger's list moves once a
+  frame to where the finger was a sample's interval back (core's `resample`), since a phone's touches
+  come off the frames' beat, and the glide makes up that lag (`inertia`'s `behind`); a mouse's drag
+  moves at each event. A sample is timed by its event's own `timeStamp` (core's `eventTime`, on
+  `performance.now`'s clock), never by when its handler ran, and keeps how late it reached the page
+  (`late`): touches a phone hands over together after a long frame are then still placed where the
+  finger was, and `resample` reads that much further back. Add a sample with core's `trackSample`,
+  never by hand: it keeps the most the drag was late, so the delay never drops and rises again (a frame
+  read back in time stands the list still, then jumps). A
   finger's drag holds no cursor (only a mouse or a pen shows `grabbing`).
 - The mouse cursor follows the pointer as on a web page (`packages/adapter-solidtv/src/cursor.ts`):
   `pointer` over the node hover marks (whatever a click presses) and over a scroll bar, `grab` over
@@ -431,13 +538,19 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   listener, so a touch never sets `$hover`, a cursor (`pointer`, `grab`) or shows a bar; the click still comes and presses. It
   sets `touch-action: none` on the canvas. A swipe's axis is the one it moved most along when it
   became a drag, and it keeps it: a vertical swipe on a rail scrolls the page
-  (`packages/adapter-solidtv/src/touch.ts`).
+  (`packages/adapter-solidtv/src/touch.ts`). A finger that moves past `TOUCH_SLOP` presses nothing,
+  even over a list that fits and does not scroll. A tap that misses presses the focusable
+  nearest it within `TOUCH_REACH` (12 CSS pixels) in the layer it lands in (a dialog's or a
+  sheet's panel included, never through its scrim); when that nearest one is disabled (or the tap is
+  on a disabled one) it presses nothing. So a compact control
+  (a 24-pixel icon) still takes a finger: size a touch layout's visuals for the eye and let the reach
+  give the 44-pixel target; never pad a control's box only to catch a finger.
 - Links are opt-in: a focusable with `href` (a `Link`, a card given one) is a link to the adapter's
   `links` extension (`@tv-ui/adapter-<name>/links`; `createLinks({ windows: false })` on a TV). A
   middle click (its press kept from the browser's scroll mode) and Ctrl/Cmd+click open it in a new
   tab, Shift+click in a new window, each through `window.open(url, "_blank", "noopener")` inside the
   event's own handler; a plain click still presses it. Its listeners go on before the pointer's own
-  (adapter-solidtv's `pointerExtension(listen, true)`; adapter-tvstack a layer at order 30, with the
+  (adapter-solidtv's `pointerExtension(listen, true)`; adapter-viestack a layer at order 30, with the
   keys read from the canvas's `pointerdown` in `hooks.pointer`). OK held on a link with a menu
   (`href` and `onContextMenu`) is taken from the focus engine (`holdLinkKey` in
   `packages/base/src/host/dom.ts`): let go before `LINK_LONG_PRESS` (500 ms) it presses on the keyup;
@@ -445,7 +558,10 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   both mark the adapter `rightClick: true`). The link's menu is the kit's own (`linkMenu()` from
   `@tv-ui/base/link/menu`, built on `createMenuTrigger().context` and `Menu`), never the browser's.
 - `onPointerDown` / `onPointerMove` / `onPointerUp` are for drags (a slider's thumb, text
-  selection). Return `true` from `onPointerDown` to take the press.
+  selection). Return `true` from `onPointerDown` to take the press, and `true` from `onPointerMove`
+  for each move you keep: a move you do not keep goes on to the page, whose `dragScroll` then drags
+  the list around you (a swipe surface that claims only sideways moves lets a vertical drag scroll the
+  page), on both adapters.
 - A disabled focusable ignores the pointer; a non-focusable never receives it.
 
 ## Testing focus
@@ -453,10 +569,10 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
 Use `@tv-ui/adapter-test` (see the `tv-ui-testing` skill): `node.focus()`,
 `host.key("enter" | "left" | "right" | "up" | "down")` for the focus engine, `host.keyDown("Delete")`
 for any other key, and `expect(root.label).toBe(...)` for what is announced. Specs that every
-adapter must pass go in `test/conformance.tsx`. `@tv-ui/adapter-tvstack` keeps the same rules in its
-own focus engine (`packages/adapter-tvstack/src/adapter.ts`) and the same extensions (`scroll`,
+adapter must pass go in `test/conformance.tsx`. `@tv-ui/adapter-viestack` keeps the same rules in its
+own focus engine (`packages/adapter-viestack/src/adapter.ts`) and the same extensions (`scroll`,
 `reveal`, `dragScroll`, `touch`, `nearestVisible`, `focusVisible`, `fixedFocus`, one module each in
-`packages/adapter-tvstack/src`): a change to them changes it too, with a spec in `test/features.tsx`,
+`packages/adapter-viestack/src`): a change to them changes it too, with a spec in `test/features.tsx`,
 which both browser adapters run, in the same PR: every focus rule and extension works on every
 adapter (owner rule 1).
 
@@ -464,3 +580,38 @@ Lists derived from data keep their identity (owner rule 10): when items are appe
 rail, the made rows and the focused node stay the same nodes, so the focus and each list's
 `selected` do not move. Rebuilding the array of rows on every change remakes the focused node and
 drops the focus.
+
+## A menu on the left that opens over the page
+
+`NavLayout`'s `rail={navRail()}` (`@tv-ui/block/nav-layout/rail`) keeps its keys in two `FocusScope`s, not a
+horizontal `List` (a List would draw the page over the open rail): the page's scope takes the Left its content
+did not (the first column) and focuses the current item; the rail's scope takes Right, Back, Escape and
+Backspace and focuses the page's List, which lands where the focus was. The rail is open while the focus is in
+it (`onFocusWithin`); choosing another section closes it and leaves the focus for that section's screen. A click
+on the toggle that brings the focus into the rail opens it (the turn the focus arrived in), and the scrim's
+`onPointerDown` takes the press, so nothing behind is pressed. Specs: "nav rail: …" in `test/features.tsx`.
+
+## A menu bar fixed at the top, and a drawer on a phone
+
+`NavLayout` at the top keeps its bar fixed over the page by default (`fixed`; `fixed={false}` makes it the
+page's first row again). The same two-`FocusScope` pattern as the rail, along the other axis: the page's scope
+takes the Up its first row did not and focuses the bar's list (`navRef`), the bar's scope takes Down and
+focuses the page's List, which lands where the focus was. The page starts with a box as tall as the bar
+(`topNavHeight(theme)`), marked `skipFocus` (`{...({ skipFocus: true } as object)}`) so @solidtv/solid's arrows
+pass it, and the bar's height is added to the start of `scrollMargin`. The bar's fill (`colors.background`, or
+NavLayout's `backdrop`) shows once the page's `listState` offset is above 0, heard through `onScroll`.
+`endAt="edge"` puts `end` in a list of its own at the bar's right edge: the wordmark sits before one List
+(its width the bar's less the wordmark's, measured by `onLayout`) that holds the tabs' List, a `grow` box
+(`skipFocus`) and the end's List; a List's own `grow` and `justify` are not honored by every adapter, a Box's
+`grow` is. The wordmark is outside every List, so with `onStartPress` it is a pointer-only press (a clear
+`Focusable`, `CLEAR_PRESS`) the remote never reaches. `drawer={navDrawer()}`
+(`@tv-ui/block/nav-layout/drawer`) swaps the bar on a narrow stage (`isNarrow`) for `start`, `end` and a menu
+button, and puts the items in the styled `Sheet` from the left. The Sheet spans the stage: the drawer on its
+left, a clear `Focusable` over the scrim's place (a tap closes); its rows, its empty space and that place take
+their own presses (`onPointerDown` true), so a tap that does not move presses a row, and a mostly horizontal
+drag pulls the drawer through the base Sheet's `pull` (`by`, `held`, `back`, `across`: the panel follows at
+once and the scrim fades; let go past a third of its width or flung at 0.5 px/ms it closes, else eases back).
+A drag reads stage points (the event's point plus `bounds(node)`), since an adapter gives a node its points in
+its own box, which the drag moves. Back closes it too. Under adapter-solidtv a new press clears the
+`suppressClick` a taken press set, so a tap right after one is pressed. Specs:
+"nav layout: …" and "nav drawer: …" in `test/features.tsx`.

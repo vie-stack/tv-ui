@@ -80,7 +80,7 @@ Vòng lặp có khoảng cách là mặc định vì trên TV nó không bao gi�
 | `children` | `string` | bắt buộc | Chữ, trên một dòng. |
 | `width` | `number` | bắt buộc | Độ rộng khung. Chữ rộng hơn bị cắt bằng dấu ba chấm, và chạy khi `active`. |
 | `active` | `boolean` | `true` | Có chạy hay không. Lấy từ `createMarqueeTrigger`. |
-| `speed` | `number` | `60` | Pixel mỗi giây. |
+| `speed` | `number` | `60` | Pixel mỗi giây. Chữ nét nhất khi tốc độ là số pixel nguyên mỗi khung hình: 60 trên màn hình 60 Hz, 50 trên màn hình 50 Hz. |
 | `delay` | `number` | `1000` | Mili giây đứng yên trước mỗi lượt. |
 | `pause` | `number` | `1500` | Mili giây đứng yên ở cuối mỗi lượt. |
 | `loop` | `"gap" \| "reset"` | `"gap"` | Cách bắt đầu lại, xem ở trên. |
@@ -111,7 +111,7 @@ Chữ không tự được đọc: focusable bao quanh mang `label`, nên chứa
 
 ## Adapter
 
-Chạy trên mọi adapter: cần chữ, một khung cắt và `measureText` của adapter. Nó dịch một node chữ (và bản sao) trong khung cắt theo phần lẻ của pixel, nên không có gì được layout lại khi nó chạy và chuyển động vẫn mượt trên TV. Nó chạy theo đồng hồ khung hình của adapter (`frames`, từ extension `motion`); không có thì theo một timer 16 ms. Hover cần extension `hover`. Trên thực tế chỉ một marquee chạy cùng lúc: cái đang focus hoặc đang hover.
+Chạy trên mọi adapter: cần chữ, một khung cắt và `measureText` của adapter. Nó dịch một box mang dòng chữ (và bản sao) trong khung cắt, một box [`smooth`](/base/host): được vẽ ở mỗi khung hình, tới phần lẻ của pixel, nên mỗi khung hình dịch nó đúng bằng quãng thời gian của khung đó, ở mọi cỡ canvas. Không có chữ nào được layout hay vẽ lại khi nó chạy, và khi đứng yên nó nằm trên pixel nguyên, nét. Nó chạy theo đồng hồ khung hình của adapter (`frames`, từ extension `motion`); không có thì theo các animation frame của trình duyệt. Hover cần extension `hover`. Trên thực tế chỉ một marquee chạy cùng lúc: cái đang focus hoặc đang hover.
 
 ## Theme token
 

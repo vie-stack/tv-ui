@@ -1,4 +1,4 @@
-import { focusRing, noRing, ringReach } from "@tv-ui/core";
+import { roundRadius, focusRing, noRing, ringReach } from "@tv-ui/core";
 import { Show, omit, type Element } from "solid-js";
 import {
   Box,
@@ -187,7 +187,7 @@ function Strip(props: { viewport: [number, number]; dots: boolean; play: boolean
             <Box
               width={vertical() ? DOT : selected() ? wide : DOT}
               height={vertical() ? (selected() ? wide : DOT) : DOT}
-              radius={DOT / 2}
+              radius={roundRadius(theme, DOT / 2)}
               color={selected() ? theme.colors.primary : theme.colors.mutedForeground}
               alpha={selected() ? 1 : 0.5}
               transition={{ width: { duration: theme.motion.duration }, height: { duration: theme.motion.duration } }}

@@ -59,6 +59,7 @@ Một hình chữ nhật: bố cục, màu nền, viền, độ mờ, tỉ lệ,
 | `align` | `"start" \| "center" \| "end"` | Vị trí các phần tử con theo chiều vuông góc với hàng. |
 | `grow` | `number` | Phần chia của khoảng trống còn lại trong hàng của phần tử cha; 0 giữ nguyên kích thước của box. |
 | `color` | `Color` | Màu nền, một chuỗi `#rrggbbaa` 8 chữ số. |
+| `colorEnd`, `gradient` | `Color`, `"vertical" \| "horizontal"` | Có `colorEnd` thì box là một gradient từ `color` (trên, hoặc trái khi `gradient` là `"horizontal"`) tới `colorEnd` (dưới hoặc phải), do renderer vẽ trên chính quad của box: một node, không có dải. Một lớp mờ vào màu nền bắt đầu từ màu nền với alpha 0 (`withAlpha(background, 0)`), không phải `"#00000000"`. Là prop của box, không thuộc style sheet; `gradient` chỉ đọc một lần. |
 | `radius` | `number` | Bán kính bo góc tính bằng pixel. |
 | `border` | `{ width, color, offset? }` | Viền bên trong box. Có `offset` thì là vòng viền ngoài: vẽ bên ngoài box, cách mép `offset` pixel, góc bo theo `radius`; nó không chiếm chỗ và không làm dịch chuyển gì (cha có cắt vẫn cắt nó). Vòng focus là một vòng như vậy (`focusRing(theme)`). |
 | `alpha` | `number` | Độ mờ đục, từ 0 đến 1. |
@@ -69,6 +70,7 @@ Một hình chữ nhật: bố cục, màu nền, viền, độ mờ, tỉ lệ,
 | `style` | `BoxStyle` cùng `$focus`, `$pressed`, `$disabled` | Giao diện cơ bản và một phần ghi đè cho mỗi trạng thái. |
 | `states` | `{ $pressed?, $disabled? }` | Các trạng thái được đặt từ bên ngoài. `$focus` thuộc về focus engine. |
 | `transition` | `{ x?, y?, width?, height?, scale?, rotation?, alpha?, color?: { duration, easing? } }` | Tạo animation cho một thuộc tính khi nó thay đổi. `easing` là một [đường cong có tên hoặc cubic](/base/theme#easing). |
+| `smooth` | `boolean` | Cho một box bạn dịch đi một chút ở mỗi khung hình (một dòng chữ đang chạy): những gì nó mang theo được vẽ tới phần lẻ của pixel, nên chuyển động chậm đi từng bước đều nhau, và chữ trong nó nét trở lại khi nó đứng yên. Chỉ đặt khi box đang chuyển động: với `@tv-ui/adapter-viestack`, nó dùng một trong 63 layer. Chỉ đọc một lần. |
 | `onLayout` | `(layout: { x, y, width, height }) => void` | Được gọi với vị trí của box trong phần tử cha và kích thước của nó sau mỗi lần bố cục làm chúng thay đổi. |
 | `ref` | biến hoặc `(node) => void` | Nhận node của adapter (một `ElementNode` với adapter-solidtv). |
 
@@ -104,7 +106,7 @@ import { truncate } from "@tv-ui/adapter-solidtv/truncate";
 createRendererWith([truncate]).render(() => <App />);
 ```
 
-Với `@tv-ui/adapter-tvstack`, import nó từ `@tv-ui/adapter-tvstack/truncate` và truyền vào `extensions`. Text có `truncate="word"` giữ cách cắt của renderer, sau một từ trọn vẹn. Tiêu đề chạy chữ khi được focus (marquee) hiện toàn bộ văn bản; việc cắt chỉ áp dụng cho văn bản lúc đứng yên.
+Với `@tv-ui/adapter-viestack`, import nó từ `@tv-ui/adapter-viestack/truncate` và truyền vào `extensions`. Text có `truncate="word"` giữ cách cắt của renderer, sau một từ trọn vẹn. Tiêu đề chạy chữ khi được focus (marquee) hiện toàn bộ văn bản; việc cắt chỉ áp dụng cho văn bản lúc đứng yên.
 
 ## Image
 
@@ -144,9 +146,12 @@ Một `Box` có thể nhận focus: Enter, hoặc một cú click bằng con tr�
 | `useMeasureText()` | Trả về `(text, { fontFamily?, fontSize? }) => number`, độ rộng của một đoạn văn bản như adapter vẽ nó. |
 | `useTextInput()` | Trả về `(session) => handle \| null`, dùng để mở phần nhập văn bản của nền tảng (bàn phím ảo, bộ gõ, dán) cho một ô bắt đầu chỉnh sửa. `rect()` của session cho vị trí con trỏ soạn thảo theo pixel của component đang focus: với extension `desktop` của adapter, cửa sổ gợi ý của bộ gõ mở ra ngay cạnh nó. Xem [Input](/base/input#adapter). |
 | `useCursor()` | Trả về `(cursor?: string) => void`, giữ một con trỏ CSS trên canvas đè lên con trỏ hover (ví dụ `"ew-resize"` khi đang kéo) hoặc thả ra khi gọi với `undefined`. Không làm gì nếu thiếu extension `desktop` của adapter. |
+| `useHost().pointerTarget?.(node, target)` | Cho một box nhận con trỏ ở nơi không có focusable nào dưới nó: `target.onPointerDown(e)` (trả về `true` để nhận cú nhấn), rồi `onPointerMove` và `onPointerUp` cho cú nhấn đó, và `target.cursor` (đọc mỗi khi chuột di chuyển) ở trên nó. Cú nhấn vào một focusable bên trong, hay vào bất cứ gì có cách nhấn riêng, là của cái đó. Trả về một hàm để gỡ bỏ. Chỉ có với extension `pointerTarget` của adapter; [vùng tiêu đề của dialog](/components/dialog#vùng-tiêu-đề) dùng nó.
+| `useHost().gestureTarget?.(node, target)` | Cho một box nhận mọi con trỏ ở nơi không có focusable nào dưới nó, từng ngón của một cú chụm riêng: `target.onDown(p)` (trả về `true` để nhận; `p.id` phân biệt các ngón), rồi `onMove(p)` và `onUp(p, canceled)` kể cả ngoài box, `onWheel(e)` cho con lăn trên nó (cú chụm trên trackpad đến kèm `ctrl`; trả về `true` thì trang không phóng to), và `cursor`. Ngón thứ hai đến target đang giữ ngón đầu. Extension `gestures` của adapter thêm nó; [Picture Viewer](/blocks/picture-viewer) dùng nó. |
 | `useIsEditingText()` | Trả về `() => boolean`: có đang chỉnh sửa trong ô nhập văn bản nền tảng (hoặc trường văn bản DOM) hay không, giúp phím tắt không cướp thao tác gõ chữ. |
 | `useHost()` | `HostAdapter` đang hoạt động. Ném lỗi khi chưa đặt adapter. |
 | `useHasLiveTexture()` | Adapter có vẽ [live texture](/base/live-texture) (canvas, bitmap, video) hay không, nhờ extension `liveTexture`. |
+| `useHasBackdrop()` | Adapter có vẽ [backdrop](/components/backdrop) (một box vẽ thành bản làm mờ của những gì phía sau nó) hay không, nhờ extension `backdrop`. `HostBackdrop` vẽ một cái (`blur`, `tint`, `enabled`, `onActive`). |
 | `useBounds()` | Trả về `(node) => { x, y, width, height } \| null`: vị trí của một node trên stage, hoặc `null` khi adapter không biết. |
 | `useClipboard()` | Clipboard của adapter (`writeText(text)` và `read()`, đều bất đồng bộ), hoặc `null` khi không có. |
 | `extendAdapter(adapter, ...extensions)` | Adapter kèm các extension tùy chọn, dùng cho `HostProvider`: `extendAdapter(solidtv, overlay, clipboard)`. |
@@ -159,11 +164,11 @@ Hai host component tùy chọn vẽ những gì nằm phía trên ứng dụng: 
 
 `Overlay` vẽ các con của nó phía trên toàn bộ ứng dụng theo tọa độ stage (`x`, `y`, `width`, `height`), và gọi `onPressOutside` khi có lần nhấn ở bất kỳ chỗ nào khác; `anchor` (một node) cho biết nó thuộc ứng dụng nào. `layer` xếp chồng các overlay (lớp cao hơn nằm trên; cùng lớp thì cái mở sau nằm trên), `inert` cho con trỏ đi xuyên qua nó (một tooltip), và `onMount` được gọi khi nó đã lên stage và có thể nhận focus. Nó không vẽ gì khi adapter không có overlay.
 
-`FocusScope` là một [Box](#box) đồng thời là một phần của cây focus: các phím mà không gì bên trong tiêu thụ sẽ tới `onKeyDown(e)` của nó (trả về `true` để tiêu thụ, chẳng hạn Back để đóng dialog), `trap` giữ các phím mũi tên bên trong nó, `onFocusWithin(focused)` báo focus đi vào và rời khỏi nó, và `onHoverWithin(hovered, target?)` báo con trỏ chuột lướt vào và rời khỏi nó (dùng cho tooltip kích hoạt bằng hover). Với `global`, `onKeyDown` còn nhận phím chưa được xử lý ngay cả khi không có gì được focus (`activeNode() === null`), và `ignoreWhileEditing` (mặc định `true` khi bật `global`) bỏ qua các phím đó khi `useIsEditingText()` là true để phím tắt không cướp thao tác gõ. `onHoverWithin`, `global` và `ignoreWhileEditing` cần extension `desktop` của adapter (`@tv-ui/adapter-solidtv/desktop` hoặc `@tv-ui/adapter-tvstack/desktop`, đặt sau `focusScope`). Khi adapter không có `FocusScope`, nó là một Box thường.
+`FocusScope` là một [Box](#box) đồng thời là một phần của cây focus: các phím mà không gì bên trong tiêu thụ sẽ tới `onKeyDown(e)` của nó (trả về `true` để tiêu thụ, chẳng hạn Back để đóng dialog), `trap` giữ các phím mũi tên bên trong nó, `onFocusWithin(focused)` báo focus đi vào và rời khỏi nó, và `onHoverWithin(hovered, target?)` báo con trỏ chuột lướt vào và rời khỏi nó (dùng cho tooltip kích hoạt bằng hover). Với `global`, `onKeyDown` còn nhận phím chưa được xử lý ngay cả khi không có gì được focus (`activeNode() === null`), và `ignoreWhileEditing` (mặc định `true` khi bật `global`) bỏ qua các phím đó khi `useIsEditingText()` là true để phím tắt không cướp thao tác gõ. `onHoverWithin`, `global` và `ignoreWhileEditing` cần extension `desktop` của adapter (`@tv-ui/adapter-solidtv/desktop` hoặc `@tv-ui/adapter-viestack/desktop`, đặt sau `focusScope`). Khi adapter không có `FocusScope`, nó là một Box thường.
 
 | Hàm | Mô tả |
 | --- | --- |
-| `useViewport()` | Trả về `() => { width, height }`, kích thước stage (1920 × 1080 khi adapter không biết). Các overlay được đặt trong đó, và các block toàn màn hình lấy nó làm kích thước mặc định. Stage giữ cố định theo mặc định; với extension tùy chọn `liveViewport` (`@tv-ui/adapter-solidtv/live-viewport` hoặc `@tv-ui/adapter-tvstack/live-viewport`), nó đi theo cửa sổ: xem [Đổi kích thước trực tiếp](/docs/new-app#đổi-kích-thước-trực-tiếp). |
+| `useViewport()` | Trả về `() => { width, height }`, kích thước stage (1920 × 1080 khi adapter không biết). Các overlay được đặt trong đó, và các block toàn màn hình lấy nó làm kích thước mặc định. Stage giữ cố định theo mặc định; với extension tùy chọn `liveViewport` (`@tv-ui/adapter-solidtv/live-viewport` hoặc `@tv-ui/adapter-viestack/live-viewport`), nó đi theo cửa sổ: xem [Đổi kích thước trực tiếp](/docs/new-app#đổi-kích-thước-trực-tiếp). |
 | `useActiveNode()` | Trả về `() => node \| null`, node đang có focus, để trả focus lại sau. |
 | `useHasFocusable()` | Trả về `(node) => boolean`: việc cho node đó focus có rơi vào thứ nhận focus được không (chính nó, hoặc một node bên trong), mà không di chuyển focus. `true` khi adapter không biết. |
 
@@ -175,10 +180,10 @@ Các hoạt ảnh lặp (một [Spinner](/base/spinner), nhịp nhấp nháy c�
 
 | Dịch vụ | Mô tả |
 | --- | --- |
-| `frames(callback)` | Gọi `callback(time)` trước mỗi khung hình nền tảng vẽ, cho tới khi hàm được trả về được gọi. Không có nó, kit chạy các vòng lặp trên một bộ hẹn giờ 16 ms. |
+| `frames(callback)` | Gọi `callback(time)` trước mỗi khung hình nền tảng vẽ, cho tới khi hàm được trả về được gọi; những gì nó thay đổi nằm ngay trong khung hình đó. Không có nó, kit tự chạy các vòng lặp trên các animation frame của trình duyệt (`animationFrames` từ `@tv-ui/base`). |
 | `reducedMotion()` | Nền tảng có yêu cầu giảm chuyển động hay không. Khi đọc trong một scope reactive, nó theo kịp cài đặt ở những nơi adapter theo dõi được. Không có nó, chuyển động được bật. |
 
-`@tv-ui/adapter-solidtv/motion` thêm cả hai: các animation frame của trình duyệt và media query `prefers-reduced-motion`. `useReducedMotion()` trả về một accessor có giá trị true khi adapter hoặc `motion.reduced` của theme được cung cấp yêu cầu giảm chuyển động; `createLoop(() => ({ period, running?, once? }))` trả về pha của một vòng lặp, từ 0 đến 1 (xem [Spinner](/base/spinner#vòng-lặp-của-riêng-bạn-trên-createloop)).
+`@tv-ui/adapter-solidtv/motion` thêm cả hai: khung hình của chính renderer và media query `prefers-reduced-motion`. `useReducedMotion()` trả về một accessor có giá trị true khi adapter hoặc `motion.reduced` của theme được cung cấp yêu cầu giảm chuyển động; `createLoop(() => ({ period, running?, once? }))` trả về pha của một vòng lặp, từ 0 đến 1 (xem [Spinner](/base/spinner#vòng-lặp-của-riêng-bạn-trên-createloop)).
 
 ## Cuộn
 
@@ -204,9 +209,9 @@ Hai dịch vụ không bắt buộc khác cho phép một component chỉ tạo 
 | `view(node, orientation)` | Phần của `node` mà stage hiện theo `orientation`, khi các danh sách đang cuộn nó đã tới nơi (lần cuộn của một phím remote được tính ở điểm cuối): `{ start, end }`, tính bằng điểm ảnh của chính node từ đầu của nó, bị cắt bởi các cha cắt nội dung và bởi stage. Cả hai không bị cắt theo kích thước node: `end` bằng hoặc dưới 0, hay `start` bằng hoặc quá chiều dài của nó, nghĩa là không phần nào hiện. |
 | `onScroll(callback)` | Gọi `callback(lists?)` sau khi một danh sách di chuyển tới chỗ mới hoặc được dàn trang: một lần cho lần cuộn của một phím remote, và mỗi khung hình con trỏ cuộn một danh sách, truyền kèm các danh sách vừa đổi khi biết. Trả về hàm để dừng. Ngoài ra không có gì chạy mỗi khung hình. |
 | `listState(node)` | Đọc vị trí cuộn đích, mức cuộn tối đa và chỉ số mục đã nhớ của một danh sách (`{ offset, max, selected }`), hoặc `null` khi `node` không phải danh sách. |
-| `restoreList(node, state)` | Đặt một danh sách tới `state` (`offset` và `selected`) ngay lập tức không có hoạt ảnh cuộn, giới hạn `offset` trong phạm vi cuộn hiện có và báo `onScroll` khi offset thay đổi. Trả về `true` khi danh sách đủ dài để đạt tới `offset` và `selected`, hoặc `false` khi còn chờ dàn trang hay thêm trang dữ liệu. |
+| `restoreList(node, state)` | Đặt một danh sách tới `state` (`offset` và `selected`) ngay lập tức không có hoạt ảnh cuộn, giới hạn `offset` trong phạm vi cuộn hiện có và báo `onScroll` khi offset thay đổi. Trả về `true` khi danh sách đủ dài để đạt tới `offset` và `selected`, hoặc `false` khi còn chờ dàn trang hay thêm trang dữ liệu. Một danh sách mà ứng dụng đặt prop `selected` giữ chỉ số của ứng dụng: chỉ offset được đặt lại. |
 
-`@tv-ui/adapter-solidtv` và `@tv-ui/adapter-tvstack` thêm cả bốn bằng extension `reveal` (`@tv-ui/adapter-solidtv/reveal` và `@tv-ui/adapter-tvstack/reveal`; `scroll` cũng áp dụng nó), nên ứng dụng không import nó thì không mang theo cái nào. Cũng extension đó giữ lần cuộn có hoạt ảnh của một phím đang giữ ở gần chỗ các phím đã gửi nó tới: mỗi lần cuộn mới bắt đầu không xa hơn `SCROLL_LAG` bước (hai mục, `catchUp` trong `@tv-ui/core`) phía sau đích của nó, nên trên một TV chậm hàng không bao giờ bị tụt lại sau focus và theo kịp trong một lần cuộn khi thả phím. Một adapter không có chúng vẫn chạy mọi component: khi đó lưới tạo tất cả các hàng, và bộ nhớ tiêu điểm chỉ khôi phục mục đang có tiêu điểm cùng các danh sách cha của nó.
+`@tv-ui/adapter-solidtv` và `@tv-ui/adapter-viestack` thêm cả bốn bằng extension `reveal` (`@tv-ui/adapter-solidtv/reveal` và `@tv-ui/adapter-viestack/reveal`; `scroll` cũng áp dụng nó), nên ứng dụng không import nó thì không mang theo cái nào. Cũng extension đó giữ lần cuộn có hoạt ảnh của một phím đang giữ ở gần chỗ các phím đã gửi nó tới: mỗi lần cuộn mới bắt đầu không xa hơn `SCROLL_LAG` bước (hai mục, `catchUp` trong `@tv-ui/core`) phía sau đích của nó, nên trên một TV chậm hàng không bao giờ bị tụt lại sau focus và theo kịp trong một lần cuộn khi thả phím. Một adapter không có chúng vẫn chạy mọi component: khi đó lưới tạo tất cả các hàng, và bộ nhớ tiêu điểm chỉ khôi phục mục đang có tiêu điểm cùng các danh sách cha của nó.
 
 ## Props riêng của adapter
 

@@ -44,9 +44,11 @@ export function Image(props: HostImageProps): Element {
       runWithOwner(null, () => props.onError?.(payload?.error ?? new Error("image failed to load")));
     },
   };
+  // Made once, outside the JSX: a spread call there runs again each time a prop changes.
+  const native = toNodeProps(rest as BoxProps);
   return (
     <view
-      {...toNodeProps(rest as BoxProps)}
+      {...native}
       src={resolveSrc(props.src)}
       imageType={props.svg ? "svg" : undefined}
       textureOptions={toTextureOptions(props.fit)}

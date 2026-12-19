@@ -35,6 +35,12 @@ A page made whole in one go blocks for as long as all its cards take. **TV**: go
 - **Keep the page just left, hidden**, so Back makes nothing (same card, same pixel, 12 of 12, **TV**):
   `<nav.Frame screen={() => current}>` tells the focus memory which one shows. A page that waits longer
   gives back its far rows, and `keepLists` restores their scroll. Keep one, not all: each costs memory.
+  Hide it with `hidden` (a `FocusScope`'s or a box's), never by moving it off the screen or under the shown
+  one: @js-stack/renderer loads no picture and rasters no text in a hidden subtree (stack #37), and loads
+  them when it shows. A page drawn under another, or a hidden one on an older renderer, keeps asking for
+  pictures the full atlas evicts at once: 170 pictures asked for 32,523 times in three menu rounds on a
+  48 MB TV budget. Count requests per URL with the page's and the image worker's network (CDP) when a
+  page is kept.
 
 tv-ui has no scheduler for the steps. LinkFim's (`app/src/work.ts`) is the pattern: one lane per page,
 short steps after a frame within a time budget, and others that wait until the remote rests.
@@ -117,8 +123,8 @@ shape. In one held arrow the renderer's `writeNode` was compiled 8 times, about 
 - A function made a string to run elsewhere (the renderer's image worker) keeps its text: lowered, it
   called Babel's helpers, which the worker lacks, and every picture stayed blank. `pnpm old-tv` checks it.
 - Do not write old syntax by hand in the sources for this.
-- `oldTv()` lowers syntax, not APIs, and no app should pay for a polyfill: the kit's shipped code calls no
-  built-in newer than Chromium 53 (`queueMicrotask`, `globalThis`, `.at`, `flat`/`flatMap`, `matchAll`,
+- `oldTv()`'s polyfills (`OLD_TV_POLYFILLS`, in its build only) are for an app's libraries, and no app should
+  pay for one elsewhere: the kit's shipped code calls no built-in newer than Chromium 53 (`queueMicrotask`, `globalThis`, `AbortController`, `.at`, `flat`/`flatMap`, `matchAll`,
   `Object.entries`/`values`/`fromEntries`, `padStart`, `trimStart`, `finally`, ...) and its CSS has no
   `inset` and no `dvh` without a `vh` before it. Use core's `compat` (`microtask`, `globalScope`,
   `padStart`, `matchAll`) or plain code (`arr[arr.length - 1]`, `[].concat(...rows)`, `Object.keys`).
@@ -142,7 +148,37 @@ A reused row: about 59 ms to update, and 35 ms of frame.
 - **Measure text only when it is needed**: a `Marquee` measures its line only while it is `active`.
 - **Effects and memos per card add up**: running them is 22 of the 59 ms of a reused row. Leave out those
   that only one state needs.
+- **Keep a measure out of an effect that also reads look or place**: a Text's effect reads its color, alpha
+  and place too, and every focus move or reused card reran its cut and measured the same title again (518
+  cuts for 306 titles in one held Down). The adapter keeps the last cut and cuts again only when the text,
+  width, `maxLines`, font or `truncate` changes. A size every card reads (a grid's columns, card width, row
+  height) is a memo, not a getter through merged props.
+- **Pictures, not script, were the cost of a held Down in a grid (TV trace, Chrome 53)**: 7 new posters a
+  step, and a worker's request and the `blob:` decode both cost the page's main thread there (1.85 s of
+  4.5 s). The renderer loads at most 6 pictures at once, the newest first, and never loads one that no node
+  draws by its turn (stack PR #44): 26 of 40 keys became 40 of 40 in LinkFim's Genres grid on TV_KH.
+- **On a phone, a new picture's upload and a new title's line were the cost of the first scroll** (a row
+  shook only the first time, while its pictures came in; back over them it did not). In WebKit (iPhone
+  emulation: 390x664, pixel ratio 3) a whole 1.7 MB card picture took 3 to 5 ms to upload and each text
+  line drawn on the GPU 4 ms, read back on the main thread. `startVieStack` sets `touchRendererOptions()` on
+  a touch screen: 512 KB of pictures a frame, a larger one cut in bands by the renderer's worker (cut on
+  the main thread they cost ten times more) one a frame, and text drawn in memory in WebKit only (Chrome
+  draws in memory more slowly). The renderer never decodes a picture larger than its file (a 780-pixel
+  file drawn at 878 went up at 878). First pass right, 6 new cards: frames over 20 ms 15 to 6 (as many as a
+  pass over loaded cards), frames with 4 ms of work or more 10 to 2, worst 7 to 4 ms, 10.4 to 8.2 MB.
+  Throttled Chrome does not show the readback: measure in WebKit with the phone's viewport.
+- **A picture that grows on screen is scaled, never resized.** @js-stack/renderer decodes a picture at its
+  box's size (times the ratio), so a box whose `width` or `height` changes in each frame (a zoom, a growing
+  card) asks for a new picture each frame and draws nothing, the skeleton under it, until one is in: the
+  Picture Viewer's pinch went grey on a phone. Lay it out once and change its `scale`: the renderer draws the
+  picture it has, scaled, and swaps in one at the drawn size once the scale rests and that one is whole.
 - **Parts that show on demand are made when asked for** (a dialog: the first time it opens).
+- **A fade or a scrim is one gradient quad** (a box's `colorEnd`), never a stack of see-through bands:
+  the hero's three scrims were 36 boxes, each a node and a blend an old TV draws every frame, and now are
+  four, with no banding.
+- **A crossfade is two layers at most**: the hero's slides load the next picture under the one shown
+  (never at alpha 0: a renderer asks for no picture of a box at alpha 0), then fade the shown one out
+  over it (alpha on one box, a transition set when it is made) and drop it; a third picture waits. A picture drawn taller (`imageFit="width"`) is the same nodes, larger, never another layer.
 
 ## Measure
 

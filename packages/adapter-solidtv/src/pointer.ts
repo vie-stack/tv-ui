@@ -1,8 +1,9 @@
 import { createEffect, createRoot, getOwner, onCleanup, runWithOwner } from "solid-js";
-import { Config, isFocused, rootNode, type ElementNode } from "@solidtv/solid";
+import { Config, activeElement, isFocused, rootNode, type ElementNode } from "@solidtv/solid";
 import type { PointerOptions, TargetFilter } from "@tv-ui/base";
 import { clearCursor, cursorArea, setCursor } from "./cursor";
-import { focusNode, hitPath, pressTarget, usePresses } from "./press";
+import { clickableAt, focusNode, pressTarget, usePresses } from "./press";
+import { pressHooks } from "./press-hooks";
 
 const WHEEL_THROTTLE = 250;
 const HOVER = "$hover";
@@ -53,16 +54,12 @@ function useWheel(ignoreTarget?: TargetFilter): void {
 
 const ratio = () => Config.rendererOptions?.deviceLogicalPixelRatio || 1;
 
-/** The innermost node under a client point that a click presses: a kit Focusable, or an app's node with `onEnter` or `onMouseClick`. */
-function pressableAt(root: ElementNode, clientX: number, clientY: number, respectClipping: boolean): ElementNode | undefined {
-  const path = hitPath(root, clientX / ratio(), clientY / ratio(), respectClipping);
-  for (let i = path.length - 1; i >= 0; i--) if (path[i]!.onEnter || path[i]!.onMouseClick) return path[i];
-  return undefined;
-}
+/** The innermost node under a client point that a click presses (./press). */
+const pressableAt = (root: ElementNode, clientX: number, clientY: number, respectClipping: boolean) => clickableAt(root, clientX / ratio(), clientY / ratio(), respectClipping);
 
 /**
  * Hover and click. The node under the mouse takes the `$hover` state while it does not hold the
- * focus, at most once per `throttle` ms; it never takes the focus, and a real key clears it. The
+ * focus (with its focus look shown or hidden by the pointer: a focused node never shows a hover look), at most once per `throttle` ms; it never takes the focus, and a real key clears it. The
  * same tick sets the canvas's cursor (./cursor): `pointer` over that node, an extension's (`grab`)
  * or the page's own elsewhere; a real key gives the page's own back. A click focuses the node under it and presses it: its `onMouseClick` (a kit Focusable's presses at
  * once), else a synthetic Enter.
@@ -78,9 +75,15 @@ function useHoverAndClick(root: ElementNode, throttle: number, respectClipping: 
   const set = (node: ElementNode | undefined) => {
     if (hovered && hovered !== node) hovered.states.remove(HOVER);
     hovered = node;
-    // The focused node shows its ring; its $focus, added later, wins once it is focused while hovered.
-    if (node && !isFocused(node) && !node.states.has(HOVER)) node.states.add(HOVER);
+    // The node that holds the focus shows its focus look alone, even while the pointer hides it.
+    if (node && !holds(node) && !node.states.has(HOVER)) node.states.add(HOVER);
   };
+  const holds = (node: ElementNode) => isFocused(node) || node === activeElement();
+  // Focus that comes to the hovered node (a click, a key, useFocus) takes its hover look off; the next
+  // move over it once the focus has gone gives it back.
+  createEffect(activeElement, (node) => {
+    if (node && node === hovered && hovered.states.has(HOVER)) hovered.states.remove(HOVER);
+  });
   const leave = () => {
     set(undefined);
     clearCursor();
@@ -120,7 +123,7 @@ function useHoverAndClick(root: ElementNode, throttle: number, respectClipping: 
     if (e.isTrusted !== false) leave();
   };
   const onClick = (e: MouseEvent) => {
-    if (ignoreTarget?.(e.target)) return;
+    if (ignoreTarget?.(e.target) || pressHooks.click?.(e.clientX, e.clientY) === false) return;
     const node = pressableAt(root, e.clientX, e.clientY, respectClipping);
     if (!node) return;
     runWithOwner(owner, () => {

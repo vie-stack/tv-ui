@@ -46,7 +46,7 @@ It is usually a section of a [TitleDetail](/blocks/title-detail).
 | `onSelect` | `(episode: Episode, season: Season) => void` | | Enter on an episode. |
 | `cardWidth` | `number` | `400` | Thumbnail width. |
 | `titleMarquee` | `TitleMarquee` | none | Moves an episode title too long for its card sideways while the card is focused or hovered: `titleMarquee()` from `@tv-ui/block/card/marquee`, see [Card](/blocks/card#title-marquee). |
-| `width` | `number` | the stage's width less 128 | `useViewport()` less the theme's `spacing.xl` on each side: 1792 on a TV. |
+| `width` | `number` | the stage's width less its side insets | `useViewport()` less the screen's side inset (`sideInset`) on each side: 1792 on a TV. |
 | `scrollBar` | `ScrollBarFeature` | the app's default bar | Pixel scrolling of the episodes for the pointer, from [`@tv-ui/component/scroll-bar`](/components/scroll-bar): `scrollBar()` takes the wheel and draws no bar; `scrollBar({ horizontal: true })` also draws one under the episodes. Without it, the default bar of the nearest [`ScrollBarProvider`](/components/scroll-bar); without that, none. |
 
 An `Episode` is `{ id, number, title, image?, duration?, description?, progress? }`.
@@ -69,7 +69,7 @@ An `Episode` is `{ id, number, title, image?, duration?, description?, progress?
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, hovering a season tab or an episode shows its hover look; a click on a tab focuses it and switches the season, a click on an episode calls `onSelect`. A sideways wheel scrolls the episodes. With a `scrollBar`, a sideways swipe (or Shift with the wheel) scrolls them by pixels, and, with `horizontal: true`, the bar's thumb drags them.
+With [`usePointer`](/base/pointer) running, hovering a season tab or an episode shows its hover look; a click on a tab focuses it and switches the season, a click or a tap on an episode, its picture or its title, calls `onSelect`, and the mouse over it turns its title the theme's link color (`linkHoverColor`; see [Card](/blocks/card#the-title-opens-the-card)). A sideways wheel scrolls the episodes. With a `scrollBar`, a sideways swipe (or Shift with the wheel) scrolls them by pixels, and, with `horizontal: true`, the bar's thumb drags them.
 
 ## Accessibility
 

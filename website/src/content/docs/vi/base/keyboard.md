@@ -242,6 +242,7 @@ Mọi prop của [Box](/base/host#box) trừ `children`, `width` và `height` (c
 | `look` | `KeyboardLook` | | Giao diện các phím, bên dưới. |
 | `renderKey` | `(key: KeyboardKeyState) => Element` | | Vẽ bên trong một phím. |
 | `keyIcon` | `KeyIconRenderer` | của bố cục, nếu không thì không có | Vẽ icon của các phím: `keyIcon` từ `@tv-ui/base/keyboard/icons`. Không có nó, phím có icon hiện nhãn của nó. |
+| `control` | `(control: KeyboardControl) => void` | | Gọi một lần lúc gắn với `focusRow(y, side)`: focus phím đầu (`"start"`) hoặc cuối (`"end"`) của hàng gần độ cao `y` của stage nhất, để phím Left từ nội dung cạnh bàn phím về đúng độ cao. Trả `false` khi adapter không có `bounds` (extension `overlay`). Đọc một lần. |
 
 ### `KeyboardLook`
 
@@ -251,6 +252,7 @@ Mọi prop của [Box](/base/host#box) trừ `children`, `width` và `height` (c
 | `gap` | `8` | Giữa các phím và các hàng. |
 | `radius` | `8` | Góc bo của phím. |
 | `fontFamily`, `fontSize`, `actionFontSize` | phông mặc định, `28`, `fontSize * 0.75` | Phím ký tự, phím khác. |
+| `toneFontSize` | `fontSize` | Chữ của phím dấu thanh (phím `mark` có `tone`: dấu trên một vòng tròn chấm, ◌́ ◌̀ ◌̉ ◌̃ ◌̣), lớn bằng chữ của phím chữ cái. |
 | `textColor`, `keyColor`, `actionKeyColor` | `#fafafaff`, `#262626ff`, `#404040ff` | Nhãn, phím ký tự, phím khác. |
 | `activeKeyColor`, `activeTextColor` | `#fafafaff`, `#171717ff` | Done, và Shift hoặc Caps lock khi bật. |
 | `focusTextColor` | không đổi | Chữ và icon của phím đang focus, khi `focus` tô kín nó. |

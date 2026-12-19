@@ -1,0 +1,6 @@
+{
+  // The declarations of src/viestack.ts: see tsconfig.build.json.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
+  "files": ["src/viestack.ts"]
+}

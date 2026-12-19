@@ -55,8 +55,11 @@ test("a hero and a title page: what the app knows is drawn, bars stand for the r
 
 test("search results: as many rows as show in the panel's height", async () => {
   const count = async (height: number) => places(await nodes(() => <SearchResultsSkeleton width={1792} height={height} showText={false} />)).length;
-  expect(await count(300)).toBe(4);
-  expect(await count(900)).toBeGreaterThan(4);
+  // 5 posters a row beside the keyboard on a 1920 stage: one row in 300, more in 900.
+  expect(await count(300)).toBe(5);
+  expect(await count(900)).toBeGreaterThan(5);
+  // A phone's narrower stage: fewer to a row, none cut by the edge.
+  expect(places(await nodes(() => <SearchResultsSkeleton width={832} height={300} showText={false} />)).length).toBe(1);
 });
 
 test("a card's place takes the focus, with the card's ring, and says whose place it is", async () => {

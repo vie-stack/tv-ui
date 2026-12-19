@@ -26,9 +26,9 @@ importers:
       '@tv-ui/adapter-solidtv':
         specifier: workspace:*
         version: link:packages/adapter-solidtv
-      '@tv-ui/adapter-tvstack':
+      '@tv-ui/adapter-viestack':
         specifier: workspace:*
-        version: link:packages/adapter-tvstack
+        version: link:packages/adapter-viestack
       '@tv-ui/app':
         specifier: workspace:*
         version: link:packages/app
@@ -100,17 +100,17 @@ importers:
         specifier: ^8.3.4
         version: 8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1)
 
-  apps/tvstack:
+  apps/viestack:
     dependencies:
+      '@js-stack/renderer':
+        specifier: workspace:*
+        version: link:../../vendor/stack/packages/renderer
       '@solidjs/universal':
         specifier: ^2.0.5
         version: 2.0.5(solid-js@2.0.5)
-      '@tv-stack/renderer':
+      '@tv-ui/adapter-viestack':
         specifier: workspace:*
-        version: link:../../vendor/stack/packages/renderer
-      '@tv-ui/adapter-tvstack':
-        specifier: workspace:*
-        version: link:../../packages/adapter-tvstack
+        version: link:../../packages/adapter-viestack
       '@tv-ui/app':
         specifier: workspace:*
         version: link:../../packages/app
@@ -169,7 +169,7 @@ importers:
         specifier: workspace:*
         version: link:../component
 
-  packages/adapter-tvstack:
+  packages/adapter-viestack:
     dependencies:
       '@tv-ui/base':
         specifier: workspace:*
@@ -181,12 +181,12 @@ importers:
         specifier: ^2.0.5
         version: 2.0.5
     devDependencies:
+      '@js-stack/renderer':
+        specifier: workspace:*
+        version: link:../../vendor/stack/packages/renderer
       '@solidjs/universal':
         specifier: ^2.0.5
         version: 2.0.5(solid-js@2.0.5)
-      '@tv-stack/renderer':
-        specifier: workspace:*
-        version: link:../../vendor/stack/packages/renderer
       '@tv-ui/component':
         specifier: workspace:*
         version: link:../component
@@ -215,6 +215,9 @@ importers:
       '@babel/preset-env':
         specifier: ^8.1.5
         version: 8.1.5(@babel/core@8.1.8)
+      '@js-stack/renderer':
+        specifier: workspace:*
+        version: link:../../vendor/stack/packages/renderer
       '@solidjs/router':
         specifier: 2.0.1
         version: 2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
@@ -230,18 +233,15 @@ importers:
       '@solidtv/solid':
         specifier: 2.0.0-1
         version: 2.0.0-1(@solidjs/router@2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5))(@solidtv/renderer@2.1.0)(solid-js@2.0.5)
-      '@tv-stack/renderer':
-        specifier: workspace:*
-        version: link:../../vendor/stack/packages/renderer
       '@tv-ui/adapter-solidtv':
         specifier: workspace:*
         version: link:../adapter-solidtv
       '@tv-ui/adapter-test':
         specifier: workspace:*
         version: link:../adapter-test
-      '@tv-ui/adapter-tvstack':
+      '@tv-ui/adapter-viestack':
         specifier: workspace:*
-        version: link:../adapter-tvstack
+        version: link:../adapter-viestack
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
@@ -298,12 +298,12 @@ importers:
       '@solidjs/universal':
         specifier: ^2.0.5
         version: 2.0.5(solid-js@2.0.5)
-      '@tv-stack/focus':
-        specifier: workspace:*
-        version: link:../focus
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.8
+      '@vie-stack/focus':
+        specifier: workspace:*
+        version: link:../focus
       solid-js:
         specifier: ^2.0.5
         version: 2.0.5

@@ -68,7 +68,7 @@ The counter is inert: a click or a tap over it reaches what is under it, and the
 
 ## Adapters
 
-| | `@tv-ui/adapter-solidtv` | `@tv-ui/adapter-tvstack` |
+| | `@tv-ui/adapter-solidtv` | `@tv-ui/adapter-viestack` |
 | --- | --- | --- |
 | Drawn by the renderer | yes | yes |
 | Above the app (the adapter's `overlay`) | yes | yes |

@@ -1,7 +1,13 @@
 import { expect, test, vi } from "vitest";
-import { mount } from "@tv-ui/adapter-test";
-import { Button } from "@tv-ui/component";
+import { mount, type TestNode } from "@tv-ui/adapter-test";
+import { createSignal } from "solid-js";
+import { Button, List, darkTheme } from "@tv-ui/component";
+import { heart, info, play, star, volumeX } from "@tv-ui/core/icons";
 import { HeroBanner, metaLine } from ".";
+import { HERO_PORTRAIT_SHARE, heroPortrait, heroPortraitHeight } from "./portrait";
+import { HeroButton } from "./button";
+import { HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "./parts";
+import { heroSlides } from "./slides";
 
 test("metaLine joins the facts it is given", () => {
   expect(metaLine(["2024", undefined, "PG", false, "", "1h 52m"])).toBe("2024 · PG · 1h 52m");
@@ -34,4 +40,188 @@ test("draws eyebrow, title, facts and description; the actions are a focusable r
   expect(play).toHaveBeenCalledOnce();
   host.key("right");
   expect(host.focused()!.label).toBe("More info");
+});
+
+test("the billboard's parts: rank, logo, chips, aside; Right goes on to the aside's controls", async () => {
+  const { root, host } = await mount(() => (
+    <HeroBanner
+      title="The Glass Orchard"
+      rank={<HeroRank badge="TOP 10">#1 in Drama today</HeroRank>}
+      logo={<HeroLogo src="logo.png" title="The Glass Orchard" />}
+      meta={["2025", "Vietnam", "125 min", "18+"]}
+      chips={
+        <HeroChips>
+          <HeroChip icon={star}>4.9</HeroChip>
+          <HeroChip color="#ff8800ff">4K</HeroChip>
+        </HeroChips>
+      }
+      description="A family of growers."
+      descriptionLines={2}
+      autofocus
+      actions={
+        <>
+          <HeroButton icon={play}>Watch now</HeroButton>
+          <HeroButton variant="secondary" icon={info}>
+            Details
+          </HeroButton>
+          <HeroButton variant="secondary" icon={heart} label="Add to my list" />
+        </>
+      }
+      aside={
+        <HeroAside ageRating="18+">
+          <HeroButton variant="secondary" icon={volumeX} label="Sound on" />
+        </HeroAside>
+      }
+    />
+  ));
+  await Promise.resolve();
+  const texts = [...root.walk()].filter((n) => n.kind === "text").map((n) => n.text);
+  expect(texts).toEqual(["TOP 10", "#1 in Drama today", "2025 · Vietnam · 125 min · 18+", "4.9", "4K", "A family of growers.", "Watch now", "Details", "18+"]);
+  // The logo stands for the title: it shows once its size is known, else the title does.
+  const logo = host.images.find((n) => n.props.src === "logo.png")!;
+  expect(logo.props.alpha).toBeLessThan(0.01);
+  logo.load(800, 200);
+  await Promise.resolve();
+  expect(logo.props.width).toBe(640);
+  expect(logo.props.height).toBe(160);
+  expect(logo.props.y).toBe(40);
+  logo.fail();
+  await Promise.resolve();
+  expect([...root.walk()].some((n) => n.kind === "text" && n.text === "The Glass Orchard")).toBe(true);
+  expect(host.focused()!.label).toBe("Watch now");
+  host.key("right");
+  host.key("right");
+  expect(host.focused()!.label).toBe("Add to my list");
+  host.key("right");
+  expect(host.focused()!.label).toBe("Sound on");
+  host.key("left");
+  expect(host.focused()!.label).toBe("Add to my list");
+});
+
+test("slides: Down goes to the thumbnails, OK turns to one, the timer waits while the focus is in the banner", async () => {
+  vi.useFakeTimers();
+  const [index, setIndex] = createSignal(0);
+  let outside: unknown;
+  const { root, host } = await mount(() => (
+    <List orientation="vertical">
+      <HeroBanner
+        title={`Slide ${index()}`}
+        image={`b${index()}.jpg`}
+        slides={heroSlides()}
+        thumbnails={["t0.jpg", "t1.jpg", "t2.jpg"]}
+        index={index()}
+        onIndexChange={setIndex}
+        interval={5000}
+        accent="#f5a524ff"
+        autofocus
+        actions={<HeroButton icon={play}>Watch now</HeroButton>}
+      />
+      <Button ref={(n: unknown) => (outside = n)} label="Below">
+        Below
+      </Button>
+    </List>
+  ));
+  await Promise.resolve();
+  expect(host.focused()!.label).toBe("Watch now");
+  // Focus in the banner: nothing turns.
+  vi.advanceTimersByTime(6000);
+  host.advance(16);
+  expect(index()).toBe(0);
+  host.key("down");
+  expect(host.focused()!.label).toBe("Slide 1 of 3, selected");
+  host.key("right");
+  expect(host.focused()!.label).toBe("Slide 2 of 3, not selected");
+  host.key("enter");
+  expect(index()).toBe(1);
+  expect(host.focused()!.label).toBe("Slide 2 of 3, selected");
+  // One ring at a time: the focused current thumbnail shows the focus ring alone, the others none.
+  const thumbs = () => [...root.walk()].filter((n) => /^Slide \d/.test(String(n.props.label)));
+  const ring = (i: number) => thumbs()[i]!.get("border") as { width: number; color: string };
+  expect(ring(1)).toMatchObject({ width: darkTheme.focus.ringWidth, color: darkTheme.colors.ring });
+  expect(ring(0).width).toBe(0);
+  expect(ring(2).width).toBe(0);
+  host.key("up");
+  expect(host.focused()!.label).toBe("Watch now");
+  // Without the focus, the current one is ringed in the accent, as tight to its picture.
+  expect(ring(1)).toMatchObject({ width: darkTheme.focus.ringWidth, color: "#f5a524ff" });
+  expect(ring(0).width).toBe(0);
+  // The dots: the current one is the long pill.
+  const dots = [...root.walk()].filter((n) => n.props.height === 8 && n.props.radius === 4);
+  expect(dots.map((n) => n.props.width)).toEqual([8, 24, 8]);
+  // Out of the banner, it turns by itself.
+  host.setFocused(outside as never);
+  host.advance(16);
+  vi.advanceTimersByTime(5100);
+  host.advance(16);
+  expect(index()).toBe(2);
+  vi.advanceTimersByTime(5100);
+  host.advance(16);
+  expect(index()).toBe(0);
+  vi.useRealTimers();
+});
+
+test("slides: the backdrop crossfades over twice the theme's motion once the next picture is in; under reduced motion it switches at once", async () => {
+  vi.useFakeTimers();
+  const [index, setIndex] = createSignal(0);
+  const { root, host } = await mount(() => <HeroBanner title="Slides" image={`b${index()}.jpg`} slides={heroSlides()} count={3} index={index()} onIndexChange={setIndex} width={1920} height={860} />);
+  await Promise.resolve();
+  // Each picture of the backdrop, in drawing order: its clipping box (alpha, transition) and its image.
+  const pictures = () => [...root.walk()].filter((n) => typeof n.props.src === "string" && /^b\d/.test(n.props.src as string)).map((image) => ({ src: image.props.src, box: image.parent!, image }));
+  const seen = () => pictures().map((p) => [p.src, p.box.props.alpha]);
+  pictures()[0]!.image.load(1280, 720);
+  expect(seen()).toEqual([["b0.jpg", 1]]);
+  setIndex(1);
+  await Promise.resolve();
+  expect(seen()).toEqual([
+    ["b1.jpg", 1],
+    ["b0.jpg", 1],
+  ]);
+  expect(pictures()[1]!.box.props.transition).toEqual({ alpha: { duration: 2 * darkTheme.motion.duration, easing: darkTheme.motion.easing } });
+  pictures()[0]!.image.load(1280, 720);
+  expect(seen()).toEqual([
+    ["b1.jpg", 1],
+    ["b0.jpg", 0],
+  ]);
+  vi.advanceTimersByTime(2 * darkTheme.motion.duration);
+  await Promise.resolve();
+  expect(seen()).toEqual([["b1.jpg", 1]]);
+  // Reduced motion: the next picture shows as soon as it is in, and the one shown goes at once.
+  host.setReducedMotion(true);
+  setIndex(2);
+  await Promise.resolve();
+  expect(pictures()[0]!.box.props.transition).toBeUndefined();
+  pictures()[0]!.image.load(1280, 720);
+  expect(seen()).toEqual([["b2.jpg", 1]]);
+  vi.useRealTimers();
+});
+
+test("a narrow banner draws its portrait picture (its slides' too, crossfaded), else its image; a wide one its image", async () => {
+  vi.useFakeTimers();
+  const [index, setIndex] = createSignal(0);
+  const sources = (root: TestNode) => [...root.walk()].map((n) => n.props.src).filter((src) => typeof src === "string" && src.endsWith(".jpg"));
+  const portrait = (i: number) => (i === 1 ? undefined : `p${i}.jpg`);
+  const { root } = await mount(() => (
+    <List orientation="vertical">
+      <HeroBanner title="Narrow" image={`b${index()}.jpg`} portraitImage={portrait(index())} portrait={heroPortrait()} slides={heroSlides()} count={3} index={index()} onIndexChange={setIndex} width={960} height={1400} />
+      <HeroBanner title="Wide" image="w.jpg" portraitImage="wp.jpg" portrait={heroPortrait()} width={1920} height={860} />
+      <HeroBanner title="Without the feature" image="n.jpg" portraitImage="np.jpg" width={960} height={1400} />
+    </List>
+  ));
+  await Promise.resolve();
+  expect(sources(root)).toEqual(["p0.jpg", "w.jpg", "n.jpg"]);
+  [...root.walk()].find((n) => n.props.src === "p0.jpg")!.load(500, 750);
+  // A slide with no portrait picture falls back to its image.
+  setIndex(1);
+  await Promise.resolve();
+  expect(sources(root)).toEqual(["b1.jpg", "p0.jpg", "w.jpg", "n.jpg"]);
+  vi.useRealTimers();
+});
+
+test("heroPortraitHeight: a poster's shape at the width, at most 82% of the stage's height", () => {
+  expect(HERO_PORTRAIT_SHARE).toBe(0.82);
+  // A phone 390 wide: a 960 stage, 1440 for 2:3, the stage 2000 tall (1640 at most).
+  expect(heroPortraitHeight(960, 2000)).toBe(1440);
+  // Its browser's bars showing: 1640 tall, 1345 at most.
+  expect(heroPortraitHeight(960, 1640)).toBe(1345);
+  expect(heroPortraitHeight(960, 1640, 0.5)).toBe(820);
 });

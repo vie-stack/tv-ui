@@ -59,10 +59,12 @@ interface CardItem {
 | `artworkColor` | `Color` | `skeletonColor(theme)` | The artwork's fill while its image loads, when it fails and when there is none. |
 | `artworkLoading` | `ArtworkLoading` | none | Drawn over the artwork while its image loads: `artworkShimmer()`, see [Loading](#loading). |
 | `titleMarquee` | `TitleMarquee` | none | Moves a title too long for the card sideways while the card is focused or hovered: `titleMarquee()`, see [Title marquee](#title-marquee). Read once. |
+| `children` | `Element \| (hovered) => Element` | none | More of the card, drawn inside its box at the places the children give: a title and an overview beside a thumbnail. A click or a tap on them opens the card, see [The title opens the card](#the-title-opens-the-card). A function gets whether the mouse hovers the card. Read once. |
+| `area` | `{ width?, height? }` | the artwork, with the text under it when it shows | The size of the box the card takes clicks, taps and the mouse's hover in, from the artwork's top left corner; give it to hold `children`. The focus ring stays around the artwork. |
 
 `Artwork` props: `src`, `width`, `height` (required), `radius` (default `radius.md`; read once, and `0` draws square corners with no rounding shader, the cheapest a full-screen backdrop can be), `title` (shown on the placeholder when there is no `src`), `color` (placeholder fill, default the skeleton color) and `loading` (as `artworkLoading` on `Card`). Once its image shows, `Artwork` turns its fill transparent, so the renderer draws the image alone.
 
-A card draws its ring and its hover border on the artwork itself, the placeholder while the image loads and then the image, and lets the placeholder go once the image shows: a card with its image is one picture for the renderer to draw, which keeps a grid's scroll smooth on a TV.
+A card draws its ring and its hover look on the artwork itself, the placeholder while the image loads and then the image, and lets the placeholder go once the image shows: a card with its image is one picture for the renderer to draw, which keeps a grid's scroll smooth on a TV.
 
 ## Loading
 
@@ -101,6 +103,34 @@ import { titleMarquee } from "@tv-ui/block/card/marquee";
 
 `titleMarquee({ speed, delay, pause, loop, gap })` takes the timing of the [Marquee](/components/marquee): 60 pixels per second, 1 s before each pass and 1.5 s after it by default, and a copy that follows the title round (`loop: "gap"`), or `loop: "reset"` to show the start again at the end. The title moves as one text node inside a clipping box, so nothing is laid out again while it moves; only the focused or hovered card runs it, and under reduced motion no title moves. An app without it ships none of its code. Hover needs the adapter's `hover` extension (on in `@tv-ui/app`'s starts).
 
+## The title opens the card
+
+A card's title and subtitle are part of the card: a click or a tap on them opens it, as one on the artwork does (`onPress`, then its `href` with the `links` extension), and the mouse shows the pointer cursor over them. A press that turns into a drag of the row, or a finger's swipe, opens nothing, as on the artwork: the same 6-pixel threshold for the mouse and `TOUCH_SLOP` for a finger.
+
+While the mouse is over a card that opens something (it has an `onPress` or an `href`), its title turns `linkHoverColor(theme)`: the theme's `colors.linkHover`, else `colors.ring`, its accent; it turns back when the mouse leaves. The artwork's hover look (its picture dims a step) shows as before. A finger never sets it (no color left behind after a tap), the remote's focus never changes it (focus stays the ring around the artwork, with no scale), and a card with no `onPress` and no `href` keeps its title plain. It needs the adapter's `hover` extension, on in `@tv-ui/app`'s starts; without it the title still opens the card.
+
+The card's focusable holds the artwork and the text under it, so a list that brings the focused card into view shows its title too; its ring and a [focus mask](/components/list) stay around the artwork. A card with its text beside the artwork passes that text as `children` and a large enough `area`:
+
+```tsx
+<Card
+  item={movie}
+  variant="landscape"
+  width={240}
+  showText={false}
+  area={{ width: 760, height: 135 }}
+  onPress={() => open(movie)}
+>
+  {(hovered) => (
+    <Text
+      x={264}
+      color={hovered() ? linkHoverColor(theme) : theme.colors.foreground}
+    >
+      {movie.title}
+    </Text>
+  )}
+</Card>;
+```
+
 ## A card that is a link
 
 Give a card the address it opens as `href` (a [Focusable](/base/host#focusable) prop) and, with the adapter's `links` extension, a middle click or Ctrl/Cmd+click opens it in a new tab, Shift+click in a new window, and the [link chip](/components/link) shows it under the pointer. OK and a plain click still call your `onPress`, which goes there inside the app:
@@ -135,7 +165,7 @@ Helpers: `cardSize(variant, width)` returns the artwork size, `cardHeight(theme,
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, hovering a card shows the theme's hover look (a thin border, unlike the focus ring) and leaves the focus where it is; a click focuses and presses it, as with every Focusable.
+With [`usePointer`](/base/pointer) running, hovering a card shows the theme's hover look (its picture dims a step, with no ring, unlike the focus ring) and turns the title of a card that opens something `linkHoverColor(theme)`, and leaves the focus where it is; a click or a tap on the artwork, the title or the subtitle focuses and presses it, as with every Focusable. A drag or a swipe that starts on the card scrolls its row and presses nothing.
 
 ## Accessibility
 
@@ -143,4 +173,4 @@ The announcer reads the title, the subtitle and how much was watched: "Harbor Li
 
 ## Theme tokens
 
-`colors.secondary` (the placeholder, through `skeletonColor`, and the progress track), `mutedForeground`, `foreground`, `ring`; `typography.sm`, `fontFamily`; `spacing.xs`, `sm`; `radius.md`; `focus.scale`, `focus.ringWidth`; `motion.duration`, `motion.easing`.
+`colors.secondary` (the placeholder, through `skeletonColor`, and the progress track), `mutedForeground`, `foreground`, `ring`, `linkHover` (optional: the title under the mouse, else `ring`); `typography.sm`, `fontFamily`; `spacing.xs`, `sm`; `radius.md`; `focus.scale`, `focus.ringWidth`; `motion.duration`, `motion.easing`.

@@ -11,7 +11,11 @@ import { defaultScrollBar } from "./scroll-bars";
 export const isAppBackKey = (e: HostKeyEvent): boolean => e.key === "Back" || e.key === "Escape" || e.key === "Backspace";
 
 export interface AppFrameProps {
-  /** The theme of every component below. Default `darkTheme`. */
+  /**
+   * The theme of every component below. Default `darkTheme`. To switch it while the app runs (a dark
+   * and light setting), give `liveTheme(() => …)` from `@tv-ui/component/theme/live` once: every node
+   * is recolored in place, with nothing made again.
+   */
   theme?: ThemeTokens;
   /**
    * The scroll bar every block's list and every screen's page draws by default (`useScrollBar`). Default

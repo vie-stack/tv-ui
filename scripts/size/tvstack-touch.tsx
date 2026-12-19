@@ -1,8 +1,0 @@
-// vs: plain-tvstack
-// The plain tvstack app with the adapter's touch extension (no page pan or zoom on the canvas): what the extension adds.
-import { createRenderer } from "@tv-stack/renderer";
-import { render } from "@tv-ui/adapter-tvstack";
-import { touch } from "@tv-ui/adapter-tvstack/touch";
-import { Input } from "@tv-ui/component";
-
-render(() => <Input label="Name" />, createRenderer({ target: document.body }), { extensions: [touch] });

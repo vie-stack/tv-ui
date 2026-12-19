@@ -24,7 +24,7 @@ import { liveTexture } from "@tv-ui/adapter-solidtv/live-texture";
 const { render } = await startSolidTV({ add: [liveTexture] });
 ```
 
-On `@tv-ui/adapter-tvstack` it is the same import from `@tv-ui/adapter-tvstack/live-texture`, given to `startTvStack`. The app's own code does not change.
+On `@tv-ui/adapter-viestack` it is the same import from `@tv-ui/adapter-viestack/live-texture`, given to `startVieStack`. The app's own code does not change.
 
 ## Usage
 
@@ -157,7 +157,7 @@ It is not announced. Put what it shows in the `label` of the focusable around it
 
 ## Adapters
 
-The host contract's optional `LiveTexture` component draws a `LiveSource` (`HostLiveTextureProps`: `source`, `fit`, `radius` and the box's size); `useHasLiveTexture()` tells whether the adapter has one, and without it the `fallback` shows. `@tv-ui/adapter-solidtv/live-texture` and `@tv-ui/adapter-tvstack/live-texture` add it, and behave the same: an update writes into the same GPU texture, a new size makes a new one, and the last box that shows a source frees it.
+The host contract's optional `LiveTexture` component draws a `LiveSource` (`HostLiveTextureProps`: `source`, `fit`, `radius` and the box's size); `useHasLiveTexture()` tells whether the adapter has one, and without it the `fallback` shows. `@tv-ui/adapter-solidtv/live-texture` and `@tv-ui/adapter-viestack/live-texture` add it, and behave the same: an update writes into the same GPU texture, a new size makes a new one, and the last box that shows a source frees it.
 
 What the browser asks of the pixels:
 

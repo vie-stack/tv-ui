@@ -133,7 +133,7 @@ Nó được đọc bằng chữ (hoặc `label`) kèm ", link": `"Help center, 
 
 ## Adapter
 
-Chạy trên mọi adapter. Tiện ích `links` là `@tv-ui/adapter-solidtv/links` và `@tv-ui/adapter-tvstack/links`, cùng hành vi; menu cần `overlay` của adapter, và `clipboard` cho các mục sao chép.
+Chạy trên mọi adapter. Tiện ích `links` là `@tv-ui/adapter-solidtv/links` và `@tv-ui/adapter-viestack/links`, cùng hành vi; menu cần `overlay` của adapter, và `clipboard` cho các mục sao chép.
 
 ## Theme token
 

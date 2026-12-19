@@ -1,4 +1,4 @@
-import { For, omit, type Element } from "solid-js";
+import { For, createMemo, omit, type Element } from "solid-js";
 import { emptyLabel, borderWidth } from "@tv-ui/core";
 import { Box, Empty as BaseEmpty, Text, useMeasureText, type EmptyProps as BaseEmptyProps, type OmitProps } from "@tv-ui/base";
 import { Button, type ButtonVariant } from "../button";
@@ -76,12 +76,17 @@ export function Empty(props: EmptyProps): Element {
     </Box>
   );
 
+  // Whether there are actions and whether they are a list, apart from the list itself: new action
+  // objects (labels in another language) then keep their buttons and the focus.
+  const hasActions = createMemo(() => !!props.actions);
+  const isList = createMemo(() => Array.isArray(props.actions));
   const actions = () =>
-    Array.isArray(props.actions) ? (
-      <For each={props.actions as EmptyAction[]}>
+    isList() ? (
+      // By place: new action objects (labels in another language) keep their buttons and the focus.
+      <For each={props.actions as EmptyAction[]} keyed={false}>
         {(a, i) => (
-          <Button variant={a.variant ?? (i() === 0 ? "primary" : "secondary")} size={size() === "lg" ? "md" : "sm"} onPress={a.onPress}>
-            {a.label}
+          <Button variant={a().variant ?? (i === 0 ? "primary" : "secondary")} size={size() === "lg" ? "md" : "sm"} onPress={() => a().onPress?.()}>
+            {a().label}
           </Button>
         )}
       </For>
@@ -115,11 +120,7 @@ export function Empty(props: EmptyProps): Element {
           </Text>
         ) : undefined
       }
-      actions={props.actions ? (
-        <>
-          {actions()}
-        </>
-      ) : undefined}
+      actions={hasActions() ? <>{actions()}</> : undefined}
     >
       {props.children}
     </BaseEmpty>

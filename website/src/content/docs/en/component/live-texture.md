@@ -15,7 +15,7 @@ import { LiveTexture, createLiveSource } from "@tv-ui/component";
 import { LiveTexture } from "@tv-ui/component/live-texture";
 ```
 
-Add the adapter's `liveTexture` extension to the app: `startSolidTV({ add: [liveTexture] })`, with `liveTexture` from `@tv-ui/adapter-solidtv/live-texture` (or `startTvStack` and `@tv-ui/adapter-tvstack/live-texture`).
+Add the adapter's `liveTexture` extension to the app: `startSolidTV({ add: [liveTexture] })`, with `liveTexture` from `@tv-ui/adapter-solidtv/live-texture` (or `startVieStack` and `@tv-ui/adapter-viestack/live-texture`).
 
 ## Usage
 

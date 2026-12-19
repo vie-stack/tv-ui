@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { boundaries } from "./text";
-import { ELLIPSIS, truncateText } from "./truncate";
+import { ELLIPSIS, truncateText, wrapText } from "./truncate";
 
 // A proportional font: narrow letters, wide capitals, a wide ellipsis, and a count of calls.
 let calls = 0;
@@ -104,5 +104,18 @@ describe("truncateText", () => {
   test("no width or no line limit: unchanged", () => {
     expect(truncateText("A Charlie Brown Christmas", 0, 1, measure)).toBe("A Charlie Brown Christmas");
     expect(truncateText("A Charlie Brown Christmas", 100, 0, measure)).toBe("A Charlie Brown Christmas");
+  });
+});
+
+describe("wrapText", () => {
+  // One unit per character.
+  const measure = (s: string) => [...s].length;
+  test("text that fits is one line; longer text wraps at spaces, each line's spaces dropped", () => {
+    expect(wrapText("Do you want", 20, measure)).toEqual(["Do you want"]);
+    expect(wrapText("Do you want to exit the app?", 12, measure)).toEqual(["Do you want", "to exit the", "app?"]);
+  });
+  test("a word wider than the line is cut between characters; a new line starts a line", () => {
+    expect(wrapText("Supercalifragilistic", 8, measure)).toEqual(["Supercal", "ifragili", "stic"]);
+    expect(wrapText("One\nTwo", 20, measure)).toEqual(["One", "Two"]);
   });
 });

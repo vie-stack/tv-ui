@@ -81,3 +81,12 @@ test("the buttons draw the minus and plus icons, and the number sits centered be
   const line = [...field.walk()].find((n) => n.kind === "text" && n.text === "12")!;
   expect(line.get("x") as number).toBeGreaterThan(0);
 });
+
+test("a label longer than the field is cut to the field's width on one line", async () => {
+  const { root } = await mount(() => <NumberInput width={120} label="Frames per second of the whole video" defaultValue={30} />);
+  await Promise.resolve();
+  const label = root.children[0]!;
+  expect(label.kind).toBe("text");
+  expect(label.get("width")).toBe(120);
+  expect(label.props.maxLines).toBe(1);
+});

@@ -179,6 +179,22 @@ Với `activation="automatic"`, di chuyển tới một tab là chọn nó, như
 />;
 ```
 
+### Chỉ báo trượt
+
+`indicator={tabsIndicator(options)}`, từ `@tv-ui/base/tabs/indicator`, vẽ giao diện của tab đang chọn một lần, phía sau các tab, và trượt nó (vị trí và chiều rộng) sang tab vừa được chọn thay vì chuyển ngay lập tức. Đưa giao diện qua options (`color`, `radius`, `border`; `place` đổi box của một tab thành box của chỉ báo, cho vạch gạch dưới nhãn) và bỏ `$pressed` khỏi `tabStyle`. Vị trí, kích thước, nền và clip của thanh (`x`, `y`, `width`, `height`, `grow`, `color`, `radius`, `clip`) chuyển sang một box bao quanh list, nên chỉ báo nằm giữa nền của thanh và các tab. Nó trượt trong `motion` (mặc định 200 ms, ease-out); vị trí đầu tiên hiện ngay, và khi giảm chuyển động mọi lần dời cũng vậy. Một nhãn nhận màu chữ đang chọn (`selectedTextColor`, hoặc một `tab` đọc `covered`) khi chỉ báo phủ được một nửa nhãn, và nhãn cũ trả lại màu đó khi chỉ báo rời khỏi một nửa nhãn, nên nhãn không bao giờ hiện màu chữ đang chọn ở ngoài nền: thời điểm được tính một lần cho mỗi lần dời từ đường cong của motion, không có gì chạy theo từng khung hình. Chỉ báo nằm trong nội dung của list (mỗi tab nằm trong một box vừa với nó, box của tab đầu tiên giữ chỉ báo bên dưới mọi tab), nên trong một thanh cuộn các tab của nó (có `width` và `clip`, như các tab của panel trên điện thoại) nó cuộn cùng các tab; một tab mà app chọn khi đang ở ngoài vùng nhìn thấy sẽ được cuộn vào vùng nhìn thấy trong lúc chỉ báo trượt tới, với extension `scroll` của adapter (bật sẵn trong các hàm khởi động của `@tv-ui/app`). Chỉ khi đó mỗi tab mới báo vị trí qua `onLayout`: thanh không dùng nó không mang theo code này. Phía trên là cùng thanh đó với nền đang chọn của từng tab, vốn nhảy:
+
+<tv-preview name="base/tabs/indicator"></tv-preview>
+
+```tsx
+import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
+
+<Tabs
+  items={items}
+  tabStyle={{ height: 64, padding: [0, 28], color: "#00000000" }}
+  indicator={tabsIndicator({ color: "#3b82f6ff", radius: 12 })}
+/>;
+```
+
 ### Thanh của riêng bạn trên `createTabs`
 
 ```tsx
@@ -209,6 +225,7 @@ Nhận mọi prop của [List](/base/list) trừ `children`, `selected` và `onS
 | `scroll` | `ListScroll` | `"edge"` | Khi nào thanh cuộn để giữ tab đang focus trong khung nhìn. |
 | `words` | `TabWords` | tiếng Anh | Các từ dùng khi đọc một tab. |
 | `fontFamily`, `fontSize`, `textColor`, `selectedTextColor` | | `fontSize` 30 | Chữ của nội dung mặc định. |
+| `indicator` | `TabsIndicatorFeature` | | `tabsIndicator()` từ `@tv-ui/base/tabs/indicator`: giao diện đang chọn được vẽ một lần và trượt từ tab này sang tab kia (xem [Chỉ báo trượt](#chỉ-báo-trượt)). Đọc một lần. |
 
 `TabItem`:
 
@@ -219,7 +236,7 @@ Nhận mọi prop của [List](/base/list) trừ `children`, `selected` và `onS
 | `disabled` | `boolean` | Bị phím mũi tên bỏ qua, không nhận OK và con trỏ. |
 | `badge` | `string \| number` | Một con số hoặc ghi chú ngắn cạnh nhãn, đọc sau nhãn. |
 
-`TabState` (cho `tabStyle` và `tab`): `index`, `selected`, `focused`, `disabled`.
+`TabState` (cho `tabStyle` và `tab`): `index`, `selected`, `covered`, `focused`, `disabled`. `covered` cho biết giao diện đang chọn nằm dưới nhãn của tab: hãy vẽ màu chữ đang chọn của nhãn theo nó, không theo `selected`. Khi không có chỉ báo nó bằng `selected`; khi có, nó đổi lúc chỉ báo phủ được một nửa nhãn.
 
 ### `createTabs(props)`
 
@@ -272,7 +289,7 @@ Một tab đọc nhãn, vị trí và việc nó có đang được chọn: `"Mo
 
 ## Adapter
 
-Chạy trên mọi adapter: nó chỉ được dựng từ các [host component](/base/host) (`List`, `Focusable`, `Text`) và `useFocus`.
+Chạy trên mọi adapter: nó chỉ được dựng từ các [host component](/base/host) (`List`, `Focusable`, `Text`) và `useFocus`. Chỉ báo trượt đọc vị trí của từng tab từ `onLayout` và di chuyển bằng các transition `x`, `y`, `width` và `height` mà mọi adapter đều vẽ.
 
 ## Theme token
 

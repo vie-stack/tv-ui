@@ -1,6 +1,0 @@
-{
-  // The kit packages come from their sources: see tsconfig.source.json. @tv-stack/renderer comes
-  // from its built dist in the workspace (vendor/stack), so `pnpm build` runs first.
-  "extends": "../../tsconfig.source.json",
-  "include": ["src", "test"]
-}

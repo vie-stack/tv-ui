@@ -40,7 +40,7 @@ const myTheme: ThemeTokens = {
   radius: { sm: 6, md: 10, lg: 16, full: 999 },
   spacing: { xs: 8, sm: 16, md: 24, lg: 40, xl: 64 },
   typography: {
-    fontFamily: "Roboto",
+    fontFamily: "Geist",
     sm: { fontSize: 24, lineHeight: 32 },
     md: { fontSize: 30, lineHeight: 40 },
     lg: { fontSize: 40, lineHeight: 52 },
@@ -113,7 +113,7 @@ The token types, `Color` helpers (`isColor`, `colorToNumber`, `numberToColor`, `
 
 ## Focus and remote keys
 
-The theme takes no focus and handles no keys. The focus ring is outer by default: a base component given `focusRing(theme)` from `@tv-ui/core` as its `$focus` border gets `{ width, color, offset }`, and every adapter draws a border with an `offset` outside the box, without moving anything (see [Host components](/base/host)). Under a theme, a `Focusable`'s default hover border sits where the focus ring does.
+The theme takes no focus and handles no keys. The focus ring is outer by default: a base component given `focusRing(theme)` from `@tv-ui/core` as its `$focus` border gets `{ width, color, offset }`, and every adapter draws a border with an `offset` outside the box, without moving anything (see [Host components](/base/host)). Under a theme, a `Focusable`'s default hover changes its background alone; the opt-in outline hover (`focus.hover: hoverOutline`) sits where the focus ring does.
 
 ## Adapters
 

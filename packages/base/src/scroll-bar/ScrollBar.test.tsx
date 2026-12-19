@@ -81,7 +81,7 @@ test("the thumb is the share that shows, as far along as the list has scrolled",
   const { bar, track, thumb } = parts(root);
   expect([bar.props.width, bar.props.height]).toEqual([16, 900]);
   // A thin track and thumb against the bar's far edge.
-  expect([track.props.x, track.props.width, track.props.height]).toEqual([8, 8, 900]);
+  expect([track.props.x, track.props.width, track.props.height]).toEqual([11, 5, 900]);
   expect([thumb.props.y, thumb.props.height]).toEqual([0, 300]);
   fake.set({ offset: 1080 });
   expect(thumb.props.y).toBe(300);
@@ -94,7 +94,7 @@ test("a horizontal bar runs along the row, as long as the viewport by default", 
   const { root } = await mount(() => <ScrollBar target={list} orientation="horizontal" show="always" />, host);
   const { bar, thumb } = parts(root);
   expect([bar.props.width, bar.props.height]).toEqual([1000, 16]);
-  expect([thumb.props.x, thumb.props.width, thumb.props.y, thumb.props.height]).toEqual([0, 250, 8, 8]);
+  expect([thumb.props.x, thumb.props.width, thumb.props.y, thumb.props.height]).toEqual([0, 250, 11, 5]);
   fake.set({ offset: 3000 });
   expect(thumb.props.x).toBe(750);
 });
@@ -161,20 +161,41 @@ test("a hidden bar lets presses through", async () => {
   expect(fake.bars[0]!.down(100)).toBe(false);
 });
 
-test("hovering thickens the bar and turns the thumb active", async () => {
+test("hovering and dragging change only the thumb's look: the track and thumb keep their size and place", async () => {
   const { host, fake } = scrollHost();
   const { root } = await mount(
-    () => <ScrollBar target={list} height={900} show="always" thumb={{ color: "#888888ff" }} thumbActive={{ color: "#ffffffff" }} />,
+    () => <ScrollBar target={list} height={900} show="always" thumb={{ color: "#888888ff" }} thumbActive={{ color: "#bbbbbbff" }} thumbPressed={{ color: "#ffffffff" }} />,
     host,
   );
-  const { track, thumb } = parts(root);
-  expect([thumb.props.width, thumb.get("color")]).toEqual([8, "#888888ff"]);
+  const { bar, track, thumb } = parts(root);
+  const size = () => [bar.props.width, track.props.x, track.props.width, thumb.props.x, thumb.props.width];
+  expect(size()).toEqual([16, 11, 5, 11, 5]);
+  expect(thumb.get("color")).toBe("#888888ff");
   fake.bars[0]!.hover(true);
   flush();
-  expect([track.props.x, thumb.props.x, thumb.props.width, thumb.get("color")]).toEqual([0, 0, 16, "#ffffffff"]);
+  expect(size()).toEqual([16, 11, 5, 11, 5]);
+  expect(thumb.get("color")).toBe("#bbbbbbff");
+  fake.bars[0]!.down(100);
+  flush();
+  expect(size()).toEqual([16, 11, 5, 11, 5]);
+  expect(thumb.get("color")).toBe("#ffffffff");
+  fake.bars[0]!.up();
+  flush();
+  expect(thumb.get("color")).toBe("#bbbbbbff");
   fake.bars[0]!.hover(false);
   flush();
-  expect(thumb.props.width).toBe(8);
+  expect(size()).toEqual([16, 11, 5, 11, 5]);
+  expect(thumb.get("color")).toBe("#888888ff");
+});
+
+test("a hoverThickness of its own still grows the drawn bar, inside the pointer's strip; hitThickness widens the strip", async () => {
+  const { host, fake } = scrollHost();
+  const { root } = await mount(() => <ScrollBar target={list} height={900} show="always" thickness={8} hoverThickness={16} hitThickness={24} />, host);
+  const { bar, thumb } = parts(root);
+  expect([bar.props.width, thumb.props.x, thumb.props.width]).toEqual([24, 16, 8]);
+  fake.bars[0]!.hover(true);
+  flush();
+  expect([bar.props.width, thumb.props.x, thumb.props.width]).toEqual([24, 8, 16]);
 });
 
 test("the wheel scrolls until the end, then lets go; a notch eases, a trackpad follows", async () => {

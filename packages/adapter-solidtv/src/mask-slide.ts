@@ -1,5 +1,5 @@
 // How a focus mask gets to a new place while the page around it scrolls (part of `fixedFocus`), as under
-// adapter-tvstack. The mask lies in the page's box, so it draws where the page's scroll puts it. Given the
+// adapter-viestack. The mask lies in the page's box, so it draws where the page's scroll puts it. Given the
 // page's own motion (its transition's settings, or the spring that glides it), from where it draws to its
 // new place, the two add up: a place that ends where it was on the stage never moves there, and one that
 // ends elsewhere moves by that difference alone, in step with the page. The mask keeps its own motion

@@ -167,7 +167,7 @@ Không xử lý con trỏ: hover và click đi xuyên qua.
 
 ## Adapter
 
-Chạy trên mọi adapter (`@tv-ui/adapter-solidtv` và `@tv-ui/adapter-tvstack`). `"highlight"`, `"box"`, `"bracket"`, `"strike-through"` và `"underline"` chỉ dùng các box thông thường. `"circle"` và `"crossed-off"` vẽ SVG sắc nét theo tỉ lệ điểm ảnh qua `HostImage` khi cài extension `image` của adapter, và tự hạ về khung bo tròn hoặc gạch ngang khi không có.
+Chạy trên mọi adapter (`@tv-ui/adapter-solidtv` và `@tv-ui/adapter-viestack`). `"highlight"`, `"box"`, `"bracket"`, `"strike-through"` và `"underline"` chỉ dùng các box thông thường. `"circle"` và `"crossed-off"` vẽ SVG sắc nét theo tỉ lệ điểm ảnh qua `HostImage` khi cài extension `image` của adapter, và tự hạ về khung bo tròn hoặc gạch ngang khi không có.
 
 ## Theme token
 

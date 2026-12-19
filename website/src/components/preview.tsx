@@ -66,7 +66,12 @@ class TvPreview extends HTMLElement {
           theme={theme}
           setTheme={(next) => {
             setTheme(next);
-            this.load(next);
+            // The running preview switches in place (src/previews/stage.tsx): its focus, scroll
+            // and open dialog stay. A frame loaded later starts in the theme chosen. The unstyled
+            // (base) previews draw their text in the renderer's default color, which a node takes
+            // only when it is made, so they load again.
+            if (name.startsWith("base/")) this.load(next);
+            else this.frame.contentWindow?.postMessage({ theme: next }, location.origin);
           }}
         />
       ),

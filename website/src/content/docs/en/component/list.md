@@ -61,8 +61,8 @@ const [place, setPlace] = createSignal<FocusPlace | null>(null);
 - It hides while the focus is outside the row and while the pointer is in use, and nothing scales.
 - Draw the items with no focus ring of their own (keep their hover look). Put the mask after the List, in a box without a `direction`.
 - **Use it wherever the focus is fixed.** A rail, a grid or a list with `fixedFocus` takes a mask in every app: the OTT app's rails do (`focusMask={focusMask()}`, with the adapter's `fixedFocus` extension added to its start). It stays an import of its own, so an app without fixed focus carries none of it.
-- It needs the adapter's `fixedFocus` extension (`@tv-ui/adapter-solidtv/fixed-focus`, `@tv-ui/adapter-tvstack/fixed-focus`). See [Fixed focus](/base/list#fixed-focus) for how the row moves.
-- With `scrollPastEnd`, the row scrolls past its last item, so the mask holds still up to the end: see [To the very end](/base/list#to-the-very-end). It needs the adapter's `scrollPastEnd` extension (`@tv-ui/adapter-solidtv/scroll-past-end`, `@tv-ui/adapter-tvstack/scroll-past-end`).
+- It needs the adapter's `fixedFocus` extension (`@tv-ui/adapter-solidtv/fixed-focus`, `@tv-ui/adapter-viestack/fixed-focus`). See [Fixed focus](/base/list#fixed-focus) for how the row moves.
+- With `scrollPastEnd`, the row scrolls past its last item, so the mask holds still up to the end: see [To the very end](/base/list#to-the-very-end). It needs the adapter's `scrollPastEnd` extension (`@tv-ui/adapter-solidtv/scroll-past-end`, `@tv-ui/adapter-viestack/scroll-past-end`).
 
 A block that draws its own List takes the mask as a feature: `<ContentRail fixedFocus={1} focusMask={focusMask()} />` (see [ContentRail](/blocks/rail#fixed-focus)) or `<CardGrid fixedFocus focusMask={focusMask()} />` (see [CardGrid](/blocks/grid#fixed-focus)). `focusMask(options)` takes the `FocusMask` props below except `place`, `x`, `y`, `width` and `height`.
 
@@ -124,7 +124,7 @@ The same props as the [base List](/base/list) (`orientation`, `selected`, `scrol
 As the [base List](/base/list#mouse-and-pointer), with [`usePointer`](/base/pointer) running:
 
 - **Hover** marks the item under the pointer; the focus and the selected item stay. A click focuses and selects it, and the arrows go on from there.
-- **Click** presses it. An item the list cuts at its edge scrolls in, eased, just far enough to show in full; one that shows in full stays where it is. With `fixedFocus` it comes to the list's place, as a key would bring it.
+- **Click** or a **tap** presses it and focuses it where it shows: no list scrolls, also for an item the list cuts at its edge, except a list whose `selected` the app sets (genre or filter chips), which brings the item the press chose into view. With `fixedFocus` the row stays and the mask goes to the item; the next arrow brings the focus back to the place.
 - **Press and drag** scrolls a list whose items reach past where it shows (a row of chips or tabs, a rail), with or without a [Scroll Bar](/components/scroll-bar); a drag presses nothing. See [Drag to scroll](/components/scroll-bar#drag-to-scroll).
 - **Wheel** steps the focused list as the arrow keys do: down and up are Down and Up; a sideways wheel or trackpad swipe is Right and Left. A list with a [Scroll Bar](/components/scroll-bar) scrolls by pixels under the wheel instead.
 - **Disabled** items ignore hover and click, and the wheel passes over them.

@@ -7,6 +7,8 @@ order: 27
 
 `AlertDialog` interrupts the user to confirm something with consequences: deleting a profile, signing out everywhere, leaving a party, or to tell them something they must acknowledge. It is a [Dialog](/components/dialog) with a title, a message and two buttons, Cancel and the main action, made for a remote: Cancel takes the focus, so a stray **OK** never deletes anything. It is built on the base [AlertDialog](/base/alert-dialog).
 
+By default it looks the same everywhere: a dark rounded panel (the theme's `surface`), its title and description centered (a long description wraps, each line centered), and the two buttons side by side under them, as wide as the panel together: Cancel on the left in the `secondary` fill (gray), the main action on the right filled with the theme's `foreground` color and its text in `background` (white with dark text on a dark theme, near-black with light text on a light one), whatever the brand's `primary` is; with `variant="danger"` it keeps the destructive fill. The buttons show focus with the ring around them, never a fill change or a scale, so which one is Cancel stays plain. There is no pill unless you pass `drag`. The exit question of `@tv-ui/app` ([Back](/docs/back#asking-before-it-exits)) is this dialog.
+
 Unlike a dialog, a press outside does not close it, and it is announced at once, interrupting what is being said.
 
 ## Import
@@ -161,7 +163,7 @@ Every [Dialog](/components/dialog#props) prop is accepted except `footer` (the b
 | --- | --- | --- | --- |
 | `title` | `string` | | Required: the question. |
 | `description` | `string` | | What happens, in a sentence or two. |
-| `titleAlign` | `"start" \| "center"` | `"start"` | Where the header's title and description sit; `"center"` centers them across the full header width. |
+| `titleAlign` | `"start" \| "center"` | `"center"` | Where the header's title and description sit; `"center"` centers each of their lines across the full header width. |
 | `icon` | `Element` | | Before the title. |
 | `children` | `Element` | | More content under the description. |
 | `confirmLabel` | `string` | `"OK"` | The main action's text. |
@@ -182,7 +184,8 @@ On a touch screen, `drag={dragToClose()}` from `@tv-ui/component/dialog/drag` do
 
 | State | Look |
 | --- | --- |
-| open | A [Dialog](/components/dialog#states) panel, the buttons centered; it grows in from 95%. |
+| open | A [Dialog](/components/dialog#states) panel, the title and description centered, Cancel (`secondary`) and the main action (`foreground` fill) side by side as wide as the panel; it grows in from 95%. |
+| focused button | The focus ring around it, its fill unchanged. |
 | danger | The main action is a `danger` [Button](/components/button). |
 | busy | Both buttons disabled (40% opacity), an ellipsis after the main action's label. |
 
@@ -198,7 +201,7 @@ Cancel has the focus when it opens (the main action with `focusConfirm`); the ar
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, hover marks a button and a click focuses and presses it. A click outside does nothing unless `closeOnPressOutside` is set; the app behind takes no hover and no press.
+With [`usePointer`](/base/pointer) running, hover marks a button and a click focuses and presses it. A click outside does nothing unless `closeOnPressOutside` is set (then it closes it and presses nothing behind); the app behind takes no hover, no cursor, no right click, no wheel and no press.
 
 ## Touch
 
@@ -214,4 +217,4 @@ Like [Dialog](/components/dialog#adapters): it needs `Overlay` and `FocusScope`,
 
 ## Theme tokens
 
-The [Dialog](/components/dialog#theme-tokens)'s, and the [Button](/components/button)'s for `primary`, `secondary` and `danger`.
+The [Dialog](/components/dialog#theme-tokens)'s, the [Button](/components/button)'s for `secondary` and `danger`, and `foreground` and `background` for the main action.

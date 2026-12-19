@@ -1,4 +1,5 @@
-import type { Color, ThemeTokens } from "./tokens";
+import type { Color, HoverLook, HoverStyle, ThemeTokens } from "./tokens";
+import { hoverTint, mixColor, withAlpha } from "./color";
 
 /** The gap between an outer focus ring and the control's edge when the theme sets none. */
 export const DEFAULT_RING_OFFSET = 3;
@@ -77,3 +78,124 @@ export const fieldFocus = (theme: ThemeTokens, color: Color = theme.colors.ring)
 
 /** The width of a focused field's own border: the theme's `borderWidth` when it sets one, else `focus.ringWidth`. */
 export const fieldFocusWidth = (theme: ThemeTokens): number => theme.borderWidth ?? theme.focus.ringWidth;
+
+/** How opaque the hover ring's default color is: `colors.foreground` at this alpha, when the theme sets no `colors.hover`. */
+export const HOVER_ALPHA = 0.4;
+
+/** The hover ring's color: `colors.hover`, else `colors.foreground` at {@link HOVER_ALPHA}. */
+export const hoverColor = (theme: ThemeTokens): Color => theme.colors.hover ?? withAlpha(theme.colors.foreground, HOVER_ALPHA);
+
+/**
+ * The color a card's title (or a profile's name) turns while the pointer hovers its card, which a
+ * click opens: `colors.linkHover`, else `colors.ring`, the theme's accent.
+ */
+export const linkHoverColor = (theme: ThemeTokens): Color => theme.colors.linkHover ?? theme.colors.ring;
+
+/** The hover ring's width: half the focus ring's, at least 1, so hover reads lighter than focus. */
+export const hoverWidth = (theme: ThemeTokens): number => Math.max(1, Math.round(theme.focus.ringWidth / 2));
+
+/**
+ * The pointer's hover look on a control as a host `border`: an outer ring like the focus ring (outside
+ * the box `focus.ringOffset` away, corners following its radius, taking no room and moving nothing),
+ * thinner ({@link hoverWidth}) and in {@link hoverColor}. Always outside, whatever `focus.ring` says.
+ */
+export const hoverRing = (theme: ThemeTokens, width: number = hoverWidth(theme)): RingBorder => ({
+  width,
+  color: hoverColor(theme),
+  offset: theme.focus.ringOffset ?? DEFAULT_RING_OFFSET,
+});
+
+/** How far a finger's press moves a control's fill when the theme sets no `focus.pressTint`: twice the hover's ({@link HOVER_FILL_TINT}), so a press reads stronger than hover. */
+export const PRESS_FILL_TINT = 0.24;
+
+/** How far a finger's press moves a control's fill (and dims a picture): `focus.pressTint`, else {@link PRESS_FILL_TINT}; 0 turns the press look off. */
+export const pressTint = (theme: ThemeTokens): number => theme.focus.pressTint ?? PRESS_FILL_TINT;
+
+/** How opaque a control is while a finger presses it: `focus.pressAlpha`, else 1 (no fade: the fill alone changes). */
+export const pressAlpha = (theme: ThemeTokens): number => theme.focus.pressAlpha ?? 1;
+
+/**
+ * The fill a control shows while a finger presses it: `color` (clear when it has none) moved
+ * {@link pressTint} toward `colors.pressed` when the theme sets one, else toward `colors.foreground`
+ * (toward `colors.background` for a fill already near the foreground), as the hover's tint
+ * (`hoverTint`) but stronger.
+ */
+export const pressFill = (color: Color | undefined, theme: ThemeTokens): Color => {
+  const c = theme.colors;
+  const from = color ?? "#00000000";
+  const amount = pressTint(theme);
+  return c.pressed ? mixColor(from, c.pressed, amount) : hoverTint(from, c.foreground, c.background, amount);
+};
+
+/** What a press look changes on a control's style sheet. */
+export interface PressLook {
+  color?: Color;
+  alpha?: number;
+  $active?: object;
+}
+
+/**
+ * A control's style sheet with the finger's press look (`$active`) added, when it has none of its own:
+ * its fill through {@link pressFill} (a clear base given to one with no `color`, to come back to), and
+ * with a theme's `focus.pressAlpha` the whole control faded from its alpha (`alpha`, else 1). The
+ * adapters' `touch` extension hands it to the kit as `HostAdapter.pressLook`, so an app without a touch
+ * screen carries none of it.
+ */
+export function pressStyle<S extends PressLook>(style: S, theme: ThemeTokens, alpha?: number): S {
+  const tint = pressTint(theme);
+  const fade = pressAlpha(theme);
+  if (style.$active || (!tint && fade === 1)) return style;
+  const out: S = { ...style };
+  const active: PressLook = {};
+  if (tint) active.color = pressFill((out.color = style.color ?? "#00000000"), theme);
+  if (fade !== 1) active.alpha = (out.alpha = style.alpha ?? alpha ?? 1) * fade;
+  out.$active = active;
+  return out;
+}
+
+/**
+ * The style sheet of the shade a picture (a card's artwork, a profile's avatar, a hero's thumbnail)
+ * takes over itself while a finger presses it: clear at rest, black at {@link pressTint} pressed, so the
+ * picture darkens in a dark and a light theme alike. No frame, no ring.
+ */
+export const pressShade = (theme: ThemeTokens): { color: Color; $active: { color: Color } } => ({ color: "#00000000", $active: { color: withAlpha("#000000ff", pressTint(theme)) } });
+
+/** How far the default hover ({@link hoverFill}) moves a fill toward the theme's `foreground` or `background`, and how far a hovered picture dims ({@link pictureHover}). */
+export const HOVER_FILL_TINT = 0.12;
+
+/**
+ * The default hover look (when the theme sets no `focus.hover`): the background changes alone. A
+ * hovered control's fill is tinted {@link HOVER_FILL_TINT} toward `colors.foreground`, or toward
+ * `colors.background` for a fill already near the foreground (`hoverTint`); a clear fill, or none (which
+ * gets a clear base to come back to), becomes a faint foreground. No ring is drawn, and the control's own
+ * border stays as it is.
+ */
+export const hoverFill = (style: HoverLook, theme: ThemeTokens): HoverStyle => {
+  const color = style.color ?? "#00000000";
+  return { color, $hover: { color: hoverTint(color, theme.colors.foreground, theme.colors.background, HOVER_FILL_TINT) } };
+};
+
+/**
+ * The outline hover, opt-in as the theme's `focus.hover`: the hover ring ({@link hoverRing}) outside a
+ * control, its fill unchanged, with a base of no width to come back to (an outer ring of the control's own,
+ * its focus ring's base, is kept). A control with its own border drawn inside its edge (a Select's frame)
+ * turns that border `colors.mutedForeground` at its own width instead: one border, never two. Pictures take
+ * the ring tight to the image ({@link pictureHover}).
+ */
+export const hoverOutline = (style: HoverLook, theme: ThemeTokens): HoverStyle => {
+  const own = style.border;
+  if (own && own.width > 0 && own.offset === undefined) return { $hover: { border: { width: own.width, color: theme.colors.mutedForeground } } };
+  const ring = hoverRing(theme);
+  return { border: own ?? { ...ring, width: 0 }, $hover: { border: ring } };
+};
+
+/**
+ * A picture's hover look (a card's artwork, a hero's thumbnail) as a style sheet's `$hover`: with the
+ * default hover, the picture fades a step (`alpha` 1 less {@link HOVER_FILL_TINT}; give its sheet a base
+ * `alpha` of 1); with a theme hover that draws a ring (`hoverOutline`), that ring tight to the picture
+ * ({@link imageRing}) and no fade.
+ */
+export const pictureHover = (theme: ThemeTokens): { border?: RingBorder; alpha?: number } => {
+  const ring = theme.focus.hover?.({}, theme)?.$hover.border;
+  return ring ? { border: imageRing(theme, ring.color, ring.width) } : { alpha: 1 - HOVER_FILL_TINT };
+};

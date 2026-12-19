@@ -2,8 +2,8 @@ packages:
   - packages/*
   - apps/*
   - website
-  # @tv-stack/renderer (and @tv-stack/focus, its peer) are not on npm: they come from the
-  # tv-stack/stack git submodule, pinned to a commit, and are built with the rest.
+  # @js-stack/renderer (and @vie-stack/focus, its peer) are not on npm: they come from the
+  # vie-stack/stack git submodule, pinned to a commit, and are built with the rest.
   - vendor/stack/packages/renderer
   - vendor/stack/packages/focus
 

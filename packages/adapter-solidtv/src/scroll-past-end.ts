@@ -2,8 +2,10 @@
 // so the focus keeps its place up to the end and the last children come to that place too. It
 // lengthens the list itself: its end padding grows until the list reaches as far as the last child
 // at its slot needs, and @solidtv/solid's flex layout fits the list to it. Every reader of the list's
-// length (the keys of `fixedFocus`, the reveal, the wheel, a drag, a bar, `listState` and the focus
-// memory) then stops at that end with no code of its own. Event-driven: it runs when a list lays out.
+// length (the keys of `fixedFocus`, the reveal, `listState` and the focus memory) then stops at that end
+// with no code of its own. The pointer's scrolling (the wheel, a drag, a glide, a bar) leaves that
+// padding out (`listHooks.pastEnd`, read by ./scroll's metrics): it stops with the last child against
+// the view's end, its inset after it, and never goes past it. Event-driven: it runs when a list lays out.
 // Opt-in: `createRendererWith([scrollPastEnd], options, target)`, from
 // `@tv-ui/adapter-solidtv/scroll-past-end`. It applies `fixedFocus` too.
 import type { ElementNode } from "@solidtv/solid";
@@ -61,6 +63,7 @@ export const scrollPastEnd: HostAdapterExtension = (adapter) => {
   if (hooked) return adapter;
   hooked = true;
   const { laidOut } = listHooks;
+  listHooks.pastEnd = (list) => added.get(list) ?? 0;
   // Before `fixedFocus` holds the focus: it reads the list's new length. A list laid out again here
   // ran the hooks itself.
   listHooks.laidOut = (list) => {

@@ -1,7 +1,7 @@
 // The app in a browser: it fills the window like a native app, and the browser's own handling of the
 // remote's keys, the wheel and a resize gives way to the app's.
 import type { TargetFilter } from "@tv-ui/base";
-import { isTouch } from "./stage";
+import { isTouch, startsWithPointer } from "./stage";
 import { globalScope } from "@tv-ui/core";
 
 /** How the user drives the app now: the remote's keys, or a mouse, a trackpad or a finger. */
@@ -20,7 +20,8 @@ export interface BrowserOptions {
   /**
    * Marks the input mode on `<html data-input="key|pointer">`: moving the mouse or turning the wheel
    * is pointer mode, a real arrow, OK or Back key is key mode. The Vite preset's CSS hides the cursor
-   * in key mode. Default `true`.
+   * in key mode. It starts in pointer mode where `startsWithPointer()` (not a TV, with a mouse, a
+   * trackpad or a touch screen), else in key mode. Default `true`.
    */
   inputMode?: boolean;
   /**
@@ -40,10 +41,12 @@ export interface BrowserOptions {
    */
   ignoreTarget?: TargetFilter;
   /**
-   * Starts the app again when the window's size or zoom changes (300 ms after the last change):
-   * renderers fix the stage's size when they start. On a phone or a tablet only a new width counts
-   * (it turned): the browser's bars and the on-screen keyboard change the height alone, and the stage
-   * stays as it is under them. A TV's window never changes, so it never runs there. Set `false` when
+   * Starts the app again when the window's size, its zoom or the screen's pixel ratio changes (300 ms
+   * after the last change), so the canvas is drawn sharp for it: renderers fix the stage's size when
+   * they start. On a phone or a tablet only a new width or pixel ratio counts (it turned): its stage is
+   * as tall as the window shows with the browser's bars out (`shownHeight`), so the bars coming and
+   * going change nothing, and the on-screen keyboard changes the height alone; a window that still
+   * turns shorter is followed in place by `createViewport({ heightOnly: true })`, never by a reload. A TV's window never changes, so it never runs there. Set `false` when
    * tracking live resizes with `createViewport`. Default `true`.
    */
   reloadOnResize?: boolean;
@@ -67,7 +70,7 @@ export function setupBrowser(options: BrowserOptions = {}): () => void {
     cleanups.push(() => removeEventListener(type, fn as EventListener, opts));
   };
   const ignored = (target: EventTarget | null) => options.ignoreTarget?.(target);
-  let mode: InputMode = "key";
+  let mode: InputMode = startsWithPointer() ? "pointer" : "key";
   const setMode = (next: InputMode) => {
     if (mode === next || options.inputMode === false) return;
     mode = next;
@@ -101,14 +104,22 @@ export function setupBrowser(options: BrowserOptions = {}): () => void {
   }
   if (options.reloadOnResize !== false) {
     const touch = isTouch();
-    const size = () => (touch ? `${innerWidth}` : `${innerWidth}x${innerHeight}@${devicePixelRatio}`);
+    const size = () => `${touch ? innerWidth : `${innerWidth}x${innerHeight}`}@${devicePixelRatio}`;
     const started = size();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    listen("resize", () => {
+    const changed = () => {
       clearTimeout(timer);
       timer = setTimeout(() => size() !== started && location.reload(), 300);
+    };
+    listen("resize", changed);
+    // Another `devicePixelRatio` with no resize (the window moved to another screen): a query for the
+    // one at start stops matching. `addListener`: what every browser has, an old TV's included.
+    const screen = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    screen.addListener(changed);
+    cleanups.push(() => {
+      clearTimeout(timer);
+      screen.removeListener(changed);
     });
-    cleanups.push(() => clearTimeout(timer));
   }
   return () => {
     for (const stop of cleanups) stop();

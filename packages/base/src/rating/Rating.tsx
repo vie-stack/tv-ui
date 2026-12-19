@@ -3,6 +3,7 @@ import { pressRating, ratingAt, ratingFill, ratingLabel, snapRating, stepRating,
 import { star, starHalf } from "@tv-ui/core/icons";
 import { Box, Focusable, useAnnounce, useHasImages, type FocusableProps, type HostPointerEvent, type OmitProps, useFocusVisible } from "../host";
 import { Icon } from "../icon";
+import { useRound } from "../theme";
 
 export interface RatingStateProps {
   /** Controlled value, from 0 (not rated) to `count`. */
@@ -61,8 +62,9 @@ export function RatingStar(props: RatingItemProps): Element {
 
 /** A round pip, filled from the left (its left half for a half): the item without images. */
 export function RatingPip(props: RatingItemProps): Element {
+  const round = useRound();
   const dot = (color: Color, alpha = 1) => (
-    <Box width={props.size} height={props.size} radius={props.size / 2} color={color} alpha={alpha} />
+    <Box width={props.size} height={props.size} radius={round(props.size / 2)} color={color} alpha={alpha} />
   );
   return (
     <Box width={props.size} height={props.size}>

@@ -3,6 +3,9 @@
 // that code: a list calls nothing here but an empty check.
 import type { ElementNode } from "@solidtv/solid";
 
+/** Lists whose `selected` prop the app sets: `restoreList` leaves their index to the app. */
+export const appSelected = new WeakSet<ElementNode>();
+
 /** Calls from the host into an extension, set once by the extension that needs them. */
 export const listHooks: {
   /** A list was made: the first call starts what the extension watches. */
@@ -23,6 +26,11 @@ export const listHooks: {
   scrolling?(list: ElementNode, axis: "x" | "y", next: number): boolean;
   /** `list` is about to ease on, from `by` further than it drew (the reveal's catch-up; else 0) (./mask-slide). */
   sent?(list: ElementNode, by: number): void;
+  /**
+   * Set by `scrollPastEnd`: how far past its last child's end `list` runs for the keys alone (the end
+   * padding it added; else 0). The pointer's scrolling (the wheel, a drag, a glide, a bar) stops before it.
+   */
+  pastEnd?(list: ElementNode): number;
   /** Whether a list around `list` scrolls it, row by row (a grid in a page, as tall as its rows): it then never scrolls itself. */
   held?(list: ElementNode): boolean;
   /**

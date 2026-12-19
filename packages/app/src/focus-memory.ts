@@ -141,25 +141,30 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
     return record;
   };
 
-  const recordList = (key: string, r: HostNode, list: HostNode, skip?: { has(id: string): boolean }) => {
-    if (!listState) return;
-    const state = listState(list);
-    if (!state) return;
-    const path = pathTo(tree, list, r);
-    if (!path) return;
-    const id = pathKey(path);
-    if (skip?.has(id)) return;
-    if (state.offset < 0.5 && state.selected === 0) {
-      kept.get(key)?.lists.delete(id);
-      return;
-    }
-    slot(key).lists.set(id, { path, offset: state.offset, selected: state.selected });
+  /** Where `list` is (its way from `r`, scroll position and remembered item), or undefined for a node that is no list. */
+  const readList = (r: HostNode, list: HostNode): SavedList | undefined => {
+    const state = listState?.(list);
+    const path = state && pathTo(tree, list, r);
+    return path ? { path, offset: state!.offset, selected: state!.selected } : undefined;
   };
 
-  const recordAncestors = (key: string, r: HostNode, node: HostNode, skip?: { has(id: string): boolean }) => {
-    if (!listState) return;
-    for (let n: HostNode | null = parentNode(node); n && n !== r; n = parentNode(n)) recordList(key, r, n, skip);
-    recordList(key, r, r, skip);
+  const keepList = (key: string, item: SavedList | undefined, skip?: { has(id: string): boolean }) => {
+    if (!item) return;
+    const id = pathKey(item.path);
+    if (skip?.has(id)) return;
+    if (item.offset < 0.5 && item.selected === 0) kept.get(key)?.lists.delete(id);
+    else slot(key).lists.set(id, item);
+  };
+
+  const recordList = (key: string, r: HostNode, list: HostNode, skip?: { has(id: string): boolean }) => keepList(key, readList(r, list), skip);
+
+  /** The lists around `node`, read as they are now. */
+  const readAncestors = (r: HostNode, node: HostNode): (SavedList | undefined)[] => {
+    if (!listState) return [];
+    const out: (SavedList | undefined)[] = [];
+    for (let n: HostNode | null = parentNode(node); n && n !== r; n = parentNode(n)) out.push(readList(r, n));
+    out.push(readList(r, r));
+    return out;
   };
 
   const recordAll = (key: string, r: HostNode, skip?: { has(id: string): boolean }) => {
@@ -201,13 +206,21 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
 
   onCleanup(() => pending?.stop());
 
+  // The way to the focus is read as the focus changes, before the update's nodes go in or out: a click
+  // or a tap that focuses a card and opens a screen in the same update is kept for the screen it was on.
   createEffect(
-    () => activeNode(),
-    (node) => {
-      if (pending?.applying) return;
+    () => {
+      const node = activeNode();
       const r = untrack(root);
-      const path = node && r && untrack(() => pathTo(tree, node, r));
+      const path = node && r ? untrack(() => pathTo(tree, node, r)) : undefined;
+      return { path, lists: path ? untrack(() => readAncestors(r!, node!)) : [], at: shown };
+    },
+    ({ path, lists, at }) => {
       if (!path) return;
+      // Given on the entry the update then left (a click that opened a screen): kept for that entry,
+      // whatever the entry shown now is restoring.
+      if (at !== undefined && at !== shown) return record(at, path, lists, false);
+      if (pending?.applying) return;
       if (pending) {
         if (pending.settled) {
           // A late-mounting `autofocus` (e.g. an async hero banner) stole focus without any user
@@ -222,14 +235,14 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
         if (!pending.focusRestored || !pending.canCancelOnFocus) return;
         if (pathKey(path) !== pending.focusKey) pending.stop();
       }
-      const key = untrack(entry);
-      if (key === shown) record(key, r!, node!, path);
+      // The entry the focus was given on: the one shown then, if it was shown at all.
+      if (at !== undefined) record(at, path, lists);
     },
   );
 
-  const record = (key: string, r: HostNode, node: HostNode, path: number[]) => {
+  const record = (key: string, path: number[], lists: readonly (SavedList | undefined)[], current = true) => {
     slot(key).focus = path;
-    untrack(() => recordAncestors(key, r, node, pending?.lists));
+    for (const item of lists) keepList(key, item, current ? pending?.lists : undefined);
   };
 
   createEffect(entry, (key) => {
@@ -242,7 +255,7 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
         const node = untrack(activeNode);
         const r = untrack(root);
         const path = key === shown && !pending && node && r ? untrack(() => pathTo(tree, node, r)) : undefined;
-        if (path) record(key, r!, node!, path);
+        if (path) record(key, path, untrack(() => readAncestors(r!, node!)));
       });
     if (!saved || (!saved.focus && (!restoreList || saved.lists.size === 0))) return;
     const focusPath = saved.focus;

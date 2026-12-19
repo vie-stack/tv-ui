@@ -58,7 +58,7 @@ Mọi prop của [base Color Picker](/base/color-picker) ngoại trừ `look`, c
 
 | Trạng thái | Hiển thị |
 | --- | --- |
-| Bình thường | Nền bảng `colors.surface` với viền `colors.border`; các điều khiển con dùng `noRing(theme)`. |
+| Bình thường | Nền bảng `colors.surface` với viền khung của theme, `frameBorder(theme)` (`borderWidth`, không có thì 2, màu `colors.border`), giống ô nhập hex, ô xem trước và mọi mẫu màu: một mẫu màu (hoặc màu đã chọn) trùng màu bảng vẫn hiện rõ cạnh. Vùng 2D và các thanh dùng `noRing(theme)`. Khi rê chuột, viền của mẫu màu chuyển sang `colors.mutedForeground`. |
 | `$focus` | Vòng ngoài `focusRing(theme)` trên vùng 2D, thanh trượt, ô nhập hoặc mẫu màu đang focus, `scale: focus.scale` (1). |
 | `$disabled` | Điều khiển bị tắt sẽ mờ đi và bỏ qua focus / con trỏ. |
 
@@ -85,4 +85,4 @@ Hoạt động trên mọi adapter.
 
 ## Token của theme
 
-`colors.surface`, `colors.background`, `colors.muted`, `colors.secondary`, `colors.border`, `colors.foreground`, `colors.mutedForeground`, `colors.ring`, `radius.sm`, `radius.md`, `spacing.xs`, `spacing.sm`, `typography.sm`, `typography.md`, `focus.scale`, `focus.ringWidth`, `focus.ringOffset`.
+`colors.surface`, `colors.background`, `colors.muted`, `colors.secondary`, `colors.border`, `colors.foreground`, `colors.mutedForeground`, `colors.ring`, `borderWidth`, `radius.sm`, `radius.md`, `spacing.xs`, `spacing.sm`, `typography.sm`, `typography.md`, `focus.scale`, `focus.ringWidth`, `focus.ringOffset`.

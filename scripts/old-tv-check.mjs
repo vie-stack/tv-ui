@@ -1,5 +1,5 @@
 // Checks in headless Chrome that a build lowered by `oldTv()` (@tv-ui/app/old-tv) still decodes its
-// pictures in @tv-stack/renderer's image worker. The worker runs the text of functions of the script
+// pictures in @js-stack/renderer's image worker. The worker runs the text of functions of the script
 // (`"(" + main + ")(...)"`): lowered with Babel's helpers, which only the script has, it fails on every
 // picture. The page is bundled and minified as an app's build is, lowered by the plugin, and draws one
 // picture. Run `pnpm build` first (CHROME_PATH if Chrome is not in a usual place).
@@ -47,7 +47,7 @@ function png(w, h) {
 
 const b = await rolldown({
   input: fileURLToPath(new URL("./old-tv/page.ts", import.meta.url)),
-  resolve: { alias: { "@tv-stack/renderer": fileURLToPath(new URL("../vendor/stack/packages/renderer/dist/index.js", import.meta.url)) } },
+  resolve: { alias: { "@js-stack/renderer": fileURLToPath(new URL("../vendor/stack/packages/renderer/dist/index.js", import.meta.url)) } },
   platform: "browser",
   logLevel: "silent",
 });

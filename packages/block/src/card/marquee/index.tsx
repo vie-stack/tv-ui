@@ -21,9 +21,9 @@ export function titleMarquee(options: MarqueeOptions = {}): TitleMarquee {
     const trigger = createMarqueeTrigger(card);
     return {
       focusable: trigger.focusable,
-      // The card's title type: the theme's `sm`, in the foreground color.
+      // The card's title type: the theme's `sm`, in the color the card gives (the foreground, its link color while hovered).
       Title: (props) => (
-        <Marquee {...options} size="sm" width={props.width} active={trigger.active()}>
+        <Marquee {...options} size="sm" width={props.width} color={props.color} active={trigger.active()}>
           {props.children}
         </Marquee>
       ),

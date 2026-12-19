@@ -14,12 +14,14 @@ import {
   type BoxStyleSheet,
   type FocusableProps,
   type HostKeyEvent,
+  type HostPointerEvent,
   type HostNode,
   type OmitProps,
   useFocusVisible,
 } from "../host";
 import { chevronDown } from "@tv-ui/core/icons";
 import { Icon } from "../icon";
+import { useRound } from "../theme";
 
 export type { SelectEntry, SelectGroup, SelectItem, SelectOption } from "@tv-ui/core";
 
@@ -123,6 +125,18 @@ export interface SelectProps<V = string> extends OmitProps<FocusableProps, "chil
   style?: BoxStyleSheet;
   /** A chevron at the field's end. Default `true`. */
   chevron?: boolean;
+  /**
+   * Gets the handlers that make another node press like the field: spread them on a `Focusable` the
+   * pointer presses (the field's label, which the styled Select draws above it), and a click or a tap
+   * on it opens the menu, or closes it when it is open, as one on the field does. Read once.
+   */
+  labelPress?: (handlers: SelectLabelPress) => void;
+}
+
+/** What a node pressed like the select's field calls: spread on a `Focusable`. See `SelectProps.labelPress`. */
+export interface SelectLabelPress {
+  onPointerDown(): void;
+  onPress(): void;
 }
 
 /** A small downward chevron drawn from bars, for a select's field. */
@@ -211,6 +225,27 @@ export function Select<V = string>(props: SelectProps<V>) {
     flush();
     if (trigger) focus(trigger);
   };
+  // A press on the field (or its label) while the menu is open closes it, as a web page's select
+  // does. That press is also outside the menu, which closes it first or right after, by adapter: the
+  // click that ends it must not open the menu again. So the press remembers whether it began with the
+  // menu open, or with a press outside it in the same event.
+  let outside = false;
+  let pressedOpen = false;
+  const pressOutside = () => {
+    outside = true;
+    setTimeout(() => (outside = false), 0);
+    close();
+  };
+  const pointerDown = () => {
+    pressedOpen = untrack(open) || outside;
+  };
+  const press = () => {
+    if (!pressedOpen) return setOpen(!untrack(open));
+    pressedOpen = false;
+    close();
+    if (trigger) focus(trigger);
+  };
+  untrack(() => props.labelPress)?.({ onPointerDown: pointerDown, onPress: press });
   const choose = (option: SelectOption<V | null>) => {
     if (option.disabled) return;
     const next = option.value as V | null;
@@ -231,6 +266,8 @@ export function Select<V = string>(props: SelectProps<V>) {
   };
 
   const triggerKey = (e: HostKeyEvent) => {
+    // OK presses on its own, whatever a press of the pointer left.
+    pressedOpen = false;
     if (props.disabled || !printable(e)) return false;
     // A letter on the closed field chooses the next option that starts with it, as a desktop select does.
     const list = entries();
@@ -274,6 +311,8 @@ export function Select<V = string>(props: SelectProps<V>) {
     "look",
     "style",
     "chevron",
+    "labelPress",
+    "onPointerDown",
     "ref",
     "width",
     "height",
@@ -284,6 +323,12 @@ export function Select<V = string>(props: SelectProps<V>) {
     radius: look().radius ?? 12,
     $focus: { color: look().focusColor ?? "#3b82f6ff" },
   });
+
+  /** The room the value's text has: the field less its padding, the chevron and a gap before it. */
+  const valueWidth = () => {
+    const chevron = props.chevron === false ? 0 : (images ? fontSize() : Math.round(fontSize() / 2)) + Math.round(itemPad() / 2);
+    return Math.max(0, (props.width ?? 400) - 2 * itemPad() - chevron);
+  };
 
   const field = (
     <Focusable
@@ -306,13 +351,18 @@ export function Select<V = string>(props: SelectProps<V>) {
         expanded: open(),
         disabled: props.disabled,
       })}
-      onPress={() => setOpen(!untrack(open))}
+      onPointerDown={(e: HostPointerEvent) => {
+        pointerDown();
+        return props.onPointerDown?.(e);
+      }}
+      onPress={press}
       onKeyDown={triggerKey}
     >
       {props.renderValue ? (
         props.renderValue(selectedOption())
       ) : (
-        <Text fontFamily={look().fontFamily} fontSize={fontSize()} color={selectedOption() ? textColor() : muted()}>
+        // One line, cut with an ellipsis before the chevron: a long value never runs over it or out of the field.
+        <Text fontFamily={look().fontFamily} fontSize={fontSize()} color={selectedOption() ? textColor() : muted()} width={valueWidth()} maxLines={1}>
           {selectedOption()?.label ?? props.placeholder ?? ""}
         </Text>
       )}
@@ -333,7 +383,7 @@ export function Select<V = string>(props: SelectProps<V>) {
       if (!open() || props.disabled) return null;
       return untrack(() =>
         Menu<V>(
-          { props, rows, query, setQuery, choose, close, isSelected, anchor: () => trigger, bounds, typeQuery },
+          { props, rows, query, setQuery, choose, close, pressOutside, isSelected, anchor: () => trigger, bounds, typeQuery },
           { fontSize, small, textColor, muted, pad, itemPad, itemHeight, headingHeight, descHeight, look, focus, announce },
         ),
       );
@@ -351,6 +401,8 @@ interface MenuProps<V> {
   setQuery: (q: string) => void;
   choose: (option: SelectOption<V | null>) => void;
   close: () => void;
+  /** A press outside the menu: closes it. */
+  pressOutside: () => void;
   isSelected: (option: SelectOption<V | null>) => boolean;
   anchor: () => HostNode | undefined;
   bounds: (node: HostNode) => { x: number; y: number; width: number; height: number } | null;
@@ -373,6 +425,7 @@ interface Metrics {
 }
 
 function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
+  const round = useRound();
   const props = m.props;
   // The focused row, by identity: a search makes new rows, and the old one's blur must not clear the new one's focus.
   const [focused, setFocused] = createSignal<object | null>(null);
@@ -469,6 +522,10 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
     const fg = () => (option.disabled ? k.muted() : on() ? (k.look().focusTextColor ?? k.textColor()) : k.textColor());
     const radius = () => Math.max(0, (k.look().radius ?? 12) - k.pad() / 2);
     const inner = width() - 2 * k.pad();
+    const dot = Math.round(k.fontSize() / 3);
+    // An option's text keeps to one line beside the selected mark, cut with an ellipsis; its label
+    // (announced, and the field's once chosen) stays whole.
+    const textWidth = Math.max(0, inner - 2 * k.itemPad() - dot - Math.round(k.itemPad() / 2));
     const heading =
       entry.first && entry.group ? (
         <Box height={k.headingHeight()} width={inner} direction="row" align="end" padding={[0, k.itemPad(), Math.round(k.small() * 0.3), k.itemPad()]}>
@@ -482,17 +539,16 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
         props.renderItem(option as SelectOption<V>, { focused: on(), selected: selected() })
       ) : (
         <Box direction="column" justify="center" height={rowHeight(entry) - (heading ? k.headingHeight() : 0)}>
-          <Text fontFamily={k.look().fontFamily} fontSize={k.fontSize()} color={fg()}>
+          <Text fontFamily={k.look().fontFamily} fontSize={k.fontSize()} color={fg()} width={textWidth} maxLines={1}>
             {option.label}
           </Text>
           {option.description ? (
-            <Text fontFamily={k.look().fontFamily} fontSize={k.small()} color={on() ? fg() : k.muted()} alpha={on() ? 0.8 : 1}>
+            <Text fontFamily={k.look().fontFamily} fontSize={k.small()} color={on() ? fg() : k.muted()} alpha={on() ? 0.8 : 1} width={textWidth} maxLines={1}>
               {option.description}
             </Text>
           ) : null}
         </Box>
       );
-    const dot = Math.round(k.fontSize() / 3);
     return (
       <Focusable
         ref={(node: HostNode) => (nodes[index] = node)}
@@ -517,7 +573,7 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
           color={on() ? (k.look().focusColor ?? "#3b82f6ff") : TRANSPARENT}
         >
           {body()}
-          {selected() && !props.renderItem ? <Box width={dot} height={dot} radius={dot} color={on() ? fg() : (k.look().checkColor ?? k.textColor())} /> : null}
+          {selected() && !props.renderItem ? <Box width={dot} height={dot} radius={round(dot)} color={on() ? fg() : (k.look().checkColor ?? k.textColor())} /> : null}
         </Box>
       </Focusable>
     );
@@ -555,7 +611,7 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
   };
 
   return (
-    <Overlay x={x()} y={y()} width={width()} height={height()} anchor={anchor} onPressOutside={m.close}>
+    <Overlay x={x()} y={y()} width={width()} height={height()} anchor={anchor} onPressOutside={m.pressOutside}>
       <Box
         width={width()}
         height={height()}

@@ -7,6 +7,8 @@ order: 27
 
 `AlertDialog` ngắt người dùng để xác nhận một việc có hậu quả: xóa một hồ sơ, đăng xuất khỏi mọi thiết bị, rời một buổi xem chung, hoặc để báo một điều họ phải ghi nhận. Nó là một [Dialog](/components/dialog) với tiêu đề, thông điệp và hai nút, Cancel và hành động chính, được làm cho remote: Cancel nhận focus, nên một lần bấm **OK** lỡ tay không bao giờ xóa gì. Nó được xây dựng trên [AlertDialog](/base/alert-dialog) của base.
 
+Mặc định nó trông giống nhau ở mọi nơi: một khung tối bo góc (màu `surface` của giao diện), tiêu đề và mô tả căn giữa (mô tả dài xuống dòng, mỗi dòng căn giữa), và hai nút cạnh nhau bên dưới, cùng nhau rộng bằng khung: Cancel bên trái màu `secondary` (xám), hành động chính bên phải tô màu `foreground` của giao diện với chữ màu `background` (nền trắng chữ tối trên giao diện tối, nền gần đen chữ sáng trên giao diện sáng), bất kể `primary` của thương hiệu là gì; với `variant="danger"` nó giữ màu nguy hiểm. Các nút hiện focus bằng vòng quanh nút, không đổi màu nền và không phóng to, nên vẫn rõ nút nào là Cancel. Không có thanh kéo trừ khi bạn truyền `drag`. Câu hỏi khi thoát của `@tv-ui/app` ([Quay lại](/docs/back#hỏi-trước-khi-thoát)) chính là dialog này.
+
 Khác với dialog, một lần nhấn bên ngoài không đóng nó, và nó được đọc lên ngay lập tức, ngắt những gì đang được đọc.
 
 ## Import
@@ -161,7 +163,7 @@ Mọi prop của [Dialog](/components/dialog#props) đều được nhận trừ
 | --- | --- | --- | --- |
 | `title` | `string` | | Bắt buộc: câu hỏi. |
 | `description` | `string` | | Điều sẽ xảy ra, trong một hai câu. |
-| `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
+| `titleAlign` | `"start" \| "center"` | `"center"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa từng dòng của chúng theo toàn bộ chiều rộng phần đầu. |
 | `icon` | `Element` | | Trước tiêu đề. |
 | `children` | `Element` | | Thêm nội dung dưới mô tả. |
 | `confirmLabel` | `string` | `"OK"` | Chữ của hành động chính. |
@@ -182,7 +184,8 @@ Trên màn hình cảm ứng, `drag={dragToClose()}` từ `@tv-ui/component/dial
 
 | Trạng thái | Giao diện |
 | --- | --- |
-| mở | Một bảng [Dialog](/components/dialog#trạng-thái), các nút ở giữa; nó lớn dần từ 95%. |
+| mở | Một bảng [Dialog](/components/dialog#trạng-thái), tiêu đề và mô tả căn giữa, Cancel (`secondary`) và hành động chính (nền `foreground`) cạnh nhau rộng bằng khung; nó lớn dần từ 95%. |
+| nút có focus | Vòng focus quanh nút, màu nền giữ nguyên. |
 | danger | Hành động chính là một [Button](/components/button) `danger`. |
 | bận | Cả hai nút bị vô hiệu hóa (độ mờ 40%), có dấu ba chấm sau nhãn của hành động chính. |
 
@@ -198,7 +201,7 @@ Cancel có focus khi nó mở (hành động chính nếu có `focusConfirm`); p
 
 ## Chuột và con trỏ
 
-Khi [`usePointer`](/base/pointer) đang chạy, rê chuột đánh dấu một nút và một cú click chuyển focus tới nút và nhấn nó. Click bên ngoài không làm gì trừ khi đặt `closeOnPressOutside`; ứng dụng phía sau không nhận rê chuột hay lần nhấn nào.
+Khi [`usePointer`](/base/pointer) đang chạy, rê chuột đánh dấu một nút và một cú click chuyển focus tới nút và nhấn nó. Click bên ngoài không làm gì trừ khi đặt `closeOnPressOutside` (khi đó nó đóng dialog và không nhấn gì phía sau); ứng dụng phía sau không nhận rê chuột, con trỏ chuột, click phải, con lăn hay lần nhấn nào.
 
 ## Cảm ứng
 
@@ -214,4 +217,4 @@ Như [Dialog](/components/dialog#adapter): nó cần `Overlay` và `FocusScope`,
 
 ## Theme token
 
-Các token của [Dialog](/components/dialog#theme-token), và của [Button](/components/button) cho `primary`, `secondary` và `danger`.
+Các token của [Dialog](/components/dialog#theme-token), của [Button](/components/button) cho `secondary` và `danger`, cùng `foreground` và `background` cho hành động chính.

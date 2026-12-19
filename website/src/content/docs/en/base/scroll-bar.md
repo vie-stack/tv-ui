@@ -5,7 +5,7 @@ group: Base
 order: 13
 ---
 
-`ScrollBar` is an unstyled scroll bar for a [List](/base/list), drawn inside the app: a track along the list's viewport and a thumb as long as the share of the content that shows, as far along as the list has scrolled. The pointer drags the thumb, a press on the track pages, and the wheel or a trackpad scrolls the list by pixels; hovering the bar thickens it. It takes no focus. The look comes from your props; the styled [Scroll Bar](/components/scroll-bar) gives it the theme's.
+`ScrollBar` is an unstyled scroll bar for a [List](/base/list), drawn inside the app: a track along the list's viewport and a thumb as long as the share of the content that shows, as far along as the list has scrolled. The pointer drags the thumb, a press on the track pages, and the wheel or a trackpad scrolls the list by pixels; hovering the bar or dragging it changes only the thumb's look, never its size. It takes no focus. The look comes from your props; the styled [Scroll Bar](/components/scroll-bar) gives it the theme's.
 
 It is opt-in: an app that never imports `@tv-ui/base/scroll-bar` ships none of its code.
 
@@ -37,7 +37,8 @@ const [list, setList] = createSignal<HostNode>();
     show="always"
     track={{ color: "#262626ff" }}
     thumb={{ color: "#a3a3a3ff" }}
-    thumbActive={{ color: "#fafafaff" }}
+    thumbActive={{ color: "#cececeff" }}
+    thumbPressed={{ color: "#fafafaff" }}
   />
 </Box>;
 ```
@@ -46,7 +47,7 @@ const [list, setList] = createSignal<HostNode>();
 
 ### The bar's geometry
 
-A vertical bar's `height` is its track's length (default: the viewport's) and its `width` the room the pointer has (default `hoverThickness`); a row's bar the other way round. The drawn track and thumb are `thickness` thick against the far edge (the right of a vertical bar, the bottom of a row's) and grow to `hoverThickness` while the pointer is over the bar or drags it, so the bar takes the same room either way.
+A vertical bar's `height` is its track's length (default: the viewport's) and its `width` the strip the pointer takes (default `hitThickness`, 16); a row's bar the other way round. The drawn track and thumb are `thickness` thick (5) against the far edge (the right of a vertical bar, the bottom of a row's) and stay so while the pointer is over the bar or drags it: only the thumb's look changes (`thumbActive`, then `thumbPressed`). The strip is wider than what it draws, so a mouse finds the thin bar easily. A `hoverThickness` of your own grows the drawn bar under the pointer, inside the same strip.
 
 The arithmetic is in `@tv-ui/core/scroll-bar`, as plain functions: `thumbGeometry(metrics, track, minThumb)` (the thumb's start and length), `dragScroll` (the offset a drag asks for), `pageScroll` and `trackPressDirection` (a press on the track), `wheelScroll`, `wheelPixels`, `wheelAlong` and `wheelKind` (the wheel), `revealScroll` (bringing an item into view) and `scrollBarVisible`.
 
@@ -70,13 +71,15 @@ Every [Box](/base/host#box) prop except `children` and `direction`, plus:
 | `orientation` | `"vertical" \| "horizontal"` | `"vertical"` | The list's direction. Read once. |
 | `show` | `"pointer" \| "scroll" \| "always" \| "never"` | `"pointer"` | `pointer`: while the pointer is in use (a mouse moved, a wheel turned), hidden after a remote key. `scroll`: while the list moves and while the pointer is over the bar. `always`. `never` draws nothing, and the wheel still scrolls. Never when everything fits. |
 | `hideDelay` | `number` | `1000` | Milliseconds the bar stays after the list stops, with `show="scroll"`. |
-| `thickness` | `number` | `8` | Thickness of the drawn track and thumb at rest. |
-| `hoverThickness` | `number` | `16` | Thickness while the pointer is over the bar or drags it; also the bar's breadth. |
+| `thickness` | `number` | `5` | Thickness of the drawn track and thumb. |
+| `hoverThickness` | `number` | `thickness` | Thickness of the drawn track and thumb while the pointer is over the bar or drags it. By default the bar does not grow. |
+| `hitThickness` | `number` | `16` | The bar's breadth: the strip along the list's edge that takes the pointer. Never less than what it draws. |
 | `minThumb` | `number` | `48` | The shortest the thumb gets on a long content. |
 | `track` | `BoxStyle` | | Look of the track. Its radius defaults to half its thickness. |
 | `thumb` | `BoxStyle` | | Look of the thumb. |
-| `thumbActive` | `BoxStyle` | | Look of the thumb while the pointer is over the bar or drags it, over `thumb`. |
-| `motion` | `Motion` | 150 ms, `ease-out` | How the bar fades and grows. None while motion is reduced. |
+| `thumbActive` | `BoxStyle` | | Look of the thumb while the pointer is over the bar, over `thumb`. |
+| `thumbPressed` | `BoxStyle` | `thumbActive` | Look of the thumb while the pointer drags it or holds a press on the track, over `thumb` and `thumbActive`. |
+| `motion` | `Motion` | 150 ms, `ease-out` | How the bar fades (and grows, with a `hoverThickness`). None while motion is reduced. |
 | `wheel` | `boolean` | `true` | The wheel and the trackpad scroll the list while the pointer is over it. Read once. |
 | `drag` | `boolean \| { snap?: boolean }` | `false` | Press and drag on the list scrolls it through this bar, with the mouse, a finger or a pen; `snap` settles on the nearest item's start. Needs the adapter's `scroll.drag`, whose `dragScroll` drags every list that scrolls, with a bar or without one. Read once. |
 | `onScroll` | `(offset: number) => void` | | Called with the offset the bar scrolled the list to: a drag, a press on the track, the wheel. |
@@ -87,7 +90,8 @@ Every [Box](/base/host#box) prop except `children` and `direction`, plus:
 | --- | --- |
 | Hidden | `alpha` 0. A hidden bar lets presses through to what is under it. |
 | Shown | `track` and `thumb`, `thickness` thick. |
-| Hover, drag | `thumbActive` over `thumb`; both `hoverThickness` thick. |
+| Hover | `thumbActive` over `thumb`; the same size. |
+| Drag | `thumbPressed` over `thumbActive` and `thumb`; the same size. |
 
 ## Focus and remote keys
 
@@ -97,7 +101,7 @@ It takes no focus and no keys; the list scrolls by focus as before. After the po
 
 With [`usePointer`](/base/pointer) running:
 
-- **Hover** thickens the bar, shows the `pointer` cursor and never moves focus to what is under it.
+- **Hover** over the bar's strip changes the thumb's look (`thumbActive`), never its size, shows the `pointer` cursor and never moves focus to what is under it.
 - **Drag** the thumb to scroll: the list moves by its scroll room over the thumb's room.
 - **Press** the track before or after the thumb to page by 90% of the viewport (`PAGE_FRACTION`), eased; holding the press then drags from there.
 - The **wheel** and the **trackpad** scroll the list by pixels: a wheel's notch eases, a trackpad's swipe is followed as it comes, once a frame. A vertical list takes the up-and-down wheel, a row a sideways swipe or Shift with the wheel. The innermost list under the pointer takes a gesture and keeps it; at its end it stops, and the next gesture goes to the list around it. At both ends the offset is clamped, at the end the remote reaches: see [Where scrolling stops](/base/list#where-scrolling-stops). See [Scroll Bar](/components/scroll-bar#wheel-and-trackpad).

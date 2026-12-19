@@ -1,5 +1,5 @@
 import { createComponent, merge, untrack, type Component, type Element } from "solid-js";
-import { hoverTint, type ThemeTokens } from "@tv-ui/core";
+import { HOVER_FILL_TINT, hoverFill, type ThemeTokens } from "@tv-ui/core";
 import { useProvidedTheme } from "../theme/Theme";
 import { useHost } from "./context";
 import { isEditingText } from "./dom";
@@ -18,6 +18,7 @@ import type {
   HostLayout,
   HostImageProps,
   HostLiveTextureProps,
+  HostBackdropProps,
   ListProps,
   OverlayProps,
   PointerOptions,
@@ -38,38 +39,50 @@ export function Text(props: TextProps): Element {
   return createComponent(useHost().Text, props);
 }
 
-/** How far the pointer's hover moves a control's fill toward the theme's `foreground` or `background` (`hoverTint`). */
-export const HOVER_TINT = 0.12;
+/** How far a component's own hover tint moves a fill toward the theme's `foreground` or `background` (`hoverTint`): a Menu's items, a Switch's track, a Checkbox's box. */
+export const HOVER_TINT = HOVER_FILL_TINT;
 
 // The theme's hover look, set by the first `usePointer`: an app without a pointer (a TV with its
-// remote alone) never shows a hover, so it carries none of this code.
-let hoverLook: ((style: BoxStyleSheet, theme: ThemeTokens) => BoxStyleSheet) | undefined;
+// remote alone) never shows it, so it carries none of this code.
+let pointerLook: ((style: BoxStyleSheet, theme: ThemeTokens) => BoxStyleSheet) | undefined;
 
 const themeHover = (style: BoxStyleSheet, theme: ThemeTokens): BoxStyleSheet => {
-  const own = style.border;
-  if (own && own.width > 0 && own.offset === undefined) return { ...style, $hover: { border: { width: own.width, color: theme.colors.mutedForeground } } };
-  return style.color === undefined ? style : { ...style, $hover: { color: hoverTint(style.color, theme.colors.foreground, theme.colors.background, HOVER_TINT) } };
+  // The theme's hover look, else the default: the fill alone changes (core's `hoverFill`), no ring.
+  const look = (theme.focus.hover ?? hoverFill)(style, theme);
+  return look ? { ...style, ...look } : style;
 };
 
 /**
  * A box that takes focus and is pressed with Enter or a pointer click. Under a theme, once
  * {@link usePointer} runs, a style sheet without a `$hover` look gets the theme's, which the pointer
- * shows on the focusable under it: a color change, never a ring (the ring is the focus's alone). A
- * control with its own border drawn inside its edge (a Select's frame) turns that border
- * `mutedForeground` at the same width, so no border thickens or doubles; any other with a fill
- * (`color`) tints it {@link HOVER_TINT} toward `foreground` or, for a fill already near it,
- * `background` (a transparent fill becomes a faint `foreground`). One with neither gets none.
+ * shows on the focusable under it while it does not hold the focus: by default the background changes
+ * alone (core's `hoverFill`: the fill tinted {@link HOVER_TINT} toward `foreground`, a clear one or none
+ * a faint `foreground`), with no ring or border, so nothing moves or resizes and hover never looks like
+ * focus. A theme's own `focus.hover` gives another look: core's `hoverOutline` draws the hover ring
+ * outside the control instead (`hoverRing`), and a control with its own border drawn inside its edge (a
+ * Select's frame) then turns that border `mutedForeground` at the same width, so no border thickens or
+ * doubles. The focused control shows its focus look alone.
+ *
+ * With the adapter's `touch` extension (`HostAdapter.pressLook`), a style sheet without an `$active`
+ * look gets the finger's press look too: while a finger (or a pen) presses the control, never the mouse
+ * or the remote, its fill is tinted `focus.pressTint` (core's `pressStyle`: 0.24 by default, twice the
+ * hover's) toward `colors.pressed`, else the foreground (the background for a light fill), a clear fill
+ * becoming a faint foreground. A focused control keeps its focus fill. Nothing scales or moves. Give a
+ * sheet `$active: {}` to show no press look; a theme's `pressTint: 0` turns it off everywhere.
  */
 export function Focusable(props: FocusableProps): Element {
   const theme = useProvidedTheme();
+  const host = useHost();
   // Whether it has a style sheet is read once.
-  if (!theme || !untrack(() => props.style)) return createComponent(useHost().Focusable, props);
+  if (!theme || !untrack(() => props.style)) return createComponent(host.Focusable, props);
+  const press = host.pressLook;
   return createComponent(
-    useHost().Focusable,
+    host.Focusable,
     merge(props, {
       get style() {
-        const style = props.style;
-        return style && !style.$hover && hoverLook ? hoverLook(style, theme) : style;
+        let style = props.style;
+        if (style && pointerLook && !style.$hover) style = pointerLook(style, theme);
+        return style && press && !style.$active ? press(style, theme, props.alpha as number | undefined) : style;
       },
     }),
   );
@@ -104,12 +117,13 @@ export function useFocus(): (node: HostNode, options?: FocusOptions) => void {
  * Turns on mouse and pointer input (an LG Magic Remote, a desktop mouse, touch) for the app:
  * hovering a component gives it the `$hover` state and leaves the focus where it is, a click
  * focuses it and presses it like Enter, and the wheel moves lists like the arrow keys. Call it once, inside the app, under the adapter's focus manager.
- * It also turns on the theme's hover look on every {@link Focusable} rendered after it (a tint or
- * its frame's color), so call it before the screens render. Components keep working with the remote
+ * It also turns on the theme's hover look on every {@link Focusable} rendered after it (by default
+ * its fill tinted), so call it before the screens render. A finger's press look comes with the
+ * adapter's `touch` extension. Components keep working with the remote
  * alone when it is never called, and carry none of the hover look's code.
  */
 export function usePointer(options: PointerOptions = {}): void {
-  hoverLook = themeHover;
+  pointerLook = themeHover;
   useHost().usePointer(options);
 }
 
@@ -212,6 +226,20 @@ export function useHasImages(): boolean {
 export function HostLiveTexture(props: HostLiveTextureProps): Element {
   const host = useHost();
   return host.LiveTexture ? createComponent(host.LiveTexture, props) : null;
+}
+
+/**
+ * Draws a box as a blur of what is behind it (see {@link HostBackdropProps}). Nothing when the adapter
+ * has no backdrops: check with {@link useHasBackdrop}.
+ */
+export function HostBackdrop(props: HostBackdropProps): Element {
+  const host = useHost();
+  return host.Backdrop ? createComponent(host.Backdrop, props) : null;
+}
+
+/** Whether the adapter draws backdrops (its `backdrop` extension). Call it during setup. */
+export function useHasBackdrop(): boolean {
+  return !!useHost().Backdrop;
 }
 
 /** Whether the adapter draws live textures (its `liveTexture` extension). Call it during setup. */

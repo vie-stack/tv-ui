@@ -1,4 +1,4 @@
-// Spring scroll, as under adapter-tvstack: the scroll a remote's key gives a list runs on a spring
+// Spring scroll, as under adapter-viestack: the scroll a remote's key gives a list runs on a spring
 // instead of the list's 250 ms transition. A held key sends the spring on with the speed it has, so the
 // list glides instead of stopping and jumping per key on a slow TV; each frame moves it on at most
 // `SPRING_SCROLL_MAX_STEP` ms (a long frame does not make it jump), and it stops on its target instead

@@ -1,7 +1,7 @@
 // What the styled overlays share: the panel a dialog or a sheet draws (a header with a title, a
 // description and a close button, a body, a footer of buttons), moving the remote's focus between
 // those parts, and the theme's look for them. Opt-in: imported by the overlay components only.
-import { focusRing, noRing } from "@tv-ui/core";
+import { focusRing, noRing, wrapText } from "@tv-ui/core";
 import { children, createSignal, type Element } from "solid-js";
 import { x } from "@tv-ui/core/icons";
 import { Icon } from "../icon";
@@ -15,6 +15,7 @@ import {
   useFocus,
   useHasFocusable,
   useMeasureText,
+  overlayControl,
   useOverlay,
   type HostKeyEvent,
   type HostLayout,
@@ -23,8 +24,11 @@ import {
 import type { Color, ThemeTokens } from "@tv-ui/core";
 import { useTheme } from "../theme";
 
-/** The scrim's color: the theme's `colors.overlay`, else black at 70%. */
-export const scrimColor = (theme: ThemeTokens): Color => theme.colors.overlay ?? "#000000b3";
+/** The scrim's color: the theme's `colors.overlay`, else black at 80%. */
+export const scrimColor = (theme: ThemeTokens): Color => theme.colors.overlay ?? "#000000cc";
+
+/** A side sheet's scrim: the theme's `colors.sheetOverlay`, else its `colors.overlay`, else black at 60%. */
+export const sheetScrimColor = (theme: ThemeTokens): Color => theme.colors.sheetOverlay ?? theme.colors.overlay ?? "#00000099";
 
 /**
  * Moves the remote's focus between the parts of a panel (its header, body and footer) with Up and
@@ -108,6 +112,8 @@ export interface PanelProps {
   footer?: Element;
   /** Where the footer's buttons sit. Default `"end"`. */
   footerAlign?: "start" | "center" | "end";
+  /** The space above the footer. Default the theme's `spacing.md`, as between the other parts. */
+  footerGap?: number;
   /** With a height, the body scrolls: Up and Down, the wheel, a drag. */
   bodyHeight?: number;
   /** What the scrolling body announces when it takes focus. */
@@ -124,6 +130,9 @@ export function Panel(props: PanelProps) {
   const theme = useTheme();
   const measure = useMeasureText();
   const sections = createSections(3);
+  // With drag to close, the header is the title region that drags the panel too.
+  const grip = overlayControl()?.grip?.();
+  const head = sections.part(0);
   props.autofocusRef?.(() => sections.focusFirst([1, 2, 0]));
   const type = theme.typography;
   // Resolve `icon` once so checking its presence never re-evaluates the JSX prop outside HostProvider.
@@ -138,38 +147,47 @@ export function Panel(props: PanelProps) {
   const balanceClose = () => centered() && !!props.closeButton && !icon();
   const textWidth = () =>
     Math.max(0, props.width - closeSize() - (balanceClose() ? closeSize() : icon() ? iconWidth() + theme.spacing.sm : 0));
-  // Centered text that fits on one line takes its own width so the column centers it; longer text wraps.
-  const fit = (text: string, t: { fontSize: number }) =>
-    measure(text, { fontFamily: type.fontFamily, fontSize: t.fontSize }) > textWidth() ? textWidth() : undefined;
+  // Centered text is laid out a line at a time, each line its own width, so the column centers every
+  // line (a wrapped description too). A text box centers no line itself.
+  const lines = (text: string, t: { fontSize: number }) => wrapText(text, textWidth(), (line) => measure(line, { fontFamily: type.fontFamily, fontSize: t.fontSize }));
+  const line = (text: string, t: { fontSize: number; lineHeight: number }, color: Color) => (
+    <Text fontFamily={type.fontFamily} fontSize={t.fontSize} lineHeight={t.lineHeight} color={color}>
+      {text}
+    </Text>
+  );
   return (
     <FocusScope direction="column" gap={theme.spacing.md} width={props.width} onKeyDown={sections.onKeyDown}>
       {hasHeader() && (
-        <FocusScope direction="row" gap={theme.spacing.sm} align="start" width={props.width} {...sections.part(0)}>
+        <FocusScope direction="row" gap={theme.spacing.sm} align="start" width={props.width} {...head} ref={(n: HostNode) => (head.ref(n), grip?.(n))}>
           {icon() && <Box direction="row" onLayout={(l: HostLayout) => setIconWidth(l.width)}>{icon()}</Box>}
           {balanceClose() && <Box width={closeButtonSize} height={closeButtonSize} />}
           <Box direction="column" gap={theme.spacing.xs} width={textWidth()} align={centered() ? "center" : "start"}>
-            {props.title && (
-              <Text
-                fontFamily={type.fontFamily}
-                fontSize={type.lg.fontSize}
-                lineHeight={type.lg.lineHeight}
-                color={theme.colors.surfaceForeground}
-                width={centered() ? fit(props.title, type.lg) : undefined}
-              >
-                {props.title}
-              </Text>
-            )}
-            {props.description && (
-              <Text
-                fontFamily={type.fontFamily}
-                fontSize={type.sm.fontSize}
-                lineHeight={type.sm.lineHeight}
-                color={theme.colors.mutedForeground}
-                width={centered() ? fit(props.description, type.sm) : textWidth()}
-              >
-                {props.description}
-              </Text>
-            )}
+            {props.title &&
+              (centered() ? (
+                <Box direction="column" align="center" width={textWidth()}>
+                  {lines(props.title, type.lg).map((l) => line(l, type.lg, theme.colors.surfaceForeground))}
+                </Box>
+              ) : (
+                <Text fontFamily={type.fontFamily} fontSize={type.lg.fontSize} lineHeight={type.lg.lineHeight} color={theme.colors.surfaceForeground} width={textWidth()}>
+                  {props.title}
+                </Text>
+              ))}
+            {props.description &&
+              (centered() ? (
+                <Box direction="column" align="center" width={textWidth()}>
+                  {lines(props.description, type.sm).map((l) => line(l, type.sm, theme.colors.mutedForeground))}
+                </Box>
+              ) : (
+                <Text
+                  fontFamily={type.fontFamily}
+                  fontSize={type.sm.fontSize}
+                  lineHeight={type.sm.lineHeight}
+                  color={theme.colors.mutedForeground}
+                  width={textWidth()}
+                >
+                  {props.description}
+                </Text>
+              ))}
           </Box>
           {props.closeButton && <CloseButton label={props.closeLabel} />}
         </FocusScope>
@@ -191,6 +209,9 @@ export function Panel(props: PanelProps) {
             props.children
           )}
         </FocusScope>
+      )}
+      {props.footer != null && props.footerGap !== undefined && props.footerGap > theme.spacing.md && (
+        <Box width={1} height={props.footerGap - theme.spacing.md} />
       )}
       {props.footer != null && (
         <FocusScope direction="row" width={props.width} justify={props.footerAlign ?? "end"} {...sections.part(2)}>

@@ -8,6 +8,7 @@ import { onCleanup, runWithOwner } from "solid-js";
 import { Config, ElementNode, isFocused } from "@solidtv/solid";
 import type { FocusableProps, HostPointerEvent, HostPointerType, HostPointerUpEvent, TargetFilter } from "@tv-ui/base";
 import { listHooks } from "./list-hooks";
+import { pressHooks } from "./press-hooks";
 
 /** What a kit Focusable hangs on its node for this layer. */
 export interface PressTarget {
@@ -61,6 +62,12 @@ const hit = (node: ElementNode, x: number, y: number) => {
   const top = (node.lng.absY as number) || 0;
   return x >= left && x <= left + (node.width || 0) && y >= top && y <= top + (node.height || 0);
 };
+/**
+ * Whether the point is in `node`, or, for a list, in one of its children: a list moves its own box as
+ * it scrolls (@solidtv/solid's scrolling), so a scrolled row's last items show past its box.
+ */
+const reaches = (node: ElementNode, x: number, y: number): boolean =>
+  hit(node, x, y) || ((node as { scrollToIndex?: unknown }).scrollToIndex !== undefined && node.children.some((c) => visible(c) && hit(c, x, y)));
 const visible = (node: unknown): node is ElementNode => node instanceof ElementNode && node.alpha !== 0 && !node.skipFocus;
 
 /** The nodes under a stage point, outermost first, choosing the topmost child as useMouse does. */
@@ -82,12 +89,12 @@ export function hitPath(root: ElementNode, x: number, y: number, respectClipping
     return path;
   }
   let current: ElementNode | undefined = root;
-  while (current && visible(current) && hit(current, x, y)) {
+  while (current && visible(current) && (current === root || reaches(current, x, y))) {
     path.push(current);
     let best: ElementNode | undefined;
     let bestZ = -Infinity;
     for (const child of current.children) {
-      if (!visible(child) || !hit(child, x, y)) continue;
+      if (!visible(child) || !reaches(child, x, y)) continue;
       const z = child.zIndex ?? -1;
       if (z >= bestZ) {
         bestZ = z;
@@ -111,6 +118,13 @@ function targetAt(root: ElementNode, x: number, y: number, respectClipping: bool
     if (target) return target.enabled() ? node : undefined;
     if (node.onEnter || node.onMouseClick) return undefined;
   }
+  return undefined;
+}
+
+/** The innermost node under a stage point that a click presses: a kit Focusable, or an app's node with `onEnter` or `onMouseClick`. */
+export function clickableAt(root: ElementNode, x: number, y: number, respectClipping: boolean): ElementNode | undefined {
+  const path = hitPath(root, x, y, respectClipping);
+  for (let i = path.length - 1; i >= 0; i--) if (path[i]!.onEnter || path[i]!.onMouseClick) return path[i];
   return undefined;
 }
 
@@ -201,6 +215,8 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
     if (ignoreTarget?.(e.target)) return;
     styleCanvas(e.target);
     if (recentTouch() || (e.button !== undefined && e.button !== 0)) return;
+    // A new press: the click after it is its own, not the last press's.
+    suppressClick = 0;
     if (press) end(press.x, press.y, true);
     const clicks = Math.max(1, Math.min(3, e.detail || 1));
     // Kept from the page: no text selection, and the canvas does not take focus from a text input.
@@ -232,6 +248,8 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
     }
     const touch = e.changedTouches[0] as TouchLike | undefined;
     if (!touch) return;
+    // A new tap: the click after it is its own, not the last press's.
+    suppressClick = 0;
     const now = Date.now();
     const near = Math.hypot(touch.clientX - lastTap.x, touch.clientY - lastTap.y) <= MULTI_TAP_DISTANCE;
     const clicks = now - lastTap.time <= MULTI_TAP && near ? Math.min(3, lastTap.clicks + 1) : 1;
@@ -273,7 +291,8 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   };
   // The window losing focus ends a press (an element's blur reaches this capture listener too: not those).
   const onBlur = (e: Event) => {
-    if (e.target === window && press) end(press.x, press.y, true);
+    if (e.target !== window) return;
+    if (press) end(press.x, press.y, true);
   };
 
   const capture = { capture: true };
@@ -293,6 +312,7 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   for (const [type, fn, options] of listeners) window.addEventListener(type, fn, options);
   if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") document.querySelectorAll("canvas").forEach(styleCanvas);
   onCleanup(() => {
+    pressHooks.cancel = undefined;
     for (const [type, fn, options] of listeners) window.removeEventListener(type, fn, options);
   });
 }

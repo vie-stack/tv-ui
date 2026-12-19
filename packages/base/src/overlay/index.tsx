@@ -77,6 +77,11 @@ export function createPresence(open: Accessor<boolean>, duration: Accessor<numbe
 export interface OverlayControl {
   /** Closes the overlay around it (the dialog, the sheet, the popover). Default reason `"close"`. */
   close(reason?: CloseReason): void;
+  /**
+   * Set on a dialog or a sheet with drag to close: called in a panel's setup, it gives the ref for
+   * the panel's title region (the header's box), which then drags it too. Absent otherwise.
+   */
+  grip?: () => ((node: HostNode) => void) | undefined;
 }
 
 const OverlayContext = createContext<OverlayControl | null>(null);
@@ -101,6 +106,9 @@ export function OverlayProvider(props: { control: OverlayControl; children?: Ele
   return <OverlayContext value={props.control}>{props.children}</OverlayContext>;
 }
 
+/** The nearest overlay's control, or null outside one. */
+export const overlayControl = (): OverlayControl | null => useContext(OverlayContext);
+
 /**
  * The nearest overlay's control, for a button inside a dialog, a sheet or a popover that closes it.
  * Throws outside one.
@@ -111,8 +119,11 @@ export function useOverlay(): OverlayControl {
   return control;
 }
 
-/** Whether a key closes a layer: the remote's Back, or Escape. */
-export const isBackKey = (e: HostKeyEvent) => e.key === "Back" || e.key === "Escape";
+/**
+ * Whether a key closes a layer: the remote's Back, Escape, or Backspace, as the app's frame goes back
+ * on them (a field that is editing keeps Backspace: it takes the key before the layer hears it).
+ */
+export const isBackKey = (e: HostKeyEvent) => e.key === "Back" || e.key === "Escape" || e.key === "Backspace";
 
 export interface LayerProps extends OmitProps<FocusScopeProps, "x" | "y" | "width" | "height" | "onKeyDown"> {
   /** The panel's place and size on the stage. */
@@ -124,15 +135,19 @@ export interface LayerProps extends OmitProps<FocusScopeProps, "x" | "y" | "widt
   autoHeight?: boolean;
   /** Moves the panel inside its area: where a slide starts from. Give `transition` an `x` or a `y` to animate it. */
   offset?: { x?: number; y?: number };
-  /** A full-stage fill under the panel that keeps the pointer from the app. None when unset. */
+  /**
+   * A full-stage fill under the panel that keeps the pointer from the app: a press, a hover, a drag, the
+   * wheel or a finger over it reaches nothing behind it, from the moment the layer opens to the end of
+   * its exit (`#00000000` for a modal layer that does not dim). None when unset: the layer is not modal.
+   */
   scrim?: Color;
   /** The scrim's opacity, for a fade. Default 1. */
   scrimAlpha?: number;
   /** The scrim's transition. */
   scrimTransition?: Motion;
   /**
-   * False while the layer leaves (its exit runs): focus has gone back and the pointer passes
-   * through. Default `true`.
+   * False while the layer leaves (its exit runs): focus has gone back and the panel lets the pointer
+   * through (the scrim, when there is one, still holds it until it is gone). Default `true`.
    */
   active?: boolean;
   /** Called for Back or Escape left over inside it; the key is consumed. Without it, the key goes on. */
@@ -164,6 +179,22 @@ export interface LayerProps extends OmitProps<FocusScopeProps, "x" | "y" | "widt
   urgent?: boolean;
 }
 
+// Active overlay layers notify passive hints (Tooltip) when a layer opens, so tooltips hide
+// immediately instead of lingering behind or over a dialog, sheet, popover or menu.
+const layerListeners = new Set<() => void>();
+
+/** Subscribes to any modal/overlay {@link Layer} becoming active. Returns the unsubscribe function. */
+export function onLayerOpen(fn: () => void): () => void {
+  layerListeners.add(fn);
+  return () => layerListeners.delete(fn);
+}
+
+const notifyLayerOpen = () => {
+  untrack(() => {
+    for (const fn of [...layerListeners]) fn();
+  });
+};
+
 /**
  * One overlay panel above the app: optionally a scrim under it, then a {@link FocusScope} at stage
  * coordinates holding the content. Dialog, AlertDialog, Sheet and Popover are built on it; build
@@ -189,7 +220,8 @@ export function Layer(props: LayerProps): Element {
     microtask(() => focus(target));
   };
   createEffect(active, (on, previous) => {
-    if (previous !== undefined && !on) restore();
+    if (on) notifyLayerOpen();
+    else if (previous !== undefined) restore();
   });
   onCleanup(restore);
 
@@ -241,7 +273,9 @@ export function Layer(props: LayerProps): Element {
   return (
     <>
       {props.scrim !== undefined && (
-        <Overlay x={0} y={0} width={viewport().width} height={viewport().height} layer={props.layer} inert={!active()}>
+        // Never inert: from the moment it opens to the end of its exit, the scrim takes every press, hover,
+        // drag and wheel over the app (a dialog is modal), and a press on it reaches only `onPressOutside`.
+        <Overlay x={0} y={0} width={viewport().width} height={viewport().height} layer={props.layer}>
           <Box
             width={viewport().width}
             height={viewport().height}

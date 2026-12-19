@@ -6,12 +6,26 @@
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
 import { createSignal, Show, type Element } from "solid-js";
-import { Box, Button, Focusable, FocusScope, List, Marquee, Text, Tooltip, createMarqueeTrigger, useCursor, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
-import { ScrollBar, scrollBar } from "@tv-ui/base/scroll-bar";
+import { Box, Button, Focusable, FocusScope, HOVER_TINT, List, Marquee, Tabs, Text, Tooltip, createMarqueeTrigger, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
+import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
+import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
+import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
 import { CardGrid } from "@tv-ui/block/grid";
+import { Card } from "@tv-ui/block/card";
 import { HeroBanner } from "@tv-ui/block/hero";
+import { HeroButton } from "@tv-ui/block/hero/button";
+import { NavLayout } from "@tv-ui/block/nav-layout";
+import { NAV_RAIL_OPEN_WIDTH, navRail } from "@tv-ui/block/nav-layout/rail";
+import { navDrawer } from "@tv-ui/block/nav-layout/drawer";
+import { SIDE_NAV_WIDTH } from "@tv-ui/block/side-nav";
+import { HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "@tv-ui/block/hero/parts";
+import { heroSlides } from "@tv-ui/block/hero/slides";
+import { PictureViewer } from "@tv-ui/block/picture-viewer";
 import { ContentRail } from "@tv-ui/block/rail";
 import { SearchPanel } from "@tv-ui/block/search";
+import { SearchFilters } from "@tv-ui/block/search/filters";
+import { searchKeyboard } from "@tv-ui/block/search/keyboard";
+import { compactLayouts } from "@tv-ui/core/keyboard-layouts";
 import { CardPlace, GridSkeleton, HeroSkeleton, RailSkeleton, SearchSkeleton, TitleDetailSkeleton } from "@tv-ui/block/skeleton";
 import { TitleDetail } from "@tv-ui/block/title-detail";
 import { Dialog } from "@tv-ui/base/dialog";
@@ -20,10 +34,14 @@ import { linkMenu } from "@tv-ui/base/link/menu";
 import { LinkStatus } from "@tv-ui/base/link/status";
 import { dragToClose } from "@tv-ui/base/dialog/drag";
 import { forgetFocus, useFocusMemory } from "@tv-ui/app/focus-memory";
+import { createNavigation, type NavigationOptions } from "@tv-ui/app/router";
+import { BackButton } from "@tv-ui/app/back-button";
+import { createRouter } from "@solidjs/router";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
-import { IMAGE_RING_OVERLAP, darkTheme, Dialog as StyledDialog, ThemeProvider } from "@tv-ui/component";
+import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as StyledBadge, Dialog as StyledDialog, Menu as StyledMenu, Popover as StyledPopover, Progress as StyledProgress, Select as StyledSelect, Sheet as StyledSheet, Slider as StyledSlider, Spinner as StyledSpinner, Switch as StyledSwitch, ThemeProvider } from "@tv-ui/component";
 import { dragToClose as styledDragToClose } from "@tv-ui/component/dialog/drag";
-import { ELLIPSIS, SCROLL_LAG, boundaries, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
+import { ELLIPSIS, PRESS_DELAY, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
+import { Select as SelectField } from "@tv-ui/component";
 
 /** The address the links specs lead to. */
 const LINK_URL = "https://example.test/title/1";
@@ -45,6 +63,7 @@ export const FEATURES = [
   "touch",
   "nearestVisible",
   "focusVisible",
+  "focusVisiblePointer",
   "fixedFocus",
   "scrollPastEnd",
   "scrollMargin",
@@ -52,6 +71,8 @@ export const FEATURES = [
   "springScroll",
   "liveViewport",
   "desktop",
+  "pointerTarget",
+  "gestures",
 ] as const;
 export type FeatureName = (typeof FEATURES)[number];
 
@@ -72,6 +93,7 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   touch: "touch",
   nearestVisible: "focus-entry",
   focusVisible: "focus-visible",
+  focusVisiblePointer: "focus-visible",
   fixedFocus: "fixed-focus",
   scrollPastEnd: "scroll-past-end",
   scrollMargin: "scroll-margin",
@@ -79,6 +101,8 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   springScroll: "spring-scroll",
   liveViewport: "live-viewport",
   desktop: "desktop",
+  pointerTarget: "pointer-target",
+  gestures: "gestures",
 };
 
 /** A mounted app, driven as a browser drives it. Points are stage pixels. */
@@ -91,6 +115,8 @@ export interface FeatureApp {
   focusLook(node: HostNode): boolean;
   /** Whether a node shows its hover look (`$hover`). */
   hovered(node: HostNode): boolean;
+  /** Whether a node shows its press look (`$active`: a press is on it). */
+  active(node: HostNode): boolean;
   /** The labels of every focusable made now. */
   labels(): string[];
   /** A real remote key (`"ArrowDown"`, `"Enter"`) pressed and let go, as the page hears it; then the scrolls it starts end. */
@@ -103,6 +129,8 @@ export interface FeatureApp {
   repeat(name: string, ms?: number): Promise<void>;
   /** A node's corner radius, as the renderer draws it. */
   radius(node: HostNode): number;
+  /** The color the renderer fills a node with (`#rrggbbaa`, lower case). */
+  fill(node: HostNode): string;
   /** Where `node` draws on the stage now, an eased scroll's step included (`bounds` may read where it is going). */
   drawn(node: HostNode): { x: number; y: number };
   /**
@@ -135,11 +163,11 @@ export interface FeatureApp {
   /** The mouse moves to (x, y) without a button held; the hover throttle runs out. */
   mouseMove(x: number, y: number): Promise<void>;
   /** The mouse button goes down at (x, y). */
-  mouseDown(x: number, y: number): Promise<void>;
+  mouseDown(x: number, y: number, time?: number): Promise<void>;
   /** The mouse moves to (x, y) with the button held; a frame passes. */
-  mouseDrag(x: number, y: number): Promise<void>;
+  mouseDrag(x: number, y: number, time?: number): Promise<void>;
   /** The mouse button goes up at (x, y), and the click that follows. */
-  mouseUp(x: number, y: number): Promise<void>;
+  mouseUp(x: number, y: number, time?: number): Promise<void>;
   /**
    * A whole click at (x, y) as a browser sends it: the button goes down and up, then `click` (the main
    * button, 0) or `auxclick` (the middle one, 1), with the keys held (`ctrl`, `meta` for Cmd, `shift`).
@@ -148,14 +176,23 @@ export interface FeatureApp {
   click(x: number, y: number, options?: { button?: number; ctrl?: boolean; meta?: boolean; shift?: boolean }): Promise<boolean>;
   /** A right click at (x, y): the `contextmenu` event. Resolves to whether the page's own menu was kept away. */
   contextMenu(x: number, y: number): Promise<boolean>;
+  /** Two clicks of the main button at (x, y), as fast as a double click. */
+  doubleClick(x: number, y: number): Promise<void>;
   /** A remote key held down for `ms` (the page hears its repeats), then let go; then the scrolls it starts end. */
   hold(name: string, ms: number): Promise<void>;
   /** The wheel turns over (x, y), by pixels, with optional modifier keys. */
   wheel(x: number, y: number, deltaX: number, deltaY: number, options?: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean }): Promise<void>;
-  /** A finger touches, moves (a frame passes) and lifts, as a phone's browser reports it (a tap's own mouse events too). */
-  touchStart(x: number, y: number): Promise<void>;
-  touchMove(x: number, y: number): Promise<void>;
-  touchEnd(x: number, y: number): Promise<void>;
+  /**
+   * A finger (`finger`, 1 by default) touches, moves (then `ms` pass: 32 by default, two frames) and lifts, as a phone's
+   * browser reports it (a tap's own mouse events too). `time` is when the browser made the event (its
+   * `timeStamp`, on the page's clock, `performance.now`): a touch handed over late is older than now.
+   * Default: now. The mouse's press, drag and release take one the same way.
+   */
+  touchStart(x: number, y: number, finger?: number, time?: number): Promise<void>;
+  touchMove(x: number, y: number, ms?: number, finger?: number, time?: number): Promise<void>;
+  touchEnd(x: number, y: number, finger?: number, time?: number): Promise<void>;
+  /** The browser cancels the finger's touch at (x, y) (`touchcancel`, `pointercancel`): a system gesture took it. */
+  touchCancel(x: number, y: number): Promise<void>;
   /** The canvas's mouse cursor ("" for the page's own). */
   cursor(): string;
   /** The canvas's `touch-action`. */
@@ -301,6 +338,9 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(host.focusVisible).toBeUndefined();
       expect(host.clipboard).toBeUndefined();
       expect(host.links).toBeUndefined();
+      expect(host.gestureTarget).toBeUndefined();
+      await mount(capture, ["gestures"]);
+      expect(typeof host.gestureTarget).toBe("function");
       // pasteFiles wraps the text entry.
       const plainInput = host.openTextInput;
       await mount(capture, ["pasteFiles"]);
@@ -328,6 +368,70 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       return open;
     };
     const menuItems = (a: FeatureApp) => a.labels().filter((l) => /^(Open|Copy|Share)/.test(l));
+
+    // The styled Select at (100, 100): its label's line, then the field below it.
+    const selectPage = (onOpenChange: (open: boolean) => void) => () => (
+      <ThemeProvider theme={darkTheme}>
+        <Box width={1920} height={1080}>
+          <SelectField x={100} y={100} label="Language" items={["English", "Deutsch"]} defaultValue="English" onOpenChange={onOpenChange} />
+        </Box>
+      </ThemeProvider>
+    );
+    const SELECT_LABEL = { x: 110, y: 100 + darkTheme.typography.sm.lineHeight / 2 };
+    const SELECT_FIELD = { x: 300, y: 100 + darkTheme.typography.sm.lineHeight + darkTheme.spacing.xs + darkTheme.typography.md.lineHeight / 2 };
+    const selectOpen = (a: FeatureApp) => a.labels().some((l) => l.startsWith("Deutsch"));
+
+    for (const by of ["mouse", "touch"] as const) {
+      spec(`select: a ${by === "mouse" ? "click" : "tap"} on the field or its label opens the menu and closes it again, as a web page's select; focus goes back to the field`, async () => {
+        const onOpenChange = vi.fn();
+        const a = await mount(selectPage(onOpenChange), by === "mouse" ? ["overlay", "focusScope"] : ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+        await a.layout();
+        const press = async (at: { x: number; y: number }) => {
+          if (by === "mouse") await a.click(at.x, at.y);
+          else {
+            await a.touchStart(at.x, at.y);
+            await a.touchEnd(at.x, at.y);
+          }
+          await a.wait(50);
+        };
+        for (const [first, second] of [
+          [SELECT_FIELD, SELECT_FIELD],
+          [SELECT_LABEL, SELECT_LABEL],
+          [SELECT_FIELD, SELECT_LABEL],
+          [SELECT_LABEL, SELECT_FIELD],
+        ]) {
+          await press(first!);
+          expect(selectOpen(a)).toBe(true);
+          expect(onOpenChange).toHaveBeenLastCalledWith(true);
+          await press(second!);
+          expect(selectOpen(a)).toBe(false);
+          expect(onOpenChange).toHaveBeenLastCalledWith(false);
+          expect(a.focused()).toBe("Language, pop-up button, English");
+        }
+        expect(onOpenChange).toHaveBeenCalledTimes(8);
+        // OK opens it and Back closes it, as before.
+        await a.key("Enter");
+        await a.wait(50);
+        expect(selectOpen(a)).toBe(true);
+        await a.key("Escape");
+        expect(selectOpen(a)).toBe(false);
+        expect(a.focused()).toBe("Language, pop-up button, English");
+        cleanup();
+      });
+    }
+
+    spec("select: the pointer's cursor is the hand over the field and over its label", async () => {
+      const a = await mount(selectPage(() => {}), ["overlay", "focusScope"]);
+      await a.layout();
+      await a.mouseMove(SELECT_LABEL.x, SELECT_LABEL.y);
+      expect(a.cursor()).toBe("pointer");
+      await a.mouseMove(SELECT_FIELD.x, SELECT_FIELD.y);
+      expect(a.cursor()).toBe("pointer");
+      // Past the label's text, on its line: the page's own.
+      await a.mouseMove(560, SELECT_LABEL.y);
+      expect(a.cursor()).toBe("");
+      cleanup();
+    });
 
     spec("links: a middle click opens the link in a new tab, Ctrl or Cmd+click a new tab, Shift+click a new window; none presses it", async () => {
       const onPress = vi.fn(() => true);
@@ -463,7 +567,109 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("a click focuses and presses what it lands on; a list scrolls only to show a row it cuts", async () => {
+    spec("hover: under a theme with focus.hover hoverOutline the hover ring shows outside a control the focus is not on, its fill unchanged; the focused control shows its focus look alone, hovered or not", async () => {
+      const theme = { ...darkTheme, focus: { ...darkTheme.focus, hover: hoverOutline } };
+      const ring = hoverRing(theme);
+      const sheet = { color: "#333333ff", $focus: { color: "#ffffffff" } } as const;
+      const refs: HostNode[] = [];
+      const Pointer = () => {
+        // The theme's pointer look comes with the kit's usePointer, as in an app.
+        usePointer();
+        return null;
+      };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <ThemeProvider theme={theme}>
+            <Pointer />
+            <List x={100} y={100} gap={40}>
+              <Focusable ref={(n) => (refs[0] = n)} label="A" width={200} height={80} radius={12} style={sheet} />
+              <Focusable ref={(n) => (refs[1] = n)} label="B" width={200} height={80} radius={12} style={sheet} />
+            </List>
+          </ThemeProvider>
+        </Box>
+      );
+      const a = await mount(ui, ["overlay"]);
+      await a.layout();
+      await a.focus(refs[0]!);
+      // Over B, which has no focus: the thin ring outside it, nothing inside it changes.
+      await a.mouseMove(440, 140);
+      expect(a.hovered(refs[1]!)).toBe(true);
+      const drawn = a.ring(refs[1]!)!;
+      expect(drawn.width).toBe(200 + 2 * (ring.offset! + ring.width));
+      expect(a.fill(refs[1]!)).toBe("#333333ff");
+      // Over A, which holds the focus: no hover look, in or out.
+      await a.mouseMove(200, 140);
+      expect(a.hovered(refs[0]!)).toBe(false);
+      expect(a.hovered(refs[1]!)).toBe(false);
+      expect(a.ring(refs[0]!)).toBeNull();
+      await a.mouseMove(1500, 900);
+      expect(a.hovered(refs[0]!)).toBe(false);
+      expect(a.ring(refs[0]!)).toBeNull();
+      // A click on B gives it the focus: its hover look goes with it, under the mouse still.
+      await a.mouseMove(440, 140);
+      await a.mouseDown(440, 140);
+      await a.mouseUp(440, 140);
+      expect(a.focused()).toBe("B");
+      await a.mouseMove(442, 141);
+      expect(a.hovered(refs[1]!)).toBe(false);
+      expect(a.ring(refs[1]!)).toBeNull();
+      // A is not focused any more: the pointer over it shows its hover ring again.
+      await a.mouseMove(200, 140);
+      expect(a.hovered(refs[0]!)).toBe(true);
+      expect(a.ring(refs[0]!)).not.toBeNull();
+      cleanup();
+    });
+
+    spec("hover: by default the hover tints a control's fill and draws no ring; a clear fill, or none, turns a faint foreground; the focused control keeps its focus look", async () => {
+      const theme = desktopDarkTheme;
+      const c = theme.colors;
+      const refs: HostNode[] = [];
+      const Pointer = () => {
+        // The theme's pointer look comes with the kit's usePointer, as in an app.
+        usePointer();
+        return null;
+      };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <ThemeProvider theme={theme}>
+            <Pointer />
+            <List x={100} y={100} gap={40}>
+              <Focusable ref={(n) => (refs[0] = n)} label="A" width={200} height={80} style={{ color: c.secondary, $focus: { color: "#ffffffff" } }} />
+              <Focusable ref={(n) => (refs[1] = n)} label="B" width={200} height={80} style={{ color: c.secondary, $focus: { color: "#ffffffff" } }} />
+              <Focusable ref={(n) => (refs[2] = n)} label="C" width={200} height={80} style={{ color: "#00000000", $focus: { color: "#ffffffff" } }} />
+              <Focusable ref={(n) => (refs[3] = n)} label="D" width={200} height={80} style={{ $focus: { color: "#ffffffff" } }} />
+            </List>
+          </ThemeProvider>
+        </Box>
+      );
+      const a = await mount(ui, ["overlay"]);
+      await a.layout();
+      await a.focus(refs[0]!);
+      const rest = a.fill(refs[1]!);
+      expect(rest).toBe(c.secondary.toLowerCase());
+      // Over B: its fill tints toward the foreground, and no ring is drawn outside it.
+      await a.mouseMove(440, 140);
+      expect(a.hovered(refs[1]!)).toBe(true);
+      expect(a.fill(refs[1]!)).toBe(hoverTint(c.secondary, c.foreground, c.background, HOVER_TINT).toLowerCase());
+      expect(a.ring(refs[1]!)).toBeNull();
+      // Over C, a clear fill: a faint foreground, still no ring; B is back to its own fill.
+      await a.mouseMove(680, 140);
+      expect(a.fill(refs[2]!)).toBe(hoverTint("#00000000", c.foreground, c.background, HOVER_TINT).toLowerCase());
+      expect(a.ring(refs[2]!)).toBeNull();
+      expect(a.fill(refs[1]!)).toBe(rest);
+      // Over D, with no fill of its own: the same faint foreground, no ring.
+      await a.mouseMove(920, 140);
+      expect(a.fill(refs[3]!)).toBe(hoverTint("#00000000", c.foreground, c.background, HOVER_TINT).toLowerCase());
+      expect(a.ring(refs[3]!)).toBeNull();
+      // Over A, which holds the focus: its focus fill alone, no tint and no ring.
+      await a.mouseMove(200, 140);
+      expect(a.hovered(refs[0]!)).toBe(false);
+      expect(a.fill(refs[0]!)).toBe("#ffffffff");
+      expect(a.ring(refs[0]!)).toBeNull();
+      cleanup();
+    });
+
+    spec("a click focuses and presses what it lands on, and scrolls no list, not even one that cuts it", async () => {
       const onPress = vi.fn();
       const { refs, ui } = page(onPress);
       const a = await mount(ui, ["scroll"]);
@@ -477,14 +683,14 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBe("Row 1");
       await a.wait(400);
       expect(m.get().offset).toBeCloseTo(0, 0);
-      // Row 2 (800 to 1200) is cut by the stage's bottom: the page scrolls just enough to show it.
+      // Row 2 (800 to 1200) is cut by the stage's bottom: it is focused where it shows, and the page stays.
       await a.mouseMove(600, 1000);
       await a.mouseDown(600, 1000);
       await a.mouseUp(600, 1000);
       expect(onPress).toHaveBeenCalledTimes(2);
       expect(a.focused()).toBe("Row 2");
       await a.wait(1000);
-      expect(m.get().offset).toBeCloseTo(120, 0);
+      expect(m.get().offset).toBeCloseTo(0, 0);
       m.stop();
       cleanup();
     });
@@ -531,6 +737,53 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(m.get().offset).toBeGreaterThan(300);
       expect(onPress).not.toHaveBeenCalled();
       expect(a.focused()).toBe("Row 0");
+      m.stop();
+      cleanup();
+    });
+
+    spec("scroll: the theme's bar is 5 pixels thick in a 16-pixel strip; hover and a drag turn only the thumb foreground, never its size", async () => {
+      const refs = { list: undefined as HostNode | undefined, bar: undefined as HostNode | undefined, rows: [] as HostNode[] };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (refs.list = n)} orientation="vertical" gap={0} width={1800} height={2000} scroll="edge">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Button ref={(n) => (refs.rows[i] = n)} label={`Row ${i}`} y={i * 400} width={1800} height={400} />
+            ))}
+          </List>
+          <StyledScrollBar ref={(n: HostNode) => (refs.bar = n)} target={() => refs.list} x={1904} y={0} height={1080} show="always" />
+        </Box>
+      );
+      // overlay for the adapter's bounds, focusScope for its childNodes.
+      const a = await mount(ui, ["overlay", "focusScope", "scroll"]);
+      await a.focus(refs.rows[0]!);
+      const host = a.host();
+      const [track, thumb] = host.childNodes!(refs.bar!) as [HostNode, HostNode];
+      const m = metricsOf(a, refs.list!);
+      const colors = darkTheme.colors;
+      const lower = (c: string) => c.toLowerCase();
+      // Across the bar: the pointer's strip, and the track and thumb against its far edge.
+      const across = () => [host.bounds!(refs.bar!).width, host.bounds!(track).x, host.bounds!(track).width, host.bounds!(thumb).x, host.bounds!(thumb).width];
+      const still = [16, 1915, 5, 1915, 5];
+      expect(across()).toEqual(still);
+      expect(a.fill(track)).toBe(lower(colors.muted));
+      expect(a.fill(thumb)).toBe(lower(colors.mutedForeground));
+      // The strip takes the pointer left of the drawn bar too: the thumb lightens, nothing grows.
+      await a.mouseMove(1908, 100);
+      expect(a.cursor()).toBe("pointer");
+      expect(across()).toEqual(still);
+      expect(a.fill(thumb)).toBe(lower(colors.foreground));
+      expect(a.fill(track)).toBe(lower(colors.muted));
+      // A drag keeps it foreground, still the same size.
+      await a.mouseDown(1908, 100);
+      await a.mouseDrag(1908, 300);
+      expect(m.get().offset).toBeGreaterThan(300);
+      expect(across()).toEqual(still);
+      expect(a.fill(thumb)).toBe(lower(colors.foreground));
+      await a.mouseUp(1908, 300);
+      expect(a.fill(thumb)).toBe(lower(colors.foreground));
+      await a.mouseMove(600, 300);
+      expect(across()).toEqual(still);
+      expect(a.fill(thumb)).toBe(lower(colors.mutedForeground));
       m.stop();
       cleanup();
     });
@@ -584,6 +837,382 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(v.end).toBeGreaterThanOrEqual(400);
       expect(heard).toHaveBeenCalled();
       stop();
+      cleanup();
+    });
+
+    spec("scroll: a dialog's scrolling body takes the wheel, its bar, a drag, a swipe and the keys; the lists behind the dialog never scroll", async () => {
+      const page = { list: undefined as HostNode | undefined };
+      const rows: HostNode[] = [];
+      // Behind: a page of five 400-tall rows with its bar. In front: a 400-tall body of ten 100-tall rows (1000, 600 to scroll).
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <ScrollBarProvider bar={scrollBar({ drag: true, show: "always" })}>
+            <Box width={1920} height={1080}>
+              <List ref={(n) => (page.list = n)} orientation="vertical" gap={0} width={1800} height={2000} scroll="edge">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Button label={`Page ${i}`} y={i * 400} width={1800} height={400} />
+                ))}
+              </List>
+              <ScrollBar target={() => page.list} x={1904} y={0} height={1080} show="always" />
+              <StyledDialog defaultOpen animated={false} title="Projects" width={800} bodyHeight={400} bodyLabel="Body">
+                <Box direction="column" width={700}>
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+                    <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={700} height={100} />
+                  ))}
+                </Box>
+              </StyledDialog>
+            </Box>
+          </ScrollBarProvider>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      await a.wait(50);
+      await a.layout();
+      const behind = metricsOf(a, page.list!);
+      const top = a.drawn(rows[0]!).y;
+      // A point over the body's second row, wherever the dialog lays it out.
+      const at = a.host().bounds!(rows[1]!);
+      const x = at.x + 300;
+      const y = at.y + 50;
+      const moved = () => top - a.drawn(rows[0]!).y;
+      // The wheel over the body scrolls it by pixels; the page behind stays.
+      await a.mouseMove(x, y);
+      await a.wheel(x, y, 0, 200);
+      await a.wait(400);
+      expect(moved()).toBeCloseTo(200, 0);
+      expect(behind.get().offset).toBe(0);
+      // At its end it stops, and the gesture never goes on to the page behind.
+      await a.wheel(x, y, 0, 5000);
+      await a.wait(400);
+      expect(moved()).toBeCloseTo(600, 0);
+      await a.wait(300);
+      await a.wheel(x, y, 0, 5000);
+      await a.wait(400);
+      expect(behind.get().offset).toBe(0);
+      // Over the scrim, the wheel scrolls nothing behind the dialog either.
+      await a.mouseMove(100, 100);
+      await a.wheel(100, 100, 0, 300);
+      await a.wait(400);
+      expect(behind.get().offset).toBe(0);
+      expect(a.focused()).toBe("Body");
+      // The keys scroll it as before: Up a step, PageUp a view.
+      await a.key("ArrowUp");
+      await a.wait(400);
+      expect(moved()).toBeCloseTo(520, 0);
+      await a.key("PageUp");
+      await a.wait(400);
+      expect(moved()).toBeCloseTo(120, 0);
+      // Its bar, at the body's right edge, drags it; the press reaches nothing under it.
+      await a.key("PageUp");
+      await a.wait(400);
+      expect(moved()).toBeCloseTo(0, 0);
+      let frame = a.host().parentNode!(rows[0]!);
+      while (frame && a.host().bounds!(frame).height !== 400) frame = a.host().parentNode!(frame);
+      // That is the body's List; the body, which holds the bar, is around it.
+      const b = a.host().bounds!(a.host().parentNode!(frame!)!);
+      await a.mouseMove(b.x + b.width - 6, b.y + 50);
+      await a.mouseDown(b.x + b.width - 6, b.y + 50);
+      await a.mouseDrag(b.x + b.width - 6, b.y + 110);
+      await a.mouseUp(b.x + b.width - 6, b.y + 110);
+      await a.wait(400);
+      expect(moved()).toBeGreaterThan(100);
+      expect(a.focused()).toBe("Body");
+      // A press that moves drags the body itself and glides on after the release.
+      await a.key("PageUp");
+      await a.wait(400);
+      expect(moved()).toBeCloseTo(0, 0);
+      await a.mouseMove(x, y + 200);
+      await a.mouseDown(x, y + 200);
+      await a.mouseDrag(x, y + 150);
+      await a.mouseDrag(x, y + 100);
+      await a.mouseDrag(x, y + 50);
+      await a.mouseUp(x, y + 50);
+      await a.wait(1500);
+      expect(moved()).toBeGreaterThan(150);
+      // A finger's swipe scrolls it too, gliding on after the finger lifts.
+      await a.key("PageUp");
+      await a.key("PageUp");
+      await a.wait(400);
+      expect(moved()).toBeCloseTo(0, 0);
+      await a.touchStart(x, y + 200);
+      await a.touchMove(x, y + 140);
+      await a.touchMove(x, y + 80);
+      await a.touchMove(x, y + 20);
+      await a.touchEnd(x, y + 20);
+      await a.wait(1500);
+      expect(moved()).toBeGreaterThan(180);
+      expect(behind.get().offset).toBe(0);
+      expect(a.focused()).toBe("Body");
+      behind.stop();
+      cleanup();
+    });
+
+    spec("modal: under an open dialog the pointer reaches nothing behind it: no click, hover, cursor, right click, tap, drag or wheel; the arrows stay in it", async () => {
+      const page = { list: undefined as HostNode | undefined, rail: undefined as HostNode | undefined, rows: [] as HostNode[], chips: [] as HostNode[] };
+      const pressed = vi.fn();
+      const menu = vi.fn();
+      const [open, setOpen] = createSignal(true);
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <List ref={(n) => (page.list = n)} orientation="vertical" gap={0} width={1800} height={2400} scroll="edge">
+              <List ref={(n) => (page.rail = n)} gap={0} width={4000} height={400} scroll="auto">
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <Button ref={(n) => (page.chips[i] = n)} label={`Chip ${i}`} width={500} height={400} onPress={pressed} onContextMenu={menu} />
+                ))}
+              </List>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Button ref={(n) => (page.rows[i] = n)} label={`Row ${i}`} width={1800} height={400} onPress={pressed} onContextMenu={menu} />
+              ))}
+            </List>
+            <StyledDialog open={open()} onOpenChange={setOpen} closeOnPressOutside={false} animated={false} title="Settings" width={600}>
+              <Button label="Inside" autofocus width={400} height={80} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch", "rightClick", "hover"]);
+      await a.wait(50);
+      await a.layout();
+      const behind = metricsOf(a, page.list!);
+      const rail = metricsOf(a, page.rail!, "horizontal");
+      expect(a.focused()).toBe("Inside");
+      // (100, 200): over a chip of the rail behind the scrim, left of the panel.
+      const [x, y] = [100, 200];
+      await a.mouseMove(x, y);
+      expect(a.hovered(page.chips[0]!)).toBe(false);
+      expect(a.cursor()).toBe("");
+      await a.click(x, y);
+      await a.wait(50);
+      expect(pressed).not.toHaveBeenCalled();
+      expect(a.focused()).toBe("Inside");
+      await a.contextMenu(x, y);
+      expect(menu).not.toHaveBeenCalled();
+      await a.touchStart(x, y);
+      await a.touchEnd(x, y);
+      await a.wait(50);
+      expect(pressed).not.toHaveBeenCalled();
+      expect(a.focused()).toBe("Inside");
+      // A drag and a swipe over the scrim move neither list behind it.
+      await a.mouseDown(x, 700);
+      await a.mouseDrag(x, 650);
+      await a.mouseDrag(x, 550);
+      await a.mouseDrag(x, 450);
+      await a.mouseUp(x, 450);
+      await a.touchStart(x, 200);
+      await a.touchMove(x + 0, 200);
+      await a.touchMove(x + 100, 200);
+      await a.touchMove(x + 200, 200);
+      await a.touchEnd(x + 200, 200);
+      await a.mouseMove(x, 700);
+      await a.wheel(x, 700, 0, 400);
+      await a.wait(1200);
+      expect(behind.get().offset).toBe(0);
+      expect(rail.get().offset).toBe(0);
+      expect(pressed).not.toHaveBeenCalled();
+      expect(a.focused()).toBe("Inside");
+      // The arrows stay in the dialog: its button and its close button.
+      for (const k of ["ArrowUp", "ArrowUp", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowLeft"]) {
+        await a.key(k);
+        expect(["Inside", "Close"]).toContain(a.focused());
+      }
+      expect(behind.get().offset).toBe(0);
+      // Closed, the page is where it was and takes the pointer again.
+      setOpen(false);
+      await a.wait(100);
+      expect(behind.get().offset).toBe(0);
+      await a.click(x, y);
+      await a.wait(50);
+      expect(pressed).toHaveBeenCalledTimes(1);
+      behind.stop();
+      rail.stop();
+      cleanup();
+    });
+
+    /** A page of buttons behind a modal: each press counted by label. */
+    const modalPage = () => {
+      const pressed: string[] = [];
+      const page = { list: undefined as HostNode | undefined };
+      const behind = () => (
+        <List ref={(n) => (page.list = n)} orientation="vertical" gap={0} width={1800} height={2000} scroll="edge">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Button label={`Row ${i}`} width={1800} height={400} onPress={() => pressed.push(`Row ${i}`)} />
+          ))}
+        </List>
+      );
+      return { pressed, page, behind };
+    };
+
+    for (const animated of [false, true]) {
+      spec(`modal: a click or a tap on the scrim closes the dialog and presses nothing behind it${animated ? ", while it leaves too" : ""}; a right click does neither`, async () => {
+        const { pressed, page, behind } = modalPage();
+        const [open, setOpen] = createSignal(true);
+        const menu = vi.fn();
+        // A slow exit (2 s), so a click lands while it runs.
+        const theme = animated ? { ...darkTheme, motion: { ...darkTheme.motion, duration: 2000 } } : darkTheme;
+        const ui = () => (
+          <ThemeProvider theme={theme}>
+            <Box width={1920} height={1080}>
+              {behind()}
+              <StyledDialog open={open()} onOpenChange={setOpen} animated={animated} title="Settings" width={600}>
+                <Button label="Inside" autofocus width={400} height={80} onContextMenu={menu} />
+              </StyledDialog>
+            </Box>
+          </ThemeProvider>
+        );
+        const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch", "rightClick"]);
+        const settle = animated ? 2200 : 300;
+        await a.wait(settle);
+        await a.layout();
+        const list = metricsOf(a, page.list!);
+        expect(a.focused()).toBe("Inside");
+        // A right click on the scrim (over Row 0) keeps the dialog open and opens no menu behind it.
+        await a.mouseMove(100, 200);
+        await a.contextMenu(100, 200);
+        await a.wait(50);
+        expect(open()).toBe(true);
+        // A click there closes it; the click presses nothing behind it.
+        await a.click(100, 200);
+        await a.wait(50);
+        expect(open()).toBe(false);
+        expect(pressed).toEqual([]);
+        if (animated) {
+          // While it leaves, its scrim still holds the pointer: a second click presses nothing either.
+          await a.click(100, 200);
+          await a.wait(50);
+          expect(pressed).toEqual([]);
+        }
+        await a.wait(settle);
+        // Gone, the page takes the pointer again; it has not scrolled.
+        expect(list.get().offset).toBe(0);
+        setOpen(true);
+        await a.wait(settle);
+        await a.layout();
+        expect(a.focused()).toBe("Inside");
+        await a.touchStart(100, 200);
+        await a.touchEnd(100, 200);
+        await a.wait(50);
+        expect(open()).toBe(false);
+        expect(pressed).toEqual([]);
+        await a.wait(settle);
+        await a.click(100, 200);
+        await a.wait(50);
+        expect(pressed).toEqual(["Row 0"]);
+        expect(list.get().offset).toBe(0);
+        list.stop();
+        cleanup();
+      });
+    }
+
+    spec("modal: a dialog over a sheet: a click on the dialog's scrim closes the dialog alone, then one on the sheet's scrim the sheet; nothing behind is pressed", async () => {
+      const { pressed, behind } = modalPage();
+      const [sheet, setSheet] = createSignal(true);
+      const [dialog, setDialog] = createSignal(false);
+      let inSheet: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            {behind()}
+            <StyledSheet open={sheet()} onOpenChange={setSheet} animated={false} side="right" title="Filters" size={600}>
+              <Button ref={(n) => (inSheet = n)} label="In sheet" autofocus width={400} height={80} onPress={() => setDialog(true)} />
+            </StyledSheet>
+            <StyledDialog open={dialog()} onOpenChange={setDialog} animated={false} title="Confirm" width={500}>
+              <Button label="In dialog" autofocus width={300} height={80} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "touch"]);
+      await a.wait(50);
+      await a.layout();
+      expect(a.focused()).toBe("In sheet");
+      await a.key("Enter");
+      await a.wait(50);
+      await a.layout();
+      expect(a.focused()).toBe("In dialog");
+      // Over Row 0, on the dialog's scrim (the sheet's below it): only the dialog closes.
+      await a.click(100, 200);
+      await a.wait(50);
+      expect(dialog()).toBe(false);
+      expect(sheet()).toBe(true);
+      expect(pressed).toEqual([]);
+      // A tap does the same.
+      await a.focus(inSheet!);
+      await a.key("Enter");
+      await a.wait(50);
+      await a.layout();
+      expect(dialog()).toBe(true);
+      await a.touchStart(100, 200);
+      await a.touchEnd(100, 200);
+      await a.wait(50);
+      expect(dialog()).toBe(false);
+      expect(sheet()).toBe(true);
+      expect(pressed).toEqual([]);
+      await a.touchStart(100, 200);
+      await a.touchEnd(100, 200);
+      await a.wait(50);
+      expect(sheet()).toBe(false);
+      expect(pressed).toEqual([]);
+      cleanup();
+    });
+
+    spec("modal: a popover is not modal: a press outside closes it and goes on to what is under it, as before", async () => {
+      const { pressed, behind } = modalPage();
+      const [open, setOpen] = createSignal(true);
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            {behind()}
+            <StyledPopover open={open()} onOpenChange={setOpen} point={{ x: 1000, y: 100 }}>
+              <Button label="In popover" autofocus width={300} height={80} />
+            </StyledPopover>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll"]);
+      await a.wait(300);
+      await a.layout();
+      await a.click(100, 200);
+      await a.wait(50);
+      expect(open()).toBe(false);
+      expect(pressed).toEqual(["Row 0"]);
+      cleanup();
+    });
+
+    spec("scroll: a tab the app selects out of a scrolled bar's view is scrolled into it, the sliding indicator with it", async () => {
+      const items = Array.from({ length: 10 }, (_, i) => ({ value: `t${i}`, label: `Tab ${i}` }));
+      const [value, setValue] = createSignal("t0");
+      let list: HostNode | undefined;
+      const ui = () => (
+        <Tabs
+          ref={(n: HostNode) => (list = n)}
+          items={items}
+          value={value()}
+          autofocus
+          width={800}
+          clip
+          gap={0}
+          tabStyle={{ width: 200, height: 60 }}
+          indicator={tabsIndicator({ color: "#ffffffff", motion: { duration: 100 } })}
+        />
+      );
+      // @tv-ui/app's defaults: the kit's tree (focusScope), where a node shows (reveal) and scrollTo (scroll).
+      const a = await mount(ui, ["focusScope", "reveal", "scroll"]);
+      const host = a.host();
+      await a.layout();
+      await a.wait(50);
+      const boxes = host.childNodes!(list!);
+      expect(boxes).toHaveLength(10);
+      const indicator = host.childNodes!(host.childNodes!(boxes[0]!)[0]!)[0]!;
+      expect(host.view!(boxes[8]!, "horizontal").end).toBeLessThanOrEqual(0);
+      setValue("t8");
+      await a.wait(600);
+      const v = host.view!(boxes[8]!, "horizontal");
+      expect(v.start).toBeLessThanOrEqual(0);
+      expect(v.end).toBeGreaterThanOrEqual(200);
+      // The focus stays where it was, and the indicator lies under the tab where it shows.
+      expect(a.focused()).toContain("Tab 0");
+      expect(host.view!(indicator, "horizontal")).toEqual(v);
       cleanup();
     });
 
@@ -732,6 +1361,64 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("card title: a click or a tap on a card's title opens the card; a drag or a swipe of the row that starts on the title opens nothing; the mouse turns the title the link color, a finger never", async () => {
+      const opened = vi.fn();
+      const refs: { list?: HostNode } = {};
+      const items = Array.from({ length: 8 }, (_, i) => ({ id: i, title: `Movie ${i}`, subtitle: "2024" }));
+      const a = await mount(
+        () => <ContentRail x={64} y={100} variant="landscape" cardWidth={400} items={items} onSelect={(item) => opened(item.id)} ref={(n: HostNode) => (refs.list = n)} />,
+        ["overlay", "focusScope", "hover", "scroll", "dragScroll", "touch"],
+      );
+      await a.layout();
+      await a.focus(refs.list!);
+      const host = a.host();
+      const card = host.activeNode!()!;
+      const box = host.bounds!(card);
+      // The focusable holds the artwork (225 tall) and, under it, the title and the subtitle.
+      expect(box.height).toBeGreaterThan(225 + 2 * 24);
+      const title = host.childNodes!(card).at(-1)!;
+      const line = host.childNodes!(title)[0]!;
+      const titleBox = host.bounds!(line);
+      expect(titleBox.y).toBeGreaterThanOrEqual(box.y + 225);
+      const [x, y] = [box.x + 100, titleBox.y + titleBox.height / 2];
+      const ink = a.fill(line);
+      // The mouse over the title: the link color, and the pointer cursor; it leaves, the title is back.
+      await a.mouseMove(x, y);
+      expect(a.fill(line)).toBe(linkHoverColor(darkTheme).toLowerCase());
+      expect(a.cursor()).toBe("pointer");
+      await a.mouseMove(x, 1000);
+      expect(a.fill(line)).toBe(ink);
+      await a.click(x, y);
+      expect(opened.mock.calls).toEqual([[0]]);
+      // A drag that starts on the title scrolls the row and opens nothing.
+      await a.wait(1000);
+      await a.mouseMove(x, y);
+      await a.mouseDown(x, y);
+      await a.mouseDrag(x - 10, y);
+      await a.mouseDrag(x - 300, y);
+      await a.mouseUp(x - 300, y);
+      expect(opened).toHaveBeenCalledTimes(1);
+      await a.wait(2000);
+      await a.mouseMove(x, 1000);
+      // A finger's swipe from a title opens nothing; its tap opens the card under it, and leaves no link color.
+      await a.touchStart(x, y);
+      await a.touchMove(x - 300, y);
+      await a.touchEnd(x - 300, y);
+      expect(opened).toHaveBeenCalledTimes(1);
+      await a.wait(2000);
+      await a.touchStart(x, y);
+      await a.touchEnd(x, y);
+      expect(opened).toHaveBeenCalledTimes(2);
+      for (const node of host.childNodes!(refs.list!)) {
+        const kids = host.childNodes!(node);
+        const focusable = kids.length ? kids[0]! : node;
+        const text = host.childNodes!(focusable).at(-1);
+        const first = text && host.childNodes!(text)[0];
+        if (first) expect(a.fill(first)).not.toBe(linkHoverColor(darkTheme).toLowerCase());
+      }
+      cleanup();
+    });
+
     spec("drag-scroll: a press that moves drags the list, presses nothing and moves no focus; the cursor grabs", async () => {
       const onPress = vi.fn();
       const { refs, ui } = page(onPress, true);
@@ -793,7 +1480,83 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("reveal: a click on a chip the stage cuts at the right scrolls the row just enough to show it, the row's inset after it", async () => {
+    spec("search: a new results title (another query, another language) changes the heading in place and keeps the grid, its cards and the focus, with filters or without", async () => {
+      const items = Array.from({ length: 15 }, (_, i) => ({ id: i, title: `M ${i}` }));
+      for (const filters of [false, true]) {
+        const [title, setTitle] = createSignal("Popular");
+        const ui = () => (
+          <Box width={1920} height={1080}>
+            <Box x={64} y={40}>
+              <SearchPanel
+                width={1792}
+                height={1000}
+                query=""
+                onQueryChange={() => {}}
+                results={items}
+                resultsTitle={title()}
+                keyboard={searchKeyboard(compactLayouts)}
+                filters={filters ? <SearchFilters items={[{ value: "all", label: "All" }, { value: "movie", label: "Movies" }]} value="all" /> : undefined}
+              />
+            </Box>
+          </Box>
+        );
+        const a = await mount(ui, ["focusScope", "overlay"]);
+        await a.layout();
+        // Space is the first key; Right along the action row to the results (their chips first), then a card of the second row.
+        for (let i = 0; i < 4; i++) await a.key("ArrowRight");
+        if (filters) await a.key("ArrowDown");
+        expect(a.focused()).toBe("M 0");
+        await a.key("ArrowDown");
+        await a.key("ArrowRight");
+        await a.layout();
+        expect(a.focused()).toBe("M 6");
+        const node = a.host().activeNode!()!;
+        const label = a.focused();
+        const where = a.host().bounds!(node);
+        setTitle("Phổ biến");
+        await a.layout();
+        expect(a.host().activeNode!()).toBe(node);
+        expect(a.focused()).toBe(label);
+        expect(a.host().bounds!(node)).toEqual(where);
+        expect(a.labels()).toContain("M 0");
+      }
+      cleanup();
+    });
+
+    spec("focus scope: Left from the search results' first column lands on the compact keyboard's key at the same height", async () => {
+      const items = Array.from({ length: 15 }, (_, i) => ({ id: i, title: `M ${i}` }));
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Box x={64} y={40}>
+            <SearchPanel width={1792} height={1000} query="" onQueryChange={() => {}} results={items} keyboard={searchKeyboard(compactLayouts)} />
+          </Box>
+        </Box>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      // Space is the first key; Right along the action row, then the results.
+      for (let i = 0; i < 4; i++) await a.key("ArrowRight");
+      expect(a.focused()).toBe("M 0");
+      for (const row of [1, 2]) {
+        await a.key("ArrowDown");
+        await a.layout();
+        expect(a.focused()).toBe(`M ${row * 5}`);
+        const card = a.host().bounds!(a.host().activeNode!()!);
+        await a.key("ArrowLeft");
+        const key = a.host().bounds!(a.host().activeNode!()!);
+        // The key whose row is nearest the card's middle, at the end of that row: the last row for a
+        // card below the keyboard.
+        const middle = card.y + card.height / 2;
+        if (middle > key.y + key.height) expect(a.focused()).toBe("0");
+        else expect(Math.abs(key.y + key.height / 2 - middle)).toBeLessThanOrEqual(key.height);
+        expect(["f", "l", "r", "x", "4", "0"]).toContain(a.focused());
+        await a.key("ArrowRight");
+        await a.layout();
+      }
+      cleanup();
+    });
+
+    spec("reveal: a click on a chip the stage cuts at the right focuses it where it shows and scrolls nothing; the next key scrolls as it always did", async () => {
       const onPress = vi.fn();
       const { refs, ui } = chips(onPress);
       const a = await mount(ui, ["scroll"]);
@@ -807,20 +1570,34 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(onPress).toHaveBeenCalledTimes(1);
       expect(a.focused()).toBe("Chip 8");
       await a.wait(1000);
-      // Chip 8 ends 64 before the stage's edge (1856), as far in as the row starts.
-      expect(m.get().offset).toBeCloseTo(8 * 224 + 200 + 64 - 1856, 0);
-      expect(shownOf(a, refs.chips[8]!)).toEqual({ start: -1656, end: 264 });
+      // Chip 8 stays cut by the stage's edge: the row does not move for the pointer.
+      expect(m.get().offset).toBe(0);
+      expect(shownOf(a, refs.chips[8]!).end).toBeCloseTo(64, 0);
+      // A key moves the row as before (`edge`: as little as it takes): Chip 9 shows in full.
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Chip 9");
+      await a.wait(1000);
+      expect(m.get().offset).toBeGreaterThan(9 * 224 + 200 - 1856 - 0.5);
+      expect(shownOf(a, refs.chips[9]!).end).toBeGreaterThanOrEqual(200 - 0.5);
       cleanup();
     });
 
-    spec("reveal: a click on a chip the stage cuts at the left scrolls the row back just enough, the row's inset before it", async () => {
-      const { refs, ui } = chips();
-      const a = await mount(ui, ["scroll"]);
+    spec("reveal: a tap on a chip the stage cuts at the right, or a click on one it cuts at the left, focuses it where it shows and scrolls nothing", async () => {
+      const onPress = vi.fn();
+      const { refs, ui } = chips(onPress);
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
       await a.layout();
       await a.focus(refs.chips[0]!);
       const m = metricsOf(a, refs.list!, "horizontal");
+      // Chip 8 (1856 to 2056 on the stage) is cut at the right: a tap focuses it there.
+      await a.touchStart(1890, 40);
+      await a.touchEnd(1890, 40);
+      expect(a.focused()).toBe("Chip 8");
+      expect(onPress).toHaveBeenCalledTimes(1);
+      await a.wait(1000);
+      expect(m.get().offset).toBe(0);
       a.host().scroll!.scrollTo(refs.list!, "horizontal", 300);
-      await a.wait(100);
+      await a.wait(1500);
       await a.layout();
       expect(m.get().offset).toBeCloseTo(300, 0);
       // Chip 1 shows from -12 to 188: the stage cuts it.
@@ -829,11 +1606,230 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.mouseDown(100, 40);
       await a.mouseUp(100, 40);
       expect(a.focused()).toBe("Chip 1");
+      expect(onPress).toHaveBeenCalledTimes(2);
       await a.wait(1000);
-      // It starts where the row starts: 64 from the stage's edge.
-      expect(m.get().offset).toBeCloseTo(224, 0);
-      expect(shownOf(a, refs.chips[1]!).start).toBeCloseTo(-64, 0);
+      expect(m.get().offset).toBeCloseTo(300, 0);
       cleanup();
+    });
+
+    /**
+     * The chip row of `chips`, as a page of genres or filters shows it: the app sets its `selected`
+     * (the chip shown), which a press on a chip changes. `made` false keeps it off the stage until it
+     * turns true (a page whose data comes after the app started).
+     */
+    const choices = (first = 0, made = true) => {
+      const refs = { list: undefined as HostNode | undefined, chips: [] as HostNode[] };
+      const [chosen, choose] = createSignal(first);
+      const [shown, show] = createSignal(made);
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Show when={shown()}>
+            <List ref={(n) => (refs.list = n)} x={64} width={1856} height={80} gap={24} scroll="edge" selected={chosen()}>
+              {Array.from({ length: 12 }, (_, i) => (
+                <Button ref={(n) => (refs.chips[i] = n)} label={`Chip ${i}`} width={200} height={80} autofocus={i === first} onPress={() => choose(i)} />
+              ))}
+            </List>
+          </Show>
+        </Box>
+      );
+      return { refs, ui, chosen, show };
+    };
+
+    spec("reveal: a click or a tap on a chip the stage cuts, in a row whose selected the app sets (a genre, a filter), chooses it and brings it into view", async () => {
+      const { refs, ui, chosen } = choices();
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.layout();
+      await a.focus(refs.chips[0]!);
+      const m = metricsOf(a, refs.list!, "horizontal");
+      expect(m.get().offset).toBe(0);
+      // Chip 8 (1856 to 2056 on the stage) is cut at the right: a click chooses it and the row shows it whole.
+      await a.mouseMove(1880, 40);
+      await a.mouseDown(1880, 40);
+      await a.mouseUp(1880, 40);
+      expect(a.focused()).toBe("Chip 8");
+      expect(chosen()).toBe(8);
+      await a.wait(1000);
+      expect(m.get().offset).toBeGreaterThan(0);
+      expect(shownOf(a, refs.chips[8]!).start).toBeLessThanOrEqual(0.5);
+      expect(shownOf(a, refs.chips[8]!).end).toBeGreaterThanOrEqual(200 - 0.5);
+      // Chip 1, cut at the left, comes into view the same way for a tap.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 300);
+      await a.wait(1500);
+      await a.layout();
+      expect(shownOf(a, refs.chips[1]!).start).toBeCloseTo(12, 0);
+      await a.touchStart(100, 40);
+      await a.touchEnd(100, 40);
+      expect(a.focused()).toBe("Chip 1");
+      expect(chosen()).toBe(1);
+      await a.wait(1000);
+      expect(shownOf(a, refs.chips[1]!).start).toBeLessThanOrEqual(0.5);
+      // The next key goes on from it.
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Chip 2");
+      m.stop();
+      cleanup();
+    });
+
+    spec("reveal: a row whose selected the app sets, made with that chip focused (a page loaded or reloaded on it), shows the chip on its first frame, with no scroll animation", async () => {
+      const { refs, ui, show } = choices(10, false);
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      a.ease?.();
+      await a.wait(50);
+      // The page's data comes: the row is made, chip 10 (2304 to 2504 on the stage at rest) focused.
+      show(true);
+      await a.wait(16);
+      expect(a.focused()).toBe("Chip 10");
+      const first = a.drawn(refs.chips[10]!).x;
+      expect(first).toBeGreaterThanOrEqual(-0.5);
+      expect(first + 200).toBeLessThanOrEqual(1920 + 0.5);
+      // Nothing moves after it.
+      await a.wait(500);
+      expect(a.drawn(refs.chips[10]!).x).toBeCloseTo(first, 0);
+      cleanup();
+    });
+
+    spec("scroll: the wheel, a drag, its glide and a swipe's glide stop with a row's last item as far from the stage's end as its first item is from its start, as the keys do", async () => {
+      const { refs, ui: row } = chips();
+      // The row with its bar under it, which takes the wheel.
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          {row()}
+          <ScrollBar target={() => refs.list} orientation="horizontal" x={64} y={80} width={1856} />
+        </Box>
+      );
+      const a = await mount(ui, ["scroll", "dragScroll", "touch", "overlay"]);
+      await a.layout();
+      await a.focus(refs.chips[0]!);
+      const m = metricsOf(a, refs.list!, "horizontal");
+      // The gap before the first chip, which the last one keeps before the stage's end.
+      const lead = a.drawn(refs.chips[0]!).x;
+      expect(lead).toBe(64);
+      const gap = () => 1920 - (a.drawn(refs.chips[11]!).x + 200);
+      // The end: chip 11 ends 64 before the stage's edge, as far in as the row starts.
+      const end = 12 * 224 - 24 + 64 - 1856;
+      await a.mouseMove(600, 40);
+      await a.wheel(600, 40, 5000, 0);
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      expect(gap()).toBeCloseTo(lead, 0);
+      expect(shownOf(a, refs.chips[11]!).end).toBeCloseTo(264, 0);
+      await a.wheel(600, 40, 300, 0);
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      // A fast drag toward the end, then its glide.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 0);
+      await a.wait(100);
+      await a.mouseDown(1800, 40);
+      await a.mouseDrag(1400, 40);
+      await a.mouseDrag(600, 40);
+      await a.mouseUp(600, 40);
+      for (let i = 0; i < 100; i++) {
+        await a.wait(16);
+        expect(m.get().offset).toBeLessThanOrEqual(end + 0.5);
+      }
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      // A swipe and its glide.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 0);
+      await a.wait(1500);
+      await a.touchStart(1800, 40);
+      await a.touchMove(1400, 40);
+      await a.touchMove(600, 40);
+      await a.touchEnd(600, 40);
+      for (let i = 0; i < 100; i++) {
+        await a.wait(16);
+        expect(m.get().offset).toBeLessThanOrEqual(end + 0.5);
+      }
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      expect(gap()).toBeCloseTo(lead, 0);
+      expect(a.focused()).toBe("Chip 0");
+      // The keys stop at the same end.
+      await a.wait(1500);
+      for (let i = 0; i < 11; i++) await a.key("ArrowRight");
+      await a.wait(1000);
+      expect(a.focused()).toBe("Chip 11");
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      cleanup();
+    });
+
+    spec("scroll: scrolled to its end by a drag, its glide, a swipe or the wheel, a row leaves after its last item the gap it leaves before its first: its padding on both sides, in a clipping box too", async () => {
+      const items = Array.from({ length: 30 }, (_, i) => ({ id: `g${i}`, title: `G ${i}` }));
+      // Each row and where its view starts and ends on the stage.
+      const rows: Record<string, { ui: (ref: (n: HostNode) => void) => Element; from: number; to: number }> = {
+        // The page's gutter as the row's own padding, the row as wide as the stage.
+        padded: {
+          ui: (ref) => (
+            <List ref={(n) => ref(n)} width={1920} height={200} padding={[0, 64]} gap={24} scroll="auto">
+              {items.map((item) => (
+                <Button label={item.title} width={200} height={200} />
+              ))}
+            </List>
+          ),
+          from: 0,
+          to: 1920,
+        },
+        // A title page's rail: in its page, 64 in from the clipping box the page scrolls in.
+        clipped: {
+          ui: (ref) => (
+            <Box width={1920} height={1080} clip>
+              <List orientation="vertical" x={64} y={64} width={1792} scroll="auto">
+                <ContentRail width={1856} items={items} cardWidth={200} ref={(n: HostNode) => ref(n)} />
+              </List>
+            </Box>
+          ),
+          from: 0,
+          to: 1920,
+        },
+        // The same in a clipping box that does not start at the stage's edge.
+        boxed: {
+          ui: (ref) => (
+            <Box x={100} width={1700} height={1080} clip>
+              <List orientation="vertical" x={64} y={64} width={1572} scroll="auto">
+                <ContentRail width={1636} items={items} cardWidth={200} ref={(n: HostNode) => ref(n)} />
+              </List>
+            </Box>
+          ),
+          from: 100,
+          to: 1800,
+        },
+      };
+      for (const [name, row] of Object.entries(rows)) {
+        let list: HostNode | undefined;
+        const a = await mount(() => <Box width={1920} height={1080}>{row.ui((n) => (list = n))}</Box>, ["scroll", "dragScroll", "touch", "overlay", "focusScope"]);
+        await a.layout();
+        const kids = a.host().childNodes!(list!);
+        const first = kids[0]!;
+        const last = kids[kids.length - 1]!;
+        // The space before the first item, from where the row's view starts.
+        const lead = a.host().bounds!(first).x - row.from;
+        expect(lead, name).toBeGreaterThan(0);
+        const y = a.host().bounds!(first).y + 50;
+        const m = metricsOf(a, list!, "horizontal");
+        const gap = () => row.to - (a.drawn(last).x + a.host().bounds!(last).width);
+        // A fast drag toward the end, then its glide, again and again: the last item never comes further in than the gap.
+        for (let i = 0; i < 6; i++) {
+          await a.mouseDown(row.to - 100, y);
+          await a.mouseDrag(row.to - 500, y);
+          await a.mouseDrag(row.to - 1300, y);
+          await a.mouseUp(row.to - 1300, y);
+          for (let f = 0; f < 60; f++) {
+            await a.wait(16);
+            expect(gap(), name).toBeLessThanOrEqual(lead + 0.5);
+          }
+        }
+        expect(gap(), name).toBeCloseTo(lead, 0);
+        const end = m.get().offset;
+        // A swipe and its glide stop at the same place.
+        a.host().scroll!.scrollTo(list!, "horizontal", 0);
+        await a.wait(1500);
+        for (let i = 0; i < 6; i++) {
+          await a.touchStart(row.to - 100, y);
+          await a.touchMove(row.to - 500, y);
+          await a.touchMove(row.to - 1300, y);
+          await a.touchEnd(row.to - 1300, y);
+          await a.wait(1000);
+        }
+        expect(m.get().offset, name).toBeCloseTo(end, 0);
+        expect(gap(), name).toBeCloseTo(lead, 0);
+        cleanup();
+      }
     });
 
     spec("reveal: a click on a chip in full view, or a row in full view, scrolls nothing", async () => {
@@ -857,11 +1853,41 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("reveal: a click on a button in full view inside a group wider than the row scrolls nothing", async () => {
+      // A transport bar: one row that scrolls, holding a group of four buttons and a long label (2400 wide).
+      const refs = { list: undefined as HostNode | undefined, buttons: [] as HostNode[] };
+      const onPress = vi.fn();
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (refs.list = n)} width={1920} height={100} gap={0} scroll="auto">
+            <List gap={20} width={2400} height={100} scroll="none">
+              {[0, 1, 2, 3].map((i) => (
+                <Button ref={(n) => (refs.buttons[i] = n)} label={`Button ${i}`} width={100} height={100} onPress={onPress} />
+              ))}
+              <Box width={1920} height={100} />
+            </List>
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["scroll"]);
+      await a.layout();
+      const m = metricsOf(a, refs.list!, "horizontal");
+      await a.mouseMove(300, 50);
+      await a.mouseDown(300, 50);
+      await a.mouseUp(300, 50);
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(a.focused()).toBe("Button 2");
+      await a.wait(1000);
+      expect(m.get().offset).toBe(0);
+      cleanup();
+    });
+
     spec("drag-scroll: monotonic vertical and horizontal drags (including glide) never jump backwards", async () => {
-      // Deterministic timestamps for releaseVelocity (the test harnesses fake timers, not Date.now).
-      let clock = 10_000;
-      const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
-      try {
+      // Each event's own time (`timeStamp`), 16 ms apart, for releaseVelocity: made a while before the
+      // page handles it (each drag step lets two frames pass), as a browser hands over queued events.
+      let clock = 0;
+      const made = () => (clock += 16);
+      {
         // Vertical page drag + glide.
         {
           const { refs, ui } = page(vi.fn(), true);
@@ -869,13 +1895,12 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           await a.focus(refs.rows[0]!);
           const m = metricsOf(a, refs.list!, "vertical");
           m.history.length = 0;
-          await a.mouseDown(600, 800);
+          clock = performance.now();
+          await a.mouseDown(600, 800, clock);
           for (let i = 1; i <= 15; i++) {
-            clock += 16;
-            await a.mouseDrag(600, 800 - i * 20);
+            await a.mouseDrag(600, 800 - i * 20, made());
           }
-          clock += 16;
-          await a.mouseUp(600, 500);
+          await a.mouseUp(600, 500, made());
           await a.wait(400);
           expect(m.history.length).toBeGreaterThan(15);
           // Dragged 300 px and glided further without a single back-jump.
@@ -890,13 +1915,12 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           await a.focus(refs.cards[0]![0]!);
           const m = metricsOf(a, refs.lists[0]!, "horizontal");
           m.history.length = 0;
-          await a.mouseDown(1200, 200);
+          clock = performance.now();
+          await a.mouseDown(1200, 200, clock);
           for (let i = 1; i <= 15; i++) {
-            clock += 16;
-            await a.mouseDrag(1200 - i * 30, 200);
+            await a.mouseDrag(1200 - i * 30, 200, made());
           }
-          clock += 16;
-          await a.mouseUp(750, 200);
+          await a.mouseUp(750, 200, made());
           await a.wait(400);
           expect(m.history.length).toBeGreaterThan(15);
           // Dragged 450 px and glided further without a single back-jump.
@@ -904,16 +1928,15 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           for (let i = 1; i < m.history.length; i++) expect(m.history[i]).toBeGreaterThanOrEqual(m.history[i - 1]!);
           m.stop();
         }
-      } finally {
-        now.mockRestore();
       }
       cleanup();
     });
 
     spec("drag-scroll: a glide slows down smoothly, its step falling every frame, and rests on a whole pixel", async () => {
-      // Deterministic timestamps for releaseVelocity (the test harnesses fake timers, not Date.now).
-      let clock = 10_000;
-      const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
+      // Each event's own time (`timeStamp`), 16 ms apart, for releaseVelocity: made a while before the
+      // page handles it (each drag step lets two frames pass), as a browser hands over queued events.
+      let clock = 0;
+      const made = () => (clock += 16);
       /** Each frame's offset the bar asks for (`onScroll`), with the frame it came in (`motion` gives the clock). */
       const follow = (a: FeatureApp) => {
         const offsets: number[] = [];
@@ -954,7 +1977,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         const end = offsets[offsets.length - 1]!;
         expect(Math.abs(end - Math.round(end))).toBeLessThan(1e-3);
       };
-      try {
+      {
         // Vertical page drag + glide.
         {
           let f!: ReturnType<typeof follow>;
@@ -962,16 +1985,15 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           const a = await mount(ui, ["scroll", "dragScroll", "motion"]);
           const m = metricsOf(a, refs.list!, "vertical");
           await a.focus(refs.rows[0]!);
-          await a.mouseDown(600, 800);
+          clock = performance.now();
+          await a.mouseDown(600, 800, clock);
           for (let i = 1; i <= 15; i++) {
-            clock += 16;
-            await a.mouseDrag(600, 800 - i * 20);
+            await a.mouseDrag(600, 800 - i * 20, made());
           }
-          clock += 16;
           // The drag's last offset, then every frame of the glide.
           f = follow(a);
           f.onScroll(m.get().offset);
-          await a.mouseUp(600, 500);
+          await a.mouseUp(600, 500, made());
           await a.wait(2500);
           f.stop();
           expect(f.offsets[f.offsets.length - 1]).toBeGreaterThan(500);
@@ -987,15 +2009,14 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           const a = await mount(ui, ["scroll", "dragScroll", "motion"]);
           const m = metricsOf(a, refs.lists[0]!, "horizontal");
           await a.focus(refs.cards[0]![0]!);
-          await a.mouseDown(1200, 200);
+          clock = performance.now();
+          await a.mouseDown(1200, 200, clock);
           for (let i = 1; i <= 15; i++) {
-            clock += 16;
-            await a.mouseDrag(1200 - i * 30, 200);
+            await a.mouseDrag(1200 - i * 30, 200, made());
           }
-          clock += 16;
           f = follow(a);
           f.onScroll(m.get().offset);
-          await a.mouseUp(750, 200);
+          await a.mouseUp(750, 200, made());
           await a.wait(2500);
           f.stop();
           expect(f.offsets[f.offsets.length - 1]).toBeGreaterThan(700);
@@ -1003,9 +2024,280 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           expect(m.get().offset).toBeCloseTo(f.offsets[f.offsets.length - 1]!, 0);
           m.stop();
         }
-      } finally {
-        now.mockRestore();
       }
+      cleanup();
+    });
+
+    spec("drag-scroll: a finger's touches that come off the frames' beat move the list by an even step each frame", async () => {
+      const { refs, ui } = rails();
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.focus(refs.cards[0]![0]!);
+      const m = metricsOf(a, refs.lists[0]!, "horizontal");
+      // The page's clock is the frames' (the probe's); a touch that comes `late` ms after a frame reads that much later.
+      const probeNow = vi.isMockFunction(performance.now) ? vi.mocked(performance.now).getMockImplementation()! : performance.now.bind(performance);
+      let late = 0;
+      const spy = vi.spyOn(performance, "now").mockImplementation(() => probeNow() + late);
+      try {
+        // A finger at 1.2 px/ms whose touches come about 16.7 ms apart, a few ms early or late, on no
+        // frame's beat: some frames get two of them, some none.
+        const at = (j: number) => 10 + j * 16.7 + [0, 6, -5, 4, -6, 3][j % 6]!;
+        const t0 = probeNow();
+        await a.touchStart(1200, 200);
+        let j = 0;
+        const counts: number[] = [];
+        const offsets: number[] = [];
+        for (let f = 0; f < 24; f++) {
+          const frame = probeNow() - t0;
+          let n = 0;
+          for (; at(j) < frame + 16; j++, n++) {
+            late = at(j) - frame;
+            await a.touchMove(1200 - 1.2 * at(j), 200, 0);
+          }
+          late = 0;
+          counts.push(n);
+          await a.wait(16);
+          offsets.push(m.get().offset);
+        }
+        // The touches came unevenly: a frame with none, and one with two.
+        expect(counts.slice(2)).toContain(0);
+        expect(counts.slice(2)).toContain(2);
+        // The list moved by about the finger's 19.2 px every frame, none still and none twice as far.
+        const steps = offsets.slice(5).map((o, i) => o - offsets[i + 4]!);
+        for (const step of steps) {
+          expect(step).toBeGreaterThan(19.2 * 0.6);
+          expect(step).toBeLessThan(19.2 * 1.4);
+        }
+        await a.touchEnd(1200 - 1.2 * at(j - 1), 200);
+      } finally {
+        spy.mockImplementation(probeNow);
+      }
+      m.stop();
+      cleanup();
+    });
+
+    spec("drag-scroll: a finger's touches that reach the page late, together after a long frame, keep their own times: the list moves by an even step each frame", async () => {
+      const { refs, ui } = rails();
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.focus(refs.cards[0]![0]!);
+      const m = metricsOf(a, refs.lists[0]!, "horizontal");
+      // A finger at 1.2 px/ms whose touches are made every 16.7 ms (their `timeStamp`); every fourth
+      // frame's work runs long (a picture's upload on a phone), so the touches made meanwhile reach the
+      // page together after it, two in one frame, each with the time it was made.
+      const t0 = performance.now();
+      const made = (j: number) => t0 + 10 + j * 16.7;
+      await a.touchStart(1200, 200, 1, t0);
+      let j = 0;
+      const counts: number[] = [];
+      const offsets: number[] = [];
+      for (let f = 0; f < 24; f++) {
+        const now = performance.now();
+        let n = 0;
+        if (f % 4 !== 3) for (; made(j) <= now; j++, n++) await a.touchMove(1200 - 1.2 * (made(j) - t0), 200, 0, 1, made(j));
+        counts.push(n);
+        await a.wait(16);
+        offsets.push(m.get().offset);
+      }
+      // Frames that got none, and frames that got two at once.
+      expect(counts.slice(2)).toContain(0);
+      expect(counts.slice(2)).toContain(2);
+      // Once it has seen a long frame or two, it reads the finger far enough back: the list moves by
+      // about the finger's 19.2 px every frame, none still and none twice as far.
+      const steps = offsets.slice(14).map((o, i) => o - offsets[i + 13]!);
+      for (const step of steps) {
+        expect(step).toBeGreaterThan(19.2 * 0.7);
+        expect(step).toBeLessThan(19.2 * 1.3);
+      }
+      await a.touchEnd(1200 - 1.2 * (made(j - 1) - t0), 200, 1, made(j - 1));
+      m.stop();
+      cleanup();
+    });
+
+    /** A column of five 200-tall pressable rows in a list that drags (1000 long in an 600-tall view), each with a press look of its own. */
+    const pressRows = (onPress = vi.fn()) => {
+      const refs = { list: undefined as HostNode | undefined, rows: [] as HostNode[] };
+      const sheet = { color: "#333333ff", alpha: 1, $focus: { color: "#ffffffff" }, $active: { alpha: 0.5 } } as const;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Box y={100} width={1200} height={600} clip>
+            <List ref={(n) => (refs.list = n)} orientation="vertical" gap={0} width={1200} height={1000} scroll="edge">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Focusable ref={(n) => (refs.rows[i] = n)} label={`Row ${i}`} width={1200} height={200} style={sheet} onPress={onPress} />
+              ))}
+            </List>
+          </Box>
+        </Box>
+      );
+      return { refs, ui };
+    };
+
+    spec("press: a finger that rests shows the press look a moment after it comes down (PRESS_DELAY), focused or not, and lifting or a cancel takes it off", async () => {
+      const onPress = vi.fn();
+      const { refs, ui } = pressRows(onPress);
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.layout();
+      await a.focus(refs.rows[0]!);
+      // Row 1, not focused: nothing yet as the finger goes down (a swipe may be starting), then pressed.
+      await a.touchStart(600, 400);
+      expect(a.active(refs.rows[1]!)).toBe(false);
+      await a.wait(PRESS_DELAY + 16);
+      expect(a.active(refs.rows[1]!)).toBe(true);
+      expect(a.active(refs.rows[0]!)).toBe(false);
+      await a.touchEnd(600, 400);
+      expect(a.active(refs.rows[1]!)).toBe(false);
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(a.focused()).toBe("Row 1");
+      await a.wait(1500);
+      // The focused row shows the press too.
+      await a.touchStart(600, 400);
+      await a.wait(PRESS_DELAY + 16);
+      expect(a.active(refs.rows[1]!)).toBe(true);
+      // The browser cancels the touch: the look goes, and nothing is pressed.
+      await a.touchCancel(600, 400);
+      expect(a.active(refs.rows[1]!)).toBe(false);
+      expect(onPress).toHaveBeenCalledTimes(1);
+      // A quick tap (lifted before PRESS_DELAY) presses, and leaves nothing pressed after it.
+      await a.touchStart(600, 600);
+      await a.touchEnd(600, 600);
+      await a.wait(PRESS_TAP + PRESS_FADE);
+      expect(onPress).toHaveBeenCalledTimes(2);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      cleanup();
+    });
+
+    spec("press: a finger that moves past the slop is a swipe: the press look goes (or never shows), it scrolls, presses nothing and leaves no row pressed", async () => {
+      const onPress = vi.fn();
+      const { refs, ui } = pressRows(onPress);
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.layout();
+      await a.focus(refs.rows[0]!);
+      const m = metricsOf(a, refs.list!);
+      await a.touchStart(600, 600);
+      await a.wait(PRESS_DELAY + 16);
+      expect(a.active(refs.rows[2]!)).toBe(true);
+      // A jitter within the slop keeps it.
+      await a.touchMove(600, 597);
+      expect(a.active(refs.rows[2]!)).toBe(true);
+      await a.touchMove(600, 500);
+      expect(a.active(refs.rows[2]!)).toBe(false);
+      await a.touchMove(600, 300);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      await a.touchEnd(600, 300);
+      await a.wait(1500);
+      expect(m.get().offset).toBeGreaterThan(0);
+      expect(onPress).not.toHaveBeenCalled();
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      // A swipe that starts at once never flashes the look, during it or after it.
+      await a.touchStart(600, 600);
+      await a.touchMove(600, 560, 16);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      await a.touchMove(600, 400);
+      await a.wait(PRESS_DELAY * 2);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      await a.touchEnd(600, 400);
+      // A finger that only stops the glide shows nothing pressed either, before or after.
+      await a.touchStart(600, 600);
+      await a.touchMove(600, 400);
+      await a.touchMove(600, 200);
+      await a.touchEnd(600, 200);
+      await a.touchStart(600, 400);
+      await a.touchEnd(600, 400);
+      await a.wait(PRESS_TAP + PRESS_FADE);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      m.stop();
+      cleanup();
+    });
+
+    spec("press: a finger's press shows the sheet's press fill, and a focused control keeps its focus fill under it", async () => {
+      const refs: HostNode[] = [];
+      const sheet = { color: "#00000000", alpha: 1, $focus: { color: "#ffffffff" }, $active: { color: "#444444ff" } } as const;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List x={100} y={100} gap={40}>
+            <Focusable ref={(n) => (refs[0] = n)} label="A" width={200} height={80} style={sheet} />
+            <Focusable ref={(n) => (refs[1] = n)} label="B" width={200} height={80} style={sheet} />
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["touch"]);
+      await a.layout();
+      await a.focus(refs[0]!);
+      // B, not focused: the press fill.
+      await a.touchStart(440, 140);
+      await a.wait(PRESS_DELAY + 16);
+      expect(a.active(refs[1]!)).toBe(true);
+      expect(a.fill(refs[1]!)).toBe("#444444ff");
+      await a.touchEnd(440, 140);
+      await a.wait(1500);
+      expect(a.focused()).toBe("B");
+      expect(a.fill(refs[1]!)).toBe("#ffffffff");
+      // B, focused: the focus fill stays under the press.
+      await a.touchStart(440, 140);
+      await a.wait(PRESS_DELAY + 16);
+      expect(a.active(refs[1]!)).toBe(true);
+      expect(a.fill(refs[1]!)).toBe("#ffffffff");
+      await a.touchEnd(440, 140);
+      await a.wait(PRESS_FADE + 50);
+      expect(a.active(refs[1]!)).toBe(false);
+      expect(a.fill(refs[1]!)).toBe("#ffffffff");
+      cleanup();
+    });
+
+    spec("press: a finger's press darkens a card's picture under a black shade, in a dark and a light theme, and the mouse never does", async () => {
+      for (const theme of [darkTheme, lightTheme]) {
+        let card!: HostNode;
+        const ui = () => (
+          <ThemeProvider theme={theme}>
+            <Box width={1920} height={1080}>
+              <Card ref={(n: HostNode) => (card = n)} x={100} y={100} item={{ id: 1, title: "Harbor Lights" }} onPress={() => {}} />
+            </Box>
+          </ThemeProvider>
+        );
+        const a = await mount(ui, ["focusScope", "touch"]);
+        await a.layout();
+        const shadeFill = () => a.host().childNodes!(card).map((n) => a.fill(n)).find((f) => f.startsWith("#000000"));
+        expect(shadeFill()).toBe("#00000000");
+        await a.mouseMove(200, 200);
+        await a.mouseDown(200, 200);
+        await a.wait(PRESS_DELAY * 2);
+        expect(shadeFill()).toBe("#00000000");
+        await a.mouseUp(200, 200);
+        await a.wait(PRESS_FADE * 2);
+        await a.touchStart(200, 200);
+        await a.wait(PRESS_DELAY + 16);
+        expect(shadeFill()).toBe("#0000003d");
+        await a.touchEnd(200, 200);
+        await a.wait(PRESS_FADE * 2);
+        expect(shadeFill()).toBe("#00000000");
+        cleanup();
+      }
+    });
+
+    spec("press: the mouse and the remote never show the press look: a held button, a click, a drag, OK", async () => {
+      const onPress = vi.fn();
+      const { refs, ui } = pressRows(onPress);
+      const a = await mount(ui, ["scroll", "dragScroll"]);
+      await a.layout();
+      await a.focus(refs.rows[0]!);
+      await a.mouseMove(600, 400);
+      await a.mouseDown(600, 400);
+      await a.wait(PRESS_DELAY * 3);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      await a.mouseUp(600, 400);
+      await a.wait(PRESS_TAP);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      expect(onPress).toHaveBeenCalledTimes(1);
+      // OK on the remote presses the focused row and shows no press look.
+      await a.key("Enter");
+      expect(onPress).toHaveBeenCalledTimes(2);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
+      // A press that turns into a drag of the list: nothing either, and no click.
+      await a.mouseMove(600, 600);
+      await a.mouseDown(600, 600);
+      await a.mouseDrag(600, 580);
+      await a.mouseDrag(600, 450);
+      await a.mouseUp(600, 450);
+      expect(onPress).toHaveBeenCalledTimes(2);
+      for (const row of refs.rows) expect(a.active(row)).toBe(false);
       cleanup();
     });
 
@@ -1032,10 +2324,517 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("touch: a tap beside a small button presses it (the nearer of two), none past reach, and a swipe over a list that does not scroll presses nothing", async () => {
+      const pressed: string[] = [];
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Button label="A" x={100} y={100} width={40} height={40} onPress={() => pressed.push("A")} />
+          <Button label="B" x={160} y={100} width={40} height={40} onPress={() => pressed.push("B")} />
+          <List orientation="vertical" y={400} width={1200} height={300} gap={0}>
+            {[0, 1, 2].map((i) => (
+              <Button label={`Row ${i}`} width={1200} height={100} onPress={() => pressed.push(`Row ${i}`)} />
+            ))}
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.layout();
+      const tap = async (x: number, y: number) => {
+        await a.touchStart(x, y);
+        await a.touchEnd(x, y);
+      };
+      // 6 pixels right of A, 14 left of B.
+      await tap(146, 120);
+      expect(pressed).toEqual(["A"]);
+      // 15 right of A, 5 left of B.
+      await tap(155, 120);
+      expect(pressed).toEqual(["A", "B"]);
+      expect(a.focused()).toBe("B");
+      // 20 below A: past reach.
+      await tap(120, 160);
+      expect(pressed).toEqual(["A", "B"]);
+      // A swipe up from Row 2 to Row 0: the rows fit, nothing scrolls, and nothing is pressed.
+      await a.touchStart(600, 650);
+      await a.touchMove(600, 600);
+      await a.touchMove(600, 450);
+      await a.touchEnd(600, 450);
+      expect(pressed).toEqual(["A", "B"]);
+      expect(a.focused()).toBe("B");
+      // The mouse is no finger: a click beside A, a while after the last touch, presses nothing.
+      await a.wait(1500);
+      const later = Date.now() + 5000;
+      const now = vi.spyOn(Date, "now").mockImplementation(() => later);
+      try {
+        await a.mouseMove(146, 120);
+        await a.mouseDown(146, 120);
+        await a.mouseUp(146, 120);
+        expect(pressed).toEqual(["A", "B"]);
+      } finally {
+        now.mockRestore();
+      }
+      cleanup();
+    });
+
+    spec("touch: a tap on a disabled button, or nearer one than an enabled neighbour, presses nothing", async () => {
+      const pressed: string[] = [];
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Button label="Undo" x={100} y={100} width={40} height={40} onPress={() => pressed.push("Undo")} />
+          <Button label="Redo" disabled x={160} y={100} width={40} height={40} onPress={() => pressed.push("Redo")} />
+          <Button label="Add" x={220} y={100} width={40} height={40} onPress={() => pressed.push("Add")} />
+        </Box>
+      );
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.layout();
+      const tap = async (x: number, y: number) => {
+        await a.touchStart(x, y);
+        await a.touchEnd(x, y);
+      };
+      // On Redo, which is disabled: its neighbours are within reach of the point, and neither is pressed.
+      await tap(162, 120);
+      await tap(198, 120);
+      expect(pressed).toEqual([]);
+      // 15 right of Undo, 5 left of Redo: Redo is nearer, so nothing.
+      await tap(155, 120);
+      expect(pressed).toEqual([]);
+      // 6 right of Undo, 14 left of Redo: Undo.
+      await tap(146, 120);
+      expect(pressed).toEqual(["Undo"]);
+      // 14 right of Redo, 6 left of Add: Add.
+      await tap(214, 120);
+      expect(pressed).toEqual(["Undo", "Add"]);
+      cleanup();
+    });
+
+    spec("touch: in an open dialog a tap beside its small button presses it, and one past reach presses nothing", async () => {
+      const pressed: string[] = [];
+      let small: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <Button label="Behind" width={1920} height={1080} onPress={() => pressed.push("Behind")} />
+            <StyledDialog open closeOnPressOutside={false} animated={false} title="Settings" width={600}>
+              <Box width={400} height={120}>
+                <Button ref={(n) => (small = n)} label="Small" x={180} y={40} width={40} height={40} onPress={() => pressed.push("Small")} />
+              </Box>
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      await a.wait(50);
+      await a.layout();
+      const b = a.host().bounds!(small!);
+      const tap = async (x: number, y: number) => {
+        await a.touchStart(x, y);
+        await a.touchEnd(x, y);
+      };
+      // 8 pixels below the button, inside the panel: it presses the button.
+      await tap(b.x + b.width / 2, b.y + b.height + 8);
+      expect(pressed).toEqual(["Small"]);
+      // 30 pixels below it: past reach, on the panel: nothing.
+      await tap(b.x + b.width / 2, b.y + b.height + 30);
+      expect(pressed).toEqual(["Small"]);
+      cleanup();
+    });
+
+    /**
+     * An app on @tv-ui/app's navigation over a browser's history (a stand-in that fires `popstate` as
+     * a browser does, after the step): Home with three cards, each opening /title/<n>, whose "More"
+     * opens a Dialog. `exit` and `confirmExit` are the navigation's.
+     */
+    const backApp = async (options: Pick<NavigationOptions, "exit" | "confirmExit"> = {}, page: { backButton?: boolean; start?: string; extensions?: readonly FeatureName[] } = {}) => {
+      const url = new URL(page.start ?? "/", "http://tv.test/");
+      const stack: { state: unknown; href: string }[] = [{ state: null, href: url.href }];
+      let at = 0;
+      const browser = {
+        get state() {
+          return stack[at]!.state;
+        },
+        get length() {
+          return stack.length;
+        },
+        pushState(state: unknown, _: string, to?: string) {
+          stack.splice(at + 1);
+          if (to !== undefined) url.href = new URL(to, url).href;
+          stack.push({ state, href: url.href });
+          at++;
+        },
+        replaceState(state: unknown, _: string, to?: string) {
+          if (to !== undefined) url.href = new URL(to, url).href;
+          stack[at] = { state, href: url.href };
+        },
+        go(n: number) {
+          const next = Math.max(0, Math.min(stack.length - 1, at + n));
+          if (next === at) return;
+          at = next;
+          url.href = stack[at]!.href;
+          setTimeout(() => (window as unknown as EventTarget).dispatchEvent(Object.assign(new Event("popstate"), { state: stack[at]!.state })), 0);
+        },
+        back() {
+          this.go(-1);
+        },
+        forward() {
+          this.go(1);
+        },
+      };
+      // The focus memory is the app's, kept across mounts: each spec starts with none for Home.
+      forgetFocus("0 /");
+      let nav!: ReturnType<typeof createNavigation>;
+      const Home = () => (
+        <List width={1920} height={200}>
+          {[1, 2, 3].map((n) => (
+            <Button label={`Card ${n}`} width={200} height={100} autofocus={n === 1} onPress={() => nav.push(`/title/${n}`)} />
+          ))}
+        </List>
+      );
+      const Title = () => (
+        <Box width={1920} height={1080}>
+          <Dialog width={800} height={400} trigger={(d) => <Button label="More" y={300} width={200} height={100} autofocus onPress={d.open} />}>
+            <Button label="Close" width={200} height={100} />
+          </Dialog>
+          {page.backButton !== undefined && <BackButton nav={nav} show={page.backButton} ratio={1} />}
+        </Box>
+      );
+      // The extensions of an app's start that Back needs: layers, and lists that select the focus given back.
+      const a = await mount(() => {
+        // The router reads the window's history and location: the stand-ins, on the probe's window
+        // (stubbed here: the probe's mount stubs its own globals first).
+        vi.stubGlobal("history", browser);
+        vi.stubGlobal("location", url);
+        Object.assign(window, { history: browser, location: url, scrollTo() {} });
+        nav = createNavigation({ root: "/", match: (path) => Router.match(path), ...options });
+        const Router = createRouter({
+          base: "/",
+          scrollRestoration: false,
+          routes: [
+            { path: "/", component: Home },
+            { path: "/title/:id", component: Title, info: { parent: () => "" } },
+          ],
+        });
+        return <Router>{(p) => <nav.Frame scrollBar={null}>{p.children}</nav.Frame>}</Router>;
+      }, page.extensions ?? ["overlay", "focusScope", "reveal"]);
+      /** Opens Card 2's title and its dialog. */
+      const open = async () => {
+        await a.wait(50);
+        expect(a.focused()).toBe("Card 1");
+        await a.key("ArrowRight");
+        await a.key("Enter");
+        await a.wait(50);
+        expect(url.pathname).toBe("/title/2");
+        expect(a.focused()).toBe("More");
+        await a.key("Enter");
+        await a.wait(50);
+        expect(a.focused()).toBe("Close");
+      };
+      /** After one Back: the dialog closed, the title still shown. After a second: Home, on the card that was opened. */
+      const closedThenHome = async (back: () => Promise<unknown>) => {
+        await back();
+        await a.wait(50);
+        expect(a.focused()).toBe("More");
+        expect(url.pathname).toBe("/title/2");
+        expect(at).toBe(1);
+        await back();
+        await a.wait(50);
+        expect(url.pathname).toBe("/");
+        expect(at).toBe(0);
+        expect(a.focused()).toBe("Card 2");
+      };
+      /** A keydown on the document as a browser sends it; returns whether the app took it (default-prevented). */
+      const keyDown = (key: string, keyCode = 0, mods: Partial<Record<"altKey" | "metaKey", boolean>> = {}, target: EventTarget = document) => {
+        const e = Object.assign(new Event("keydown", { cancelable: true, bubbles: true }), { key, keyCode, ...mods });
+        Object.defineProperty(e, "isTrusted", { value: true });
+        target.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      return { a, nav, browser, url, open, closedThenHome, keyDown, at: () => at };
+    };
+
+    for (const [title, key, keyCode] of [
+      ["LG webOS's Back (GoBack, 461)", "GoBack", 461],
+      ["LG webOS's Back on an old engine (keyCode 461 alone)", "Unidentified", 461],
+      ["Samsung Tizen's Return (XF86Back, 10009)", "XF86Back", 10009],
+      ["Escape (Android's Back from a phone shell, a keyboard)", "Escape", 27],
+      ["Backspace on a keyboard", "Backspace", 8],
+    ] as const)
+      spec(`back: ${title} closes an open dialog first, then goes back a screen, the focus on the card that was opened`, async () => {
+        const b = await backApp();
+        await b.open();
+        let taken: boolean[] = [];
+        await b.closedThenHome(async () => {
+          taken.push(b.keyDown(key, keyCode));
+          await b.a.wait(50);
+        });
+        // The adapter default-prevents what it took, so a platform (a phone shell) does nothing more.
+        expect(taken).toEqual([true, true]);
+        // The rail goes on from the card focus came back to.
+        await b.a.key("ArrowRight");
+        expect(b.a.focused()).toBe("Card 3");
+        taken = [];
+        cleanup();
+      });
+
+    for (const by of ["mouse", "touch"] as const)
+      spec(`back button: a ${by === "mouse" ? "click" : "tap"} on the Back button of a page with no menu bar goes back a screen, the focus on the card that was opened; the remote never stops on it`, async () => {
+        const b = await backApp({}, { backButton: true, extensions: by === "mouse" ? ["overlay", "focusScope", "reveal"] : ["overlay", "focusScope", "reveal", "scroll", "dragScroll", "touch"] });
+        await b.a.wait(50);
+        await b.a.key("ArrowRight");
+        await b.a.key("Enter");
+        await b.a.wait(50);
+        expect(b.url.pathname).toBe("/title/2");
+        expect(b.a.labels()).toContain("Back");
+        expect(b.a.focused()).toBe("More");
+        for (const key of ["ArrowLeft", "ArrowUp", "ArrowLeft"]) await b.a.key(key);
+        expect(b.a.focused()).toBe("More");
+        await b.a.layout();
+        const r = b.a.host().bounds!(b.a.host().activeNode!()!);
+        expect(r.y).toBe(300);
+        // At the side inset (64 on a 1920 stage), at least 44 CSS pixels.
+        const x = 64 + 22;
+        const y = 64 + 22;
+        if (by === "mouse") {
+          // The mouse over it: the hand cursor.
+          await b.a.mouseMove(x, y);
+          await b.a.wait(150);
+          expect(b.a.cursor()).toBe("pointer");
+          await b.a.click(x, y);
+        } else {
+          await b.a.touchStart(x, y);
+          await b.a.touchEnd(x, y);
+        }
+        await b.a.wait(50);
+        expect(b.url.pathname).toBe("/");
+        expect(b.at()).toBe(0);
+        expect(b.a.focused()).toBe("Card 2");
+        cleanup();
+      });
+
+    spec("back button: on a page opened directly (a deep link, a reload) a click goes to the first screen in place, never out of the app", async () => {
+      const b = await backApp({}, { backButton: true, start: "/title/2" });
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/title/2");
+      expect(b.a.focused()).toBe("More");
+      await b.a.layout();
+      await b.a.click(64 + 22, 64 + 22);
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/");
+      // The entry was replaced: nothing before it, nothing after.
+      expect(b.at()).toBe(0);
+      expect(b.browser.length).toBe(1);
+      expect(b.a.labels()).toContain("Card 1");
+      cleanup();
+    });
+
+    spec("back button: on a TV (show false) it draws nothing, takes no focus and no press; Back still goes back", async () => {
+      const b = await backApp({}, { backButton: false });
+      await b.a.wait(50);
+      await b.a.key("ArrowRight");
+      await b.a.key("Enter");
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/title/2");
+      expect(b.a.labels()).not.toContain("Back");
+      await b.a.layout();
+      await b.a.click(64 + 22, 64 + 22);
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/title/2");
+      expect(b.keyDown("Escape", 27)).toBe(true);
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/");
+      expect(b.a.focused()).toBe("Card 2");
+      cleanup();
+    });
+
+    for (const by of ["wheel", "keys", "touch"] as const)
+      spec(`back button: it slides out of the way as the page beside it scrolls down (${by}), takes no press while hidden, and comes back on a scroll up and at the top`, async () => {
+        const onPress = vi.fn();
+        const refs = { list: undefined as HostNode | undefined, rows: [] as HostNode[] };
+        const a = await mount(
+          () => (
+            <Box width={1920} height={1080}>
+              <List ref={(n) => (refs.list = n)} orientation="vertical" gap={0} width={1920} height={3200} scroll="edge" scrollMargin={by === "keys" ? 100 : undefined}>
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <Button ref={(n) => (refs.rows[i] = n)} label={`Row ${i}`} x={300} y={i * 400} width={1500} height={400} />
+                ))}
+              </List>
+              <ScrollBar target={() => refs.list} x={1904} y={0} height={1080} />
+              <BackButton onPress={onPress} show ratio={1} />
+            </Box>
+          ),
+          by === "touch" ? ["focusScope", "reveal", "scroll", "dragScroll", "touch"] : by === "keys" ? ["focusScope", "reveal", "scroll", "scrollMargin"] : ["focusScope", "reveal", "scroll", "dragScroll"],
+        );
+        await a.wait(50);
+        await a.layout();
+        let presses = 0;
+        /** Whether a press on the button's place reaches it. */
+        const shows = async () => {
+          await a.wait(400);
+          const focused = a.host().activeNode!();
+          if (by === "touch") {
+            await a.touchStart(64 + 22, 64 + 22);
+            await a.touchEnd(64 + 22, 64 + 22);
+          } else await a.click(64 + 22, 64 + 22);
+          await a.wait(50);
+          // The keys go on from the row they were on.
+          if (by === "keys" && focused) await a.focus(focused);
+          const pressed = onPress.mock.calls.length > presses;
+          presses = onPress.mock.calls.length;
+          return pressed;
+        };
+        /** Scrolls the page by `dy` (down when positive). */
+        const scroll = async (dy: number) => {
+          if (by === "wheel") await a.wheel(1000, 500, 0, dy);
+          else if (by === "touch") {
+            await a.touchStart(1000, 600);
+            for (let i = 1; i <= 10; i++) await a.touchMove(1000, 600 - (dy * i) / 10, 16);
+            await a.wait(200);
+            await a.touchEnd(1000, 600 - dy);
+          } else for (let i = 0; i < Math.abs(dy) / 400; i++) await a.key(dy > 0 ? "ArrowDown" : "ArrowUp");
+          await a.wait(100);
+        };
+        if (by === "keys") await a.focus(refs.rows[0]!);
+        else expect(await shows()).toBe(true);
+        // Down: it hides, and a press where it was reaches nothing.
+        await scroll(by === "keys" ? 1600 : 600);
+        expect(await shows()).toBe(false);
+        // A jitter down and up of a few pixels changes nothing.
+        if (by === "wheel") {
+          await scroll(4);
+          await scroll(-4);
+          expect(await shows()).toBe(false);
+        }
+        // Up a little: it comes back.
+        await scroll(by === "keys" ? -800 : -100);
+        expect(await shows()).toBe(true);
+        // Down again, then all the way to the top: it shows.
+        await scroll(by === "keys" ? 1600 : 600);
+        expect(await shows()).toBe(false);
+        await scroll(by === "keys" ? -3200 : -5000);
+        expect(await shows()).toBe(true);
+        cleanup();
+      });
+
+    spec("back: the browser's Back (its button, a phone's Back gesture: popstate) closes an open dialog first and keeps the entry, then goes back a screen", async () => {
+      const b = await backApp();
+      await b.open();
+      await b.closedThenHome(async () => {
+        b.browser.back();
+        await b.a.wait(50);
+      });
+      // Forward again: the title, as the browser keeps it.
+      b.browser.forward();
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/title/2");
+      cleanup();
+    });
+
+    spec("back: the mouse's back button closes an open dialog first, then goes back a screen; the browser's own Back for it is held back", async () => {
+      const b = await backApp();
+      await b.open();
+      const prevented: boolean[] = [];
+      await b.closedThenHome(async () => {
+        const up = Object.assign(new Event("mouseup", { cancelable: true }), { button: 3 });
+        (window as unknown as EventTarget).dispatchEvent(up);
+        prevented.push(up.defaultPrevented);
+        await b.a.wait(10);
+        // A browser that went back anyway: that step is undone.
+        if (prevented.length === 1) b.browser.back();
+        await b.a.wait(50);
+      });
+      expect(prevented).toEqual([true, true]);
+      cleanup();
+    });
+
+    spec("back: the desktop's Back shortcut (Alt+Left) closes an open dialog first, then goes back a screen; Left alone moves the focus", async () => {
+      const b = await backApp();
+      await b.open();
+      await b.closedThenHome(async () => {
+        expect(b.keyDown("ArrowLeft", 37, { altKey: true }, window as unknown as EventTarget)).toBe(true);
+        await b.a.wait(50);
+      });
+      await b.a.key("ArrowRight");
+      await b.a.key("ArrowLeft");
+      expect(b.a.focused()).toBe("Card 2");
+      cleanup();
+    });
+
+    spec("back: on the first screen Back asks before the app exits, the focus on Cancel; Back again or Cancel keeps the app open and gives the focus back; Right then OK on Exit leaves", async () => {
+      const exit = vi.fn(() => true);
+      const b = await backApp({ exit, confirmExit: () => ({ title: "Thoát", description: "Bạn có chắc muốn thoát?", exit: "Thoát", cancel: "Hủy" }) });
+      await b.a.wait(50);
+      await b.a.key("ArrowRight");
+      expect(b.a.focused()).toBe("Card 2");
+      // Back: the question, on Cancel.
+      expect(b.keyDown("GoBack", 461)).toBe(true);
+      await b.a.wait(50);
+      expect(exit).not.toHaveBeenCalled();
+      expect(b.a.focused()).toBe("Hủy");
+      // Back again closes it: the focus goes back to the card.
+      expect(b.keyDown("GoBack", 461)).toBe(true);
+      await b.a.wait(300);
+      expect(b.a.focused()).toBe("Card 2");
+      // Cancel closes it too; Right goes to Exit, and OK on it leaves.
+      b.keyDown("Escape", 27);
+      await b.a.wait(50);
+      expect(b.a.focused()).toBe("Hủy");
+      await b.a.key("Enter");
+      await b.a.wait(300);
+      expect(b.a.focused()).toBe("Card 2");
+      expect(exit).not.toHaveBeenCalled();
+      b.keyDown("Backspace", 8);
+      await b.a.wait(50);
+      await b.a.key("ArrowRight");
+      expect(b.a.focused()).toBe("Thoát");
+      await b.a.key("Enter");
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(b.url.pathname).toBe("/");
+      cleanup();
+    });
+
+    spec("back: the exit question shows where the app can exit (webOS, Tizen); in a browser Back on the first screen goes on to the browser, unasked", async () => {
+      const g = globalThis as { webOS?: { platformBack: () => void } };
+      const b = await backApp();
+      await b.a.wait(50);
+      // A browser: no platform to exit to, nothing asks.
+      expect(b.keyDown("Escape", 27)).toBe(false);
+      await b.a.wait(50);
+      expect(b.a.focused()).toBe("Card 1");
+      cleanup();
+      const platformBack = vi.fn();
+      g.webOS = { platformBack };
+      try {
+        const tv = await backApp();
+        await tv.a.wait(50);
+        expect(tv.keyDown("GoBack", 461)).toBe(true);
+        await tv.a.wait(50);
+        expect(tv.a.focused()).toBe("Cancel");
+        await tv.a.key("ArrowRight");
+        expect(tv.a.focused()).toBe("Exit");
+        await tv.a.key("Enter");
+        expect(platformBack).toHaveBeenCalledTimes(1);
+      } finally {
+        delete g.webOS;
+      }
+      cleanup();
+    });
+
+    spec("back: with confirmExit false Back on the first screen calls the navigation's exit at once; when it does not take it the key goes on to the platform", async () => {
+      let takes = true;
+      const exit = vi.fn(() => takes);
+      const b = await backApp({ exit, confirmExit: false });
+      await b.a.wait(50);
+      expect(b.keyDown("GoBack", 461)).toBe(true);
+      expect(exit).toHaveBeenCalledTimes(1);
+      takes = false;
+      expect(b.keyDown("Escape", 27)).toBe(false);
+      expect(exit).toHaveBeenCalledTimes(2);
+      expect(b.url.pathname).toBe("/");
+      cleanup();
+    });
+
     spec("dialog drag to close: a finger drags the pill down; a short drag springs back, a long one closes and focus goes back", async () => {
       let opener: HostNode | undefined;
       const onOpenChange = vi.fn();
-      // Docked at the bottom: the panel spans 560..1360 across and 680..1080 down; its pill row is its top 40.
+      // Docked at the bottom: the panel spans 560..1360 across and 680..1080 down; its pill row is its top 28.
       const ui = () => (
         <Box width={1920} height={1080}>
           <Dialog
@@ -1075,7 +2874,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
     spec("dialog drag to close with the mouse: centered, the mouse drags the pill down; a short drag springs back, a long one closes", async () => {
       let opener: HostNode | undefined;
       const onOpenChange = vi.fn();
-      // Centered: the panel spans 560..1360 across and 340..740 down; its pill row is its top 48.
+      // Centered: the panel spans 560..1360 across and 340..740 down; its pill row is its top 28.
       const ui = () => (
         <Box width={1920} height={1080}>
           <Dialog
@@ -1147,7 +2946,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         const headerBounds = a.host().bounds!(headerScope);
         const headerChildren = a.host().childNodes!(headerScope);
         const titleColumn = closeButton ? headerChildren[1]! : headerChildren[0]!;
-        const [titleNode, descNode] = a.host().childNodes!(titleColumn);
+        // Each part is a column of lines, each line centered on its own: read the first line.
+        const [titleNode, descNode] = a.host().childNodes!(titleColumn).map((part) => a.host().childNodes!(part)[0]!);
         const titleBounds = a.host().bounds!(titleNode!);
         const descBounds = a.host().bounds!(descNode!);
         const headerCenter = headerBounds.x + headerBounds.width / 2;
@@ -1168,6 +2968,363 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       }
     });
 
+    spec("a theme with square corners (radius.full 0) draws the drag pill and every round shape square", async () => {
+      const square = { ...desktopDarkTheme, radius: { sm: 0, md: 0, lg: 0, full: 0 } };
+      for (const theme of [desktopDarkTheme, square]) {
+        let root: HostNode | undefined;
+        let bodyNode: HostNode | undefined;
+        const ui = () => (
+          <ThemeProvider theme={theme}>
+            <Box ref={(n: HostNode) => (root = n)} width={1920} height={1080} direction="column" gap={16}>
+              <StyledSlider label="Volume" defaultValue={40} width={300} />
+              <StyledSwitch label="Loop" defaultPressed />
+              <StyledProgress value={50} width={300} />
+              <StyledBadge>New</StyledBadge>
+              <StyledSpinner />
+              <StyledDialog open width={560} title="Projects" drag={styledDragToClose({ touch: true })}>
+                <Button ref={(n) => (bodyNode = n)} label="Inside" width={120} height={32} />
+              </StyledDialog>
+            </Box>
+          </ThemeProvider>
+        );
+        const a = await mount(ui, ["overlay", "focusScope"]);
+        await a.wait(50);
+        const host = a.host();
+        const walk = (n: HostNode): HostNode[] => [n, ...(host.childNodes!(n) ?? []).flatMap(walk)];
+        let top = bodyNode!;
+        while (host.parentNode!(top)) top = host.parentNode!(top)!;
+        const nodes = [...walk(root!), ...walk(top)];
+        const pill = nodes.find((n) => host.bounds!(n).width === 36 * 2 || host.bounds!(n).width === 36);
+        const radii = nodes.map((n) => a.radius(n));
+        if (theme === square) expect(radii.filter((r) => r > 0)).toEqual([]);
+        // With round corners the pill keeps its round ends, and the round shapes theirs.
+        else expect(radii.some((r) => r > 0)).toBe(true);
+        expect(pill).toBeDefined();
+        cleanup();
+      }
+    });
+
+    spec("styled Dialog under desktopDarkTheme uses a slim 36x4 pill close above the title and slides down on drag close", async () => {
+      const [open, setOpen] = createSignal(true);
+      let bodyNode: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={desktopDarkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog
+              open={open()}
+              onOpenChange={setOpen}
+              width={560}
+              title="Inspector"
+              drag={styledDragToClose({ touch: false, pointer: true })}
+            >
+              <Button ref={(n) => (bodyNode = n)} label="Inside" width={120} height={32} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope"]);
+      await a.wait(50);
+      const bodyScope = a.host().parentNode!(bodyNode!)!;
+      const panelScope = a.host().parentNode!(bodyScope)!;
+      const contentBox = a.host().parentNode!(panelScope)!;
+      const surface = a.host().parentNode!(contentBox)!;
+      const [pillStrip] = a.host().childNodes!(surface);
+      const [pillBar] = a.host().childNodes!(pillStrip!);
+      const surfaceBounds = a.host().bounds!(surface);
+      const headerScope = a.host().childNodes!(panelScope)[0]!;
+      const headerBounds = a.host().bounds!(headerScope);
+      const pillBarBounds = a.host().bounds!(pillBar!);
+      const pillStripBounds = a.host().bounds!(pillStrip!);
+      expect(pillBarBounds.width).toBe(36);
+      expect(pillBarBounds.height).toBe(4);
+      // The pill 2 units below the top edge, the header half a unit below the pill: the title sits right under it.
+      expect(pillBarBounds.y - surfaceBounds.y).toBe(2 * desktopDarkTheme.spacing.xs);
+      expect(headerBounds.y - (pillBarBounds.y + pillBarBounds.height)).toBe(desktopDarkTheme.spacing.xs / 2);
+      const cx = pillStripBounds.x + pillStripBounds.width / 2;
+      const cy = pillStripBounds.y + pillStripBounds.height / 2;
+      await a.mouseMove(cx, cy);
+      await a.mouseDown(cx, cy);
+      await a.mouseMove(cx, cy + 80);
+      await a.mouseMove(cx, cy + 160);
+      await a.mouseUp(cx, cy + 160);
+      await a.wait(300);
+      expect(open()).toBe(false);
+      cleanup();
+    });
+
+    spec("drag to close: the strip shows grab, grabbing while dragged and grab again once let go; the rest of the dialog keeps its own cursor", async () => {
+      const [open, setOpen] = createSignal(true);
+      let bodyNode: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={desktopDarkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open={open()} onOpenChange={setOpen} width={560} height={240} title="Unsaved code" closeButton drag={styledDragToClose({ touch: false, pointer: true })}>
+              <Button ref={(n) => (bodyNode = n)} label="Inside" width={120} height={32} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      // `desktop` holds the drag's cursor wherever the mouse goes while it drags.
+      const a = await mount(ui, ["overlay", "focusScope", "desktop"]);
+      await a.layout();
+      const host = a.host();
+      // The strip is the surface's first child: the surface is the ancestor of the body 240 high.
+      let surface = bodyNode!;
+      while (host.bounds!(surface).height !== 240) surface = host.parentNode!(surface)!;
+      const p = host.bounds!(host.childNodes!(surface)[0]!);
+      const [sx, sy] = [p.x + 40, p.y + p.height / 2];
+      await a.mouseMove(sx, sy);
+      expect(a.cursor()).toBe("grab");
+      // Lower in the dialog, off its controls: not the strip's grab.
+      await a.mouseMove(sx, p.y + 200);
+      expect(a.cursor()).not.toMatch(/grab/);
+      // Dragged a little (not far enough to close): grabbing while it moves, grab again once let go.
+      await a.mouseMove(sx, sy);
+      await a.mouseDown(sx, sy);
+      await a.mouseDrag(sx, sy + 20);
+      expect(a.cursor()).toBe("grabbing");
+      await a.mouseDrag(sx, sy + 30);
+      await a.mouseUp(sx, sy + 30);
+      await a.wait(400);
+      expect(open()).toBe(true);
+      await a.mouseMove(sx, sy + 1);
+      expect(a.cursor()).toBe("grab");
+      // Away from the dialog: the page's own cursor.
+      await a.mouseMove(10, 10);
+      expect(a.cursor()).toBe("");
+      // A drag ends with no click, so the overlay still holds its press: a click away ends it (and
+      // closes the dialog), or the next spec's first click, on a page with no overlay, would end it.
+      await a.mouseDown(10, 10);
+      await a.mouseUp(10, 10);
+      await a.wait(600);
+      cleanup();
+    });
+
+    spec("pointerTarget: the dialog's title region drags it like its pill (grab, grabbing), a tap there closes nothing, and the header's × keeps its own press and cursor", async () => {
+      const [open, setOpen] = createSignal(true);
+      let bodyNode: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={desktopDarkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open={open()} onOpenChange={setOpen} width={560} height={240} title="Unsaved code" closeButton drag={styledDragToClose({ touch: false, pointer: true })}>
+              <Button ref={(n) => (bodyNode = n)} label="Inside" width={120} height={32} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "desktop", "pointerTarget"]);
+      await a.layout();
+      const host = a.host();
+      let surface = bodyNode!;
+      while (host.bounds!(surface).height !== 240) surface = host.parentNode!(surface)!;
+      // The panel's header: the first part of the panel in the box after the pill's strip.
+      const header = host.childNodes!(host.childNodes!(host.childNodes!(surface)[1]!)[0]!)[0]!;
+      const close = host.childNodes!(header).at(-1)!;
+      const h = host.bounds!(header);
+      const x = host.bounds!(close);
+      const [tx, ty] = [h.x + 40, h.y + h.height / 2];
+      const top = a.drawn(surface).y;
+      await a.mouseMove(tx, ty);
+      expect(a.cursor()).toBe("grab");
+      expect(a.hovered(close)).toBe(false);
+      await a.mouseMove(x.x + x.width / 2, x.y + x.height / 2);
+      expect(a.cursor()).toBe("pointer");
+      // A short drag on the title: the panel follows, grabbing, and springs back once let go.
+      await a.mouseMove(tx, ty);
+      await a.mouseDown(tx, ty);
+      await a.mouseDrag(tx, ty + 20);
+      await a.mouseDrag(tx, ty + 30);
+      expect(a.cursor()).toBe("grabbing");
+      expect(a.drawn(surface).y).toBeGreaterThan(top + 20);
+      await a.mouseUp(tx, ty + 30);
+      await a.wait(400);
+      expect(open()).toBe(true);
+      expect(a.drawn(surface).y).toBe(top);
+      await a.mouseMove(tx, ty + 1);
+      expect(a.cursor()).toBe("grab");
+      // A tap on the title closes nothing; a drag past the distance closes it.
+      await a.mouseDown(tx, ty);
+      await a.mouseUp(tx, ty);
+      await a.wait(400);
+      expect(open()).toBe(true);
+      await a.mouseDown(tx, ty);
+      for (let dy = 20; dy <= 200; dy += 20) await a.mouseDrag(tx, ty + dy);
+      await a.mouseUp(tx, ty + 200);
+      await a.wait(400);
+      expect(open()).toBe(false);
+      cleanup();
+    });
+
+    spec("pointerTarget: a press on the ×, in the dialog's title region, is the ×'s: it closes the dialog and drags nothing", async () => {
+      const [open, setOpen] = createSignal(true);
+      let bodyNode: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={desktopDarkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open={open()} onOpenChange={setOpen} width={560} height={240} title="Unsaved code" closeButton drag={styledDragToClose({ touch: false, pointer: true })}>
+              <Button ref={(n) => (bodyNode = n)} label="Inside" width={120} height={32} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "desktop", "pointerTarget"]);
+      await a.layout();
+      const host = a.host();
+      let surface = bodyNode!;
+      while (host.bounds!(surface).height !== 240) surface = host.parentNode!(surface)!;
+      const header = host.childNodes!(host.childNodes!(host.childNodes!(surface)[1]!)[0]!)[0]!;
+      const x = host.bounds!(host.childNodes!(header).at(-1)!);
+      const top = a.drawn(surface).y;
+      const [cx, cy] = [x.x + x.width / 2, x.y + x.height / 2];
+      await a.mouseMove(cx, cy);
+      await a.mouseDown(cx, cy);
+      await a.mouseDrag(cx, cy + 4);
+      expect(a.drawn(surface).y).toBe(top);
+      await a.mouseUp(cx, cy + 4);
+      await a.wait(400);
+      expect(open()).toBe(false);
+      cleanup();
+    });
+
+    spec("pointerTarget: a finger's tap in the title region beside the × presses the ×, and drags nothing", async () => {
+      const [open, setOpen] = createSignal(true);
+      let bodyNode: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={desktopDarkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open={open()} onOpenChange={setOpen} width={560} height={240} title="Unsaved code" closeButton drag={styledDragToClose({ touch: false, pointer: true })}>
+              <Button ref={(n) => (bodyNode = n)} label="Inside" width={120} height={32} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "desktop", "pointerTarget", "scroll", "dragScroll", "touch"]);
+      await a.layout();
+      const host = a.host();
+      let surface = bodyNode!;
+      while (host.bounds!(surface).height !== 240) surface = host.parentNode!(surface)!;
+      const header = host.childNodes!(host.childNodes!(host.childNodes!(surface)[1]!)[0]!)[0]!;
+      const x = host.bounds!(host.childNodes!(header).at(-1)!);
+      // 8 pixels left of the ×, in the title region the pointer target drags.
+      const [tx, ty] = [x.x - 8, x.y + x.height / 2];
+      await a.touchStart(tx, ty);
+      await a.touchEnd(tx, ty);
+      await a.wait(400);
+      expect(open()).toBe(false);
+      cleanup();
+    });
+
+    spec("gestures: a finger's swipe turns a Picture Viewer's picture and a short one springs back; two fingers pinch it; a tap on its close button closes it", async () => {
+      const [index, setIndex] = createSignal(0);
+      const zooms: number[] = [];
+      let closed = 0;
+      const pictures = [0, 1, 2].map((i) => ({ src: `p${i}.jpg`, width: 1280, height: 720 }));
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <PictureViewer pictures={pictures} width={1920} height={1080} index={index()} onIndexChange={setIndex} onZoomChange={(z) => zooms.push(z)} onClose={() => closed++} autofocus />
+        </Box>
+      );
+      const a = await mount(ui, ["gestures", "motion"]);
+      await a.layout();
+      // The remote's keys as before.
+      await a.key("ArrowRight");
+      expect(index()).toBe(1);
+      await a.key("ArrowLeft");
+      expect(index()).toBe(0);
+      // A short swipe springs back.
+      await a.touchStart(1200, 500);
+      for (const x of [1150, 1100, 1050, 1000]) await a.touchMove(x, 500);
+      await a.wait(100);
+      await a.touchEnd(1000, 500);
+      await a.wait(400);
+      expect(index()).toBe(0);
+      // Past a third of the width it turns; nothing under it is pressed and no list moves.
+      await a.touchStart(1600, 500);
+      for (const x of [1500, 1350, 1200, 1050, 900, 800]) await a.touchMove(x, 500, 16);
+      await a.touchEnd(800, 500);
+      await a.wait(400);
+      expect(index()).toBe(1);
+      // Two fingers apart: it zooms in about them.
+      await a.touchStart(900, 500, 1);
+      await a.touchStart(1020, 500, 2);
+      for (let d = 1; d <= 6; d++) {
+        await a.touchMove(900 - 20 * d, 500, 0, 1);
+        await a.touchMove(1020 + 20 * d, 500, 16, 2);
+      }
+      await a.wait(64);
+      await a.touchEnd(1140, 500, 2);
+      await a.touchEnd(780, 500, 1);
+      await a.wait(400);
+      expect(Math.max(...zooms)).toBeGreaterThan(2);
+      expect(index()).toBe(1);
+      // The close button shows to the finger, and a tap on it is its own.
+      await a.touchStart(1920 - 64 - 12, 64 + 12);
+      await a.touchEnd(1920 - 64 - 12, 64 + 12);
+      await a.wait(100);
+      expect(closed).toBe(1);
+      cleanup();
+    });
+
+    spec("gestures: the mouse drags a Picture Viewer's picture to the next, a double click zooms in and out, and Ctrl and the wheel zoom", async () => {
+      const [index, setIndex] = createSignal(0);
+      let zoom = 1;
+      const pictures = [0, 1, 2].map((i) => ({ src: `p${i}.jpg`, width: 1280, height: 720 }));
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <PictureViewer pictures={pictures} width={1920} height={1080} index={index()} onIndexChange={setIndex} onZoomChange={(z) => (zoom = z)} autofocus />
+        </Box>
+      );
+      const a = await mount(ui, ["gestures", "motion"]);
+      await a.layout();
+      await a.mouseDown(1500, 500);
+      for (const x of [1400, 1200, 1000, 800]) await a.mouseDrag(x, 500);
+      await a.mouseUp(800, 500);
+      await a.wait(400);
+      expect(index()).toBe(1);
+      await a.doubleClick(1300, 500);
+      await a.wait(400);
+      expect(zoom).toBeCloseTo(2.5, 1);
+      await a.doubleClick(1300, 500);
+      await a.wait(400);
+      expect(zoom).toBe(1);
+      await a.wheel(960, 500, 0, -80, { ctrl: true });
+      expect(zoom).toBeGreaterThan(1.5);
+      expect(index()).toBe(1);
+      cleanup();
+    });
+
+    spec("a menu's item under the mouse shows its hover look and the pointer cursor; the focus stays put", async () => {
+      // An item's content by its label: the last drawn (the menu draws its items again as it opens).
+      const inner = new Map<string, HostNode>();
+      const ui = () => (
+        <ThemeProvider theme={desktopDarkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledMenu
+              open
+              x={400}
+              y={300}
+              width={200}
+              label="Layer"
+              onClose={() => {}}
+              items={[{ label: "Hide" }, { label: "Delete", destructive: true }]}
+              item={(item) => <Box ref={(n) => inner.set(item.label, n)} width={120} height={20} />}
+            />
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope"]);
+      await a.layout();
+      const host = a.host();
+      const [hide, del] = ["Hide", "Delete"].map((label) => host.parentNode!(inner.get(label)!)!);
+      const b = host.bounds!(del!);
+      await a.mouseMove(b.x + b.width / 2, b.y + b.height / 2);
+      expect(a.hovered(del!)).toBe(true);
+      expect(a.hovered(hide!)).toBe(false);
+      expect(a.cursor()).toBe("pointer");
+      expect(a.focused()).toBe("Hide");
+      cleanup();
+    });
+
     spec("focus-visible: the mouse hides the focus look and keeps the focus; a key shows it again and moves on", async () => {
       const { refs, ui } = page();
       const a = await mount(ui, ["focusVisible"]);
@@ -1180,6 +3337,38 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.key("ArrowDown");
       expect(a.focused()).toBe("Row 1");
       expect(a.focusLook(refs.rows[1]!)).toBe(true);
+      expect(a.host().focusVisible!()).toBe(true);
+      cleanup();
+    });
+
+    spec("focus-visible started from the pointer: the focus given at start shows no look until a key, which shows it and moves on", async () => {
+      const refs: HostNode[] = [];
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List orientation="vertical" gap={0} width={1800} height={2000} scroll="edge">
+            {[0, 1, 2].map((i) => (
+              <Button ref={(n) => (refs[i] = n)} label={`Row ${i}`} y={i * 400} width={1800} height={400} autofocus={i === 0} />
+            ))}
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["focusVisiblePointer"]);
+      // The first frame: the focus is given, its look is not.
+      expect(a.focused()).toBe("Row 0");
+      expect(a.focusLook(refs[0]!)).toBe(false);
+      expect(a.host().focusVisible!()).toBe(false);
+      await a.layout();
+      expect(a.focusLook(refs[0]!)).toBe(false);
+      // Focus given later without a key (a screen that opens, a language or theme switch) lands without it too.
+      await a.focus(refs[1]!);
+      expect(a.focusLook(refs[1]!)).toBe(false);
+      // A modifier alone keeps the pointer's mode; a real key shows the look and moves on.
+      await a.key("Shift");
+      expect(a.focusLook(refs[1]!)).toBe(false);
+      await a.key("ArrowDown");
+      const now = refs[Number(a.focused()!.slice(4))]!;
+      expect(now).not.toBe(refs[0]);
+      expect(a.focusLook(now)).toBe(true);
       expect(a.host().focusVisible!()).toBe(true);
       cleanup();
     });
@@ -1521,19 +3710,32 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("fixedFocus: a click brings the item it focuses to the place, as a key would", async () => {
+    spec("fixedFocus: a click or a tap focuses an item where it shows: the row stays and the mask goes to it; the next key brings the focus back to the place", async () => {
       const { refs, ui, last } = fixedRow();
-      const a = await mount(ui, ["fixedFocus", "scroll", "dragScroll"]);
+      const a = await mount(ui, ["fixedFocus", "scroll", "dragScroll", "touch"]);
       await a.layout();
       await a.focus(refs.items[0]!);
       const m = metricsOf(a, refs.list!, "horizontal");
-      // Item 3 shows at 660: the click focuses it and the row brings it to the place (220).
+      // Item 3 shows at 660: the click focuses it there, and the row does not move.
       await a.mouseMove(700, 100);
       await a.mouseDown(700, 100);
       await a.mouseUp(700, 100);
       expect(a.focused()).toBe("Item 3");
       await a.wait(1000);
-      expect(m.get().offset).toBeCloseTo(440, 0);
+      expect(m.get().offset).toBeCloseTo(0, 0);
+      expect(last()).toMatchObject({ x: 660 });
+      // Item 4 (880 to 1080) is cut by the row's clip box: a tap focuses it, and the row stays.
+      await a.touchStart(950, 100);
+      await a.touchEnd(950, 100);
+      expect(a.focused()).toBe("Item 4");
+      await a.wait(1000);
+      expect(m.get().offset).toBeCloseTo(0, 0);
+      expect(last()).toMatchObject({ x: 880 });
+      // A key: Item 5 comes to the place, as before.
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Item 5");
+      await a.wait(1000);
+      expect(m.get().offset).toBeCloseTo(4 * 220, 0);
       expect(last()).toMatchObject({ x: 220 });
       cleanup();
     });
@@ -1595,37 +3797,74 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("scrollPastEnd: the wheel and a drag scroll as far as the keys go, and no further", async () => {
+    spec("scrollPastEnd: the wheel, a drag, a swipe's glide and the bar stop at the row's own end, the last item against it; only the keys run past it", async () => {
       const { refs, ui, last } = fixedRow(true);
-      const a = await mount(ui, ["scrollPastEnd", "scroll", "dragScroll"]);
+      const a = await mount(ui, ["scrollPastEnd", "scroll", "dragScroll", "touch"]);
       await a.layout();
-      await a.focus(refs.items[7]!);
+      await a.focus(refs.items[0]!);
       const m = metricsOf(a, refs.list!, "horizontal");
-      expect(m.get().offset).toBeCloseTo(6 * 220, 0);
-      // The wheel runs past the natural end (1180), up to where the last item sits at the place.
+      // The row's own end: item 9 (1980 to 2180) against the clip box's end (1000).
+      const end = 2180 - 1000;
       await a.mouseMove(500, 100);
       await a.wheel(500, 100, 300, 0);
-      expect(m.get().offset).toBeCloseTo(6 * 220 + 300, 0);
-      await a.wheel(500, 100, 2000, 0);
-      expect(m.get().offset).toBeCloseTo(1760, 0);
-      expect(m.get().content - m.get().viewport).toBeCloseTo(1760, 0);
-      expect(a.focused()).toBe("Item 7");
-      await a.wait(20);
-      expect(last()).toMatchObject({ x: 7 * 220 - 1760, instant: true });
-      // The next key goes on from the focused item, back at the place.
-      await a.key("ArrowLeft");
-      expect(a.focused()).toBe("Item 6");
-      expect(m.get().offset).toBeCloseTo(5 * 220, 0);
-      expect(last()).toMatchObject({ x: 220 });
-      // A drag toward the end stops there too, and presses nothing.
+      expect(m.get().offset).toBeCloseTo(300, 0);
+      await a.wheel(500, 100, 5000, 0);
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      expect(m.get().content - m.get().viewport).toBeCloseTo(end, 0);
+      expect(a.focused()).toBe("Item 0");
+      // A drag and its glide toward the end stop there too, and press nothing.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 0);
+      await a.wait(100);
       await a.mouseDown(900, 100);
       await a.mouseDrag(700, 100);
-      await a.mouseDrag(-900, 100);
-      await a.mouseUp(-900, 100);
+      await a.mouseDrag(100, 100);
+      await a.mouseDrag(-500, 100);
+      await a.mouseUp(-500, 100);
+      for (let i = 0; i < 100; i++) {
+        await a.wait(16);
+        expect(m.get().offset).toBeLessThanOrEqual(end + 0.5);
+      }
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      expect(a.focused()).toBe("Item 0");
+      // The bar's thumb dragged to the end.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 0);
       await a.wait(1500);
-      expect(a.focused()).toBe("Item 6");
-      expect(m.get().offset).toBeLessThanOrEqual(1760.5);
-      expect(m.get().offset).toBeGreaterThan(1180);
+      await a.mouseMove(100, 192);
+      await a.mouseDown(100, 192);
+      await a.mouseDrag(600, 192);
+      await a.mouseDrag(1900, 192);
+      await a.mouseUp(1900, 192);
+      await a.wait(500);
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      expect(a.focused()).toBe("Item 0");
+      // A swipe and its glide.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 0);
+      await a.wait(1500);
+      await a.touchStart(900, 100);
+      await a.touchMove(700, 100);
+      await a.touchMove(100, 100);
+      await a.touchMove(-500, 100);
+      await a.touchEnd(-500, 100);
+      for (let i = 0; i < 100; i++) {
+        await a.wait(16);
+        expect(m.get().offset).toBeLessThanOrEqual(end + 0.5);
+      }
+      expect(m.get().offset).toBeCloseTo(end, 0);
+      // The keys still run past it: item 8 comes to the place.
+      await a.wait(1500);
+      for (let i = 0; i < 8; i++) await a.key("ArrowRight");
+      await a.wait(1000);
+      expect(a.focused()).toBe("Item 8");
+      expect(m.get().offset).toBeCloseTo(7 * 220, 0);
+      expect(last()).toMatchObject({ x: 220 });
+      // From past the end, the wheel goes no further, and back toward the start as before.
+      await a.mouseMove(500, 100);
+      await a.wheel(500, 100, 500, 0);
+      expect(m.get().offset).toBeCloseTo(7 * 220, 0);
+      await a.wheel(500, 100, -500, 0);
+      expect(m.get().offset).toBeCloseTo(7 * 220 - 500, 0);
+      await a.wheel(500, 100, 2000, 0);
+      expect(m.get().offset).toBeCloseTo(end, 0);
       cleanup();
     });
 
@@ -2818,6 +5057,51 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       ["ArrowUp", "R0C0", 0],
     ];
 
+    spec("scrollMargin: centred, a first row that fits in the view (a billboard) keeps the page at its start while the focus moves in it", async () => {
+      const refs = { page: undefined as HostNode | undefined, top: undefined as HostNode | undefined };
+      const buttons = (label: string, height: number, ref?: (n: HostNode) => void) => (
+        <List orientation="horizontal" gap={24} width={1800} height={height}>
+          {Array.from({ length: 3 }, (_, j) => (
+            <Button ref={(n) => j === 0 && ref?.(n)} label={`${label}.${j}`} width={280} height={height} />
+          ))}
+        </List>
+      );
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (refs.page = n)} orientation="vertical" gap={40} width={1920} height={4000} scroll="edge" scrollMargin={centred}>
+            {/* An 860 tall billboard: its actions and its thumbnails low in it, in a vertical list of their own. */}
+            <Box width={1920} height={860}>
+              <List orientation="vertical" y={600} gap={24} width={1800}>
+                {buttons("Action", 64, (n) => (refs.top = n))}
+                {buttons("Thumb", 90)}
+              </List>
+            </Box>
+            {buttons("R1", 400)}
+            {buttons("R2", 400)}
+            {buttons("R3", 400)}
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["scrollMargin", "scroll"]);
+      await a.layout();
+      await a.focus(refs.top!);
+      const m = metricsOf(a, refs.page!);
+      // In the billboard the page stays at its start: its rows would each be centred past it otherwise.
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Thumb.0");
+      expect(m.get().offset).toBeCloseTo(0, 0);
+      await a.key("ArrowRight");
+      expect(m.get().offset).toBeCloseTo(0, 0);
+      // The rows after it are centred as always (R1 at 900, 400 tall: its middle at 540).
+      await a.key("ArrowDown");
+      expect(a.focused()).toMatch(/^R1\./);
+      expect(m.get().offset).toBeCloseTo(560, 0);
+      await a.key("ArrowUp");
+      expect(a.focused()).toMatch(/^Thumb\./);
+      expect(m.get().offset).toBeCloseTo(0, 0);
+      cleanup();
+    });
+
     // Rails (0 and 440, 400 tall), a list of 10 rows (135 tall, 16 apart) with no height of its own in a
     // clip box that shows 4 of them (880 to 1468), a grid of 3 rows (1508, 1785 and 2062, 237 tall), and
     // rails again (2339 and on). The list scrolls itself in its box, by at most 906: 6 rows.
@@ -3609,7 +5893,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("nearestVisible: with scrollPastEnd, an arrow after the wheel ran the row to its end lands on the last item, at the place", async () => {
+    spec("nearestVisible: with scrollPastEnd, the wheel stops at the row's own end; an arrow then lands on the item in full view nearest the place, and the keys run on past the end", async () => {
       const { refs, ui, last } = fixedRow(true);
       const a = await mount(ui, ["scrollPastEnd", "scroll", "nearestVisible"]);
       await a.layout();
@@ -3618,14 +5902,24 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       const m = metricsOf(a, refs.list!, "horizontal");
       await a.mouseMove(500, 100);
       await a.wheel(500, 100, 3000, 0);
-      expect(m.get().offset).toBeCloseTo(1760, 0);
+      // The row's own end: item 9 against the clip box's end.
+      expect(m.get().offset).toBeCloseTo(2180 - 1000, 0);
+      // Item 6 (140 to 340) is the item in full view nearest the place (220 to 420): it comes there.
       await a.key("ArrowLeft");
-      expect(a.focused()).toBe("Item 9");
-      expect(m.get().offset).toBeCloseTo(1760, 0);
+      await a.wait(1000);
+      expect(a.focused()).toBe("Item 6");
+      expect(m.get().offset).toBeCloseTo(5 * 220, 0);
       expect(last()).toMatchObject({ x: 220 });
       await a.key("ArrowLeft");
-      expect(a.focused()).toBe("Item 8");
-      expect(m.get().offset).toBeCloseTo(1540, 0);
+      await a.wait(1000);
+      expect(a.focused()).toBe("Item 5");
+      expect(m.get().offset).toBeCloseTo(4 * 220, 0);
+      // The keys take the last item to the place, past the row's own end.
+      for (let i = 0; i < 4; i++) await a.key("ArrowRight");
+      await a.wait(1000);
+      expect(a.focused()).toBe("Item 9");
+      expect(m.get().offset).toBeCloseTo(8 * 220, 0);
+      expect(last()).toMatchObject({ x: 220 });
       m.stop();
       cleanup();
     });
@@ -3732,11 +6026,61 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           () => <HeroBanner width={1920} height={600} title="Title" meta={["2026"]} description="One line" actions={button()} />,
           () => <HeroSkeleton width={1920} height={600} lines={1} actions={[180]} />,
         ],
+        slides: [
+          () => (
+            <HeroBanner
+              width={1920}
+              height={1080}
+              title="Title"
+              rank={<HeroRank badge="TOP 10">#1 today</HeroRank>}
+              logo={<HeroLogo src="logo.png" title="Title" />}
+              meta={["2026"]}
+              chips={
+                <HeroChips>
+                  <HeroChip>4K</HeroChip>
+                </HeroChips>
+              }
+              description="One line"
+              actions={button()}
+              slides={heroSlides()}
+              thumbnails={["a.jpg", "b.jpg", "c.jpg"]}
+            />
+          ),
+          () => <HeroSkeleton width={1920} height={1080} lines={1} actions={[180]} rank logo chips thumbnails={3} />,
+        ],
+        // A phone held upright: the thumbnails under the buttons from the left, the dots under them.
+        "slides narrow": [
+          () => <HeroBanner width={960} height={1080} title="Title" meta={["2026"]} description="One line" actions={button()} slides={heroSlides()} thumbnails={["a.jpg", "b.jpg", "c.jpg"]} />,
+          () => <HeroSkeleton width={960} height={1080} lines={1} actions={[180]} thumbnails={3} />,
+        ],
         title: [
           () => <TitleDetail width={1920} height={1080} poster="p.jpg" title="Title" meta={["2026"]} tags={["Action"]} description="One line" credits="Somebody" actions={button()} />,
           () => <TitleDetailSkeleton width={1920} height={1080} title="Title" meta={["2026"]} tags={["Action"]} description="One line" actions={[180]} />,
         ],
+        // Room for a Back button over the page's top left corner (`top`).
+        "title top": [
+          () => <TitleDetail width={1920} height={1080} top={180} poster="p.jpg" title="Title" meta={["2026"]} tags={["Action"]} description="One line" credits="Somebody" actions={button()} />,
+          () => <TitleDetailSkeleton width={1920} height={1080} top={180} title="Title" meta={["2026"]} tags={["Action"]} description="One line" actions={[180]} />,
+        ],
+        // A phone's page: the backdrop across the top, the poster beside the title, the rest across the page.
+        "title narrow": [
+          () => <TitleDetail width={960} height={1080} backdrop="b.jpg" poster="p.jpg" title="Title" meta={["2026"]} tags={["Action"]} description="One line" credits="Somebody" actions={button()} />,
+          () => <TitleDetailSkeleton width={960} height={1080} title="Title" meta={["2026"]} tags={["Action"]} description="One line" actions={[180]} />,
+        ],
         search: [() => <SearchPanel width={1792} height={900} query="" onQueryChange={() => {}} results={items} />, () => <SearchSkeleton width={1792} height={900} placeholder="Search titles" resultsTitle="Popular" />],
+        "search with filters": [
+          () => (
+            <SearchPanel
+              width={1792}
+              height={900}
+              query=""
+              onQueryChange={() => {}}
+              results={items}
+              filters={<SearchFilters items={["All", "Movies", "TV shows"].map((label) => ({ value: label, label }))} defaultValue="All" />}
+            />
+          ),
+          () => <SearchSkeleton width={1792} height={900} placeholder="Search titles" resultsTitle="Popular" filters={["All", "Movies", "TV shows"]} />,
+        ],
       };
       for (const [name, [real, skeleton]] of Object.entries(pairs)) {
         let [block, places]: (HostNode | undefined)[] = [];
@@ -3747,7 +6091,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
               <Box ref={(n: HostNode) => (places = n)}>{skeleton()}</Box>
             </Box>
           ),
-          ["focusScope", "reveal", "overlay"],
+          ["focusScope", "reveal", "overlay", ...(name.startsWith("slides") ? (["image"] as const) : [])],
         );
         await settle(a);
         // A string in a text is a child too, with no children and no place of its own.
@@ -3757,7 +6101,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         };
         const rects = all(block!).map((n) => a.host().bounds!(n));
         // A column of text has no places where the test's renderer gives a wrapped text no height.
-        if ((name === "hero" || name === "title") && rects.some((r) => r.width > 0 && r.height === 0)) continue;
+        if ((name === "hero" || name.startsWith("slides") || name.startsWith("title")) && rects.some((r) => r.width > 0 && r.height === 0)) continue;
         // Its solid places: a card's picture, a key, a button. The bars stand for lines of text.
         const solid = all(places!)
           .filter((n) => !a.host().childNodes!(n)?.length)
@@ -3970,6 +6314,105 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("back after a click or a tap: the item it opened is focused where it showed, cut at the row's edge or not, and every row, the focus mask and the page are where they were", async () => {
+      const [entry, setEntry] = createSignal("home");
+      forgetFocus("home");
+      forgetFocus("detail");
+      let frame: HostNode | undefined;
+      const refs = { page: undefined as HostNode | undefined, a: undefined as HostNode | undefined, b: undefined as HostNode | undefined };
+      const places: (FocusPlace | null)[] = [];
+      const open = vi.fn(() => setEntry("detail"));
+      const ui = () => {
+        useFocusMemory(() => frame, entry);
+        return (
+          <Box width={1920} height={1080} ref={(n: HostNode) => (frame = n)}>
+            <Show when={entry()} keyed>
+              {(screen) =>
+                screen === "home" ? (
+                  <List orientation="vertical" gap={80} width={1920} height={1080} scroll="none" ref={(n: HostNode) => (refs.page = n)}>
+                    <Box width={1920} height={200}>
+                      <List x={64} width={1856} height={200} gap={24} scroll="auto" ref={(n: HostNode) => (refs.a = n)}>
+                        {Array.from({ length: 12 }, (_, i) => (
+                          <Button label={`A ${i}`} width={300} height={200} onPress={open} />
+                        ))}
+                      </List>
+                      <ScrollBar target={() => refs.a} orientation="horizontal" x={64} y={184} width={1856} />
+                    </Box>
+                    <Box x={64} width={1792} height={200} clip>
+                      <List gap={24} height={200} fixedFocus={1} onFocusPlace={(p) => places.push(p)} ref={(n: HostNode) => (refs.b = n)}>
+                        {Array.from({ length: 12 }, (_, i) => (
+                          <Button label={`B ${i}`} width={300} height={200} onPress={open} />
+                        ))}
+                      </List>
+                    </Box>
+                  </List>
+                ) : (
+                  <Button autofocus label="Detail" width={200} height={80} />
+                )
+              }
+            </Show>
+          </Box>
+        );
+      };
+      const a = await mount(ui, ["fixedFocus", "focusScope", "scroll", "dragScroll", "touch"]);
+      await a.layout();
+      const host = a.host();
+      const back = async () => {
+        await a.layout();
+        expect(a.focused()).toBe("Detail");
+        setEntry("home");
+        await a.layout();
+        await a.wait(0);
+      };
+      await a.focus(host.childNodes!(refs.a!)[0]!);
+      // Row A, scrolled by the wheel; then A 7, which the stage cuts at the right (1832 to 2132), clicked.
+      await a.mouseMove(600, 100);
+      await a.wheel(600, 100, 500, 0);
+      expect(host.listState!(refs.a!)!.offset).toBeCloseTo(500, 0);
+      await a.layout();
+      await a.mouseDown(1880, 100);
+      await a.mouseUp(1880, 100);
+      expect(open).toHaveBeenCalledTimes(1);
+      await back();
+      expect(a.focused()).toBe("A 7");
+      expect(host.listState!(refs.a!)!.offset).toBeCloseTo(500, 0);
+      expect(host.listState!(refs.b!)!.offset).toBeCloseTo(0, 0);
+      expect(host.listState!(refs.page!)!.offset).toBeCloseTo(0, 0);
+      // The keys go on from there as they always did: Right brings A 8 in.
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("A 8");
+      await a.wait(1000);
+      expect(host.listState!(refs.a!)!.offset).toBeGreaterThan(500);
+      const offsetA = host.listState!(refs.a!)!.offset;
+      // Row B, fixed focus: the keys bring B 3 to the place, then a tap opens B 6 where it shows.
+      await a.key("ArrowDown");
+      for (let i = 0; i < 3; i++) await a.key("ArrowRight");
+      await a.wait(1000);
+      expect(a.focused()).toBe("B 3");
+      expect(host.listState!(refs.b!)!.offset).toBeCloseTo(2 * 324, 0);
+      expect(places[places.length - 1]).toMatchObject({ x: 324 });
+      await a.wait(1500);
+      await a.layout();
+      // B 6 shows at 6 * 324 - 648 = 1296 in the row, at 1360 on the stage; row B is at 280 to 480.
+      await a.touchStart(1500, 380);
+      await a.touchEnd(1500, 380);
+      expect(open).toHaveBeenCalledTimes(2);
+      await back();
+      expect(a.focused()).toBe("B 6");
+      expect(host.listState!(refs.b!)!.offset).toBeCloseTo(2 * 324, 0);
+      expect(host.listState!(refs.a!)!.offset).toBeCloseTo(offsetA, 0);
+      expect(places[places.length - 1]).toMatchObject({ x: 1296 });
+      // The next key brings the focus back to the place.
+      await a.key("ArrowRight");
+      await a.wait(1000);
+      expect(a.focused()).toBe("B 7");
+      expect(host.listState!(refs.b!)!.offset).toBeCloseTo(6 * 324, 0);
+      expect(places[places.length - 1]).toMatchObject({ x: 324 });
+      forgetFocus("home");
+      forgetFocus("detail");
+      cleanup();
+    });
+
     spec("back restores a windowed rail past its first page once load-more pages arrive", async () => {
       const pageOf = (prefix: string, from: number, n: number) =>
         Array.from({ length: n }, (_, i) => ({ id: `${prefix}${from + i}`, title: `${prefix} ${from + i}` }));
@@ -4144,6 +6587,40 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       }
     });
 
+    spec("truncate: a Select's long value is cut tight inside its field, before the chevron", async () => {
+      const value = "examples/a-very-long-folder-name/another-folder/scene-with-a-long-name.ts";
+      const width = 220;
+      const type = darkTheme.typography.sm;
+      let measure: (s: string) => number = () => 0;
+      let field: HostNode | undefined;
+      function Measure() {
+        const m = useMeasureText();
+        measure = (s) => m(s, { fontFamily: darkTheme.typography.fontFamily, fontSize: type.fontSize });
+        return null;
+      }
+      const a = await mount(
+        () => (
+          <ThemeProvider theme={darkTheme}>
+            <Box width={800} height={200}>
+              <Measure />
+              <StyledSelect ref={(n: HostNode) => (field = n)} size="sm" width={width} items={[value, "short.ts"]} value={value} />
+            </Box>
+          </ThemeProvider>
+        ),
+        ["focusScope", "overlay", "truncate"],
+      );
+      await a.layout();
+      const [text, chevron] = a.host().childNodes!(field!);
+      const shown = a.text(text!);
+      expect(shown).not.toContain("\n");
+      expect(shown.endsWith(ELLIPSIS)).toBe(true);
+      expect(value.startsWith(shown.slice(0, -ELLIPSIS.length))).toBe(true);
+      // The cut line ends before the chevron starts, and the field still announces the whole value.
+      expect(a.drawn(text!).x + measure(shown)).toBeLessThanOrEqual(a.drawn(chevron!).x);
+      expect(a.drawn(chevron!).x).toBeLessThan(a.drawn(field!).x + width);
+      expect(a.labels().some((l) => l.endsWith(value))).toBe(true);
+    });
+
     spec("truncate: a marquee at rest is cut tight before the ellipsis; while it moves its line shows the whole title", async () => {
       const title = "The Hunger Games: Sunrise on the Reaping";
       const width = 300;
@@ -4177,9 +6654,9 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       // Focused, after the delay: the moving line (and its copy) hold the whole title.
       await a.focus(row!);
       await a.wait(800);
-      expect(lines()).toHaveLength(2);
-      expect(a.text(lines()[0]!)).toBe(title);
-      expect(a.text(lines()[1]!)).toBe(title);
+      const moving = a.host().childNodes!(lines()[0]!);
+      expect(moving).toHaveLength(2);
+      for (const line of moving) expect(a.text(line)).toBe(title);
       // The focus leaves: back to the tight cut.
       await a.focus(other!);
       await a.layout();
@@ -4308,6 +6785,74 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBeUndefined();
     });
 
+    spec("tooltip hover: clicking the hovered trigger to open a Dialog hides the Tooltip immediately", async () => {
+      const states: boolean[] = [];
+      const [dialogOpen, setDialogOpen] = createSignal(false);
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <Tooltip hover x={400} y={300} content="Shortcuts" delay={40} closeDelay={200} motion={{ duration: 150 }} width={160} height={40} onOpenChange={(o) => states.push(o)}>
+              <Button label="Help" width={120} height={50} onPress={() => setDialogOpen(true)} />
+            </Tooltip>
+            <Dialog open={dialogOpen()} onOpenChange={setDialogOpen} width={400} height={240}>
+              <Button label="Inside" width={120} height={50} />
+            </Dialog>
+          </Box>
+        ),
+        ["overlay", "focusScope", "desktop"],
+      );
+      await a.layout();
+      await a.mouseMove(440, 320);
+      await a.wait(80);
+      expect(states).toEqual([true]);
+      // Click the hovered button without moving the mouse: Dialog opens and Tooltip hides at once.
+      await a.click(440, 320);
+      await a.wait(20);
+      expect(dialogOpen()).toBe(true);
+      expect(states).toEqual([true, false]);
+      setDialogOpen(false);
+      await a.wait(20);
+      cleanup();
+    });
+
+    spec("tooltip hover: clicking a toggle button that keeps focus hides the Tooltip and keeps it hidden until a fresh hover-in", async () => {
+      const states: boolean[] = [];
+      const [toggled, setToggled] = createSignal(false);
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <Tooltip hover x={400} y={300} content={toggled() ? "Hide list" : "Show list"} delay={40} closeDelay={200} motion={{ duration: 150 }} width={160} height={40} onOpenChange={(o) => states.push(o)}>
+              <Button label="Toggle list" width={120} height={50} onPress={() => setToggled((v) => !v)} />
+            </Tooltip>
+          </Box>
+        ),
+        ["overlay", "focusScope", "desktop"],
+      );
+      await a.layout();
+      await a.mouseMove(440, 320);
+      await a.wait(80);
+      expect(states).toEqual([true]);
+      // Click toggles the button and keeps focus on it; Tooltip hides immediately.
+      await a.click(440, 320);
+      await a.wait(20);
+      expect(toggled()).toBe(true);
+      expect(a.focused()).toBe("Toggle list");
+      expect(states).toEqual([true, false]);
+      // Small mouse jiggle on the same button does NOT pop the Tooltip back open.
+      await a.mouseMove(442, 321);
+      await a.wait(100);
+      expect(states).toEqual([true, false]);
+      // Moving mouse off while still focused keeps it hidden.
+      await a.mouseMove(10, 10);
+      await a.wait(100);
+      expect(states).toEqual([true, false]);
+      // Fresh hover-in shows it again after delay.
+      await a.mouseMove(440, 320);
+      await a.wait(80);
+      expect(states).toEqual([true, false, true]);
+      cleanup();
+    });
+
     spec("desktop: a global FocusScope hears keys when nothing is focused, and leaves them to a text field", async () => {
       const keys: string[] = [];
       const a = await mount(
@@ -4339,6 +6884,647 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(keys).toEqual(["p"]);
       await a.key("r");
       expect(keys).toEqual(["p", "r"]);
+    });
+    spec("hero: an aside with nothing to focus (the age rating alone) leaves Right on the last action", async () => {
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <HeroBanner
+              width={1920}
+              height={1080}
+              title="Title"
+              autofocus
+              actions={
+                <>
+                  <HeroButton label="Watch now">Watch now</HeroButton>
+                  <HeroButton label="Details">Details</HeroButton>
+                </>
+              }
+              aside={<HeroAside ageRating="18+" />}
+            />
+          </Box>
+        ),
+        ["focusScope"],
+      );
+      await a.layout();
+      expect(a.focused()).toBe("Watch now");
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Details");
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Details");
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Watch now");
+      cleanup();
+    });
+
+    spec("hero slides: a click or a tap on the header's controls over the banner presses them and focuses them; the slides still turn while the focus is there", async () => {
+      const [index, setIndex] = createSignal(0);
+      const pressed: string[] = [];
+      const item = (label: string) => <HeroButton label={label} onPress={() => void pressed.push(label)}>{label}</HeroButton>;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <HeroBanner
+            width={1920}
+            height={1080}
+            title={`Title ${index()}`}
+            slides={heroSlides()}
+            thumbnails={["t0.jpg", "t1.jpg", "t2.jpg"]}
+            index={index()}
+            onIndexChange={setIndex}
+            interval={600}
+            header={
+              <List height={88} align="center" gap={24}>
+                {item("Home")}
+                {item("Explore")}
+                {item("Settings")}
+              </List>
+            }
+            autofocus
+            actions={<HeroButton label="Watch now">Watch now</HeroButton>}
+          />
+        </Box>
+      );
+      const a = await mount(ui, ["focusScope", "overlay", "touch"]);
+      await a.layout();
+      expect(a.focused()).toBe("Watch now");
+      // Each item's middle, where the adapter lays it out, read with the remote's focus on it.
+      const places = new Map<string, { x: number; y: number }>();
+      await a.key("ArrowUp");
+      for (const label of ["Home", "Explore", "Settings"]) {
+        expect(a.focused()).toBe(label);
+        const box = a.host().bounds!(a.host().activeNode!()!);
+        places.set(label, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+        await a.key("ArrowRight");
+      }
+      const middle = (label: string) => places.get(label)!;
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Watch now");
+      for (const label of ["Explore", "Settings", "Home"]) {
+        const at = middle(label);
+        await a.click(at.x, at.y);
+        await a.layout();
+        expect(pressed.pop()).toBe(label);
+        expect(a.focused()).toBe(label);
+      }
+      const at = middle("Explore");
+      await a.wait(1100);
+      await a.touchStart(at.x, at.y);
+      await a.touchEnd(at.x, at.y);
+      await a.layout();
+      expect(pressed.pop()).toBe("Explore");
+      expect(a.focused()).toBe("Explore");
+      // The header's focus is not the banner's: the slides go on turning.
+      const before = index();
+      await a.wait(700);
+      expect(index()).not.toBe(before);
+      cleanup();
+    });
+
+    spec("hero slides: a finger's vertical drag over the banner scrolls the page, and its sideways swipe still turns the slide; the wheel over it scrolls the page", async () => {
+      const [index, setIndex] = createSignal(0);
+      let list: HostNode | undefined;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (list = n)} orientation="vertical" gap={0} width={1920} height={2260} scroll="edge">
+            <HeroBanner
+              width={1920}
+              height={860}
+              title={`Title ${index()}`}
+              slides={heroSlides()}
+              thumbnails={["t0.jpg", "t1.jpg", "t2.jpg"]}
+              index={index()}
+              onIndexChange={setIndex}
+              autofocus
+              actions={<HeroButton label="Watch now">Watch now</HeroButton>}
+            />
+            <Box y={860} width={1920} height={1400}>
+              <Button label="Below" width={300} height={100} />
+            </Box>
+          </List>
+          <ScrollBar target={() => list} x={1904} y={0} height={1080} show="always" />
+        </Box>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      await a.layout();
+      expect(a.focused()).toBe("Watch now");
+      const m = metricsOf(a, list!);
+      // Sideways over the backdrop: the next slide, and the page stays.
+      await a.touchStart(1500, 400);
+      await a.touchMove(1400, 405);
+      await a.touchMove(1300, 410);
+      await a.touchEnd(1300, 410);
+      await a.wait(100);
+      expect(index()).toBe(1);
+      expect(m.get().offset).toBe(0);
+      // The wheel over the banner scrolls the page.
+      await a.wheel(1500, 400, 0, 300);
+      await a.wait(600);
+      expect(m.get().offset).toBeGreaterThan(0);
+      a.host().scroll!.scrollTo(list!, "vertical", 0, false);
+      await a.wait(100);
+      expect(m.get().offset).toBe(0);
+      // Up over the backdrop: the page follows the finger (and glides on), and the slide stays.
+      await a.wait(1100);
+      await a.touchStart(1500, 500);
+      for (const y of [490, 460, 400, 340, 300]) await a.touchMove(1500, y);
+      expect(m.get().offset).toBeGreaterThanOrEqual(150);
+      await a.touchEnd(1500, 300);
+      await a.wait(1000);
+      expect(index()).toBe(1);
+      expect(m.get().offset).toBeGreaterThanOrEqual(200);
+      m.stop();
+      cleanup();
+    });
+
+    spec("hero slides: the mouse over a thumbnail marks it (no focus moved, the pointer cursor), and a click turns to its slide", async () => {
+      const [index, setIndex] = createSignal(0);
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <HeroBanner
+            width={1920}
+            height={1080}
+            title={`Title ${index()}`}
+            slides={heroSlides()}
+            thumbnails={["t0.jpg", "t1.jpg", "t2.jpg"]}
+            index={index()}
+            onIndexChange={setIndex}
+            autofocus
+            actions={<HeroButton label="Watch now">Watch now</HeroButton>}
+          />
+        </Box>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      await a.key("ArrowDown");
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Slide 2 of 3, not selected");
+      const thumb = a.host().activeNode!()!;
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Watch now");
+      // The thumbnail's middle, where the adapter lays it out.
+      const box = a.host().bounds!(thumb);
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await a.mouseMove(at.x, at.y);
+      expect(a.hovered(thumb)).toBe(true);
+      expect(a.focused()).toBe("Watch now");
+      expect(a.cursor()).toBe("pointer");
+      expect(index()).toBe(0);
+      await a.click(at.x, at.y);
+      expect(index()).toBe(1);
+      cleanup();
+    });
+
+    spec("hero slides: on a TV, a desktop or a tablet the thumbnails rest at the right end of the actions' row on the banner's bottom inset, the dots at its left on their line; on a phone held upright both go under the buttons from the left", async () => {
+      const accent = "#ff0000ff";
+      const inset = darkTheme.spacing.xl;
+      const dot = darkTheme.spacing.xs;
+      let outer: HostNode | undefined;
+      const banner = (width: number) => (
+        <Box ref={(n: HostNode) => (outer = n)} width={1920} height={1080}>
+          <HeroBanner
+            width={width}
+            height={1080}
+            title="Title"
+            description="One line"
+            slides={heroSlides()}
+            thumbnails={["t0.jpg", "t1.jpg", "t2.jpg"]}
+            accent={accent}
+            autofocus
+            actions={
+              <>
+                <HeroButton label="Watch now">Watch now</HeroButton>
+                <HeroButton label="Details" variant="secondary">
+                  Details
+                </HeroButton>
+              </>
+            }
+          />
+        </Box>
+      );
+      for (const width of [1920, 960]) {
+        const a = await mount(() => banner(width), ["focusScope", "overlay", "image"]);
+        await a.layout();
+        const host = a.host();
+        const first = host.bounds!(host.activeNode!()!);
+        expect(a.focused()).toBe("Watch now");
+        // Down from the buttons goes to the current slide's thumbnail, Right along them, Up back.
+        await a.key("ArrowDown");
+        expect(a.focused()).toBe("Slide 1 of 3, selected");
+        const t0 = host.bounds!(host.activeNode!()!);
+        await a.key("ArrowRight");
+        await a.key("ArrowRight");
+        expect(a.focused()).toBe("Slide 3 of 3, not selected");
+        const t2 = host.bounds!(host.activeNode!()!);
+        await a.key("ArrowUp");
+        expect(a.focused()).toBe("Watch now");
+        // The current dot: the accent's pill, three dots wide. A string in a text is a child too, with no place of its own.
+        const all = (node: HostNode): HostNode[] => {
+          const inside = host.childNodes!(node) as readonly HostNode[] | undefined;
+          return inside ? [node, ...inside.flatMap(all)] : [];
+        };
+        const pill = all(outer!).find((n) => {
+          const r = host.bounds!(n);
+          return r.width === 3 * dot && r.height === dot && a.fill(n) === accent;
+        });
+        expect(pill).toBeDefined();
+        const d = host.bounds!(pill!);
+        expect(t0.y).toBeGreaterThan(first.y + first.height);
+        expect(t2.y).toBe(t0.y);
+        if (width === 1920) {
+          // The last thumbnail ends at the row's right inset, the row on the banner's bottom inset, the dots at the left inset beside them.
+          expect(t2.x + t2.width).toBeCloseTo(width - inset, 0);
+          expect(t0.y + t0.height).toBeCloseTo(1080 - inset, 0);
+          expect(t0.x).toBeGreaterThan(width / 2);
+          expect(d.x).toBeCloseTo(inset, 0);
+          expect(d.y + d.height / 2).toBeCloseTo(t0.y + t0.height / 2, 0);
+        } else {
+          // From the left inset under the buttons, the dots on a line of their own under them.
+          expect(t0.x).toBeCloseTo(first.x, 0);
+          expect(d.x).toBeCloseTo(first.x, 0);
+          expect(d.y).toBeGreaterThan(t0.y + t0.height);
+          expect(d.y + d.height).toBeCloseTo(1080 - inset, 0);
+        }
+        cleanup();
+      }
+    });
+
+    spec("hero slides: the remote goes from the actions to the controls and down to the thumbnails; OK, a swipe and a drag turn the slide; a tap keeps the focus", async () => {
+      const [index, setIndex] = createSignal(0);
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <HeroBanner
+            width={1920}
+            height={1080}
+            title={`Title ${index()}`}
+            description="One line"
+            slides={heroSlides()}
+            thumbnails={["t0.jpg", "t1.jpg", "t2.jpg"]}
+            index={index()}
+            onIndexChange={setIndex}
+            autofocus
+            actions={
+              <>
+                <HeroButton label="Watch now">Watch now</HeroButton>
+                <HeroButton label="Details" variant="secondary">
+                  Details
+                </HeroButton>
+              </>
+            }
+            aside={
+              <HeroAside ageRating="18+">
+                <HeroButton label="Sound" variant="secondary" />
+              </HeroAside>
+            }
+          />
+        </Box>
+      );
+      const a = await mount(ui, ["focusScope", "touch"]);
+      await a.layout();
+      expect(a.focused()).toBe("Watch now");
+      await a.key("ArrowRight");
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Sound");
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Details");
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Slide 1 of 3, selected");
+      await a.key("ArrowRight");
+      await a.key("Enter");
+      expect(index()).toBe(1);
+      expect(a.focused()).toBe("Slide 2 of 3, selected");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Details");
+      // The mouse drags: to the right, the slide before.
+      await a.mouseDown(1300, 300);
+      await a.mouseDrag(1400, 300);
+      await a.mouseDrag(1500, 300);
+      await a.mouseUp(1500, 300);
+      expect(index()).toBe(0);
+      await a.layout();
+      expect(a.focused()).toBe("Details");
+      await a.mouseDown(1500, 300);
+      await a.mouseDrag(1400, 300);
+      await a.mouseDrag(1300, 300);
+      await a.mouseUp(1300, 300);
+      expect(index()).toBe(1);
+      // A finger's swipe to the left, over the backdrop and over the text: the next slide.
+      await a.touchStart(1500, 300);
+      await a.touchMove(1400, 305);
+      await a.touchMove(1300, 310);
+      await a.touchEnd(1300, 310);
+      expect(index()).toBe(2);
+      await a.wait(1100);
+      await a.touchStart(300, 600);
+      await a.touchMove(400, 600);
+      await a.touchMove(500, 600);
+      await a.touchEnd(500, 600);
+      expect(index()).toBe(1);
+      // A tap on the backdrop turns nothing and leaves the focus where it was.
+      await a.wait(1100);
+      await a.touchStart(1500, 300);
+      await a.touchEnd(1500, 300);
+      await a.layout();
+      expect(index()).toBe(1);
+      expect(a.focused()).toBe("Details");
+      // A mostly vertical move is not a swipe.
+      await a.touchStart(1500, 300);
+      await a.touchMove(1490, 400);
+      await a.touchMove(1480, 500);
+      await a.touchEnd(1480, 500);
+      expect(index()).toBe(1);
+      cleanup();
+    });
+    spec("nav rail: it opens over the page and never moves it; Left, a click or a tap on its toggle open it, a click on the scrim closes it and presses nothing behind, Right and Escape give the focus back", async () => {
+      const pressed: string[] = [];
+      let page: HostNode | undefined;
+      const ui = () => (
+        <NavLayout position="left" rail={navRail({ expandLabel: "Open", collapseLabel: "Close" })} items={[{ id: "home", label: "Home" }, { id: "search", label: "Search" }]} active="home">
+          <Button ref={(n) => (page = n)} autofocus label="Play" width={400} height={100} onPress={() => void pressed.push("Play")} />
+          <Button label="More" width={400} height={100} onPress={() => void pressed.push("More")} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["focusScope", "overlay", "touch"]);
+      await a.layout();
+      const host = a.host();
+      expect(a.focused()).toBe("Play");
+      const at = host.bounds!(page!);
+      expect(at.x).toBe(SIDE_NAV_WIDTH);
+      // The rail's width, read from its panel: the scope that clips.
+      const toggle = () => {
+        const box = host.bounds!(host.activeNode!()!);
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
+      };
+      await a.key("ArrowDown");
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Home, current");
+      await a.layout();
+      expect(host.bounds!(host.activeNode!()!).width).toBe(NAV_RAIL_OPEN_WIDTH - 2 * 16);
+      expect(host.bounds!(page!).x).toBe(at.x);
+      await a.key("ArrowDown");
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Close");
+      const open = toggle();
+      await a.key("ArrowRight");
+      await a.layout();
+      expect(a.focused()).toBe("More");
+      // Collapsed: the toggle shows its icon alone; a click on it opens the rail on the current item.
+      const closed = { x: SIDE_NAV_WIDTH / 2, y: open.y };
+      await a.click(closed.x, closed.y);
+      await a.layout();
+      expect(a.focused()).toBe("Home, current");
+      // A click on the scrim over the page closes it and presses nothing there.
+      await a.click(at.x + 350, at.y + 50);
+      await a.layout();
+      expect(pressed).toEqual([]);
+      expect(a.focused()).toBe("More");
+      await a.click(at.x + 350, at.y + 50);
+      expect(pressed).toEqual(["Play"]);
+      expect(a.focused()).toBe("Play");
+      // A tap on the toggle opens it; Escape gives the focus back.
+      await a.touchStart(closed.x, closed.y);
+      await a.touchEnd(closed.x, closed.y);
+      await a.layout();
+      expect(a.focused()).toBe("Home, current");
+      await a.key("Escape");
+      expect(a.focused()).toBe("Play");
+      cleanup();
+    });
+    spec("nav layout: the bar at the top stays fixed while the page scrolls under it; Up from the first row reaches it, Down goes back, and a click on a tab over the page presses the tab", async () => {
+      const pressed: string[] = [];
+      let first: HostNode | undefined;
+      let menu: HostNode | undefined;
+      const ui = () => (
+        <NavLayout navRef={(n) => (menu = n)} items={[{ id: "home", label: "Home" }, { id: "search", label: "Search" }]} active="home" onActivate={(id) => void pressed.push(id)}>
+          <Button ref={(n) => (first = n)} autofocus label="Row 1" width={400} height={400} onPress={() => void pressed.push("Row 1")} />
+          <Button label="Row 2" width={400} height={400} />
+          <Button label="Row 3" width={400} height={400} />
+          <Button label="Row 4" width={400} height={400} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["focusScope", "overlay", "reveal"]);
+      await a.layout();
+      const host = a.host();
+      const bar = () => host.bounds!(menu!);
+      const top = bar().y;
+      // The page starts under the bar: its first row below it.
+      expect(host.bounds!(first!).y).toBeGreaterThanOrEqual(top + bar().height);
+      await a.key("ArrowDown");
+      await a.key("ArrowDown");
+      await a.key("ArrowDown");
+      await a.layout();
+      expect(a.focused()).toBe("Row 4");
+      // The page scrolled; the bar did not.
+      expect(host.bounds!(first!).y).toBeLessThan(top);
+      expect(bar().y).toBe(top);
+      // A click on the bar's first tab, over the page, presses the tab.
+      await a.click(bar().x + 20, bar().y + bar().height / 2);
+      expect(pressed).toEqual(["home"]);
+      // Down goes back where the focus was in the page.
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Row 4");
+      await a.key("ArrowUp");
+      await a.key("ArrowUp");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Row 1");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Home, current");
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Row 1");
+      cleanup();
+    });
+    spec("nav layout: endAt edge puts the bar's end against its right edge, Right from the last tab reaches it", async () => {
+      let gear: HostNode | undefined;
+      const ui = () => (
+        <NavLayout endAt="edge" items={[{ id: "home", label: "Home" }]} active="home" end={[<Button label="Search" width={60} height={60} />, <Button ref={(n) => (gear = n)} label="Settings" width={60} height={60} />]}>
+          <Button autofocus label="Play" width={400} height={400} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      const box = a.host().bounds!(gear!);
+      // At the edge, less the bar's side inset (64 at 1920).
+      expect(box.x + box.width).toBe(1920 - 64);
+      await a.key("ArrowUp");
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Search");
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Settings");
+      await a.key("ArrowLeft");
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Home, current");
+      // With no tab current (the section the end's first button opens), Up lands on that button.
+      const b = await mount(
+        () => (
+          <NavLayout endAt="edge" items={[{ id: "home", label: "Home" }, { id: "films", label: "Films" }]} active="search" end={[<Button label="Search" width={60} height={60} />, <Button label="Settings" width={60} height={60} />]}>
+            <Button autofocus label="Play" width={400} height={400} />
+          </NavLayout>
+        ),
+        ["focusScope", "overlay"],
+      );
+      await b.layout();
+      await b.key("ArrowUp");
+      expect(b.focused()).toBe("Search");
+      // Left from the end lands on the tab beside it, the last.
+      await b.key("ArrowLeft");
+      expect(b.focused()).toBe("Films");
+      cleanup();
+    });
+    spec("nav layout: endAt edge keeps the end inside the bar's right edge at every stage width, after a resize wide then narrow and after longer tab labels", async () => {
+      let gear: HostNode | undefined;
+      const [labels, setLabels] = createSignal(["Home", "Explore", "Genres"]);
+      const ui = () => (
+        <NavLayout
+          endAt="edge"
+          items={labels().map((label, i) => ({ id: String(i), label }))}
+          active="0"
+          start={<Box width={180} height={50} color="#ff0000ff" />}
+          end={[<Button label="Search" width={56} height={56} />, <Button ref={(n) => (gear = n)} label="Settings" width={56} height={56} />]}
+        >
+          <Button autofocus label="Play" width={400} height={400} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["focusScope", "overlay", "liveViewport"]);
+      const host = a.host();
+      // The gear's right edge: the stage's width less the bar's side inset, whatever happened before.
+      const edge = async (width: number, height: number) => {
+        host.setViewport!(width, height);
+        // The bar's list takes its width from the wordmark's measured width (its onLayout): lay out once more, as the next frame does.
+        await a.layout();
+        await a.layout();
+        const box = host.bounds!(gear!);
+        expect(box.x + box.width).toBe(width - sideInset(darkTheme, width));
+      };
+      await edge(1920, 1080);
+      await edge(3000, 1080);
+      await edge(2560, 1080);
+      // Narrower than before: the room between the tabs and the end shrinks again.
+      await edge(1440, 1080);
+      await edge(1920, 1080);
+      // Longer labels (another language) after the bar was laid out: the end stays at the edge.
+      setLabels(["Trang chủ dài hơn nhiều", "Khám phá thêm nữa", "Thể loại phim hay"]);
+      await edge(1920, 1080);
+      setLabels(["Home", "Explore", "Genres"]);
+      await edge(2560, 1080);
+      await edge(1920, 1080);
+      cleanup();
+    });
+    spec("nav layout: a click or a tap on the bar's wordmark (onStartPress) presses it, the mouse shows the hand over it, and the remote never stops on it", async () => {
+      const pressed: string[] = [];
+      let logo: HostNode | undefined;
+      const ui = () => (
+        <NavLayout
+          endAt="edge"
+          items={[{ id: "home", label: "Home" }, { id: "films", label: "Films" }]}
+          active="films"
+          start={<Box ref={(n: HostNode) => (logo = n)} width={200} height={50} color="#ff0000ff" />}
+          onStartPress={() => void pressed.push("home")}
+          end={[<Button label="Settings" width={60} height={60} />]}
+        >
+          <Button autofocus label="Play" width={400} height={400} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["focusScope", "overlay", "touch"]);
+      await a.layout();
+      const host = a.host();
+      const box = host.bounds!(logo!);
+      // The tabs start after it.
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Films, current");
+      expect(host.bounds!(host.activeNode!()!).x).toBeGreaterThan(box.x + box.width);
+      await a.key("ArrowLeft");
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Home");
+      await a.mouseMove(box.x + 100, box.y + 25);
+      expect(a.cursor()).toBe("pointer");
+      await a.click(box.x + 100, box.y + 25);
+      expect(pressed).toEqual(["home"]);
+      await a.touchStart(box.x + 50, box.y + 25);
+      await a.touchEnd(box.x + 50, box.y + 25);
+      await a.layout();
+      expect(pressed).toEqual(["home", "home"]);
+      cleanup();
+    });
+    spec("nav drawer: on a narrow stage the bar's menu button opens the items in a drawer from the left; a tap on an item activates it and closes the drawer, a drag to the left pulls it with the finger, past a third of its width (from the drawer or the scrim) closes it, a tap on the scrim closes it, and nothing behind is pressed", async () => {
+      const pressed: string[] = [];
+      // A theme whose stage of 1920 is narrow, as a phone held upright is.
+      const phone = { ...darkTheme, spacing: { ...darkTheme.spacing, lg: 80 } };
+      const ui = () => (
+        <ThemeProvider theme={phone}>
+          <NavLayout drawer={navDrawer({ menuLabel: "Menu", closeLabel: "Close menu", width: 600 })} items={[{ id: "home", label: "Home" }, { id: "genres", label: "Genres" }]} active="home" onActivate={(id) => void pressed.push(id)}>
+            <Button autofocus label="Play" width={1800} height={600} onPress={() => void pressed.push("Play")} />
+          </NavLayout>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["focusScope", "overlay", "touch"]);
+      await a.layout();
+      const host = a.host();
+      expect(a.labels()).not.toContain("Home, current");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Menu");
+      const button = host.bounds!(host.activeNode!()!);
+      // The menu button is at the bar's right edge.
+      expect(button.x + button.width).toBeGreaterThan(1920 - 200);
+      const tap = async (x: number, y: number) => {
+        await a.touchStart(x, y);
+        await a.touchEnd(x, y);
+        await a.layout();
+        await a.wait(400);
+      };
+      const center = (b: { x: number; y: number; width: number; height: number }) => [b.x + b.width / 2, b.y + b.height / 2] as const;
+      await tap(...center(button));
+      expect(a.focused()).toBe("Home, current");
+      const genres = () => {
+        const rows = a.labels();
+        return rows.includes("Genres");
+      };
+      expect(genres()).toBe(true);
+      // A tap on the scrim closes it and presses nothing behind.
+      await tap(1500, 700);
+      expect(genres()).toBe(false);
+      expect(pressed).toEqual([]);
+      // A tap on an item activates it and closes the drawer.
+      await tap(...center(button));
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Genres");
+      const row = host.bounds!(host.activeNode!()!);
+      await tap(...center(row));
+      expect(pressed).toEqual(["genres"]);
+      expect(genres()).toBe(false);
+      // A swipe to the left over the drawer closes it, and presses nothing.
+      expect(a.focused()).toBe("Menu");
+      await a.key("Enter");
+      await a.layout();
+      await a.wait(400);
+      expect(genres()).toBe(true);
+      // A drag short of a third of its width pulls it with the finger and lets it ease back.
+      await a.key("ArrowDown");
+      const home = host.activeNode!()!;
+      await a.key("ArrowUp");
+      const rest = host.bounds!(home).x;
+      // Slowly: a quick one is a fling, which closes it.
+      await a.touchStart(400, 900);
+      await a.wait(150);
+      await a.touchMove(350, 905);
+      await a.wait(150);
+      await a.touchMove(300, 910);
+      await a.layout();
+      expect(host.bounds!(home).x).toBe(rest - 100);
+      await a.touchEnd(300, 910);
+      await a.layout();
+      await a.wait(600);
+      await a.layout();
+      expect(genres()).toBe(true);
+      expect(host.bounds!(home).x).toBe(rest);
+      // Past a third (200 of 600), from the scrim, it closes, and presses nothing.
+      await a.touchStart(1500, 900);
+      await a.touchMove(1400, 905);
+      await a.touchMove(1250, 910);
+      await a.touchEnd(1250, 910);
+      await a.layout();
+      await a.wait(400);
+      expect(genres()).toBe(false);
+      expect(pressed).toEqual(["genres"]);
+      cleanup();
     });
   });
 }

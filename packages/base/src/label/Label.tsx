@@ -1,6 +1,7 @@
 import { For, Show, createMemo, omit } from "solid-js";
 import { ELLIPSIS, headBefore, highlightRuns, maskText, wrapLines, type Color } from "@tv-ui/core";
 import { Box, Text, useMeasureText, type BoxProps, type OmitProps } from "../host";
+import { useRound } from "../theme";
 
 /** A piece of a drawn line: which part of the label it comes from, and whether it matched the highlight. */
 export interface LabelPiece {
@@ -65,6 +66,7 @@ function classify(main: string, mark: string, secondary: string, runs: { text: s
  * the announcer reads.
  */
 export function Label(props: LabelProps) {
+  const round = useRound();
   const measureText = useMeasureText();
   const fontSize = () => props.fontSize ?? 30;
   const lineHeight = () => props.lineHeight ?? Math.round((fontSize() * 4) / 3);
@@ -121,7 +123,7 @@ export function Label(props: LabelProps) {
     );
     return (
       <Show when={p().highlighted && props.highlightBackground} fallback={text}>
-        <Box direction="row" color={props.highlightBackground} radius={4}>
+        <Box direction="row" color={props.highlightBackground} radius={round(4)}>
           {text}
         </Box>
       </Show>

@@ -132,3 +132,12 @@ test("appearance={false} drops the frame", async () => {
   expect(frame.get("color")).toBe("#00000000");
   expect(frame.get("border")).toEqual({ width: 0, color: c.border });
 });
+
+test("a label longer than the field is cut to the field's width on one line", async () => {
+  const { root } = await mount(() => <Input width={120} label="The name of the project on disk" />);
+  await Promise.resolve();
+  const label = root.children[0]!;
+  expect(label.kind).toBe("text");
+  expect(label.get("width")).toBe(120);
+  expect(label.props.maxLines).toBe(1);
+});

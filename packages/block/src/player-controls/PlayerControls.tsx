@@ -1,5 +1,5 @@
 import { Show, type Element } from "solid-js";
-import { withAlpha, padStart } from "@tv-ui/core";
+import { sideInset, withAlpha, padStart } from "@tv-ui/core";
 import { Box, Button, Focusable, List, Text, useTheme, useViewport, type FocusableProps, type HostKeyEvent, focusRing, noRing } from "@tv-ui/component";
 import { isBack, lineOf, motionOf, textOf } from "../shared/style";
 
@@ -72,9 +72,10 @@ export function PlayerControls(props: PlayerControlsProps) {
   const viewport = useViewport();
   const width = () => props.width ?? viewport().width;
   const height = () => props.height ?? viewport().height;
-  const inset = theme.spacing.xl;
+  // The screen's side inset: less on a phone held upright (`sideInset`).
+  const inset = () => sideInset(theme, viewport().width);
   const step = () => props.step ?? 10;
-  const barWidth = () => width() - 2 * inset;
+  const barWidth = () => width() - 2 * inset();
   const fraction = () => (props.duration > 0 ? Math.max(0, Math.min(1, props.position / props.duration)) : 0);
   const seek = (to: number) => props.onSeek?.(Math.max(0, Math.min(props.duration, to)));
   // Every control hears Back; the timeline also takes Left and Right.
@@ -94,7 +95,7 @@ export function PlayerControls(props: PlayerControlsProps) {
     return true;
   };
   const scrim = withAlpha(theme.colors.background, 0.7);
-  const muted = theme.colors.mutedForeground;
+  const muted = () => theme.colors.mutedForeground;
   const track = 8;
   const thumb = 24;
   const trackY = theme.spacing.xs + (thumb - track) / 2;
@@ -107,14 +108,14 @@ export function PlayerControls(props: PlayerControlsProps) {
   return (
     <Box width={width()} height={height()} alpha={props.visible === false ? 0 : 1} transition={{ alpha: motionOf(theme) }}>
       <Box width={width()} height={top} color={scrim} />
-      <Box x={inset} y={theme.spacing.lg} direction="column" gap={theme.spacing.xs}>
+      <Box x={inset()} y={theme.spacing.lg} direction="column" gap={theme.spacing.xs}>
         <Text {...textOf(theme, "lg")}>{props.title}</Text>
         <Show when={props.subtitle}>
           <Text {...textOf(theme, "sm", muted)}>{props.subtitle}</Text>
         </Show>
       </Box>
       <Box y={height() - bottom} width={width()} height={bottom} color={scrim} />
-      <List orientation="vertical" x={inset} y={height() - bottom + theme.spacing.lg} width={barWidth()} gap={theme.spacing.md} selected={1} scroll="none" autofocus>
+      <List orientation="vertical" x={inset()} y={height() - bottom + theme.spacing.lg} width={barWidth()} gap={theme.spacing.md} selected={1} scroll="none" autofocus>
         <Focusable
           height={timelineHeight}
           width={barWidth()}

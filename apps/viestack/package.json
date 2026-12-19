@@ -1,0 +1,23 @@
+{
+  "name": "viestack-example",
+  "private": true,
+  "description": "A small screen of @tv-ui/block and @tv-ui/component drawn by @js-stack/renderer through @tv-ui/adapter-viestack: to check the adapter by eye. Placeholder images only.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5175",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@solidjs/universal": "^2.0.5",
+    "@js-stack/renderer": "workspace:*",
+    "@tv-ui/adapter-viestack": "workspace:*",
+    "@tv-ui/app": "workspace:*",
+    "@tv-ui/block": "workspace:*",
+    "@tv-ui/component": "workspace:*",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "vite": "^8.3.4"
+  }
+}

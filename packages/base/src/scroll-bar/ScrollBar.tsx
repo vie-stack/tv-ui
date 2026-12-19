@@ -14,8 +14,20 @@ import type { Orientation } from "@tv-ui/core";
 import { Box, useHost, type BoxProps, type BoxStyle, type HostNode, type Motion, type OmitProps } from "../host";
 import { DefaultScrollBarContext, type ScrollBarFeature, type ScrollBarSlot } from "../list";
 import { useReducedMotion } from "../motion";
+import { useRound } from "../theme";
 
 export type { ScrollBarShow, ScrollMetrics } from "@tv-ui/core/scroll-bar";
+
+/** A scroll bar's drawn thickness when none is given: its track and thumb, at rest and under the pointer. */
+export const SCROLL_BAR_THICKNESS = 5;
+/** The width (or height) of a scroll bar's strip for the pointer when none is given. */
+export const SCROLL_BAR_HIT = 16;
+
+/** How thick a bar's box is across its list's edge: the pointer's strip, never thinner than what it draws. */
+export function scrollBarAcross(options: { thickness?: number; hoverThickness?: number; hitThickness?: number }): number {
+  const thickness = options.thickness ?? SCROLL_BAR_THICKNESS;
+  return Math.max(thickness, options.hoverThickness ?? thickness, options.hitThickness ?? SCROLL_BAR_HIT);
+}
 
 const ScrollBarsContext = createContext<() => boolean>(() => true);
 
@@ -64,19 +76,30 @@ export interface ScrollBarProps extends OmitProps<BoxProps, "children" | "direct
   show?: ScrollBarShow;
   /** How long, in milliseconds, the bar stays after the content stops moving, with `show="scroll"`. Default 1000. */
   hideDelay?: number;
-  /** Thickness of the drawn track and thumb at rest. Default 8. */
+  /** Thickness of the drawn track and thumb. Default 5. */
   thickness?: number;
-  /** Thickness while the pointer is over the bar or drags it; also the bar's width (or height) for the pointer. Default 16. */
+  /**
+   * Thickness of the drawn track and thumb while the pointer is over the bar or drags it. Default
+   * `thickness`: the bar does not grow, only the thumb's color changes.
+   */
   hoverThickness?: number;
+  /**
+   * The bar's width (or height) for the pointer: a strip along the list's far edge this thick takes
+   * the hover, a press and a drag, wider than the drawn bar so a mouse finds it easily. Never less
+   * than the drawn bar. Default 16.
+   */
+  hitThickness?: number;
   /** The shortest the thumb gets on a very long content. Default 48. */
   minThumb?: number;
   /** Look of the track. */
   track?: BoxStyle;
   /** Look of the thumb. */
   thumb?: BoxStyle;
-  /** Look of the thumb while the pointer is over the bar or drags it, over `thumb`. */
+  /** Look of the thumb while the pointer is over the bar, over `thumb`. */
   thumbActive?: BoxStyle;
-  /** How the bar fades and grows. Default 150 ms, ease-out; none while motion is reduced. */
+  /** Look of the thumb while the pointer drags it (or holds a press on the track), over `thumb`. Default `thumbActive`. */
+  thumbPressed?: BoxStyle;
+  /** How the bar fades (and grows, with a `hoverThickness`). Default 150 ms, ease-out; none while motion is reduced. */
   motion?: Motion;
   /**
    * The wheel and the trackpad scroll the container while the pointer is over it, by pixels: a
@@ -99,12 +122,14 @@ export interface ScrollBarProps extends OmitProps<BoxProps, "children" | "direct
 /**
  * An unstyled scroll bar for a List: a track along the list's viewport and a thumb as long as the
  * share of the content that shows, as far along as the list has scrolled. The pointer drags the
- * thumb, a press on the track pages, and the wheel scrolls the list; hovering the bar thickens it.
+ * thumb, a press on the track pages, and the wheel scrolls the list; hovering the bar or dragging it
+ * changes only the thumb's look (`thumbActive`, `thumbPressed`), never its size.
  * It takes no focus and says nothing: the remote scrolls the list by moving focus, as before. It
  * needs the adapter's `scroll` (under @tv-ui/adapter-solidtv, its `scroll` extension); without
  * it, it draws nothing.
  */
 export function ScrollBar(props: ScrollBarProps): Element {
+  const round = useRound();
   const host = useHost();
   const scroll = host.scroll;
   if (!scroll) return null;
@@ -116,10 +141,12 @@ export function ScrollBar(props: ScrollBarProps): Element {
     "hideDelay",
     "thickness",
     "hoverThickness",
+    "hitThickness",
     "minThumb",
     "track",
     "thumb",
     "thumbActive",
+    "thumbPressed",
     "motion",
     "wheel",
     "drag",
@@ -149,12 +176,12 @@ export function ScrollBar(props: ScrollBarProps): Element {
   let still: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(still));
 
-  const thickness = () => props.thickness ?? 8;
-  const hoverThickness = () => Math.max(thickness(), props.hoverThickness ?? 16);
+  const thickness = () => props.thickness ?? SCROLL_BAR_THICKNESS;
+  const hoverThickness = () => props.hoverThickness ?? thickness();
   const minThumb = () => props.minThumb ?? 48;
-  // Along the bar: its own length, else the viewport's. Across: room for the thick bar.
+  // Along the bar: its own length, else the viewport's. Across: the pointer's strip.
   const along = () => (vertical ? props.height : props.width) ?? metrics().viewport;
-  const across = () => (vertical ? props.width : props.height) ?? hoverThickness();
+  const across = () => (vertical ? props.width : props.height) ?? scrollBarAcross(props);
   const thumb = () => thumbGeometry(metrics(), along(), minThumb());
   const active = () => hovered() || dragging();
   const drawn = () => (active() ? hoverThickness() : thickness());
@@ -265,7 +292,7 @@ export function ScrollBar(props: ScrollBarProps): Element {
   };
   // The drawn track and thumb hug the far edge: the right of a vertical bar, the bottom of a row's.
   const edge = () => across() - drawn();
-  const radius = () => drawn() / 2;
+  const radius = () => round(drawn() / 2);
   const ref = (n: HostNode) => {
     setBar(n);
     if (typeof props.ref === "function") (props.ref as (n: HostNode) => void)(n);
@@ -284,7 +311,7 @@ export function ScrollBar(props: ScrollBarProps): Element {
           transition={transition()}
         />
         <Box
-          style={active() ? { ...props.thumb, ...props.thumbActive } : props.thumb}
+          style={dragging() ? { ...props.thumb, ...props.thumbActive, ...props.thumbPressed } : hovered() ? { ...props.thumb, ...props.thumbActive } : props.thumb}
           x={vertical ? edge() : thumb().start}
           y={vertical ? thumb().start : edge()}
           width={vertical ? drawn() : thumb().length}
@@ -335,8 +362,7 @@ export function scrollBarRect(slot: ScrollBarSlot, across: number, placement?: "
 export function scrollBar(options: ScrollBarOptions = {}): ScrollBarFeature {
   const rest = omit(options, "placement", "horizontal", "show");
   return (slot) => {
-    const across = () => Math.max(options.thickness ?? 8, options.hoverThickness ?? 16);
-    const rect = () => scrollBarRect(slot, across(), options.placement);
+    const rect = () => scrollBarRect(slot, scrollBarAcross(options), options.placement);
     return (
       <ScrollBar
         {...rest}

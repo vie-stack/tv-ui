@@ -18,6 +18,7 @@ import {
   useAnnounce,
   useCursor,
   type BoxProps,
+  type Border,
   type BoxStyleSheet,
   type HostKeyEvent,
   type HostPointerEvent,
@@ -26,6 +27,7 @@ import {
   type Padding,
 } from "../host";
 import { Input, type InputProps } from "../input/Input";
+import { useRound } from "../theme";
 
 export type { HslColor, HsvColor } from "@tv-ui/core";
 
@@ -43,6 +45,12 @@ export interface ColorPickerLook {
   thumbBorderColor?: Color;
   /** Alternating checkerboard colors behind the alpha slider and preview swatch. */
   checkerColors?: readonly [Color, Color];
+  /**
+   * The preview swatch beside the hex input: its corner `radius` (default 4, no more than the theme's
+   * `radius.full`) and an outline drawn over its color, so a color the same as the panel's still shows
+   * its edge. Default: no outline.
+   */
+  preview?: { radius?: number; border?: Border };
   /** Props forwarded to the hex `Input`. */
   input?: Partial<InputProps>;
 }
@@ -95,6 +103,7 @@ const hPad = (p?: Padding) => (p === undefined ? 0 : typeof p === "number" ? p *
  * (`crosshair` / `ew-resize` cursors) and with keyboard/remote arrows.
  */
 export function ColorPicker(props: ColorPickerProps): Element {
+  const round = useRound();
   const announce = useAnnounce();
   const holdCursor = useCursor();
   const includeAlpha = () => props.alpha !== false;
@@ -327,7 +336,7 @@ export function ColorPicker(props: ColorPickerProps): Element {
           y={Math.round((1 - hsv().v) * areaHeight() - thumb / 2)}
           width={thumb}
           height={thumb}
-          radius={thumb / 2}
+          radius={round(thumb / 2)}
           color={color()}
           border={{ width: 2, color: thumbColor() }}
         />
@@ -369,7 +378,7 @@ export function ColorPicker(props: ColorPickerProps): Element {
           y={0}
           width={8}
           height={barHeight()}
-          radius={3}
+          radius={round(3)}
           color={thumbColor()}
           border={{ width: 1, color: thumbBorder() }}
         />
@@ -418,7 +427,7 @@ export function ColorPicker(props: ColorPickerProps): Element {
             y={0}
             width={8}
             height={barHeight()}
-            radius={3}
+            radius={round(3)}
             color={thumbColor()}
             border={{ width: 1, color: thumbBorder() }}
           />
@@ -428,8 +437,18 @@ export function ColorPicker(props: ColorPickerProps): Element {
       {/* Hex input + preview swatch */}
       <Show when={props.showInput !== false}>
         <Box direction="row" align="center" gap={gap()} width={width()}>
-          <Box width={props.look?.input?.height ?? 32} height={props.look?.input?.height ?? 32} radius={4} clip color={checkers()[0]}>
+          <Box width={props.look?.input?.height ?? 32} height={props.look?.input?.height ?? 32} radius={props.look?.preview?.radius ?? round(4)} clip color={checkers()[0]}>
             <Box width={props.look?.input?.height ?? 32} height={props.look?.input?.height ?? 32} color={color()} />
+            <Show when={props.look?.preview?.border}>
+              {(border) => (
+                <Box
+                  width={props.look?.input?.height ?? 32}
+                  height={props.look?.input?.height ?? 32}
+                  radius={props.look?.preview?.radius ?? round(4)}
+                  border={border()}
+                />
+              )}
+            </Show>
           </Box>
           <Input
             {...props.look?.input}

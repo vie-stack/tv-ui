@@ -11,8 +11,9 @@
 // - the page of a canvas app: no page zoom or scroll, the canvas taking every gesture, the cursor
 //   hidden in key mode, the build's base for `appRoot()`, and (adapter "solidtv") WebGL or the
 //   Canvas2D fallback;
-// - the default font (Roboto), served in dev and copied into the build, unless the app's public folder
-//   has its own;
+// - the default font (Geist 400: its web font, and for adapter "solidtv" its three MSDF atlases, of
+//   which the start loads one), served in dev and copied into the build, unless the app's public
+//   folder has its own;
 // - `build.target` es2022.
 //
 // In this repository, `workspace` runs the @tv-ui packages from their sources.
@@ -24,7 +25,7 @@ import type { Plugin } from "vite";
 
 export interface TvAppOptions {
   /** The adapter the app draws with. Default `"solidtv"`. */
-  adapter?: "solidtv" | "tvstack";
+  adapter?: "solidtv" | "viestack";
   /** The app's folder in the docs site, for its base there: `<BASE_PATH>/apps/<name>/preview/`. */
   name?: string;
   /** The environment variable that sets the base outright. Default `APP_BASE`. */
@@ -40,8 +41,8 @@ export interface TvAppOptions {
 }
 
 const KIT_JSX = "@tv-ui/base/jsx-runtime";
-const FONT_FILES = ["Roboto-Regular.json", "Roboto-Regular.png", "Roboto-Regular.woff", "Roboto-LICENSE.txt"];
-const PACKAGES = ["core", "base", "component", "block", "app", "adapter-solidtv", "adapter-tvstack"];
+const FONT_FILES = ["Geist-Regular.woff", "Geist-LICENSE.txt", ...["", "-latin", "-vi"].flatMap((pack) => [`Geist-Regular${pack}.json`, `Geist-Regular${pack}.png`])];
+const PACKAGES = ["core", "base", "component", "block", "app", "adapter-solidtv", "adapter-viestack"];
 
 /** The module a file's JSX compiles against: its `@jsxImportSource`, @solidtv/solid for that adapter's and @solidtv/solid's own files, else the kit's. */
 export function jsxModuleFor(id: string, code = ""): string {
@@ -118,7 +119,7 @@ export function tvApp(options: TvAppOptions = {}): Plugin[] {
     for (const name of PACKAGES) alias.push({ find: new RegExp(`^@tv-ui/${name}$`), replacement: pkg(name, "index.ts") });
     // Subpaths: a folder with an index in core, base, component and block; a file in app and the adapters.
     alias.push({ find: /^@tv-ui\/(core|base|component|block)\/(.+)$/, replacement: join(workspace, "packages/$1/src/$2/index") });
-    alias.push({ find: /^@tv-ui\/(app|adapter-solidtv|adapter-tvstack)\/(.+)$/, replacement: join(workspace, "packages/$1/src/$2") });
+    alias.push({ find: /^@tv-ui\/(app|adapter-solidtv|adapter-viestack)\/(.+)$/, replacement: join(workspace, "packages/$1/src/$2") });
   }
 
   const config: Plugin = {
@@ -175,8 +176,8 @@ export function tvApp(options: TvAppOptions = {}): Plugin[] {
       });
     },
     generateBundle() {
-      // @tv-stack/renderer draws text with Canvas2D: it needs the web font only.
-      const files = adapter === "tvstack" ? FONT_FILES.filter((f) => !/\.(json|png)$/.test(f)) : FONT_FILES;
+      // @js-stack/renderer draws text with Canvas2D: it needs the web font only.
+      const files = adapter === "viestack" ? FONT_FILES.filter((f) => !/\.(json|png)$/.test(f)) : FONT_FILES;
       for (const file of files) if (!own(file)) this.emitFile({ type: "asset", fileName: `fonts/${file}`, source: readFileSync(join(fonts, file)) });
     },
   };

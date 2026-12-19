@@ -17,6 +17,7 @@ import { Box, Focusable, HostList, useAnnounce, useHasImages, type BoxStyleSheet
 import { Icon } from "../icon";
 import { Input, type InputProps } from "../input/Input";
 import type { TextField, TextFieldExtension } from "../input/createTextField";
+import { useRound } from "../theme";
 
 export type { NumberFieldRange, NumberTextOptions } from "@tv-ui/core";
 
@@ -281,6 +282,7 @@ export interface NumberInputProps
  * kept in range.
  */
 export function NumberInput(props: NumberInputProps): Element {
+  const round = useRound();
   const number = createNumberField(props);
   const fontSize = () => props.fontSize ?? 30;
   const height = () => props.height ?? Math.round((fontSize() * 4) / 3) + 16;
@@ -292,7 +294,7 @@ export function NumberInput(props: NumberInputProps): Element {
   const buttonStyle = (): BoxStyleSheet =>
     props.stepperStyle ?? {
       color: "#262626ff",
-      radius: 12,
+      radius: round(12),
       direction: "row",
       justify: "center",
       align: "center",

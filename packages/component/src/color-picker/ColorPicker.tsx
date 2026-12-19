@@ -1,5 +1,5 @@
 import { omit, type Element } from "solid-js";
-import { focusRing, noRing, withAlpha } from "@tv-ui/core";
+import { focusRing, frameBorder, noRing, withAlpha } from "@tv-ui/core";
 import { ColorPicker as BaseColorPicker, type ColorPickerProps as BaseColorPickerProps, type OmitProps } from "@tv-ui/base";
 import { useTheme } from "../theme";
 
@@ -12,8 +12,9 @@ export interface ColorPickerProps extends OmitProps<BaseColorPickerProps, "look"
 
 /**
  * A styled color picker panel: 2D saturation-brightness selector, hue and optional alpha sliders,
- * themed hex input with live swatch preview, and optional preset swatches. Uses outer focus rings
- * with no focus scaling.
+ * themed hex input with live swatch preview, and optional preset swatches. Its panel, its hex input,
+ * its preview and every swatch take the theme's frame border (`borderWidth`, `colors.border`), so a
+ * swatch the color of the panel still shows. Uses outer focus rings with no focus scaling.
  */
 export function ColorPicker(props: ColorPickerProps): Element {
   const theme = useTheme();
@@ -40,7 +41,7 @@ export function ColorPicker(props: ColorPickerProps): Element {
       padding={props.padding ?? pad()}
       color={props.color ?? c.surface}
       radius={props.radius ?? theme.radius.md}
-      border={props.border ?? { width: 1, color: c.border }}
+      border={props.border ?? frameBorder(theme)}
       look={{
         areaStyle: {
           radius: theme.radius.sm,
@@ -57,12 +58,14 @@ export function ColorPicker(props: ColorPickerProps): Element {
         swatchStyle: {
           radius: theme.radius.sm,
           scale: 1,
-          border: noRing(theme),
+          // An outline in the frame's color, so a swatch the color of the panel still shows.
+          border: frameBorder(theme),
           $focus: { border: focusRing(theme), scale: theme.focus.scale },
         },
         thumbColor: c.foreground,
         thumbBorderColor: c.background,
         checkerColors: [c.muted, c.secondary],
+        preview: { radius: theme.radius.sm, border: frameBorder(theme) },
         input: {
           height: inputHeight(),
           padding: [0, theme.spacing.xs],
@@ -77,7 +80,7 @@ export function ColorPicker(props: ColorPickerProps): Element {
             color: c.background,
             radius: theme.radius.sm,
             scale: 1,
-            border: { width: 1, color: c.border },
+            border: frameBorder(theme),
             $focus: { border: focusRing(theme), scale: theme.focus.scale },
           },
         },

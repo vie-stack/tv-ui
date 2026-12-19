@@ -73,7 +73,7 @@
   },
   "footer": {
     "built": "Built with Astro and Solid",
-    "org": "a tv-stack project"
+    "org": "a vie-stack project"
   },
   "ott": {
     "title": "OTT",
@@ -121,6 +121,6 @@
     "open": "Open preview",
     "source": "Source",
     "back": "Apps",
-    "org": "Apps from every tv-stack project:"
+    "org": "Apps from every vie-stack project:"
   }
 }

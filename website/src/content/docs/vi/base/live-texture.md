@@ -24,7 +24,7 @@ import { liveTexture } from "@tv-ui/adapter-solidtv/live-texture";
 const { render } = await startSolidTV({ add: [liveTexture] });
 ```
 
-Trên `@tv-ui/adapter-tvstack`, import cùng tên nằm ở `@tv-ui/adapter-tvstack/live-texture` và được đưa cho `startTvStack`. Mã của ứng dụng không đổi.
+Trên `@tv-ui/adapter-viestack`, import cùng tên nằm ở `@tv-ui/adapter-viestack/live-texture` và được đưa cho `startVieStack`. Mã của ứng dụng không đổi.
 
 ## Cách dùng
 
@@ -157,7 +157,7 @@ Nó không được đọc lên. Hãy đưa nội dung nó hiện vào `label` c
 
 ## Adapter
 
-Component tuỳ chọn `LiveTexture` trong host contract vẽ một `LiveSource` (`HostLiveTextureProps`: `source`, `fit`, `radius` và kích thước box); `useHasLiveTexture()` cho biết adapter có nó hay không, và nếu không thì `fallback` hiện ra. `@tv-ui/adapter-solidtv/live-texture` và `@tv-ui/adapter-tvstack/live-texture` thêm nó với hành vi như nhau: mỗi lần cập nhật ghi vào đúng texture GPU cũ, kích thước mới tạo texture mới, và box cuối cùng hiện nguồn đó sẽ giải phóng nó.
+Component tuỳ chọn `LiveTexture` trong host contract vẽ một `LiveSource` (`HostLiveTextureProps`: `source`, `fit`, `radius` và kích thước box); `useHasLiveTexture()` cho biết adapter có nó hay không, và nếu không thì `fallback` hiện ra. `@tv-ui/adapter-solidtv/live-texture` và `@tv-ui/adapter-viestack/live-texture` thêm nó với hành vi như nhau: mỗi lần cập nhật ghi vào đúng texture GPU cũ, kích thước mới tạo texture mới, và box cuối cùng hiện nguồn đó sẽ giải phóng nó.
 
 Những gì trình duyệt yêu cầu với các điểm ảnh:
 

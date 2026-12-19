@@ -1,8 +1,8 @@
 name: Deploy docs to GitHub Pages
 
 # The docs site (website/), with the demo apps inside it (apps/ott at /apps/ott/preview/), goes to
-# this repository's own Pages: https://tv-stack.github.io/tv-ui/. The org's homepage and its apps
-# gallery (https://tv-stack.github.io/ and /apps) are built in the tv-stack/tv-stack.github.io
+# this repository's own Pages: https://vie-stack.github.io/tv-ui/. The org's homepage and its apps
+# gallery (https://vie-stack.github.io/ and /apps) are built in the vie-stack/vie-stack.github.io
 # repository, which this workflow does not touch. See the tv-ui-deploy skill.
 
 on:
@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        # vendor/stack: @tv-stack/renderer, which is not on npm (see pnpm-workspace.yaml).
+        # vendor/stack: @js-stack/renderer, which is not on npm (see pnpm-workspace.yaml).
         with:
           submodules: true
       - uses: pnpm/action-setup@v4

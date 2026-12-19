@@ -14,9 +14,13 @@ test("a framed field with its label and help; the menu is a surface card with th
     <Select autofocus label="Language" description="Used for menus" items={["English", "Deutsch"]} defaultValue="English" size="lg" />
   ));
   await Promise.resolve();
-  expect(texts(root)).toEqual(["Language", "English", "Used for menus"]);
-  const field = root.children[1]!;
+  // The field comes first, so focus given to the Select lands on it; the label is drawn above it.
+  expect(texts(root)).toEqual(["English", "Language", "Used for menus"]);
+  const field = root.children[0]!.children[0]!;
   expect(field.kind).toBe("focusable");
+  expect(host.focused()).toBe(field);
+  expect(field.get("y")).toBe(t.sm.lineHeight + darkTheme.spacing.xs);
+  expect(root.children[0]!.get("height")).toBe(t.sm.lineHeight + darkTheme.spacing.xs + t.lg.lineHeight + 2 * darkTheme.spacing.xs);
   expect(field.get("height")).toBe(t.lg.lineHeight + 2 * darkTheme.spacing.xs);
   expect(field.get("width")).toBe(480);
   expect(field.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: 3 });
@@ -50,4 +54,50 @@ test("the styled search field filters the options", async () => {
   expect(rows.slice(1).map((r) => r.label)).toEqual(["Banana, 1 of 1"]);
   host.key("enter");
   expect(onValueChange).toHaveBeenLastCalledWith("Banana", { value: "Banana", label: "Banana" });
+});
+
+test("a click or a tap on the label opens the menu and closes it again; focus goes back to the field", async () => {
+  const onOpenChange = vi.fn();
+  const { root, host } = await mount(() => <Select label="Language" items={["English", "Deutsch"]} defaultValue="English" onOpenChange={onOpenChange} />);
+  await Promise.resolve();
+  const field = root.children[0]!.children[0]!;
+  const label = root.children[0]!.children[1]!;
+  expect(label.kind).toBe("focusable");
+  expect(texts(label)).toEqual(["Language"]);
+  expect([label.get("x") ?? 0, label.get("y") ?? 0]).toEqual([0, 0]);
+  expect(label.get("height")).toBe(t.sm.lineHeight);
+  for (const type of ["mouse", "touch"] as const) {
+    label.click(0, 0, { pointerType: type });
+    await settle();
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    expect(host.overlays.length).toBe(1);
+    label.click(0, 0, { pointerType: type });
+    await settle();
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    expect(host.overlays.length).toBe(0);
+    expect(host.focused()).toBe(field);
+  }
+  // The field and the label close what the other opened.
+  field.click();
+  await settle();
+  label.click();
+  await settle();
+  expect(host.overlays.length).toBe(0);
+  expect(host.focused()).toBe(field);
+});
+
+test("a disabled Select's label opens nothing", async () => {
+  const { root, host } = await mount(() => <Select label="Language" items={["English"]} disabled />);
+  root.children[0]!.children[1]!.click();
+  await settle();
+  expect(host.overlays.length).toBe(0);
+});
+
+test("a label longer than the field is cut to the field's width on one line", async () => {
+  const { root } = await mount(() => <Select width={120} label="Frames per second of the whole video" items={[{ value: "30", label: "30" }]} />);
+  await Promise.resolve();
+  const label = root.children[0]!.children[1]!.children[0]!;
+  expect(label.kind).toBe("text");
+  expect(label.get("width")).toBe(120);
+  expect(label.props.maxLines).toBe(1);
 });

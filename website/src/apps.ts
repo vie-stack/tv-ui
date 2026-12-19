@@ -29,6 +29,6 @@ export const DEMO_APPS: DemoApp[] = [
     },
     image: "/apps/ott/home.jpg",
     tags: ["TV · 1920×1080", "Remote + mouse", "@tv-ui/block", "HeroBanner", "ContentRail", "TitleDetail", "PlayerControls", "SearchPanel"],
-    source: "https://github.com/tv-stack/tv-ui/tree/main/apps/ott",
+    source: "https://github.com/vie-stack/tv-ui/tree/main/apps/ott",
   },
 ];

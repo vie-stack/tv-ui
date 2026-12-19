@@ -112,6 +112,13 @@ export interface MenuLook {
   focusColor?: Color;
   /** The focused item's text. Default `textColor`. */
   focusTextColor?: Color;
+  /**
+   * The fill of the item under the pointer. Default: under a theme, the theme's hover look (a
+   * faint `foreground`); without one, none.
+   */
+  hoverColor?: Color;
+  /** The fill of a destructive item under the pointer. Default `hoverColor`. */
+  destructiveHoverColor?: Color;
   border?: { width: number; color: Color };
   /** Default 12. */
   radius?: number;
@@ -476,7 +483,12 @@ function OpenMenu(props: MenuProps): Element {
                             gap={gap()}
                             padding={[0, itemPad()]}
                             radius={Math.max(0, (look().radius ?? 12) - pad() / 2)}
-                            color={state().focused ? (look().focusColor ?? "#3b82f6ff") : "#00000000"}
+                            style={(() => {
+                              // A style sheet, so the pointer's hover look reaches the item: the look's own fill, else the theme's.
+                              const hover = (item().destructive && look().destructiveHoverColor) || look().hoverColor;
+                              const color = state().focused ? (look().focusColor ?? "#3b82f6ff") : "#00000000";
+                              return hover ? { color, $hover: { color: hover } } : { color };
+                            })()}
                             disabled={state().disabled}
                             states={{ $pressed: state().checked }}
                             label={menuItemLabel(

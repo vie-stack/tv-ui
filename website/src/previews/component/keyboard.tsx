@@ -24,11 +24,13 @@ import {
   numericLayout,
   phoneLayout,
   pinLayout,
+  compactVietnameseLayouts,
   searchLayout,
   spanishLayout,
   urlLayout,
   vietnameseLayout,
 } from "@tv-ui/component/keyboard/layouts";
+import { withKeyIcons } from "@tv-ui/component/keyboard/icons";
 
 function Caption(props: { children: string }) {
   const theme = useTheme();
@@ -123,6 +125,16 @@ export const search = () => {
         <Text fontSize={40}>{query() ? `“${query()}”` : "Search"}</Text>
         <For each={found()}>{(title) => <Caption>{title}</Caption>}</For>
       </Box>
+    </Box>
+  );
+};
+
+export const compact = () => {
+  const [query, setQuery] = createSignal("");
+  return (
+    <Box direction="row" gap={64}>
+      <Keyboard autofocus layouts={compactVietnameseLayouts.map(withKeyIcons)} value={query()} onValueChange={setQuery} />
+      <Text fontSize={40}>{query() ? `“${query()}”` : "Tìm kiếm"}</Text>
     </Box>
   );
 };

@@ -15,6 +15,7 @@ import {
   type SliderValue,
 } from "@tv-ui/core";
 import { Box, Focusable, Text, useAnnounce, useMeasureText, type FocusableProps, type HostKeyEvent, type HostPointerEvent, type HostPointerUpEvent, type OmitProps, useFocusVisible } from "../host";
+import { useRound } from "../theme";
 
 export type { SliderValue, RangeScale } from "@tv-ui/core";
 
@@ -224,6 +225,7 @@ export interface SliderProps extends SliderStateProps, SliderLookProps, OmitProp
  * remote moves. A pointer press or a tap jumps the nearer thumb there and drags it.
  */
 export function Slider(props: SliderProps) {
+  const round = useRound();
   const say = useAnnounce();
   const measureText = useMeasureText();
   const format = (v: number) => (props.formatValue ?? String)(v);
@@ -291,7 +293,7 @@ export function Slider(props: SliderProps) {
       : { x: lo, y: center() - size / 2, width: hi - lo, height: size };
   };
   const bar = (rect: () => { x: number; y: number; width: number; height: number }, color: () => Color) => (
-    <Box x={rect().x} y={rect().y} width={rect().width} height={rect().height} radius={thickness() / 2} color={color()} />
+    <Box x={rect().x} y={rect().y} width={rect().width} height={rect().height} radius={round(thickness() / 2)} color={color()} />
   );
   return (
     <Focusable
@@ -379,7 +381,7 @@ export function Slider(props: SliderProps) {
                 <Box
                   width={thumb()}
                   height={thumb()}
-                  radius={thumb() / 2}
+                  radius={round(thumb() / 2)}
                   color={isActive() ? (props.thumbFocusColor ?? props.thumbColor ?? "#fafafaff") : (props.thumbColor ?? "#fafafaff")}
                 />
               )}

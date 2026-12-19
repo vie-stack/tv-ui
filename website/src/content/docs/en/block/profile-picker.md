@@ -60,7 +60,7 @@ import { ProfilePicker, initials } from "@tv-ui/block/profile-picker";
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, hovering a profile shows its hover look and a click focuses it and calls `onSelect` (or `onAdd` on the add tile).
+With [`usePointer`](/base/pointer) running, hovering a profile dims its avatar a step and a click or a tap on its avatar or its name focuses it and calls `onSelect` (or `onAdd` on the add tile). The tile is one focusable, the ring around the avatar only; the mouse over it turns the name the theme's link color (`linkHoverColor`: `colors.linkHover`, else `colors.ring`), a finger and the remote's focus never.
 
 ## Accessibility
 

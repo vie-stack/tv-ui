@@ -167,7 +167,7 @@ No pointer handling: hover and clicks pass through.
 
 ## Adapters
 
-Works on every adapter (`@tv-ui/adapter-solidtv` and `@tv-ui/adapter-tvstack`). `"highlight"`, `"box"`, `"bracket"`, `"strike-through"` and `"underline"` draw with plain boxes alone. `"circle"` and `"crossed-off"` draw DPR-sharp SVGs through `HostImage` when the adapter's `image` extension is installed, and fall back to a rounded outline or horizontal bar without it.
+Works on every adapter (`@tv-ui/adapter-solidtv` and `@tv-ui/adapter-viestack`). `"highlight"`, `"box"`, `"bracket"`, `"strike-through"` and `"underline"` draw with plain boxes alone. `"circle"` and `"crossed-off"` draw DPR-sharp SVGs through `HostImage` when the adapter's `image` extension is installed, and fall back to a rounded outline or horizontal bar without it.
 
 ## Theme tokens
 

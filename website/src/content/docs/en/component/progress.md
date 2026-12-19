@@ -194,7 +194,7 @@ No pointer handling: hover and clicks pass through.
 
 ## Adapters
 
-Works on every adapter. The indeterminate loop runs on the adapter's frame clock when it has one (`motion` from `@tv-ui/adapter-solidtv/motion`), otherwise on a timer. Under `@tv-ui/adapter-solidtv`, the rounded corners draw through @solidtv/solid's default shaders (`registerDefaultShaders`).
+Works on every adapter. The indeterminate loop runs on the adapter's frame clock when it has one (`motion` from `@tv-ui/adapter-solidtv/motion`), otherwise on the browser's animation frames. Under `@tv-ui/adapter-solidtv`, the rounded corners draw through @solidtv/solid's default shaders (`registerDefaultShaders`).
 
 ## Theme tokens
 

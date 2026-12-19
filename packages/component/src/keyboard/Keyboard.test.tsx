@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { mount } from "@tv-ui/adapter-test";
 import { ThemeProvider, darkTheme, lightTheme } from "../theme";
 import { Keyboard } from "./Keyboard";
-import { alphanumericGridLayout } from "./layouts";
+import { alphanumericGridLayout, compactAccentsLayout, vietnameseLayout } from "./layouts";
 
 const tick = () => Promise.resolve().then(() => Promise.resolve());
 
@@ -69,4 +69,25 @@ test("outline: keys with no fill and a border, the focused one filled in foregro
     expect(key(label).find((n) => n.kind === "text")).toBeUndefined();
   }
   expect(key("Symbols").find((n) => n.kind === "text")!.text).toBe("#$%");
+});
+
+test("tone keys: the marks on a dotted circle as large as a letter key's text, at every size and variant", async () => {
+  const t = darkTheme.typography;
+  const tones = ["Sắc tone", "Huyền tone", "Hỏi tone", "Ngã tone", "Nặng tone"];
+  const cases = [
+    { size: "sm", variant: "filled", action: t.sm.fontSize },
+    { size: "md", variant: "filled", action: t.sm.fontSize },
+    { size: "lg", variant: "filled", action: t.md.fontSize },
+    { size: "md", variant: "outline", action: t.md.fontSize },
+  ] as const;
+  for (const c of cases) {
+    for (const layout of [vietnameseLayout, compactAccentsLayout]) {
+      const { root } = await mount(() => <Keyboard size={c.size} variant={c.variant} layouts={[layout]} />);
+      const text = (label: string) => root.find((n) => n.kind === "focusable" && n.label === label)!.find((n) => n.kind === "text")!;
+      expect(tones.map((l) => text(l).props.children)).toEqual(["\u25cc\u0301", "\u25cc\u0300", "\u25cc\u0309", "\u25cc\u0303", "\u25cc\u0323"]);
+      for (const l of tones) expect(text(l).props.fontSize).toBe(t[c.size].fontSize);
+      expect(text("ă").props.fontSize).toBe(t[c.size].fontSize);
+      if (layout === vietnameseLayout) expect(text("Delete").props.fontSize).toBe(c.action);
+    }
+  }
 });

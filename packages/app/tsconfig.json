@@ -1,9 +1,9 @@
 {
   // The kit packages come from their sources: see tsconfig.source.json. Each adapter types the kit's
   // HostNode as its own node, so one program cannot hold two: src/solidtv.ts is checked here,
-  // src/tvstack.ts in tsconfig.tvstack.json, and the tests (on @tv-ui/adapter-test) in
+  // src/viestack.ts in tsconfig.viestack.json, and the tests (on @tv-ui/adapter-test) in
   // tsconfig.test.json.
   "extends": "../../tsconfig.source.json",
   "include": ["src"],
-  "exclude": ["src/tvstack.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
+  "exclude": ["src/viestack.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }

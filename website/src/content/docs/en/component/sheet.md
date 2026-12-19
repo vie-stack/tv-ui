@@ -219,9 +219,45 @@ With `bodyHeight`, the body scrolls by **Up** and **Down**, the wheel and a drag
 </List>;
 ```
 
+### Motion
+
+From a side it comes in over 300 ms on `[0.05, 0.7, 0.1, 1]`, fast at first and slowing into place, and out over 200 ms on `[0.3, 0, 0.8, 0.15]`, slow at first and speeding off its edge. Its scrim (`colors.sheetOverlay`, black at 60% unless the theme sets it, lighter than a dialog's so the app beside it still reads) fades over 200 ms `"ease-in-out"` each way. Only `x` or `y` and the scrim's opacity move, which an old TV draws without laying anything out. A theme can set its own in `motion.sheet` (the desktop themes: 250 ms `"ease-out"` both ways); `animated={false}` shows it at once, and under reduced motion it only fades. Docked at the bottom by drag to close, it moves as a dialog does (below). The first button uses the default motion, the second a theme whose `motion.sheet` slides evenly both ways:
+
+<tv-preview name="component/sheet/motion"></tv-preview>
+
+```tsx
+const even = { duration: 300, easing: "ease-out" } as const;
+
+<List gap={24}>
+  <Sheet
+    side="left"
+    title="Default motion"
+    trigger={(d) => <Button onPress={d.open}>Default</Button>}
+  />
+  <ThemeProvider
+    theme={{
+      ...darkTheme,
+      motion: { ...darkTheme.motion, sheet: { enter: even, exit: even } },
+    }}
+  >
+    <Sheet
+      side="left"
+      title="Even"
+      trigger={(d) => <Button onPress={d.open}>Even</Button>}
+    />
+  </ThemeProvider>
+  <Sheet
+    side="left"
+    animated={false}
+    title="None"
+    trigger={(d) => <Button onPress={d.open}>None</Button>}
+  />
+</List>;
+```
+
 ### Drag to close
 
-`drag={dragToClose()}`, from `@tv-ui/component/dialog/drag`, turns a sheet into a bottom sheet on a touch screen (a coarse main pointer) or with a mouse (a fine pointer), whatever its `side`: it slides up from the bottom across the full width in 200 ms (the theme's `motion`, not the 300 ms of a side sheet) with a pill at its top, follows a finger or the mouse that drags the pill down, and closes when let go far enough down or flicked down fast; otherwise it springs back. On a TV with only its remote it stays on its side. The options are the [Dialog's](/components/dialog#drag-to-close). The preview passes `touch: true` so the touch look shows on any screen:
+`drag={dragToClose()}`, from `@tv-ui/component/dialog/drag`, turns a sheet into a bottom sheet on a touch screen (a coarse main pointer) or with a mouse (a fine pointer), whatever its `side`: it slides up from the bottom across the full width in 200 ms (the theme's `motion`, not the 300 ms of a side sheet) with a pill at its top, follows a finger or the mouse that drags the pill down, and closes when let go far enough down or flicked down fast; otherwise it springs back. On a TV with only its remote it stays on its side. The options are the [Dialog's](/components/dialog#drag-to-close). With the adapter's `pointerTarget` extension the title region drags it too ([The title region](/components/dialog#the-title-region)). The preview passes `touch: true` so the touch look shows on any screen:
 
 <tv-preview name="component/sheet/drag"></tv-preview>
 
@@ -267,9 +303,9 @@ Every [base Sheet](/base/sheet#props) prop is accepted (`side`, `size`, `open`, 
 
 | State | Look |
 | --- | --- |
-| opening | Slides in from its edge over the theme's `motion.duration` plus 100 ms, the scrim fading in. Under reduced motion it only fades. |
-| open | A panel filled `colors.surface`, with a 2px `colors.border` edge, `spacing.lg` padding, over the app dimmed by `colors.overlay`. |
-| closing | Slides out; focus has already gone back, and it takes no key or press meanwhile. |
+| opening | Slides in from its edge over 300 ms, slowing into place (or on the theme's `motion.sheet.enter`), the scrim fading in. Under reduced motion it only fades. |
+| open | A panel filled `colors.surface`, with a 2px `colors.border` edge, `spacing.lg` padding, over the app dimmed by `colors.sheetOverlay` (else `colors.overlay`; docked at the bottom, `colors.overlay`). |
+| closing | Slides out over 200 ms, speeding off its edge (or on `motion.sheet.exit`), the scrim fading out; focus has already gone back, and it takes no key or press meanwhile. |
 | dragged | With drag to close: follows the finger down, then closes or springs back. |
 
 ## Focus and remote keys
@@ -285,7 +321,7 @@ When it opens, focus goes to its first item; when it closes, back to the trigger
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, hover marks what is under the pointer inside the sheet, a click focuses and presses, the wheel and a drag scroll a scrolling body, and a click on the dimmed app closes it (unless `closeOnPressOutside` is `false`). The app takes no hover and no press while it is open.
+With [`usePointer`](/base/pointer) running, hover marks what is under the pointer inside the sheet, a click focuses and presses, the wheel, the trackpad, a drag and its scroll bar scroll a scrolling body (never the app behind the sheet), and a click on the dimmed app closes it (unless `closeOnPressOutside` is `false`) and presses nothing there. The app takes no hover, no cursor, no right click and no press while it is open or leaving; a dialog opened over the sheet closes alone on a click on its own scrim.
 
 ## Touch
 
@@ -301,4 +337,4 @@ Like [Dialog](/components/dialog#adapters): `Overlay` and `FocusScope`, the `ove
 
 ## Theme tokens
 
-`colors.surface`, `surfaceForeground`, `mutedForeground`, `border`, `ring`, `muted`, `overlay` (optional); `typography.fontFamily`, `sm`, `md`, `lg`; `spacing.xs`, `sm`, `md`, `lg`; `radius.sm`, `full`; `focus.ringWidth`, `scale`; `motion.duration`, `easing`.
+`colors.surface`, `surfaceForeground`, `mutedForeground`, `border`, `ring`, `muted`, `overlay`, `sheetOverlay` (optional); `typography.fontFamily`, `sm`, `md`, `lg`; `spacing.xs`, `sm`, `md`, `lg`; `radius.sm`, `full`; `focus.ringWidth`, `scale`; `motion.duration`, `easing`, `sheet` (optional).

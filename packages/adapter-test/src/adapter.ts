@@ -150,6 +150,8 @@ export function createTestHost(): TestHost {
       host.images.push(created);
       onCleanup(() => host.images.splice(host.images.indexOf(created), 1));
     }
+    // A backdrop here draws nothing, as if its blur were drawn: it says so once mounted.
+    if (kind === "backdrop" && props.onActive) queueMicrotask(() => props.onActive(props.enabled !== false, null));
     if (kind === "overlay") {
       host.overlays.push(created);
       if (props.onMount) queueMicrotask(() => props.onMount());
@@ -238,7 +240,8 @@ export function createTestHost(): TestHost {
           offsetDone = max >= target - 1;
         }
         let selectedDone = true;
-        if (state.selected !== undefined) {
+        // A list whose `selected` the app sets keeps the app's index, as under the renderer adapters.
+        if (state.selected !== undefined && n.props.selected === undefined) {
           const want = Math.max(0, state.selected);
           const count = n.children.length;
           if (count > want) n.setSelected(want);
@@ -264,6 +267,7 @@ export function createTestHost(): TestHost {
       ),
     Image: node("image") as HostAdapter["Image"],
     LiveTexture: node("live") as unknown as HostAdapter["LiveTexture"],
+    Backdrop: node("backdrop") as unknown as HostAdapter["Backdrop"],
     Focusable: node("focusable"),
     List: node("list"),
     VirtualList: (props) => {

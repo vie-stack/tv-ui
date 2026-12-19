@@ -8,7 +8,7 @@ import stylex from "@stylexjs/unplugin";
 
 // The one place for the Pages URL. CI passes the values actions/configure-pages reports
 // (project page, user/org page or custom domain); these defaults are for local builds.
-const site = process.env.SITE_URL || "https://tv-stack.github.io";
+const site = process.env.SITE_URL || "https://vie-stack.github.io";
 // An empty BASE_PATH (user/org page or custom domain) means the site root.
 const base = (process.env.BASE_PATH ?? "/tv-ui") || "/";
 const prefix = base.replace(/\/$/, "");
@@ -43,8 +43,13 @@ const moved = (dir, to) =>
   readdirSync(new URL(`./src/content/docs/en/${dir}/`, import.meta.url))
     .map((f) => f.replace(/\.md$/, "").replace(/^index$/, ""))
     .map((slug) => [`/docs/${dir}${slug && `/${slug}`}`, `/${to}${slug && `/${slug}`}`]);
+// The adapter page moved to /docs/adapter-viestack when the project was renamed vie-stack.
+const renamed = [
+  ["/docs/adapter-tvstack", "/docs/adapter-viestack"],
+  ["/vi/docs/adapter-tvstack", "/vi/docs/adapter-viestack"],
+];
 const redirects = Object.fromEntries(
-  [...moved("base", "base"), ...moved("component", "components")].map(([from, to]) => [from, `${prefix}${to}`]),
+  [...moved("base", "base"), ...moved("component", "components"), ...renamed].map(([from, to]) => [from, `${prefix}${to}`]),
 );
 
 // GitHub Pages serves dist/x.html at /x but answers /x/ with a 404, so every page also gets a copy

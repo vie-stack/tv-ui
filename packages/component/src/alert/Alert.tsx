@@ -187,7 +187,10 @@ export function Alert(props: AlertProps): Element {
   const buttons = (withClose: boolean, actionList = true) => (
     <List gap={theme.spacing.sm} autofocus={props.autofocus}>
       {actionList ? (
-        <For each={actions()}>{(a) => <ActionButton text={a.label} size={size()} onPress={a.onPress} closes={a.closes} />}</For>
+        // By place: new action objects (labels in another language) keep their buttons and the focus.
+        <For each={actions()} keyed={false}>
+          {(a) => <ActionButton text={a().label} size={size()} onPress={() => a().onPress?.()} closes={a().closes} />}
+        </For>
       ) : null}
       {withClose ? <ActionButton text="×" icon={x} label={props.closeLabel ?? "Close"} square size={size()} closes /> : null}
     </List>

@@ -6,11 +6,10 @@ import { Config, ElementNode, insertNode } from "@solidtv/solid";
 import type { HostAdapterExtension, HostLayout, OverlayProps } from "@tv-ui/base";
 import { viewport } from "./viewport";
 import { microtask } from "@tv-ui/core";
+import { OVERLAY_Z, isAbove, topLayerAt, topOf } from "./layer";
+import { pressHooks } from "./press-hooks";
 
 const ratio = () => Config.rendererOptions?.deviceLogicalPixelRatio || 1;
-
-/** Above any zIndex an app is likely to use. */
-const OVERLAY_Z = 100000;
 
 /** Is the stage point (x, y) inside `node`'s drawn box? */
 const inside = (node: ElementNode, x: number, y: number) => {
@@ -22,6 +21,53 @@ const inside = (node: ElementNode, x: number, y: number) => {
 export function bounds(node: unknown): HostLayout {
   const n = node as ElementNode;
   return { x: (n.lng.absX as number) || 0, y: (n.lng.absY as number) || 0, width: n.width || 0, height: n.height || 0 };
+}
+
+// The overlay layers on the stage now, and the layer a press went down on (`null`: the app's), read
+// once per press. The click that ends it presses only in that layer (`pressHooks.click`): a dialog a
+// press on its scrim closed lets the pointer through by the time the click comes (its panel inert, or
+// gone), and that click must not press the app behind it.
+const layers = new Set<ElementNode>();
+let pressed: { e: Event; layer: ElementNode | null; at: number } | undefined;
+// A click this long after its press (a press held a while) is still that press's.
+const CLICK_AFTER = 10000;
+const layerAt = (clientX: number, clientY: number) => {
+  for (const l of layers) if (l.parent) return topLayerAt(topOf(l), clientX / ratio(), clientY / ratio());
+  return null;
+};
+// Where the last tap ended, until its click: the mouse events a browser sends there after a tap are
+// that tap's, not a press of their own.
+let tapped: { x: number; y: number } | undefined;
+const pressOf = (e: Event, clientX: number, clientY: number) =>
+  pressed && (pressed.e === e || (tapped && Math.abs(clientX - tapped.x) < 2 && Math.abs(clientY - tapped.y) < 2))
+    ? pressed
+    : (pressed = { e, layer: layerAt(clientX, clientY), at: Date.now() });
+const touchOf = (e: TouchEvent) => {
+  const t = e.changedTouches[0];
+  tapped = undefined;
+  return t && pressOf(e, t.clientX, t.clientY);
+};
+let listening: unknown;
+/** Hears every press from the first overlay on, for the page's life: one listener of each kind. */
+function listenPresses(): void {
+  if (typeof window === "undefined" || listening === window || typeof window.addEventListener !== "function") return;
+  listening = window;
+  window.addEventListener("mousedown", (e) => (e.button ?? 0) === 0 && pressOf(e, e.clientX, e.clientY), true);
+  window.addEventListener("touchstart", touchOf, { capture: true, passive: true });
+  window.addEventListener(
+    "touchend",
+    (e) => {
+      const t = e.changedTouches[0];
+      tapped = t && { x: t.clientX, y: t.clientY };
+    },
+    { capture: true, passive: true },
+  );
+  pressHooks.click = (clientX, clientY) => {
+    const p = pressed;
+    pressed = tapped = undefined;
+    if (!p || Date.now() - p.at > CLICK_AFTER) return true;
+    return !!p.layer?.parent === !!p.layer && layerAt(clientX, clientY) === p.layer;
+  };
 }
 
 /**
@@ -58,20 +104,30 @@ export function Overlay(props: OverlayProps): Element {
       return;
     }
     insertNode(top, layer);
+    layers.add(layer);
+    listenPresses();
     if (props.onMount) runWithOwner(null, () => props.onMount?.());
   };
   // An overlay anchored to a node already in the tree goes on at once: its content can take focus.
   if (props.anchor) attach(0);
   if (!layer.parent) microtask(() => attach(3));
 
-  const outside = (clientX: number, clientY: number) => {
-    if (!props.onPressOutside || !layer.parent) return;
-    if (!inside(layer, clientX / ratio(), clientY / ratio())) runWithOwner(null, () => props.onPressOutside?.());
+  // A press outside its box, unless a layer above holds the point (a sheet behind a dialog's scrim
+  // does not hear a press on that scrim): the layer in front holds the pointer.
+  const outside = (p: { layer: ElementNode | null } | undefined, clientX: number, clientY: number) => {
+    if (!p || !props.onPressOutside || !layer.parent || props.inert) return;
+    if (inside(layer, clientX / ratio(), clientY / ratio()) || (p.layer && isAbove(p.layer, layer))) return;
+    runWithOwner(null, () => props.onPressOutside?.());
   };
-  const onMouseDown = (e: MouseEvent) => outside(e.clientX, e.clientY);
+  // The main button's press (a right click on a scrim neither closes its dialog nor reaches the app),
+  // and not the one a browser sends after a tap: its `touchstart` was the press.
+  const onMouseDown = (e: MouseEvent) => {
+    const p = (e.button ?? 0) === 0 ? pressOf(e, e.clientX, e.clientY) : undefined;
+if (p?.e === e) outside(p, e.clientX, e.clientY);
+  };
   const onTouchStart = (e: TouchEvent) => {
     const t = e.changedTouches[0];
-    if (t) outside(t.clientX, t.clientY);
+    if (t) outside(touchOf(e), t.clientX, t.clientY);
   };
   const listen = typeof window !== "undefined" && typeof window.addEventListener === "function";
   if (listen) {
@@ -80,6 +136,7 @@ export function Overlay(props: OverlayProps): Element {
   }
   onCleanup(() => {
     disposed = true;
+    layers.delete(layer);
     if (listen) {
       window.removeEventListener("mousedown", onMouseDown, true);
       window.removeEventListener("touchstart", onTouchStart, true);

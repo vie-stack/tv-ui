@@ -52,8 +52,8 @@ The hero's text rests on its buttons, so the buttons, the facts and the descript
 | `RailSkeleton` | [`ContentRail`](/blocks/rail) | `x`, `y`, `width`, `title`, `variant`, `cardWidth`, `showText`; `count` (default as many cards as show). |
 | `GridSkeleton` | [`CardGrid`](/blocks/grid) | `x`, `y`, `width`, `title`, `variant`, `columns`, `cardWidth`, `showText`, `rowGap`; `rows` (default 2). |
 | `HeroSkeleton` | [`HeroBanner`](/blocks/hero) | `width`, `height`, `contentWidth`; `lines` of description (default 3), `actions`: the buttons' widths. |
-| `TitleDetailSkeleton` | [`TitleDetail`](/blocks/title-detail) | `width`, `height`, `poster`; what the app knows: `title`, `meta`, `tags`, `description`, `renderPoster(width, height)`; `credits` lines, `actions` widths; children: a `RailSkeleton`. |
-| `SearchSkeleton` | [`SearchPanel`](/blocks/search) | `width`, `height`, `placeholder`, `resultsTitle`, `variant`, `columns`, `cardWidth`, `showText`, `rows`; `layouts`: those given to `searchKeyboard`. |
+| `TitleDetailSkeleton` | [`TitleDetail`](/blocks/title-detail) | `width`, `height`, `top`, `poster`, `backdrop` (a narrow page's place for it across the top); what the app knows: `title`, `meta`, `tags`, `description`, `renderPoster(width, height)`; `credits` lines (0 for none), `actions` widths; children: a `RailSkeleton`. A narrow page's skeleton has the narrow layout's places. |
+| `SearchSkeleton` | [`SearchPanel`](/blocks/search) | `width`, `height`, `placeholder`, `resultsTitle`, `variant`, `columns`, `cardWidth`, `showText`, `rows`; `layouts`: those given to `searchKeyboard`; `filters`: the labels of its `SearchFilters` chips. |
 | `SearchResultsSkeleton` | the panel's results | The same, for the panel's `empty` while a search runs. |
 | `ActionsSkeleton` | a row of buttons | `x`, `y`, `widths`: for a hero's or a title page's `actions`. |
 | `TextSkeleton` | lines of text | `x`, `y`, `width`, `size`, `lines`. |

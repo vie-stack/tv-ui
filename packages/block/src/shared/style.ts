@@ -55,13 +55,27 @@ export function useRowFocus(theme: ThemeTokens): { focus: (on: boolean) => void;
 export type TextSize = "sm" | "md" | "lg" | "display";
 
 /**
- * Text props for one of the theme's sizes. `display` (a hero or page title) is `typography.lg`
- * scaled by 1.6, so it follows the theme's type scale.
+ * Text props for one of the theme's sizes. `display` (a hero or page title) is `typography.display`,
+ * else `typography.lg` scaled by 1.6, so it follows the theme's type scale.
  */
-export function textOf(theme: ThemeTokens, size: TextSize, color = theme.colors.foreground): Pick<TextProps, "fontFamily" | "fontSize" | "lineHeight" | "color"> {
-  const t = size === "display" ? theme.typography.lg : theme.typography[size];
-  const k = size === "display" ? 1.6 : 1;
-  return { fontFamily: theme.typography.fontFamily, fontSize: Math.round(t.fontSize * k), lineHeight: Math.round(t.lineHeight * k), color };
+export function textOf(theme: ThemeTokens, size: TextSize, color?: Color | (() => Color)): Pick<TextProps, "fontFamily" | "fontSize" | "lineHeight" | "color"> {
+  const t = () => (size === "display" ? (theme.typography.display ?? theme.typography.lg) : theme.typography[size]);
+  const k = () => (size === "display" && !theme.typography.display ? 1.6 : 1);
+  // Getters: a block keeps the look it made at setup, and a theme that changes (`liveTheme`) still reaches its text.
+  return {
+    get fontFamily() {
+      return theme.typography.fontFamily;
+    },
+    get fontSize() {
+      return Math.round(t().fontSize * k());
+    },
+    get lineHeight() {
+      return Math.round(t().lineHeight * k());
+    },
+    get color() {
+      return typeof color === "function" ? color() : (color ?? theme.colors.foreground);
+    },
+  };
 }
 
 /** The line height of a {@link textOf} size. */
@@ -95,3 +109,6 @@ export function imageProps(src: () => string | undefined, onLoaded?: (src: strin
 
 /** True for a remote's Back key or a keyboard's Escape. */
 export const isBack = (key: string): boolean => key === "Back" || key === "Escape";
+
+/** No look of its own under the pointer: a wordmark that presses (a nav bar's `onStartPress`) stays as it is. */
+export const CLEAR_PRESS = { color: "#00000000", $hover: { color: "#00000000" }, $active: { color: "#00000000" } } as const;

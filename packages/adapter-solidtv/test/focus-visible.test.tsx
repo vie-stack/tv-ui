@@ -3,10 +3,10 @@
 // extension (a TV, or an app that does not add it), the look never hides.
 import { expect, test, afterEach } from "vitest";
 import type { ElementNode } from "@solidtv/solid";
-import { Box, Button, List, extendAdapter, type HostAdapter } from "@tv-ui/base";
+import { Box, Button, List, extendAdapter, useHost, type HostAdapter } from "@tv-ui/base";
 import { mountWithPointer } from "./harness";
 import { solidtv } from "../src";
-import { focusVisible } from "../src/focus-visible";
+import { createFocusVisible, focusVisible } from "../src/focus-visible";
 
 let pointer: ReturnType<typeof mountWithPointer>;
 afterEach(() => pointer.cleanup());
@@ -62,12 +62,14 @@ test("the wheel hides the focus look too, and a key that moves nothing shows it 
   expect(shows(first!)).toBe(true);
 });
 
-test("under the mouse, the hidden focused item takes the hover look", async () => {
-  const [first] = await row(extendAdapter(solidtv, focusVisible));
+test("under the mouse, the focused item takes no hover look while its focus look is hidden; another does", async () => {
+  const [first, second] = await row(extendAdapter(solidtv, focusVisible));
   await pointer.move(150, 100);
   await pointer.move(160, 100);
   expect(shows(first!)).toBe(false);
-  expect(first!.states.has("$hover")).toBe(true);
+  expect(first!.states.has("$hover")).toBe(false);
+  await pointer.move(550, 100);
+  expect(second!.states.has("$hover")).toBe(true);
 });
 
 test("a click focuses what it hits without the focus look, and Shift alone keeps it hidden", async () => {
@@ -96,4 +98,42 @@ test("the adapter's focusVisible() follows it, for the looks components draw fro
   expect(adapter.focusVisible?.()).toBe(false);
   await press("ArrowRight", 39);
   expect(adapter.focusVisible?.()).toBe(true);
+});
+
+test("started from the pointer, the focus given at start shows no look until a key, and the app's setup never follows the focus", async () => {
+  const adapter = extendAdapter(solidtv, createFocusVisible({ pointer: true }));
+  let list!: ElementNode;
+  let setups = 0;
+  pointer = mountWithPointer(
+    () => (
+      <Box width={1920} height={1080}>
+        {(() => {
+          // As the app's start does: the pointer turned on in a tracked setup, around the app.
+          setups++;
+          useHost().usePointer({});
+          return (
+            <List ref={list} gap={0} width={1920} height={200}>
+              {[0, 1, 2].map((i) => (
+                <Button label={`Button ${i}`} x={i * 400} width={300} height={200} />
+              ))}
+            </List>
+          );
+        })()}
+      </Box>
+    ),
+    {},
+    adapter,
+  );
+  const [first, second] = list.children as ElementNode[];
+  await pointer.focus(first!);
+  expect(pointer.active()).toBe(first);
+  expect(shows(first!)).toBe(false);
+  expect(adapter.focusVisible?.()).toBe(false);
+  await pointer.focus(second!);
+  expect(shows(second!)).toBe(false);
+  await press("ArrowLeft", 37);
+  expect(pointer.active()).toBe(first);
+  expect(shows(first!)).toBe(true);
+  expect(adapter.focusVisible?.()).toBe(true);
+  expect(setups).toBe(1);
 });

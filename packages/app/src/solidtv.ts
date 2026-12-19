@@ -16,16 +16,20 @@ import { reveal } from "@tv-ui/adapter-solidtv/reveal";
 import { scroll } from "@tv-ui/adapter-solidtv/scroll";
 import { dragScroll } from "@tv-ui/adapter-solidtv/drag-scroll";
 import { nearestVisible } from "@tv-ui/adapter-solidtv/focus-entry";
-import { focusVisible } from "@tv-ui/adapter-solidtv/focus-visible";
+import { createFocusVisible } from "@tv-ui/adapter-solidtv/focus-visible";
 import { touch } from "@tv-ui/adapter-solidtv/touch";
 import { truncate } from "@tv-ui/adapter-solidtv/truncate";
+import { overlay } from "@tv-ui/adapter-solidtv/overlay";
 import type { Element } from "solid-js";
 import { appRoot, setupBrowser, type BrowserOptions } from "./browser";
-import { hasTouch, stage as defaultStage, type Stage } from "./stage";
+import { hasTouch, startsWithPointer, stage as defaultStage, type Stage } from "./stage";
+import { APP_FONT, atlasFile, glyphsFor, type AppGlyphs } from "./font";
+
+export type { AppGlyphs } from "./font";
 import { globalScope } from "@tv-ui/core";
 
 /** The default extensions, by name: what each one is for is on the `@tv-ui/app` docs page. */
-export type SolidTVDefault = "focusScope" | "reveal" | "hover" | "scroll" | "dragScroll" | "nearestVisible" | "focusVisible" | "touch" | "truncate";
+export type SolidTVDefault = "focusScope" | "reveal" | "hover" | "scroll" | "dragScroll" | "nearestVisible" | "focusVisible" | "touch" | "truncate" | "overlay";
 
 /**
  * The adapter's extensions an app gets by default, in the order they apply: `focusScope` (the focused
@@ -33,10 +37,12 @@ export type SolidTVDefault = "focusScope" | "reveal" | "hover" | "scroll" | "dra
  * away is scrolled into view; a long grid makes only the rows near the view), `hover`, `scroll` (the
  * scroll bars, the wheel), `dragScroll` (a press or a swipe drags a list), `nearestVisible` (a key into
  * a list the pointer scrolled lands on what shows), `focusVisible` (the focus ring hides while the
- * pointer is in use), `touch` on anything with a touch screen, and `truncate` (text cut by `maxLines`
- * keeps every character that fits before the ellipsis). A TV runs none of the pointer's.
+ * pointer is in use, and until the first key where `startsWithPointer()`), `touch` on anything with a touch screen, and `truncate` (text cut by `maxLines`
+ * keeps every character that fits before the ellipsis), and `overlay` (dialogs, menus and popovers
+ * above the app: the exit confirmation of `createNavigation`). A TV runs none of the pointer's.
+ * `pointer`: the focus look starts hidden, as with the pointer in use (default `startsWithPointer()`).
  */
-export function solidTVDefaults(off: readonly SolidTVDefault[] = []): HostAdapterExtension[] {
+export function solidTVDefaults(off: readonly SolidTVDefault[] = [], pointer: boolean = startsWithPointer()): HostAdapterExtension[] {
   const all: [SolidTVDefault, HostAdapterExtension][] = [
     ["focusScope", focusScope],
     ["reveal", reveal],
@@ -44,9 +50,10 @@ export function solidTVDefaults(off: readonly SolidTVDefault[] = []): HostAdapte
     ["scroll", scroll],
     ["dragScroll", dragScroll],
     ["nearestVisible", nearestVisible],
-    ["focusVisible", focusVisible],
+    ["focusVisible", createFocusVisible({ pointer })],
     ["touch", touch],
     ["truncate", truncate],
+    ["overlay", overlay],
   ];
   return all.filter(([name]) => !off.includes(name) && (name !== "touch" || hasTouch())).map(([, ext]) => ext);
 }
@@ -54,7 +61,7 @@ export function solidTVDefaults(off: readonly SolidTVDefault[] = []): HostAdapte
 /**
  * The renderer's options for `stage`, as {@link startSolidTV} sets them: the stage's size and pixel
  * ratios, and `textBaselineMode: "cap"`, which puts each text line's cap height in the middle of the
- * line, so a label is optically centered in its box (a button, a tag), as on @tv-stack/renderer.
+ * line, so a label is optically centered in its box (a button, a tag), as on @js-stack/renderer.
  */
 export function solidTVRendererOptions(stage: Stage) {
   return {
@@ -72,8 +79,9 @@ export interface AppFont {
   family?: string;
   /**
    * The font's files without their extension: `<url>.json` and `<url>.png` (an MSDF atlas, for WebGL)
-   * and `<url>.woff` (for the Canvas2D fallback). Default `fonts/Roboto-Regular` under `root`, which the
-   * Vite preset serves and copies into the build.
+   * and `<url>.woff` (for the Canvas2D fallback). Default the kit's font, Geist 400: `fonts/Geist-Regular.woff`
+   * under `root` and the atlas of {@link SolidTVStartOptions.glyphs} beside it, which the Vite preset
+   * serves and copies into the build.
    */
   url?: string;
 }
@@ -87,6 +95,14 @@ export interface SolidTVStartOptions {
   fonts?: readonly AppFont[];
   /** The URL the app is served from, ending in "/": where the default font is. Default `appRoot()`. */
   root?: string;
+  /**
+   * The languages the app shows: the one it starts in and every one it can switch to (`["en", "vi"]`).
+   * They pick the default font's atlas (`glyphsFor`): the Vietnamese one when one of them is Vietnamese.
+   * Default the page's `<html lang>`.
+   */
+  languages?: string | readonly string[];
+  /** The default font's atlas, whatever the languages: `"vietnamese"` turns the Vietnamese pack on. Default from {@link languages}. */
+  glyphs?: AppGlyphs;
   /** Default extensions to leave out, by name: `off: ["touch", "focusVisible"]`. Their code stays in the bundle. */
   off?: readonly SolidTVDefault[];
   /** Replaces the default extensions: only these apply, so only their code is bundled with what you import. */
@@ -115,17 +131,20 @@ export async function startSolidTV(options: SolidTVStartOptions = {}) {
   const family = (options.theme ?? darkTheme).typography.fontFamily;
   Config.rendererOptions = solidTVRendererOptions(stage);
   Config.fontSettings.fontFamily = family;
-  const extensions = [...(options.extensions ?? solidTVDefaults(options.off)), ...(options.add ?? [])];
+  const extensions = [...(options.extensions ?? solidTVDefaults(options.off, options.pointer !== false && startsWithPointer())), ...(options.add ?? [])];
   const created = createRendererWith(extensions, undefined, options.target ?? "app");
   const { renderer } = created;
   registerDefaultShaders(renderer as Parameters<typeof registerDefaultShaders>[0]);
 
   const root = options.root ?? appRoot();
   const canvas = "getCapabilities" in renderer && renderer.getCapabilities().renderMode === "canvas";
+  // The default font's web font holds every character; its atlas only those the app's languages draw.
+  const atlas = `${root}fonts/${atlasFile(options.glyphs ?? glyphsFor(options.languages ?? document.documentElement.lang))}`;
   for (const font of options.fonts ?? [{}]) {
     const fontFamily = font.family ?? family;
-    const url = font.url ?? `${root}fonts/Roboto-Regular`;
-    if (canvas) await (renderer as { loadFont(kind: "canvas", o: object): Promise<void> }).loadFont("canvas", { fontFamily, fontUrl: `${url}.woff` });
+    const woff = `${font.url ?? `${root}fonts/${APP_FONT}`}.woff`;
+    const url = font.url ?? atlas;
+    if (canvas) await (renderer as { loadFont(kind: "canvas", o: object): Promise<void> }).loadFont("canvas", { fontFamily, fontUrl: woff });
     else await loadFonts([{ type: "msdf", fontFamily, atlasUrl: `${url}.png`, atlasDataUrl: `${url}.json` }]);
   }
 

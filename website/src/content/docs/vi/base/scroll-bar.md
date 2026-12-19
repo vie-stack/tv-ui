@@ -5,7 +5,7 @@ group: Base
 order: 13
 ---
 
-`ScrollBar` là một thanh cuộn không style cho một [List](/base/list), vẽ bên trong ứng dụng: một rãnh dọc theo viewport của danh sách và một con chạy dài bằng phần nội dung đang hiện, nằm ở vị trí tương ứng với quãng danh sách đã cuộn. Con trỏ kéo con chạy, một lần nhấn trên rãnh lật một trang, còn con lăn hoặc bàn di chuột cuộn danh sách theo từng điểm ảnh; hover lên thanh làm nó dày lên. Thanh không nhận focus. Giao diện đến từ props của bạn; [Scroll Bar](/components/scroll-bar) có style dùng giao diện của theme.
+`ScrollBar` là một thanh cuộn không style cho một [List](/base/list), vẽ bên trong ứng dụng: một rãnh dọc theo viewport của danh sách và một con chạy dài bằng phần nội dung đang hiện, nằm ở vị trí tương ứng với quãng danh sách đã cuộn. Con trỏ kéo con chạy, một lần nhấn trên rãnh lật một trang, còn con lăn hoặc bàn di chuột cuộn danh sách theo từng điểm ảnh; hover lên thanh hoặc kéo nó chỉ đổi giao diện của con chạy, không bao giờ đổi kích thước. Thanh không nhận focus. Giao diện đến từ props của bạn; [Scroll Bar](/components/scroll-bar) có style dùng giao diện của theme.
 
 Nó là tính năng tự chọn: ứng dụng không import `@tv-ui/base/scroll-bar` thì không mang theo chút mã nào của nó.
 
@@ -37,7 +37,8 @@ const [list, setList] = createSignal<HostNode>();
     show="always"
     track={{ color: "#262626ff" }}
     thumb={{ color: "#a3a3a3ff" }}
-    thumbActive={{ color: "#fafafaff" }}
+    thumbActive={{ color: "#cececeff" }}
+    thumbPressed={{ color: "#fafafaff" }}
   />
 </Box>;
 ```
@@ -46,7 +47,7 @@ const [list, setList] = createSignal<HostNode>();
 
 ### Hình học của thanh
 
-Với thanh dọc, `height` là chiều dài rãnh (mặc định: chiều dài viewport) và `width` là khoảng mà con trỏ có (mặc định `hoverThickness`); với thanh của một hàng thì ngược lại. Rãnh và con chạy được vẽ dày `thickness`, sát cạnh xa (bên phải của thanh dọc, bên dưới của thanh hàng ngang), và dày lên `hoverThickness` khi con trỏ nằm trên thanh hoặc đang kéo nó, nên thanh chiếm cùng một khoảng trong cả hai trường hợp.
+Với thanh dọc, `height` là chiều dài rãnh (mặc định: chiều dài viewport) và `width` là dải nhận con trỏ (mặc định `hitThickness`, 16); với thanh của một hàng thì ngược lại. Rãnh và con chạy được vẽ dày `thickness` (5), sát cạnh xa (bên phải của thanh dọc, bên dưới của thanh hàng ngang), và giữ nguyên độ dày khi con trỏ nằm trên thanh hoặc đang kéo nó: chỉ giao diện của con chạy đổi (`thumbActive`, rồi `thumbPressed`). Dải nhận con trỏ rộng hơn phần được vẽ, nên chuột dễ tìm thấy thanh mảnh. Một `hoverThickness` của riêng bạn làm thanh được vẽ dày lên dưới con trỏ, vẫn trong dải đó.
 
 Phần tính toán nằm trong `@tv-ui/core/scroll-bar`, dưới dạng các hàm thuần: `thumbGeometry(metrics, track, minThumb)` (vị trí bắt đầu và độ dài con chạy), `dragScroll` (offset mà một lần kéo yêu cầu), `pageScroll` và `trackPressDirection` (một lần nhấn trên rãnh), `wheelScroll`, `wheelPixels`, `wheelAlong` và `wheelKind` (con lăn), `revealScroll` (đưa một mục vào tầm nhìn) và `scrollBarVisible`.
 
@@ -70,13 +71,15 @@ Mọi prop của [Box](/base/host#box) trừ `children` và `direction`, thêm:
 | `orientation` | `"vertical" \| "horizontal"` | `"vertical"` | Hướng của danh sách. Đọc một lần. |
 | `show` | `"pointer" \| "scroll" \| "always" \| "never"` | `"pointer"` | `pointer`: khi con trỏ đang được dùng (chuột di chuyển, con lăn quay), ẩn sau một phím remote. `scroll`: khi danh sách di chuyển và khi con trỏ nằm trên thanh. `always`. `never` không vẽ gì, và con lăn vẫn cuộn. Không bao giờ hiện khi mọi thứ đều vừa. |
 | `hideDelay` | `number` | `1000` | Số mili giây thanh còn hiện sau khi danh sách dừng, với `show="scroll"`. |
-| `thickness` | `number` | `8` | Độ dày của rãnh và con chạy khi nghỉ. |
-| `hoverThickness` | `number` | `16` | Độ dày khi con trỏ nằm trên thanh hoặc đang kéo nó; cũng là bề rộng của thanh. |
+| `thickness` | `number` | `5` | Độ dày của rãnh và con chạy được vẽ. |
+| `hoverThickness` | `number` | `thickness` | Độ dày của rãnh và con chạy khi con trỏ nằm trên thanh hoặc đang kéo nó. Mặc định thanh không dày lên. |
+| `hitThickness` | `number` | `16` | Bề rộng của thanh: dải dọc cạnh danh sách nhận con trỏ. Không bao giờ nhỏ hơn phần được vẽ. |
 | `minThumb` | `number` | `48` | Độ dài ngắn nhất của con chạy khi nội dung dài. |
 | `track` | `BoxStyle` | | Giao diện của rãnh. Bán kính bo góc mặc định bằng nửa độ dày. |
 | `thumb` | `BoxStyle` | | Giao diện của con chạy. |
-| `thumbActive` | `BoxStyle` | | Giao diện của con chạy khi con trỏ nằm trên thanh hoặc đang kéo nó, đè lên `thumb`. |
-| `motion` | `Motion` | 150 ms, `ease-out` | Cách thanh mờ dần và lớn lên. Không có khi giảm chuyển động. |
+| `thumbActive` | `BoxStyle` | | Giao diện của con chạy khi con trỏ nằm trên thanh, đè lên `thumb`. |
+| `thumbPressed` | `BoxStyle` | `thumbActive` | Giao diện của con chạy khi con trỏ đang kéo nó hoặc giữ một lần nhấn trên rãnh, đè lên `thumb` và `thumbActive`. |
+| `motion` | `Motion` | 150 ms, `ease-out` | Cách thanh mờ dần (và dày lên, khi có `hoverThickness`). Không có khi giảm chuyển động. |
 | `wheel` | `boolean` | `true` | Con lăn và bàn di chuột cuộn danh sách khi con trỏ nằm trên nó. Đọc một lần. |
 | `drag` | `boolean \| { snap?: boolean }` | `false` | Nhấn và kéo trên danh sách để cuộn nó qua thanh này, bằng chuột, ngón tay hoặc bút; `snap` dừng ở đầu mục gần nhất. Cần `scroll.drag` của adapter, mà `dragScroll` của nó kéo được mọi danh sách cuộn được, có hay không có thanh cuộn. Đọc một lần. |
 | `onScroll` | `(offset: number) => void` | | Được gọi với offset mà thanh đã cuộn danh sách tới: một lần kéo, một lần nhấn trên rãnh, con lăn. |
@@ -87,7 +90,8 @@ Mọi prop của [Box](/base/host#box) trừ `children` và `direction`, thêm:
 | --- | --- |
 | Ẩn | `alpha` 0. Thanh đang ẩn cho lần nhấn đi qua tới thứ nằm bên dưới. |
 | Hiện | `track` và `thumb`, dày `thickness`. |
-| Hover, kéo | `thumbActive` đè lên `thumb`; cả hai dày `hoverThickness`. |
+| Hover | `thumbActive` đè lên `thumb`; giữ nguyên kích thước. |
+| Kéo | `thumbPressed` đè lên `thumbActive` và `thumb`; giữ nguyên kích thước. |
 
 ## Focus và phím remote
 
@@ -97,7 +101,7 @@ Thanh không nhận focus và không nhận phím; danh sách vẫn cuộn theo 
 
 Khi [`usePointer`](/base/pointer) đang chạy:
 
-- **Hover** làm thanh dày lên, hiện con trỏ `pointer` và không bao giờ chuyển focus tới thứ nằm bên dưới.
+- **Hover** trên dải của thanh đổi giao diện của con chạy (`thumbActive`), không bao giờ đổi kích thước, hiện con trỏ `pointer` và không bao giờ chuyển focus tới thứ nằm bên dưới.
 - **Kéo** con chạy để cuộn: danh sách di chuyển theo tỉ lệ khoảng cuộn của nó trên khoảng di chuyển của con chạy.
 - **Nhấn** vào rãnh trước hoặc sau con chạy để lật một trang bằng 90% viewport (`PAGE_FRACTION`), chuyển động mượt; giữ lần nhấn rồi kéo tiếp từ đó.
 - **Con lăn** và **bàn di chuột** cuộn danh sách theo từng điểm ảnh: một nấc con lăn chuyển động mượt, một cú vuốt trên bàn di chuột được bám theo ngay khi tới, mỗi khung hình một lần. Danh sách dọc nhận con lăn lên xuống, một hàng nhận cú vuốt ngang hoặc con lăn khi giữ Shift. Danh sách trong cùng dưới con trỏ nhận một cử chỉ và giữ nó; ở cuối nó dừng, và cử chỉ kế tiếp chuyển sang danh sách bao quanh. Ở cả hai đầu, offset bị giới hạn, tại đúng chỗ remote dừng: xem [Chỗ cuộn dừng lại](/base/list#chỗ-cuộn-dừng-lại). Xem [Scroll Bar](/components/scroll-bar#con-lăn-và-bàn-di-chuột).

@@ -1,3 +1,4 @@
+import { sideInset } from "@tv-ui/core";
 import { For, Show, createSignal, onCleanup, untrack, type Element } from "solid-js";
 import { Box, Button, List, Text, skeletonColor, useAnnounce, useTheme, useViewport } from "@tv-ui/component";
 import { cardSize, type CardVariant } from "../card";
@@ -6,7 +7,7 @@ import { lineOf, textOf } from "../shared/style";
 interface MessageProps {
   title: string;
   message?: string;
-  /** Default: The stage's width less the theme's `spacing.xl` on each side: 1792 on a 1920 TV stage. */
+  /** Default: The stage's width less the screen's side inset (`sideInset`) on each side: 1792 on a 1920 TV stage. */
   width?: number;
   /** Default 600. */
   height?: number;
@@ -135,7 +136,7 @@ export function LoadingState(props: LoadingStateProps) {
 function Message(props: MessageProps & { children?: Element }) {
   const theme = useTheme();
   const viewport = useViewport();
-  const width = () => props.width ?? viewport().width - 2 * theme.spacing.xl;
+  const width = () => props.width ?? viewport().width - 2 * sideInset(theme, viewport().width);
   const textWidth = () => Math.min(width(), 1000);
   return (
     <Box width={width()} height={props.height ?? 600} direction="column" justify="center" align="center" gap={theme.spacing.md}>

@@ -69,7 +69,7 @@ Shown or hidden; with a `motion`, the box's alpha fades.
 
 ## Focus and remote keys
 
-It takes no focus. Focus entering its children starts the delay; leaving starts the close delay. **Back** or **Escape** hides a shown tooltip and is consumed; when none is shown, Back goes on to the app.
+It takes no focus. Focus entering its children starts the delay; leaving starts the close delay. Activating an interactive trigger (`onPress`) or opening a modal/overlay layer (`Dialog`, `Sheet`, `Popover`, `Menu`) cancels any pending show timer and hides the tooltip immediately. **Back** or **Escape** hides a shown tooltip and is consumed; when none is shown, Back goes on to the app.
 
 ## Mouse and pointer
 

@@ -1,8 +1,8 @@
 // Fixed focus: a list with `fixedFocus` keeps the focused child at one place on screen and scrolls
 // under it, and tells a focus mask (`onFocusPlace`) where the focus shows. A key that moves the focus
 // in such a list moves the row, not the focus, until the list cannot scroll further (near its start
-// and its end); focus that enters it, or comes back on Back, and an item a click or a tap focuses, are
-// brought to its place the same way. The list's own scrolling (@solidtv/solid's withScrolling) is kept off
+// and its end); focus that enters it, or comes back on Back, is brought to its place the same way. An
+// item a click or a tap focuses stays where it shows: the row does not move, and the mask goes to it. The list's own scrolling (@solidtv/solid's withScrolling) is kept off
 // (`scroll="none"`) and this moves it instead, eased by the list's own transition as a key's scroll is.
 // Event-driven: it runs once per focus change and per list move, never per frame on its own.
 // Opt-in: `createRendererWith([fixedFocus], options, target)`, from `@tv-ui/adapter-solidtv/fixed-focus`.
@@ -85,7 +85,7 @@ function report(list: FixedNode, child: ElementNode, instant: boolean): void {
 let holding = false;
 
 /** Moves `list` so `child` sits at its slot, as far as the list's ends allow, and reports where it shows. */
-function hold(list: FixedNode, slot: number, child: ElementNode, instant: boolean): void {
+function hold(list: FixedNode, slot: number, child: ElementNode, instant: boolean, click = false): void {
   const o = orientationOf(list);
   // The list's own scrolling stays off: this moves it.
   if (list.scroll !== "none") list.scroll = "none";
@@ -95,7 +95,11 @@ function hold(list: FixedNode, slot: number, child: ElementNode, instant: boolea
   const axis = axisOf(o);
   const at = (child[axis] as number) || 0;
   const from = (kids[Math.min(slot, kids.length - 1)]?.[axis] as number) || 0;
-  const offset = metrics.content <= metrics.viewport + 0.5 || listHooks.held?.(list) ? 0 : Math.min(max, Math.max(0, at - from));
+  const offset = click
+    ? metrics.offset
+    : metrics.content <= metrics.viewport + 0.5 || listHooks.held?.(list)
+      ? 0
+      : Math.min(max, Math.max(0, at - from));
   if (Math.abs(offset - metrics.offset) >= 0.5) {
     holding = true;
     try {
@@ -108,15 +112,16 @@ function hold(list: FixedNode, slot: number, child: ElementNode, instant: boolea
   report(list, child, instant);
 }
 
-// The focus as this module last saw it, and one given at once.
+// The focus as this module last saw it, one given at once, and the node a click is about to focus.
 let last: ElementNode | undefined;
 let instantNode: ElementNode | undefined;
+let pressedNode: ElementNode | undefined;
 
-/** Each list with `fixedFocus` around `node` holds it at its slot: a click's focus too, as a key's would. */
-function holdAround(node: ElementNode | undefined, instant: boolean): void {
+/** Each list with `fixedFocus` around `node` holds it at its slot; a click's focus stays where it shows. */
+function holdAround(node: ElementNode | undefined, instant: boolean, click: boolean): void {
   for (let child = node, list = node?.parent; child && list; child = list, list = list.parent) {
     const slot = fixedSlot(list);
-    if (slot !== null) hold(list as FixedNode, slot, child, instant);
+    if (slot !== null) hold(list as FixedNode, slot, child, instant, click);
   }
 }
 
@@ -132,7 +137,8 @@ function watchFocus(): void {
         const node = focused instanceof ElementNode ? focused : undefined;
         // Focus given at once to `instantNode` lands on it or inside it (a list hands it on).
         const instant = !!instantNode && contains(instantNode, node);
-        instantNode = undefined;
+        const click = !!pressedNode && contains(pressedNode, node);
+        instantNode = pressedNode = undefined;
         // The lists the focus left show no mask.
         for (let p = last?.parent; p; p = p.parent) {
           const call = (p as FixedNode).onFocusPlace;
@@ -142,7 +148,7 @@ function watchFocus(): void {
           }
         }
         last = node;
-        holdAround(node, instant);
+        holdAround(node, instant, click);
       }),
     ),
   );
@@ -171,7 +177,11 @@ export const fixedFocus: HostAdapterExtension = (adapter) => {
   if (hooked) return adapter;
   hooked = true;
   maskSlides();
-  const { made, selected, laidOut, instant } = listHooks;
+  const { made, selected, laidOut, instant, pointerFocus } = listHooks;
+  listHooks.pointerFocus = (node) => {
+    pointerFocus?.(node);
+    pressedNode = node;
+  };
   listHooks.made = () => {
     made?.();
     watchFocus();

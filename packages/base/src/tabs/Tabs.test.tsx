@@ -125,3 +125,21 @@ test("the focused tab's look hides while the adapter says the focus is not visib
   flush();
   expect(root.children[1]!.children[0]!.label).toBe("Movies (focused)");
 });
+
+test("new item objects with the same values (a label in another language) keep the tabs and the focus in place", async () => {
+  const [lang, setLang] = createSignal<"en" | "vi">("en", { ownedWrite: true });
+  const words = { en: ["Home", "Movies"], vi: ["Trang chủ", "Phim"] } as const;
+  const { root, host } = await mount(() => (
+    <Tabs items={[{ value: "home", label: words[lang()][0] }, { value: "movies", label: words[lang()][1], badge: 2 }]} autofocus />
+  ));
+  host.key("right");
+  const tabs = [...root.children];
+  const focused = host.focused();
+  expect(focused?.label).toBe("Movies, 2, tab, 2 of 2");
+  setLang("vi");
+  flush();
+  expect([...root.children]).toEqual(tabs);
+  expect(root.children[0]).toBe(tabs[0]);
+  expect(host.focused()).toBe(focused);
+  expect(host.focused()?.label).toBe("Phim, 2, tab, 2 of 2");
+});

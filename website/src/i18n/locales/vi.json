@@ -73,7 +73,7 @@
   },
   "footer": {
     "built": "Xây dựng bằng Astro và Solid",
-    "org": "một dự án của tv-stack"
+    "org": "một dự án của vie-stack"
   },
   "ott": {
     "title": "OTT",
@@ -121,6 +121,6 @@
     "open": "Mở bản xem thử",
     "source": "Mã nguồn",
     "back": "Ứng dụng",
-    "org": "Ứng dụng của mọi dự án tv-stack:"
+    "org": "Ứng dụng của mọi dự án vie-stack:"
   }
 }

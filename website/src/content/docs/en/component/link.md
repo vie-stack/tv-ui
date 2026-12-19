@@ -133,7 +133,7 @@ It is announced by its text (or `label`) followed by ", link": `"Help center, li
 
 ## Adapters
 
-Works on every adapter. The `links` extension is `@tv-ui/adapter-solidtv/links` and `@tv-ui/adapter-tvstack/links`, with the same behavior; the menu needs the adapter's `overlay`, and `clipboard` for its copy items.
+Works on every adapter. The `links` extension is `@tv-ui/adapter-solidtv/links` and `@tv-ui/adapter-viestack/links`, with the same behavior; the menu needs the adapter's `overlay`, and `clipboard` for its copy items.
 
 ## Theme tokens
 

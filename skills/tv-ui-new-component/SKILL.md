@@ -71,7 +71,21 @@ Rules (see `packages/component/src/tag/Tag.tsx`):
 - `export interface <Name>Props extends OmitProps<Base<Name>Props, ...>` and add only look props:
   `size`, `variant` or `tone`, `outline`, `pill`.
 - `const theme = useTheme();` from `../theme`. Every color, size, radius, gap and duration comes
-  from a token. Tones go through `toneColors(theme, tone)`.
+  from a token. Tones go through `toneColors(theme, tone)`. A round shape (a pill, a knob, a
+  track, a dot) takes `roundRadius(theme, size / 2)` (base: `useRound()`), so a theme with square
+  corners draws it square. A fade or a scrim is one box with `colorEnd` (a gradient the renderer draws
+  on its quad), from `withAlpha(colors.background, 0)` rather than `"#00000000"`, never a stack of
+  bands.
+- Read a color token where it is drawn (a prop, a style sheet, a getter), never into a `const` at
+  setup, and never in an expression that makes nodes (pass `() => c.foreground` to a helper that
+  makes a `Text`): under `liveTheme` (`@tv-ui/component/theme/live`) a theme switch then recolors the
+  component in place. Add it to the gallery in `packages/block/src/live-theme.test.tsx`.
+- Text works the same way: a label, a title or a placeholder is read from its prop where it is drawn,
+  never copied at setup, so an app's `t()` (`@tv-ui/app/i18n`) switches its language in place (owner
+  rule 14). A built-in text the component shows takes a prop for the app's language.
+- A list of items the app gives keys its rows by the item's `value` or `id` (or by place with
+  `keyed={false}`), never by the object: an app builds new item objects when its language changes,
+  and they must keep their rows and the focus. Add it to `packages/block/src/live-language.test.tsx`.
 - One style sheet: base values (`border: noRing(theme)`), then `$focus: { scale: theme.focus.scale,
   border: focusRing(theme) }` (the focus ring is outer by default: outside the control, from
   `@tv-ui/core`), or for a button-like control (a button, a tab, a key, a chip, a nav or menu item,
@@ -112,7 +126,7 @@ Rules (see `packages/component/src/tag/Tag.tsx`):
 ## 5. Opt-in parts and adapter needs
 
 - The component works fully on every adapter (`@tv-ui/adapter-solidtv` and
-  `@tv-ui/adapter-tvstack`; owner rule 1). If it needs something an adapter lacks, add it to that
+  `@tv-ui/adapter-viestack`; owner rule 1). If it needs something an adapter lacks, add it to that
   adapter in the same PR; never ship it with a new conformance skip or a new gap on an adapter's
   docs page.
 - If the component needs an adapter capability that not every app uses (overlays, images, focus

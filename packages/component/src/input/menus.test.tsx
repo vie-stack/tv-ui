@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { flush } from "solid-js";
+import { hoverTint } from "@tv-ui/core";
+import { HOVER_TINT, usePointer } from "@tv-ui/base";
 import { mount } from "@tv-ui/adapter-test";
 import { Input } from "./Input";
 import { ThemeProvider, darkTheme, lightTheme } from "../theme";
@@ -35,6 +37,23 @@ describe("the styled menus", () => {
     expect(first.get("color")).toBe(lightTheme.colors.focus);
     const label = first.children[0]!;
     expect(label.props.fontSize).toBe(lightTheme.typography.sm.fontSize);
+  });
+
+  test("with a pointer, an item of the right-click menu under it takes the theme's hover fill", async () => {
+    const { root, host } = await mount(() => {
+      usePointer();
+      return (
+        <ThemeProvider theme={lightTheme}>
+          <Input label="Name" defaultValue="hello" extensions={[contextMenu()]} />
+        </ThemeProvider>
+      );
+    });
+    const node = root.find((n) => n.kind === "focusable" && !!n.label?.startsWith("Name"))!;
+    node.contextMenu(10, 10);
+    await settle();
+    const second = host.overlays[0]!.children[0]!.children[0]!.children[1]!;
+    const c = lightTheme.colors;
+    expect(second.props.style).toEqual({ color: "#00000000", $hover: { color: hoverTint("#00000000", c.foreground, c.background, HOVER_TINT) } });
   });
 
   test("the touch menu takes the theme's look", async () => {

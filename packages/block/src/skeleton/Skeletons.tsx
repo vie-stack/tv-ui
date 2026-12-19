@@ -2,29 +2,42 @@
 // lay its block out and reads the same layout functions (../shared/layout), so nothing moves when the
 // content takes its place. Still fills in the skeleton color: no timer, no frame, few boxes.
 import { For, Show, untrack, type Element } from "solid-js";
-import { keyboardGeometry, keyboardWidth, withAlpha, type KeyRect, type KeyboardLayout } from "@tv-ui/core";
-import { Box, Focusable, Text, imageRing, noImageRing, skeletonColor, useTheme, useViewport, type ThemeTokens } from "@tv-ui/component";
+import { isNarrow, keyboardGeometry, keyboardWidth, roundRadius, withAlpha, type KeyRect, type KeyboardLayout, sideInset } from "@tv-ui/core";
+import { Box, Focusable, Text, imageRing, noImageRing, skeletonColor, useMeasureText, useTheme, useViewport, type ThemeTokens } from "@tv-ui/component";
 import { cardRadius, cardSize, type CardVariant } from "../card";
 import { lineOf, textOf, type TextSize } from "../shared/style";
 import {
   DETAIL_LINE,
+  DETAIL_NARROW_LINES,
   HERO_HEIGHT,
   SEARCH_COLUMNS,
   SEARCH_HEIGHT,
   SEARCH_KEY,
-  SEARCH_RESULTS,
   actionsHeight,
+  detailHeroHeight,
+  detailNarrow,
+  detailNarrowGap,
   detailPosterWidth,
   detailTextWidth,
   gridCardWidth,
   gridColumns,
   gridGap,
   gridTop,
+  heroChipHeight,
   heroContentWidth,
+  heroDotSize,
+  heroLogoSize,
+  heroThumbSize,
+  heroThumbsWidth,
   railRowHeight,
   railTop,
   searchCardWidth,
+  searchColumns,
   searchFieldHeight,
+  searchFilterGap,
+  searchFilterWidth,
+  searchFiltersBelow,
+  searchFiltersHeight,
   searchKeyboardWidth,
 } from "../shared/layout";
 
@@ -239,11 +252,23 @@ export interface HeroSkeletonProps {
   lines?: number;
   /** The buttons' widths. Default two. */
   actions?: readonly number[];
+  /** A rank line over the title (`rank`). Default `false`. */
+  rank?: boolean;
+  /** The title as a logo (`logo`): a bar of the logo box's height (`HeroLogo`'s `height`, 200 by default) instead of the title's. */
+  logo?: boolean | number;
+  /** A row of chips (`chips`). Default `false`. */
+  chips?: boolean;
+  /**
+   * The slides' thumbnails (the banner's `thumbnails` with `heroSlides()`): how many, under the buttons
+   * at the right end of the row; on a phone held upright (a narrow `width`) from the left, the slides'
+   * dots on a line under them.
+   */
+  thumbnails?: number;
 }
 
 /**
- * A `HeroBanner` on its way: its backdrop's fill and, resting on the same line as the hero's, a title,
- * a facts line, a description and the buttons.
+ * A `HeroBanner` on its way: its backdrop's fill and, resting on the same line as the hero's, a rank,
+ * a title (or its logo), a facts line, chips, a description, the buttons and the slides' thumbnails.
  */
 export function HeroSkeleton(props: HeroSkeletonProps): Element {
   const theme = useTheme();
@@ -251,21 +276,41 @@ export function HeroSkeleton(props: HeroSkeletonProps): Element {
   return untrack(() => {
     const width = props.width ?? viewport().width;
     const height = props.height ?? HERO_HEIGHT;
-    const content = heroContentWidth(theme, width, props.contentWidth);
-    const inset = theme.spacing.xl;
+    const inset = sideInset(theme, viewport().width);
+    const content = heroContentWidth(theme, width, props.contentWidth, inset);
     const gap = theme.spacing.sm;
     const lines = props.lines ?? 3;
-    // From the bottom up, as the hero lays its column out.
-    const actions = height - inset - actionsHeight(theme);
+    const thumb = heroThumbSize(theme);
+    const thumbs = props.thumbnails ?? 0;
+    // From the bottom up, as the hero lays its column out: with thumbnails, on a phone held upright the
+    // slides' dots' line under them, elsewhere the dots beside them.
+    const narrow = isNarrow(theme, width);
+    const bottom = height - inset - (thumbs ? thumb.height + (narrow ? gap + heroDotSize(theme) : 0) : 0);
+    const thumbsX = narrow ? inset : width - inset - heroThumbsWidth(theme, thumbs);
+    const actions = (thumbs ? bottom - theme.spacing.md : bottom) - actionsHeight(theme);
     const description = actions - gap - lines * lineOf(theme, "md");
-    const meta = description - gap - lineOf(theme, "sm");
-    const title = meta - gap - lineOf(theme, "display");
+    const chips = props.chips ? description - gap - heroChipHeight(theme) : description;
+    const meta = chips - gap - lineOf(theme, "sm");
+    const logo = props.logo ? heroLogoSize(content, undefined, typeof props.logo === "number" ? props.logo : undefined) : undefined;
+    const title = meta - gap - (logo ? logo.height : lineOf(theme, "display"));
+    const rank = title - gap - lineOf(theme, "sm");
     return (
       <Box width={width} height={height} color={theme.colors.surface}>
-        <TextSkeleton x={inset} y={title} width={Math.round(content * 0.6)} size="display" />
+        <Show when={props.rank}>
+          <TextSkeleton x={inset} y={rank} width={Math.round(content * 0.3)} size="sm" />
+        </Show>
+        <Show when={logo} fallback={<TextSkeleton x={inset} y={title} width={Math.round(content * 0.6)} size="display" />}>
+          <Box x={inset} y={title} width={logo!.width} height={logo!.height} radius={theme.radius.md} color={skeletonColor(theme)} />
+        </Show>
         <TextSkeleton x={inset} y={meta} width={Math.round(content * 0.35)} size="sm" />
+        <Show when={props.chips}>
+          <Box x={inset} y={chips} width={Math.round(content * 0.5)} height={heroChipHeight(theme)} radius={roundRadius(theme, heroChipHeight(theme) / 2)} color={skeletonColor(theme)} />
+        </Show>
         <TextSkeleton x={inset} y={description} width={content} lines={lines} />
         <ActionsSkeleton x={inset} y={actions} widths={props.actions ?? [180, 140]} />
+        <For each={times(thumbs)}>
+          {(i) => <Box x={thumbsX + i * (thumb.width + theme.spacing.sm)} y={bottom} width={thumb.width} height={thumb.height} radius={theme.radius.sm} color={skeletonColor(theme)} />}
+        </For>
       </Box>
     );
   });
@@ -278,17 +323,21 @@ export interface TitleDetailSkeletonProps {
   title?: string;
   /** Whether the page has a poster beside its text. Default `true`. */
   poster?: boolean;
+  /** Whether the page has a backdrop: on a narrow page, its place across the top. Default `true`. */
+  backdrop?: boolean;
   /** Drawn in the poster's place, of the poster's size: the card's own picture. */
   renderPoster?: (width: number, height: number) => Element;
   meta?: readonly string[];
   tags?: readonly string[];
   description?: string;
-  /** Lines of credits. Default 1. */
+  /** Lines of credits: 0 for none (on a narrow page, where the page then has no line for them). Default 1. */
   credits?: number;
   /** The buttons' widths. Default one. */
   actions?: readonly number[];
   /** What comes under the header: a `RailSkeleton`. */
   children?: Element;
+  /** TitleDetail's `top`: where the page's first row starts where no backdrop runs across the top. Default the side inset. */
+  top?: number;
 }
 
 /**
@@ -301,57 +350,117 @@ export function TitleDetailSkeleton(props: TitleDetailSkeletonProps): Element {
   return untrack(() => {
     const width = props.width ?? viewport().width;
     const height = props.height ?? viewport().height;
-    const inset = theme.spacing.xl;
+    const inset = sideInset(theme, viewport().width);
     const poster = props.poster ?? true;
-    const posterWidth = detailPosterWidth(width);
-    const textWidth = detailTextWidth(theme, width, poster);
-    const line = Math.min(textWidth, DETAIL_LINE);
-    const quiet = theme.colors.mutedForeground;
+    const narrow = detailNarrow(theme, width);
+    const hero = narrow && (props.backdrop ?? true);
+    const full = width - 2 * inset;
+    const posterWidth = detailPosterWidth(width, narrow);
+    const textWidth = detailTextWidth(theme, width, poster, inset, narrow);
+    const line = narrow ? full : Math.min(textWidth, DETAIL_LINE);
+    const quiet = () => theme.colors.mutedForeground;
     // Each line of the header in a box as tall as its text, in the page's own column.
     const bar = (size: TextSize, w: number, lines = 1) => (
       <Box width={w} height={lines * lineOf(theme, size)}>
         <TextSkeleton width={w} size={size} lines={lines} />
       </Box>
     );
+    const posterPlace = () => (
+      <Show when={poster}>
+        {props.renderPoster?.(posterWidth, posterWidth * 1.5) ?? <Box width={posterWidth} height={posterWidth * 1.5} radius={theme.radius.md} color={skeletonColor(theme)} />}
+      </Show>
+    );
+    const title = (lines: number) =>
+      props.title ? (
+        <Text {...textOf(theme, "display")} width={textWidth} maxLines={lines}>
+          {props.title}
+        </Text>
+      ) : (
+        bar("display", Math.round(textWidth * 0.5))
+      );
+    const meta = () =>
+      props.meta?.length ? (
+        <Text {...textOf(theme, "md", quiet)} width={narrow ? textWidth : undefined} maxLines={narrow ? 2 : undefined}>
+          {props.meta.join(" · ")}
+        </Text>
+      ) : (
+        bar("md", Math.round((narrow ? textWidth : line) * 0.3))
+      );
+    const tags = () =>
+      props.tags?.length ? (
+        <Text {...textOf(theme, "sm", quiet)} width={narrow ? textWidth : undefined} maxLines={narrow ? 2 : undefined}>
+          {props.tags.join(", ")}
+        </Text>
+      ) : (
+        bar("sm", Math.round((narrow ? textWidth : line) * 0.25))
+      );
+    const description = () =>
+      props.description ? (
+        <Text {...textOf(theme, "md")} width={line} maxLines={narrow ? DETAIL_NARROW_LINES : 4}>
+          {props.description}
+        </Text>
+      ) : (
+        bar("md", line, 3)
+      );
+    const heroHeight = detailHeroHeight(width);
+    const fade = Math.round(heroHeight * 0.4);
     return (
       <Box width={width} height={height} color={theme.colors.background} clip>
-        {/* The page's own shade over its backdrop, over the plain background here. */}
-        <Box width={width} height={height} color={withAlpha(theme.colors.background, 0.78)} />
-        <Box direction="column" x={inset} y={inset} width={width - 2 * inset} gap={theme.spacing.xl}>
-          <Box direction="row" gap={theme.spacing.xl} width={width - 2 * inset}>
-            <Show when={poster}>
-              {props.renderPoster?.(posterWidth, posterWidth * 1.5) ?? <Box width={posterWidth} height={posterWidth * 1.5} radius={theme.radius.md} color={skeletonColor(theme)} />}
-            </Show>
-            <Box direction="column" gap={theme.spacing.sm} width={textWidth}>
-              {props.title ? (
-                <Text {...textOf(theme, "display")} width={textWidth} maxLines={2}>
-                  {props.title}
-                </Text>
-              ) : (
-                bar("display", Math.round(textWidth * 0.5))
-              )}
-              {props.meta?.length ? <Text {...textOf(theme, "md", quiet)}>{props.meta.join(" · ")}</Text> : bar("md", Math.round(line * 0.3))}
-              {props.tags?.length ? <Text {...textOf(theme, "sm", quiet)}>{props.tags.join(", ")}</Text> : bar("sm", Math.round(line * 0.25))}
-              {props.description ? (
-                <Text {...textOf(theme, "md")} width={line} maxLines={4}>
-                  {props.description}
-                </Text>
-              ) : (
-                bar("md", line, 3)
-              )}
-              {bar("sm", Math.round(line * 0.7), props.credits ?? 1)}
+        <Show
+          when={narrow}
+          fallback={
+            <>
+              {/* The page's own shade over its backdrop, over the plain background here. */}
+              <Box width={width} height={height} color={withAlpha(theme.colors.background, 0.78)} />
+              <Box direction="column" x={inset} y={props.top ?? inset} width={full} gap={theme.spacing.xl}>
+                <Box direction="row" gap={theme.spacing.xl} width={full}>
+                  {posterPlace()}
+                  <Box direction="column" gap={theme.spacing.sm} width={textWidth}>
+                    {title(2)}
+                    {meta()}
+                    {tags()}
+                    {description()}
+                    {bar("sm", Math.round(line * 0.7), props.credits ?? 1)}
+                    <ActionsSkeleton widths={props.actions ?? [180]} />
+                  </Box>
+                </Box>
+                {props.children}
+              </Box>
+            </>
+          }
+        >
+          {/* A phone's page (TitleDetail's narrow layout): the backdrop's place across the top, fading into the page. */}
+          <Box direction="column" x={inset} y={hero ? 0 : (props.top ?? inset)} width={full} gap={theme.spacing.lg}>
+            <Box direction="column" gap={detailNarrowGap(theme)} width={full}>
+              <Show when={hero}>
+                <Box width={full} height={heroHeight}>
+                  <Box x={-inset} width={width} height={heroHeight} color={skeletonColor(theme)}>
+                    <Box y={fade} width={width} height={heroHeight - fade} color={withAlpha(theme.colors.background, 0)} colorEnd={theme.colors.background} />
+                  </Box>
+                </Box>
+              </Show>
+              <Box direction="row" gap={detailNarrowGap(theme)} width={full}>
+                {posterPlace()}
+                <Box direction="column" gap={theme.spacing.xs} width={textWidth}>
+                  {title(3)}
+                  {meta()}
+                  {tags()}
+                </Box>
+              </Box>
+              {description()}
+              <Show when={props.credits !== 0}>{bar("sm", Math.round(line * 0.7), props.credits ?? 1)}</Show>
               <ActionsSkeleton widths={props.actions ?? [180]} />
             </Box>
+            {props.children}
           </Box>
-          {props.children}
-        </Box>
+        </Show>
       </Box>
     );
   });
 }
 
 export interface SearchSkeletonProps {
-  /** The panel's width. Default the stage's less the theme's `spacing.xl` on each side. */
+  /** The panel's width. Default the stage's less the screen's side inset (`sideInset`) on each side. */
   width?: number;
   /** The panel's height. Default 952. */
   height?: number;
@@ -367,6 +476,8 @@ export interface SearchSkeletonProps {
   showText?: boolean;
   /** Rows of results drawn. Default as many as show in `height`, the one it cuts included. */
   rows?: number;
+  /** The labels of the panel's filter chips (`SearchFilters`), when it has them: their places under the heading. */
+  filters?: readonly string[];
 }
 
 /** The size of the search screen's keys, as a keyboard is laid out from it. */
@@ -393,18 +504,39 @@ function keyPlaces(theme: ThemeTokens, layouts?: readonly KeyboardLayout[]): rea
 export function SearchResultsSkeleton(props: Omit<SearchSkeletonProps, "placeholder"> & { x?: number }): Element {
   const theme = useTheme();
   const viewport = useViewport();
+  const measure = useMeasureText();
   return untrack(() => {
+    const width = (props.width ?? viewport().width - 2 * sideInset(theme, viewport().width)) - keysWidth(theme, props.layouts) - theme.spacing.xl;
+    const filters = props.filters;
+    // With chips, the heading is above them and the grid under them has none of its own.
+    const above = filters ? gridTop(theme, props.resultsTitle) + searchFiltersHeight(theme) + searchFiltersBelow(theme) : 0;
     const grid = {
-      title: props.resultsTitle,
-      width: (props.width ?? viewport().width - 2 * theme.spacing.xl) - keysWidth(theme, props.layouts) - theme.spacing.xl,
+      title: filters ? undefined : props.resultsTitle,
+      width,
       variant: props.variant,
-      columns: props.columns ?? SEARCH_RESULTS,
+      columns: searchColumns(theme, width, props),
       cardWidth: props.cardWidth ?? searchCardWidth(props.variant),
       showText: props.showText ?? true,
     };
     const one = gridHeight(theme, { ...grid, rows: 1 });
     const step = gridHeight(theme, { ...grid, rows: 2 }) - one;
-    return <GridSkeleton x={props.x} {...grid} rows={props.rows ?? 1 + Math.max(0, Math.ceil(((props.height ?? SEARCH_HEIGHT) - one) / step))} />;
+    const rows = props.rows ?? 1 + Math.max(0, Math.ceil(((props.height ?? SEARCH_HEIGHT) - above - one) / step));
+    if (!filters) return <GridSkeleton x={props.x} {...grid} rows={rows} />;
+    const chips: { x: number; width: number }[] = [];
+    let x = 0;
+    for (const label of filters) {
+      const w = searchFilterWidth(theme, measure(label, { fontFamily: theme.typography.fontFamily, fontSize: theme.typography.sm.fontSize }));
+      chips.push({ x, width: w });
+      x += w + searchFilterGap(theme);
+    }
+    const chipTop = gridTop(theme, props.resultsTitle);
+    return (
+      <Box x={props.x} width={width}>
+        <Title theme={theme}>{props.resultsTitle}</Title>
+        <For each={chips}>{(chip) => <Box x={chip.x} y={chipTop} width={chip.width} height={searchFiltersHeight(theme)} radius={theme.radius.full} color={skeletonColor(theme)} />}</For>
+        <GridSkeleton y={above} {...grid} rows={rows} />
+      </Box>
+    );
   });
 }
 
@@ -417,7 +549,7 @@ export function SearchSkeleton(props: SearchSkeletonProps): Element {
     const field = searchFieldHeight(theme);
     const top = field + theme.spacing.md;
     return (
-      <Box width={props.width ?? viewport().width - 2 * theme.spacing.xl} height={props.height ?? SEARCH_HEIGHT} clip>
+      <Box width={props.width ?? viewport().width - 2 * sideInset(theme, viewport().width)} height={props.height ?? SEARCH_HEIGHT} clip>
         <Box width={keyboard} height={field} padding={[theme.spacing.sm, theme.spacing.md]} radius={theme.radius.md} color={theme.colors.surface} border={{ width: theme.borderWidth ?? 2, color: theme.colors.border }} direction="row" align="center">
           <Show when={props.placeholder}>
             <Text {...textOf(theme, "lg", theme.colors.mutedForeground)} width={keyboard - 2 * theme.spacing.md} maxLines={1}>

@@ -1,3 +1,4 @@
+import { sideInset } from "@tv-ui/core";
 import { For, Show, createMemo, createSignal, untrack } from "solid-js";
 import { Box, Focusable, List, Text, useTheme, useViewport, type HostNode, type ScrollBarFeature, useScrollBar } from "@tv-ui/component";
 import { Card, cardHeight, type TitleMarquee } from "../card";
@@ -38,7 +39,7 @@ export interface EpisodeListProps {
   cardWidth?: number;
   /** Moves a card title too long for its card sideways while the card is focused or hovered: `titleMarquee()` from `@tv-ui/block/card/marquee`. Default none (cut with an ellipsis). */
   titleMarquee?: TitleMarquee;
-  /** Default: The stage's width less the theme's `spacing.xl` on each side: 1792 on a 1920 TV stage. */
+  /** Default: The stage's width less the screen's side inset (`sideInset`) on each side: 1792 on a 1920 TV stage. */
   width?: number;
   /**
    * A scroll bar under the episodes, for the pointer: `scrollBar()` from
@@ -56,7 +57,7 @@ export function EpisodeList(props: EpisodeListProps) {
   // Its own scroll bar, else the app's default (ScrollBarProvider's `bar`), else none.
   const bar = useScrollBar(() => props.scrollBar);
   const viewport = useViewport();
-  const width = () => props.width ?? viewport().width - 2 * theme.spacing.xl;
+  const width = () => props.width ?? viewport().width - 2 * sideInset(theme, viewport().width);
   const [own, setOwn] = createSignal(untrack(() => props.defaultSeason ?? props.seasons[0]?.id));
   const current = createMemo(() => {
     const id = props.season ?? own();
@@ -110,7 +111,7 @@ export function EpisodeList(props: EpisodeListProps) {
                   progress: episode.progress,
                 }}
                 label={[`Episode ${episode.number}`, episode.title, episode.duration, episode.description].filter(Boolean).join(", ")}
-                onPress={() => props.onSelect?.(episode, current()!)}
+                onPress={props.onSelect ? () => props.onSelect?.(episode, current()!) : undefined}
               />
             )}
           </For>

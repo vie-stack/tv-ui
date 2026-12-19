@@ -13,5 +13,7 @@ export interface LiveTextureProps extends BaseLiveTextureProps {}
  */
 export function LiveTexture(props: LiveTextureProps) {
   const theme = useTheme();
-  return <BaseLiveTexture {...merge({ color: theme.colors.muted, radius: theme.radius.md }, props)} />;
+  // Getters in a merge made once: a theme that changes (`liveTheme`) recolors it in place.
+  const merged = merge({ get color() { return theme.colors.muted; }, get radius() { return theme.radius.md; } }, props);
+  return <BaseLiveTexture {...merged} />;
 }

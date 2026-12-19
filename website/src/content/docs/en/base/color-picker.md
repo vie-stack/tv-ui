@@ -53,7 +53,7 @@ Every [Box](/base/host#box) prop except `children`, `direction`, and `alpha`, pl
 | `hueSteps` | `number` | `24` | Number of color stops in the hue bar. |
 | `disabled` | `boolean` | `false` | Disables all controls. |
 | `label` | `string` | `"Color"` | Accessible label prefix. |
-| `look` | `ColorPickerLook` | — | Style sheets, thumb colors, checker colors, and input props. |
+| `look` | `ColorPickerLook` | — | Style sheets, thumb colors, checker colors, input props, and `preview` (the preview swatch's `radius`, default 4, and a `border` drawn over its color, so a color the same as the panel still shows its edge; none by default). |
 | `autofocus` | `boolean` | `false` | Focuses the 2D area on mount. |
 
 ## States

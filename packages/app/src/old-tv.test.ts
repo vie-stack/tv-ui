@@ -1,6 +1,6 @@
-import { runInNewContext } from "node:vm";
+import { createContext, runInContext, runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
-import { oldTv } from "./old-tv";
+import { classicPage, OLD_TV_BUILT_INS, OLD_TV_POLYFILLS, oldTv, wrapTopLevelAwait } from "./old-tv";
 
 /** What the plugin makes of a built script. */
 async function lowered(code: string) {
@@ -31,7 +31,7 @@ test("the build is for that browser, whatever the preset asked for", () => {
 });
 
 test("a function made a string runs where the script's helpers are not, as a worker's code does", async () => {
-  // As @tv-stack/renderer starts its image worker: the functions' source joined into one script.
+  // As @js-stack/renderer starts its image worker: the functions' source joined into one script.
   const source = `(function () {
     function decode(bytes, k = 1) {
       const [w, h] = size(bytes);
@@ -61,4 +61,86 @@ test("a function made a string runs where the script's helpers are not, as a wor
   expect(texts.every((text) => out.includes(text))).toBe(true);
   expect(outside).not.toMatch(/\b(let|const)\b|\.\.\./);
   expect(kept.worker).toContain("const [w, h] = size(bytes);");
+});
+
+/** A context with none of OLD_TV_BUILT_INS (as Chrome 53), its polyfills run in it, and a fetch that never answers. */
+function oldBrowser() {
+  const context = createContext({ setTimeout, DOMException });
+  runInContext("var self = this; self.fetch = function () { return new Promise(function () {}); };", context);
+  for (const name of OLD_TV_BUILT_INS) runInContext(`delete ${name.includes(".") ? name : "self." + name}`, context);
+  runInContext("delete this.globalThis", context);
+  expect(runInContext(`[${OLD_TV_BUILT_INS.map((n) => `typeof ${n}`).join(",")}].filter(function (t) { return t !== "undefined"; }).length`, context)).toBe(0);
+  runInContext(OLD_TV_POLYFILLS, context);
+  return (code: string) => runInContext(code, context);
+}
+
+test("the polyfills define every built-in they name, as the newer browsers have them", async () => {
+  const run = oldBrowser();
+  for (const name of OLD_TV_BUILT_INS) expect(run(`typeof ${name}`), name).not.toBe("undefined");
+  expect(run("[1, [2, [3, [4]]]].flat()")).toEqual([1, 2, [3, [4]]]);
+  expect(run("[1, [2, [3, [4]]]].flat(Infinity)")).toEqual([1, 2, 3, 4]);
+  expect(run("[1, 2].flatMap(function (x) { return [x, x * 2]; })")).toEqual([1, 2, 2, 4]);
+  expect(run("[[1, [1, 2, 3].at(-1), [4].at(5)], Object.entries({ a: 1 }), Object.values({ a: 1, b: 2 }), Object.fromEntries([['k', 3]])]")).toEqual([[1, 3, undefined], [["a", 1]], [1, 2], { k: 3 }]);
+  for (const [s, n, f] of [["5", 3, "0"], ["abc", 2, "0"], ["7", 6, "ab"], ["x", 4, undefined], ["x", 3, ""]] as const) {
+    expect(run(`${JSON.stringify(s)}.padStart(${n}, ${JSON.stringify(f)})`)).toBe(s.padStart(n, f));
+    expect(run(`${JSON.stringify(s)}.padEnd(${n}, ${JSON.stringify(f)})`)).toBe(s.padEnd(n, f));
+  }
+  expect(run('Array.from("a1b22c".matchAll(/\\d+/g), function (m) { return m[0] + "@" + m.index; })')).toEqual(["1@1", "22@3"]);
+  expect(await run("Promise.resolve(4).finally(function () { return 9; })")).toBe(4);
+  expect(await run('new Promise(function (r) { queueMicrotask(function () { r(globalThis === self); }); })')).toBe(true);
+});
+
+test("the polyfilled AbortController calls its listeners once, and a fetch given its signal rejects", async () => {
+  const run = oldBrowser();
+  const result = run(`(function () {
+    var c = new AbortController(), calls = [], gone = function () { calls.push("removed"); };
+    c.signal.onabort = function (e) { calls.push("onabort:" + e.type); };
+    c.signal.addEventListener("abort", function (e) { calls.push("listener:" + (e.target === c.signal)); });
+    c.signal.addEventListener("abort", gone);
+    c.signal.removeEventListener("abort", gone);
+    var fetched = fetch("x", { signal: c.signal }).then(null, function (e) { return "rejected:" + e.name; });
+    c.abort();
+    c.abort();
+    var threw = ""; try { c.signal.throwIfAborted(); } catch (e) { threw = e.name; }
+    return { calls: calls, aborted: c.signal.aborted, reason: c.signal.reason.name, threw: threw, fetched: fetched,
+      early: fetch("x", { signal: c.signal }).then(null, function (e) { return "at once:" + e.name; }),
+      own: new AbortController().abort("why") };
+  })()`);
+  expect(result.calls).toEqual(["onabort:abort", "listener:true"]);
+  expect([result.aborted, result.reason, result.threw]).toEqual([true, "AbortError", "AbortError"]);
+  expect(await result.fetched).toBe("rejected:AbortError");
+  expect(await result.early).toBe("at once:AbortError");
+});
+
+test("a browser that has them keeps its own built-ins", () => {
+  const context = createContext({ fetch: () => 0 });
+  const native = runInContext("[AbortController = function Native() {}, Array.prototype.at, fetch]", context);
+  runInContext("var self = this;" + OLD_TV_POLYFILLS, context);
+  expect(runInContext("[AbortController, Array.prototype.at, fetch]", context)).toEqual(native);
+});
+
+test("an entry's top-level await runs in an async function after its imports", async () => {
+  const code = 'import { a } from "./a";\nconst x = await a();\nfor await (const y of x) console.log(y);\nimport b from "./b";\nb(x);';
+  const out = (await wrapTopLevelAwait(code))!;
+  expect(out).toBe('import { a } from "./a";\nimport b from "./b";\n(async () => {\nconst x = await a();\nfor await (const y of x) console.log(y);\nb(x);\n})().catch((e) => setTimeout(() => { throw e; }));\n');
+  expect(await wrapTopLevelAwait("async function f() { await g(); }\nf();")).toBeNull();
+  expect(await wrapTopLevelAwait("const x = 1;")).toBeNull();
+  await expect(wrapTopLevelAwait("export const x = await f();", "m.js")).rejects.toThrow(/m\.js exports/);
+});
+
+test("below Chrome 61 the page loads one classic script and preloads no module", () => {
+  const html = '<head><script type="module" crossorigin src="./assets/index-1.js"></script>\n<link rel="modulepreload" crossorigin href="./assets/x.js"><script async type="module">go()</script></head>';
+  expect(classicPage(html)).toBe('<head><script defer src="./assets/index-1.js"></script><script>go()</script></head>');
+  const config = (target?: `chrome${number}`) => (oldTv({ target }).config as unknown as () => { build?: { rolldownOptions: unknown } } | undefined)();
+  expect(config()!.build!.rolldownOptions).toEqual({ output: { format: "iife", codeSplitting: false } });
+  expect(config("chrome69")).toBeUndefined();
+});
+
+test("the page's polyfills come first in its head, also with modules", () => {
+  const html = '<head><script type="module" src="./a.js"></script></head>';
+  for (const target of ["chrome53", "chrome69"] as const) {
+    const out = (oldTv({ target }).transformIndexHtml as unknown as { handler: (html: string) => { html: string; tags: { children: string; injectTo: string }[] } }).handler(html);
+    expect(out.tags).toEqual([{ tag: "script", children: OLD_TV_POLYFILLS, injectTo: "head-prepend" }]);
+    expect(out.html.includes('type="module"')).toBe(target === "chrome69");
+  }
 });
