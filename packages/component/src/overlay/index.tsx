@@ -168,7 +168,7 @@ export function Panel(props: PanelProps) {
                   {lines(props.title, type.lg).map((l) => line(l, type.lg, theme.colors.surfaceForeground))}
                 </Box>
               ) : (
-                <Text fontFamily={type.fontFamily} fontSize={type.lg.fontSize} lineHeight={type.lg.lineHeight} color={theme.colors.surfaceForeground}>
+                <Text fontFamily={type.fontFamily} fontSize={type.lg.fontSize} lineHeight={type.lg.lineHeight} color={theme.colors.surfaceForeground} width={textWidth()}>
                   {props.title}
                 </Text>
               ))}
