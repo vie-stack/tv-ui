@@ -1,6 +1,6 @@
 ---
 name: tv-ui-deploy
-description: How the docs site and the apps are built and published to GitHub Pages at https://tv-stack.github.io/tv-ui/, how the org's homepage and apps gallery (https://tv-stack.github.io/, built in the tv-stack/tv-stack.github.io repository) relate to it, and how to add an app to the galleries. Use when asked to deploy or fix the deploy, change a site URL or base path, publish an app, or add an app to /apps.
+description: How the docs site and the apps are built and published to GitHub Pages at https://vie-stack.github.io/tv-ui/, how the org's homepage and apps gallery (https://vie-stack.github.io/, built in the vie-stack/vie-stack.github.io repository) relate to it, and how to add an app to the galleries. Use when asked to deploy or fix the deploy, change a site URL or base path, publish an app, or add an app to /apps.
 ---
 
 # Deploy the site and the apps
@@ -21,10 +21,10 @@ this repository's own Pages (source: **GitHub Actions**):
 
 | URL                                                  | What                                                          |
 | ---------------------------------------------------- | ------------------------------------------------------------- |
-| `https://tv-stack.github.io/tv-ui/`                  | The tv-ui docs site                                           |
-| `https://tv-stack.github.io/tv-ui/apps`              | tv-ui's apps gallery (`website/src/apps.ts`)                  |
-| `https://tv-stack.github.io/tv-ui/apps/ott`          | The OTT app's intro page (`website/src/pages/apps/ott.astro`) |
-| `https://tv-stack.github.io/tv-ui/apps/ott/preview/` | The OTT app itself                                            |
+| `https://vie-stack.github.io/tv-ui/`                  | The tv-ui docs site                                           |
+| `https://vie-stack.github.io/tv-ui/apps`              | tv-ui's apps gallery (`website/src/apps.ts`)                  |
+| `https://vie-stack.github.io/tv-ui/apps/ott`          | The OTT app's intro page (`website/src/pages/apps/ott.astro`) |
+| `https://vie-stack.github.io/tv-ui/apps/ott/preview/` | The OTT app itself                                            |
 
 Deep links into an app (`/tv-ui/apps/ott/preview/title/northern-line`) have no file; Pages serves
 `404.html`, whose first script (`website/src/pages/404.astro`) sends them back to the app as
@@ -32,7 +32,7 @@ Deep links into an app (`/tv-ui/apps/ott/preview/title/northern-line`) have no f
 
 ## The org's homepage and gallery
 
-`https://tv-stack.github.io/` is not built here. The `tv-stack/tv-stack.github.io` repository holds
+`https://vie-stack.github.io/` is not built here. The `vie-stack/vie-stack.github.io` repository holds
 the org's homepage (one card per stack, tv-ui among them) and the gallery of every stack's apps at
 `/apps` and `/vi/apps`, each as data files plus a small build script; its README says how to add a
 stack or an app. Pages serves its `main` branch. That repository also keeps the old root URLs alive:
@@ -42,7 +42,7 @@ path goes to `/tv-ui/<path>`, so links to the docs from when they were served at
 
 tv-ui pushes nothing there. When a tv-ui app is added or renamed, also change its entry in that
 repository's `data/apps.json` (in a pull request there): the image and links point at this site
-(`https://tv-stack.github.io/tv-ui/apps/<slug>`).
+(`https://vie-stack.github.io/tv-ui/apps/<slug>`).
 
 ## Check a deploy locally
 
@@ -75,6 +75,6 @@ use. The root repository's README shows how to serve both sites together under t
    redirect in `website/src/pages/404.astro` to its preview path.
 4. Run `BASE_PATH=/tv-ui pnpm --filter "website..." build`: it must end with
    `Internal links: ... every page loads with and without a trailing slash.`
-5. List it in the org's gallery too: a pull request on `tv-stack/tv-stack.github.io` that adds an
+5. List it in the org's gallery too: a pull request on `vie-stack/vie-stack.github.io` that adds an
    entry to `data/apps.json` (see "The org's homepage and gallery" above).
 6. Update this skill and `AGENTS.md` in the same PR if the steps changed.

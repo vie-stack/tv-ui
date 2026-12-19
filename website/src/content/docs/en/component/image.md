@@ -293,7 +293,7 @@ An image is not announced. Name what a pressable picture does in its focusable's
 
 ## Adapters
 
-`Image` draws with the adapter's optional `Image` host component. Under `@tv-ui/adapter-solidtv` that is the opt-in `image` module (`@tv-ui/adapter-solidtv/image`): a `<view src>` whose `fit` becomes the renderer's `resizeMode`, whose `tint` is the node's color, and whose load and failure come from the renderer's `loaded` and `failed` events. The renderer loads a picture once it is first on screen. Under `@tv-ui/adapter-tvstack` the same `image` extension draws it; on both, nothing is drawn for the picture until it has loaded, so the box's color shows while it loads. Without the module, every Image shows its fallback, so an app that shows no pictures does not ship the module.
+`Image` draws with the adapter's optional `Image` host component. Under `@tv-ui/adapter-solidtv` that is the opt-in `image` module (`@tv-ui/adapter-solidtv/image`): a `<view src>` whose `fit` becomes the renderer's `resizeMode`, whose `tint` is the node's color, and whose load and failure come from the renderer's `loaded` and `failed` events. The renderer loads a picture once it is first on screen. Under `@tv-ui/adapter-viestack` the same `image` extension draws it; on both, nothing is drawn for the picture until it has loaded, so the box's color shows while it loads. Without the module, every Image shows its fallback, so an app that shows no pictures does not ship the module.
 
 ## Theme tokens
 

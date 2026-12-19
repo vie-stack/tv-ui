@@ -1,4 +1,5 @@
-import { focusFill, borderWidth } from "@tv-ui/core";
+import { focusFill, borderWidth, hoverTint } from "@tv-ui/core";
+import { HOVER_TINT } from "@tv-ui/base";
 // The styled kit's look for an Input's edit menus, from the theme. Shared by ../context-menu and
 // ../touch-menu; opt-in like them.
 import type { ThemeTokens } from "@tv-ui/core";
@@ -16,6 +17,8 @@ export function editMenuLook(theme: ThemeTokens): EditMenuLook {
     color: c.surface,
     focusColor: focusFill(theme).fill,
     focusTextColor: focusFill(theme).ink,
+    // A row shows hover with a faint fill: a ring would cross the items beside it.
+    hoverColor: hoverTint("#00000000", c.foreground, c.background, HOVER_TINT),
     border: { width: borderWidth(theme), color: c.border },
     radius: theme.radius.md,
     padding: theme.spacing.xs,

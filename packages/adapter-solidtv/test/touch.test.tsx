@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { Config, activeElement, type ElementNode } from "@solidtv/solid";
-import { Box, Button, List, extendAdapter } from "@tv-ui/base";
+import { Box, Button, Focusable, List, extendAdapter } from "@tv-ui/base";
+import { PRESS_DELAY, PRESS_FADE } from "@tv-ui/core";
 import { ScrollBar } from "@tv-ui/base/scroll-bar";
 import { mountWithPointer } from "./harness";
 import { solidtv } from "../src";
@@ -24,6 +25,7 @@ afterEach(() => {
 function phone(onPress = vi.fn()) {
   let now = 0;
   vi.spyOn(Date, "now").mockImplementation(() => now);
+  vi.spyOn(performance, "now").mockImplementation(() => now);
   vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => setTimeout(() => cb((now += 16)), 16));
   vi.stubGlobal("cancelAnimationFrame", (h: ReturnType<typeof setTimeout>) => clearTimeout(h));
   let page!: ElementNode;
@@ -177,4 +179,34 @@ test("a touch sets no cursor: neither pointer on a tap nor grab or grabbing on a
   tick(2000);
   await pointer.move(1000, 200);
   expect(pointer.cursor()).toBe("pointer");
+});
+
+test("a finger's press look shows after PRESS_DELAY and eases out over PRESS_FADE once the finger lifts, on the boxes it forwards to as well", async () => {
+  let card!: ElementNode;
+  let art!: ElementNode;
+  pointer = mountWithPointer(
+    () => (
+      <Box width={1920} height={1080}>
+        <Focusable ref={card} label="Card" width={400} height={400} style={{ color: "#202020ff", $active: { color: "#404040ff" } }} {...({ forwardStates: true } as object)} onPress={() => {}}>
+          <Box ref={art} width={400} height={300} style={{ alpha: 1, $active: { alpha: 0.76 } }} />
+        </Focusable>
+      </Box>
+    ),
+    {},
+    adapter,
+  );
+  pointer.touchStart(200, 200);
+  expect(card.states.has("$active")).toBe(false);
+  await pointer.wait(PRESS_DELAY);
+  expect(card.states.has("$active")).toBe(true);
+  expect(art.states.has("$active")).toBe(true);
+  pointer.touchEnd(200, 200);
+  expect(card.states.has("$active")).toBe(false);
+  // The press keys ease back, on the card and on its artwork.
+  const fade = { duration: PRESS_FADE, easing: "ease-out" };
+  expect((card as unknown as { transition: Record<string, unknown> }).transition).toMatchObject({ color: fade, alpha: fade });
+  expect((art as unknown as { transition: Record<string, unknown> }).transition).toMatchObject({ alpha: fade });
+  await pointer.wait(PRESS_FADE);
+  expect((card as unknown as { transition?: unknown }).transition).toBeUndefined();
+  expect((art as unknown as { transition?: unknown }).transition).toBeUndefined();
 });

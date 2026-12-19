@@ -80,7 +80,8 @@ describe("dragToClose", () => {
     expect(panel().children[0]!.get("y")).toBe(300);
     p.pointerUp(400, 170);
     await settle();
-    // It falls away for 220 ms (focus is already back), then unmounts.
+    // It slides further down off the bottom over 220 ms (focus is already back), then unmounts.
+    expect(panel().children[0]!.get("y")).toBe(700);
     expect(panel().children[0]!.props.transition?.y).toEqual({ duration: 220, easing: [0.4, 0, 1, 1] });
     await new Promise((r) => setTimeout(r, 260));
     await settle();
@@ -88,7 +89,7 @@ describe("dragToClose", () => {
     expect(host.focused()?.label).toBe("Open");
   });
 
-  test("with a mouse the dialog stays centered with the pill; the mouse drags it down and it closes", async () => {
+  test("with a mouse the dialog stays centered with the pill; the mouse drags it down and it slides down while fading out", async () => {
     const { host, panel, pill } = await open(dragToClose({ touch: false, pointer: true }));
     expect([panel().props.x, panel().props.y, panel().props.width]).toEqual([560, 340, 800]);
     expect(host.focused()?.label).toBe("Inside");
@@ -103,7 +104,54 @@ describe("dragToClose", () => {
     p.pointerMove(400, 150);
     p.pointerMove(400, 170);
     p.pointerUp(400, 170);
+    await settle();
+    const surface = panel().children[0]!;
+    expect(surface.get("y")).toBeGreaterThan(300);
+    expect(surface.get("alpha")).toBe(0);
+    expect(surface.get("scale")).toBe(1);
+    expect(surface.props.transition?.y).toEqual({ duration: 220, easing: [0.4, 0, 1, 1] });
+    expect(surface.props.transition?.alpha).toEqual({ duration: 220, easing: [0.4, 0, 1, 1] });
     await new Promise((r) => setTimeout(r, 260));
+    await settle();
+    expect(host.overlays).toHaveLength(0);
+    expect(host.focused()?.label).toBe("Open");
+  });
+
+  test("clicking the pill on an animated centered dialog slides it down and fades it out before unmounting", async () => {
+    const host = createTestHost();
+    const m = await mount(
+      () => (
+        <Box>
+          <Dialog
+            width={800}
+            height={400}
+            motion={{ duration: 150, easing: "ease-out" }}
+            entrance="scale"
+            drag={dragToClose({ touch: false, pointer: true })}
+            trigger={(d) => <Button label="Open" width={100} height={50} onPress={d.open} />}
+          >
+            <Button label="Inside" width={100} height={50} />
+          </Dialog>
+        </Box>
+      ),
+      host,
+    );
+    const trigger = m.root.find((n) => n.label === "Open")!;
+    trigger.focus();
+    trigger.press();
+    await new Promise((r) => setTimeout(r, 30));
+    await settle();
+    const surface = host.overlays[1]!.children[0]!;
+    const p = host.overlays[1]!.find((n) => n.label === "Close")!;
+    p.click(400, 10);
+    await settle();
+    expect(host.overlays).toHaveLength(2);
+    expect(surface.get("y")).toBeGreaterThan(0);
+    expect(surface.get("alpha")).toBe(0);
+    expect(surface.get("scale")).toBe(1);
+    expect(surface.props.transition?.y).toEqual({ duration: 150, easing: "ease-out" });
+    expect(surface.props.transition?.alpha).toEqual({ duration: 150, easing: "ease-out" });
+    await new Promise((r) => setTimeout(r, 190));
     await settle();
     expect(host.overlays).toHaveLength(0);
     expect(host.focused()?.label).toBe("Open");
@@ -117,10 +165,20 @@ describe("dragToClose", () => {
     expect(host.focused()?.label).toBe("Open");
   });
 
-  test("a sheet becomes a bottom sheet with the pill", async () => {
-    const { panel, pill } = await open(dragToClose({ touch: true }), "sheet");
+  test("a sheet becomes a bottom sheet with the pill and slides down on drag close", async () => {
+    const { host, panel, pill } = await open(dragToClose({ touch: true }), "sheet");
     expect([panel().props.x, panel().props.y, panel().props.width, panel().props.height]).toEqual([0, 580, 1920, 500]);
-    expect(pill()).toBeDefined();
+    const p = pill()!;
+    p.pointerDown(400, 10, { pointerType: "touch" });
+    p.pointerMove(400, 150);
+    p.pointerMove(400, 170);
+    p.pointerUp(400, 170);
+    await settle();
+    expect(panel().children[0]!.get("y")).toBe(800);
+    expect(panel().children[0]!.props.transition?.y).toEqual({ duration: 220, easing: [0.4, 0, 1, 1] });
+    await new Promise((r) => setTimeout(r, 260));
+    await settle();
+    expect(host.overlays).toHaveLength(0);
   });
 
   test("with a mouse a sheet is a bottom sheet with the pill too", async () => {
@@ -129,22 +187,68 @@ describe("dragToClose", () => {
     expect(pill()).toBeDefined();
   });
 
-  test("under reduced motion a dialog only fades", async () => {
+  test("pill option overrides pill size and onBeforeClose keeps the dialog open and springs back", async () => {
     const host = createTestHost();
-    host.setReducedMotion(true);
     await mount(
       () => (
         <Box>
-          <Dialog defaultOpen motion={{ duration: 200 }} entrance="scale" width={600} drag={dragToClose({ touch: true })}>
+          <Dialog
+            defaultOpen
+            width={600}
+            height={300}
+            onBeforeClose={() => false}
+            drag={dragToClose({ touch: false, pointer: true, pill: { width: 44, height: 6 } })}
+          >
             <Button label="Inside" width={100} height={50} />
           </Dialog>
         </Box>
       ),
       host,
     );
-    const panel = host.overlays[1]!.children[0]!;
-    expect(panel.get("scale")).toBe(1);
-    expect(panel.get("y")).toBe(0);
-    expect(panel.props.transition).toEqual({ alpha: { duration: 200 }, scale: { duration: 200 }, y: { duration: 200 } });
+    await settle();
+    const surface = host.overlays[1]!.children[0]!;
+    const pillStrip = surface.find((n) => n.label === "Close")!;
+    const pillBar = pillStrip.children[0]!;
+    expect([pillBar.props.width, pillBar.props.height, pillBar.props.radius]).toEqual([44, 6, 3]);
+    pillStrip.pointerDown(200, 10);
+    pillStrip.pointerMove(200, 150);
+    pillStrip.pointerMove(200, 170);
+    pillStrip.pointerUp(200, 170);
+    await settle();
+    expect(surface.get("y")).toBe(0);
+    expect(surface.props.transition?.y).toEqual({ duration: 250, easing: [0.2, 0.9, 0.3, 1] });
+    expect(host.overlays).toHaveLength(2);
+  });
+
+  test("under reduced motion a dialog only fades and does not slide down on drag close", async () => {
+    const host = createTestHost();
+    host.setReducedMotion(true);
+    await mount(
+      () => (
+        <Box>
+          <Dialog defaultOpen motion={{ duration: 200 }} entrance="scale" width={600} height={300} drag={dragToClose({ touch: false, pointer: true })}>
+            <Button label="Inside" width={100} height={50} />
+          </Dialog>
+        </Box>
+      ),
+      host,
+    );
+    await settle();
+    const surface = host.overlays[1]!.children[0]!;
+    expect(surface.get("scale")).toBe(1);
+    expect(surface.get("y")).toBe(0);
+    expect(surface.props.transition).toEqual({ alpha: { duration: 200 }, scale: { duration: 200 }, y: { duration: 200 } });
+    const pillStrip = surface.find((n) => n.label === "Close")!;
+    pillStrip.pointerDown(200, 10);
+    pillStrip.pointerMove(200, 150);
+    pillStrip.pointerMove(200, 170);
+    pillStrip.pointerUp(200, 170);
+    await settle();
+    // Stays at the release offset (no slide-down fall) while fading out.
+    expect(surface.get("y")).toBe(300);
+    expect(surface.get("alpha")).toBe(0);
+    await new Promise((r) => setTimeout(r, 240));
+    await settle();
+    expect(host.overlays).toHaveLength(0);
   });
 });

@@ -8,7 +8,7 @@ interface Props {
 }
 const { locale } = Astro.props;
 const t = useT(locale);
-// The org's homepage, at the site's origin: it lists every tv-stack project.
+// The org's homepage, at the site's origin: it lists every vie-stack project.
 const org = new URL(locale === "en" ? "/" : `/${locale}/`, Astro.site).href;
 ---
 <footer {...sx(chrome.footer)}>

@@ -74,6 +74,33 @@ function Panel(props: { children: Element }) {
 | `desktopLightTheme` | `ThemeTokens` | Compact 1:1 CSS-pixel density light theme for desktop editor apps. |
 | `useTheme` | `() => ThemeTokens` | The nearest provided theme, else `darkTheme`. |
 | `ThemeProvider` | component | Re-exported from base: `theme` and `children` props. |
+| `liveTheme` | `<T = ThemeTokens>(current: () => T) => T` | From `@tv-ui/component/theme/live` (opt-in): a theme that follows `current`, for a theme switch in place. Any object of tokens works (an app's own look beside the kit's). |
+
+## Switching the theme while the app runs
+
+A setting that switches between dark and light gives the provider a live theme once, instead of drawing the app again with another theme. `liveTheme` is opt-in (`@tv-ui/component/theme/live`): an app that never switches ships none of it.
+
+```tsx
+import { createSignal } from "solid-js";
+import { ThemeProvider, darkTheme, lightTheme } from "@tv-ui/component";
+import { liveTheme } from "@tv-ui/component/theme/live";
+
+const [name, setName] = createSignal<"dark" | "light">("dark");
+
+function App() {
+  return (
+    <ThemeProvider
+      theme={liveTheme(() => (name() === "dark" ? darkTheme : lightTheme))}
+    >
+      <Screens />
+    </ThemeProvider>
+  );
+}
+```
+
+Every component keeps the same theme object, and each token it reads reads the current theme: `setName("light")` recolors every node in place. Nothing is made again, so the focus, every list's scroll, an open dialog and its focus stay where they are, with no blank frame. Its parts are live too (`const c = theme.colors` still follows a switch). A token copied out of the theme at setup (`const muted = theme.colors.mutedForeground`) keeps the value it had: read tokens where you draw them, or through a function.
+
+Never switch a theme by drawing the app again (a `<Show keyed>` or a remount around it): that loses the focus, the scroll and every open dialog. The language is switched in place the same way: see [Languages and themes at runtime](/docs/languages).
 
 ## Token values
 
@@ -81,12 +108,20 @@ Both themes share everything except colors.
 
 | Token | Value |
 | --- | --- |
-| `radius` | `sm` 8, `md` 12, `lg` 20, `full` 999 |
+| `radius` | `sm` 8, `md` 12, `lg` 20, `full` 999. `full` is also the most any round shape the kit draws may take (a drag pill, a slider's track and thumb, a switch, a scroll bar, a toast's bar, a dot, a badge): an app whose theme sets every radius to 0 gets square corners everywhere, with no round default left over (core's `roundRadius`, base's `useRound`). |
 | `spacing` | `xs` 8, `sm` 16, `md` 24, `lg` 40, `xl` 64 |
-| `typography.fontFamily` | `"Roboto"` (load it in your app as your adapter requires; with adapter-solidtv, @solidtv/solid's `loadFonts`) |
+| `typography.fontFamily` | `"Geist"` (Geist 400, the docs site's font; `startSolidTV` and `startVieStack` load it, see [New app](/docs/new-app#fonts); started another way, load it as your adapter requires: with adapter-solidtv, @solidtv/solid's `loadFonts`) |
 | `typography.sm` / `md` / `lg` | 24/32, 30/40, 40/52 (font size / line height) |
+| `typography.display` | not set: a hero's or a page's title is `lg` times 1.6. `narrowTheme` sets it on a phone held upright ([New app](/docs/new-app#phones-held-upright)). |
+| `spacing.narrow` | not set: a phone held upright keeps `spacing.md` at its sides. `narrowTheme` sets it to 16 CSS pixels in stage pixels ([New app](/docs/new-app#phones-held-upright)). |
 | `focus` | `ringWidth` 4, `ring` `"outer"`, `ringOffset` 3, `buttons` `"fill"`, `scale` 1 (no scale on focus) |
-| `motion` | `duration` 200 ms, `easing` `"ease-out"`; `reduced` not set. Set `reduced: true` for less motion in every loading indicator ([Progress](/components/progress), [Spinner](/components/spinner), [Skeleton](/components/skeleton), [Shimmer](/components/shimmer)). |
+| `motion` | `duration` 200 ms, `easing` `"ease-out"`; `reduced` not set. Set `reduced: true` for less motion in every loading indicator ([Progress](/components/progress), [Spinner](/components/spinner), [Skeleton](/components/skeleton), [Shimmer](/components/shimmer)). A [Dialog](/components/dialog#motion) grows from 96% and fades on `duration` and `easing`, both ways, and eases to a new height on them. |
+| `motion.sheet` | not set: a [Sheet](/components/sheet#motion) from a side comes in over 300 ms on `[0.05, 0.7, 0.1, 1]` (it slows into place) and leaves over 200 ms on `[0.3, 0, 0.8, 0.15]` (it speeds off its edge), its scrim fading 200 ms `"ease-in-out"` both ways. Set `{ enter, exit, scrim }` (each a `duration` and an `easing`; `scrim` optional, else with the panel) for other ones. The desktop themes set 250 ms `"ease-out"` both ways. |
+| `colors.hover` | not set: the hover ring of `focus.hover: hoverOutline` is `colors.foreground` at 40%. Set it for a hover ring of the app's own color; keep it lighter than `colors.ring`, so hover never looks like focus. |
+| `focus.hover` | not set: the pointer's hover changes a control's background alone (`hoverFill`: its fill tinted 12%, a clear one a faint foreground, no ring or border) and dims a picture a step. Set `hoverOutline` (imported from `@tv-ui/component`) for the hover ring outside every control and around pictures instead, or a function of your own from the control's base `color` and `border` to its `$hover` look and the base values it goes back to. |
+| `focus.pressTint` | not set: while a finger (or a pen) presses a control, its fill is tinted 24% (`PRESS_FILL_TINT`, twice the hover's 12%) toward `colors.foreground` (toward `colors.background` for a light fill), a clear fill becoming a faint foreground, and a picture (a card's artwork, an avatar, a hero thumbnail) darkens under black at that alpha, in a dark and a light theme alike. The mouse and the remote never show it. Set a smaller or larger amount, or `0` to turn the press look off everywhere. |
+| `focus.pressAlpha` | not set: a pressed control keeps its alpha. Set it (keep it well above the disabled 0.4) to fade the whole control too while a finger presses it. |
+| `colors.pressed` | not set: the press tints toward the foreground or the background, as the hover does. Set it for a press color of the app's own (a dark overlay in a light theme, for one); a focused control keeps its focus fill. |
 | `borderWidth` | not set: frames (fields, menus, popovers, dialogs, sheets, outlines) are 2 pixels and a focused field draws the focus ring. The desktop themes set 1: frames are hairlines, and a focused field only turns its border `colors.ring`, so focus and hover never thicken a border or add a second one. |
 | `caret` | not set: a caret blinks 500 ms per phase. Set `caret: { blink: false }` for a steady caret in every [Input](/components/input#caret-blink). `caret.width` (default 3) and `caret.color` (default `colors.ring`) style it; the desktop themes set a 1-pixel caret in `colors.foreground`. |
 
@@ -108,6 +143,10 @@ Both themes share everything except colors.
 | `ring` | `#3b82f6ff` | `#2563ebff` |
 | `focus` | `#2563ebff` | `#1d4ed8ff` |
 | `focusForeground` | `#ffffffff` | `#ffffffff` |
+| `overlay` | not set | not set |
+| `sheetOverlay` | not set | not set |
+
+`overlay` is the scrim behind a [Dialog](/components/dialog) and an [Alert Dialog](/components/alert-dialog) (and a sheet docked at the bottom), black at 80% when the theme leaves it unset; `sheetOverlay` the lighter one behind a [Sheet](/components/sheet) from a side, so the app beside it still reads: `overlay` when only that is set, else black at 60%. The desktop themes set both to black at 70%.
 
 ## Focus and remote keys
 

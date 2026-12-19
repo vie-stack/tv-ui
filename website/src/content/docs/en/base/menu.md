@@ -199,7 +199,7 @@ Entries (`MenuEntry`):
 
 Every item also takes `icon` (a glyph before the label), `hint`, `description`, `disabled`, `destructive` (drawn in `destructiveColor`) and `id`.
 
-`MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (the fill), `focusColor` and `focusTextColor` (the focused item), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, and the marks `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): a glyph of the font, or a function `(color) => Element` that draws one.
+`MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (the fill), `focusColor` and `focusTextColor` (the focused item), `hoverColor` and `destructiveHoverColor` (the item under the pointer: by default the theme's hover look, none without a theme), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, and the marks `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): a glyph of the font, or a function `(color) => Element` that draws one.
 
 ### `createMenuTrigger(options?)`
 

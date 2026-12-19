@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        # vendor/stack: @tv-stack/renderer, which is not on npm (see pnpm-workspace.yaml).
+        # vendor/stack: @js-stack/renderer, which is not on npm (see pnpm-workspace.yaml).
         with:
           submodules: true
       - uses: pnpm/action-setup@v4

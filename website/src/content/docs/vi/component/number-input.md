@@ -192,7 +192,7 @@ Mọi prop của [Number Input của base](/base/number-input#props) trừ các 
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `label` | `string` | | Chữ phía trên ô, cũng được đọc lên. |
+| `label` | `string` | | Chữ phía trên ô, cũng được đọc lên. Một dòng, cắt bằng `…` theo bề rộng của ô khi dài hơn. |
 | `description` | `string` | | Gợi ý phía dưới ô, cũng được đọc lên. |
 | `error` | `string \| boolean` | | Khung đỏ, và thông báo phía dưới thay cho `description`. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Cỡ chữ, chiều cao và các nút theo thang của theme. |
@@ -240,7 +240,7 @@ Khi con trỏ đang được dùng với một adapter ẩn dáng focus (`focusV
 
 ## Chuột và con trỏ
 
-Khi [`usePointer`](/base/pointer) đang chạy, rê chuột pha màu nền một nút, và trên ô thì đổi viền khung sang `colors.mutedForeground` cùng độ rộng (với tiện ích `hover` của adapter). Bấm một nút sẽ bước một lần, và giữ thì lặp lại (sau 400 ms, cứ 80 ms một lần). Bấm vào ô sẽ sửa nó và đặt caret.
+Khi [`usePointer`](/base/pointer) đang chạy, rê chuột đổi màu nền của một nút, và trên ô thì pha màu nền của ô, khung giữ nguyên (với tiện ích `hover` của adapter). Bấm một nút sẽ bước một lần, và giữ thì lặp lại (sau 400 ms, cứ 80 ms một lần). Bấm vào ô sẽ sửa nó và đặt caret.
 
 ## Cảm ứng
 

@@ -183,6 +183,7 @@ Tooltip không có phím riêng và không bao giờ nhận focus; các phím m�
 | --- | --- |
 | Focus đi vào nút | Hiện nó sau `delay` (ngay lập tức nếu trong vòng `skipDelay` của tooltip khác). |
 | Focus rời đi | Ẩn nó sau `closeDelay`. |
+| **OK** / **Enter** / click lên nút có hành động, hoặc khi một overlay mở ra | Hủy thời gian chờ và ẩn ngay lập tức. |
 | **Back** / **Escape** | Ẩn tooltip đang hiện, và không đi xa hơn; khi không có tooltip nào hiện, Back tới ứng dụng. |
 
 ## Chuột và con trỏ

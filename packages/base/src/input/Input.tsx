@@ -2,6 +2,7 @@ import { For, createSignal, omit, untrack, type Element } from "solid-js";
 import { inputLabel, type Color } from "@tv-ui/core";
 import { Box, Focusable, Text, useMeasureText, type FocusableProps, type HostLayout, type OmitProps, type Padding } from "../host";
 import { createTextField, type TextField, type TextFieldProps } from "./createTextField";
+import { useRound } from "../theme";
 
 export interface InputLookProps {
   /** Shown before the text, inside the field: an icon, a unit, a label. */
@@ -70,6 +71,7 @@ const sides = (p: Padding | undefined): [number, number, number, number] => {
  * platform's on-screen keyboard opens while it edits. Layout and look come from the props you pass.
  */
 export function Input(props: InputProps) {
+  const round = useRound();
   const measureText = useMeasureText();
   // The prefix and suffix fit their content; the adapter reports their widths, and the text gets the rest.
   const [prefixBox, setPrefixBox] = createSignal<HostLayout>({ x: 0, y: 0, width: 0, height: 0 });
@@ -266,7 +268,7 @@ export function Input(props: InputProps) {
               y={rect.y + lineHeight()}
               width={knob() * 2}
               height={knob() * 2}
-              radius={knob()}
+              radius={round(knob())}
               color={props.handleColor ?? props.caretColor ?? props.textColor ?? "#ffffffff"}
             />
           )}

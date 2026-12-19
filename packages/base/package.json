@@ -34,6 +34,10 @@
       "types": "./dist/dialog/drag/index.d.ts",
       "import": "./dist/dialog/drag/index.js"
     },
+    "./dialog/resize": {
+      "types": "./dist/dialog/resize/index.d.ts",
+      "import": "./dist/dialog/resize/index.js"
+    },
     "./input/tokens": {
       "types": "./dist/input/tokens/index.d.ts",
       "import": "./dist/input/tokens/index.js"
@@ -66,6 +70,10 @@
       "types": "./dist/list/focus-mask/index.d.ts",
       "import": "./dist/list/focus-mask/index.js"
     },
+    "./tabs/indicator": {
+      "types": "./dist/tabs/indicator/index.d.ts",
+      "import": "./dist/tabs/indicator/index.js"
+    },
     "./link": {
       "types": "./dist/link/index.d.ts",
       "import": "./dist/link/index.js"
@@ -81,6 +89,10 @@
     "./live-texture": {
       "types": "./dist/live-texture/index.d.ts",
       "import": "./dist/live-texture/index.js"
+    },
+    "./backdrop": {
+      "types": "./dist/backdrop/index.d.ts",
+      "import": "./dist/backdrop/index.js"
     },
     "./split-pane": {
       "types": "./dist/split-pane/index.d.ts",
@@ -101,6 +113,10 @@
     "./number-input/scrub": {
       "types": "./dist/number-input/scrub/index.d.ts",
       "import": "./dist/number-input/scrub/index.js"
+    },
+    "./theme/live": {
+      "types": "./dist/theme/live/index.d.ts",
+      "import": "./dist/theme/live/index.js"
     }
   },
   "scripts": {

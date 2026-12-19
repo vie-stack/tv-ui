@@ -79,12 +79,12 @@ export function SettingsList(props: SettingsListProps) {
     }
     return false;
   };
-  const muted = theme.colors.mutedForeground;
+  const muted = () => theme.colors.mutedForeground;
   const labelColumn = (item: SettingsItem, look: ReturnType<typeof useRowFocus>) => (
     <Box direction="column" grow={1}>
       <Text {...textOf(theme, "md", look.ink(theme.colors.foreground))}>{item.label}</Text>
       <Show when={item.description}>
-        <Text {...textOf(theme, "sm", look.ink(muted))} width={width() * 0.6} maxLines={1}>
+        <Text {...textOf(theme, "sm", look.ink(muted()))} width={width() * 0.6} maxLines={1}>
           {item.description}
         </Text>
       </Show>
@@ -100,8 +100,12 @@ export function SettingsList(props: SettingsListProps) {
   };
   const rows = (x: number | undefined, y: number | undefined) => (
     <List gap={theme.spacing.xs} scroll="auto" width={width()} {...rest} x={x} y={y} ref={ref} orientation="vertical">
-      <For each={props.items}>
-        {(item) => (
+      {/* Keyed by id: new item objects with the same ids (labels in another language) keep their rows and the focus. */}
+      <For each={props.items} keyed={(item) => item.id}>
+        {(entry) => {
+          // The item as it is now: every read goes to the latest object with this id.
+          const item = new Proxy({} as SettingsItem, { get: (_, key) => (entry() as unknown as Record<PropertyKey, unknown>)[key] });
+          return (
           <Branch>
             <Match when={item.kind === "toggle" && item}>
               {(toggle) => (
@@ -138,7 +142,7 @@ export function SettingsList(props: SettingsListProps) {
                     }}
                   >
                     {labelColumn(choice(), look)}
-                    <Text {...textOf(theme, "md", look.ink(muted))}>{`< ${choice().value} >`}</Text>
+                    <Text {...textOf(theme, "md", look.ink(muted()))}>{`< ${choice().value} >`}</Text>
                   </Focusable>
                 );
               }}
@@ -157,13 +161,14 @@ export function SettingsList(props: SettingsListProps) {
                   onKeyDown={back}
                 >
                   {labelColumn(link(), look)}
-                  <Text {...textOf(theme, "md", look.ink(muted))}>{link().value ? `${link().value}  >` : ">"}</Text>
+                  <Text {...textOf(theme, "md", look.ink(muted()))}>{link().value ? `${link().value}  >` : ">"}</Text>
                 </Focusable>
                 );
               }}
             </Match>
           </Branch>
-        )}
+          );
+        }}
       </For>
     </List>
   );

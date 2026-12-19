@@ -1,4 +1,4 @@
-// The scenes of scripts/ring-check.mjs, drawn by each adapter (./tvstack.tsx, ./solidtv.tsx): a focused
+// The scenes of scripts/ring-check.mjs, drawn by each adapter (./viestack.tsx, ./solidtv.tsx): a focused
 // picture whose ring is drawn by the Card itself or by a FocusMask over its row, at rest, at a fraction
 // of a pixel, and while the page glides. No text: only the ring, the picture and the page are drawn.
 import { createSignal } from "solid-js";

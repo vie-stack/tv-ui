@@ -256,3 +256,54 @@ test("a focus given in the update that changes the entry is not taken for one ke
     (globalThis as { window?: unknown }).window = had;
   }
 });
+
+// A grid's rows follow one `column` (the app sets their `selected`): Left and Right in one row move them
+// all, with no focus or scroll in the others. Coming back must not put an older column back in them.
+test("lists whose selected the app sets keep the app's index when a screen is shown again", async () => {
+  forgetFocus("a");
+  forgetFocus("b");
+  const [entry, setEntry] = createSignal("a");
+  // Kept with the screen's state, as a page kept behind another keeps it.
+  const [column, setColumn] = createSignal(0);
+  let frame: HostNode | undefined;
+  function Grid(props: { name: string }) {
+    return (
+      <List orientation="vertical" width={800} height={250}>
+        {[0, 1].map((row) => (
+          <List width={800} height={100} selected={column()} onSelectedChange={setColumn}>
+            {Array.from({ length: 6 }, (_, i) => (
+              <Focusable label={`${props.name} ${row}.${i}`} width={100} height={100} autofocus={row === 0 && i === 0} />
+            ))}
+          </List>
+        ))}
+      </List>
+    );
+  }
+  function App() {
+    useFocusMemory(() => frame, entry);
+    return (
+      <Box width={800} height={600} ref={(n: HostNode) => (frame = n)}>
+        <Show when={entry()} keyed>
+          {(name) => <Grid name={name} />}
+        </Show>
+      </Box>
+    );
+  }
+  const { host } = await mount(() => <App />);
+  await tick();
+  host.key("right");
+  host.key("right");
+  host.key("down");
+  await tick();
+  expect(host.focused()?.label).toBe("a 1.2");
+  host.key("right");
+  await tick();
+  expect(host.focused()?.label).toBe("a 1.3");
+  setEntry("b");
+  await tick();
+  setEntry("a");
+  await tick();
+  expect(host.focused()?.label).toBe("a 1.3");
+  host.key("up");
+  expect(host.focused()?.label).toBe("a 0.3");
+});

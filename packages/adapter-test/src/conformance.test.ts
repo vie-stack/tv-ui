@@ -14,6 +14,12 @@ const probeNode = (node: TestNode) => ({
       : null,
   // A box with a \`src\` is drawn by its image alone: its color is the tint.
   fill: () => (node.props.src ? "#00000000" : String(node.get("color" as never) ?? "#00000000").toLowerCase()),
+  gradient: () => {
+    const end = node.props.colorEnd as string | undefined;
+    if (end === undefined || node.props.src) return null;
+    const from = String(node.get("color" as never) ?? "#00000000").toLowerCase();
+    return { from, to: end.toLowerCase(), direction: (node.props.gradient as "vertical" | "horizontal" | undefined) ?? "vertical" };
+  },
   node,
 });
 

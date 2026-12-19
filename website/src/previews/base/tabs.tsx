@@ -1,6 +1,7 @@
 // Live versions of the examples on docs/base/tabs.
 import { createSignal } from "solid-js";
 import { Box, Button, List, Tabs, Text, type TabItem } from "@tv-ui/base";
+import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
 import { useLook, usePalette, type Palette } from "./look";
 
 const items: TabItem[] = [
@@ -143,5 +144,26 @@ export const vertical = () => {
       textColor={p.text}
       selectedTextColor={p.onAccent}
     />
+  );
+};
+
+// The selected look drawn once by the indicator, sliding from tab to tab; the tabs keep only their
+// focus look. Above it, the same bar with each tab's own selected fill, which jumps.
+export const indicator = () => {
+  const p = usePalette();
+  const plain = { ...tab(p), $pressed: {} };
+  return (
+    <List orientation="vertical" gap={40}>
+      <Tabs autofocus items={items} activation="automatic" gap={8} tabStyle={tab(p)} textColor={p.text} selectedTextColor={p.onAccent} />
+      <Tabs
+        items={items}
+        activation="automatic"
+        gap={8}
+        tabStyle={plain}
+        textColor={p.text}
+        selectedTextColor={p.onAccent}
+        indicator={tabsIndicator({ color: p.accent, radius: 12 })}
+      />
+    </List>
   );
 };

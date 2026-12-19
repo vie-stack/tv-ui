@@ -2,6 +2,7 @@ import { For, Show, children, createSignal, omit, type Element } from "solid-js"
 import { avatarColors, avatarGroupCount, initials, type Color } from "@tv-ui/core";
 import { Box, Text, type Border, type BoxProps, type OmitProps } from "../host";
 import { Image, type ImageStatus } from "../image";
+import { useRound } from "../theme";
 
 export interface AvatarProps extends OmitProps<BoxProps, "children" | "width" | "height"> {
   /** The picture's address. While it loads, and when it fails, the initials (or `placeholder`) show. */
@@ -97,6 +98,7 @@ export interface AvatarGroupProps extends OmitProps<BoxProps, "children" | "widt
 
 /** Avatars in a row, each overlapping the one before, the ones past `limit` counted in a `+n`. */
 export function AvatarGroup(props: AvatarGroupProps) {
+  const round = useRound();
   const size = () => props.size ?? 96;
   const overlap = () => props.overlap ?? Math.round(size() / 4);
   const count = () => avatarGroupCount(props.items.length, props.limit);
@@ -130,7 +132,7 @@ export function AvatarGroup(props: AvatarGroupProps) {
           props.renderMore ? (
             props.renderMore(count().more, size())
           ) : (
-            <Box width={size()} height={size()} radius={size() / 2} color={props.scheme === "light" ? "#e5e5e5ff" : "#404040ff"} direction="row" justify="center" align="center">
+            <Box width={size()} height={size()} radius={round(size() / 2)} color={props.scheme === "light" ? "#e5e5e5ff" : "#404040ff"} direction="row" justify="center" align="center">
               <Text fontSize={Math.round(size() * 0.36)} color={props.scheme === "light" ? "#171717ff" : "#fafafaff"}>{`+${count().more}`}</Text>
             </Box>
           ),

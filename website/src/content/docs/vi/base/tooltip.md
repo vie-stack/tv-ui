@@ -69,7 +69,7 @@ Hiện hoặc ẩn; khi có `motion`, độ mờ của box thay đổi dần.
 
 ## Focus và phím remote
 
-Nó không nhận focus. Focus đi vào các con của nó bắt đầu thời gian chờ; rời đi bắt đầu thời gian chờ đóng. **Back** hoặc **Escape** ẩn một tooltip đang hiện và bị tiêu thụ; khi không có tooltip nào hiện, Back đi tiếp tới ứng dụng.
+Nó không nhận focus. Focus đi vào các con của nó bắt đầu thời gian chờ; rời đi bắt đầu thời gian chờ đóng. Kích hoạt một nút bấm có hành động (`onPress`) hoặc mở một lớp overlay (`Dialog`, `Sheet`, `Popover`, `Menu`) sẽ hủy bộ đếm chờ hiện và ẩn tooltip ngay lập tức. **Back** hoặc **Escape** ẩn một tooltip đang hiện và bị tiêu thụ; khi không có tooltip nào hiện, Back đi tiếp tới ứng dụng.
 
 ## Chuột và con trỏ
 

@@ -337,3 +337,15 @@ test("icons are opt-in: keyIcon, or a layout made with withKeyIcons, draws them;
     expect(icons).toHaveLength(layout === coreGrid ? 0 : 3);
   }
 });
+
+test("tone keys: their mark on a dotted circle, as large as a letter key's text, or the look's toneFontSize", async () => {
+  const texts = (root: Awaited<ReturnType<typeof mount>>["root"], label: string) => root.find((n) => n.kind === "focusable" && n.label === label)!.find((n) => n.kind === "text")!;
+  const plain = await mount(() => <Keyboard look={{ fontSize: 40, actionFontSize: 32 }} layouts={[vietnameseLayout]} />);
+  const tones = ["Sắc tone", "Huyền tone", "Hỏi tone", "Ngã tone", "Nặng tone"];
+  expect(tones.map((l) => texts(plain.root, l).props.children)).toEqual(["\u25cc\u0301", "\u25cc\u0300", "\u25cc\u0309", "\u25cc\u0303", "\u25cc\u0323"]);
+  for (const l of tones) expect(texts(plain.root, l).props.fontSize).toBe(40);
+  expect(texts(plain.root, "Delete").props.fontSize).toBe(32);
+  expect(texts(plain.root, "a").props.fontSize).toBe(40);
+  const set = await mount(() => <Keyboard look={{ fontSize: 40, toneFontSize: 20 }} layouts={[vietnameseLayout]} />);
+  for (const l of tones) expect(texts(set.root, l).props.fontSize).toBe(20);
+});

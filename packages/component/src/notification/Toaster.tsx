@@ -1,4 +1,4 @@
-import { focusRing, noRing, borderWidth } from "@tv-ui/core";
+import { roundRadius, focusRing, noRing, borderWidth } from "@tv-ui/core";
 import { createSignal, omit, type Element } from "solid-js";
 import { x } from "@tv-ui/core/icons";
 import { Icon } from "../icon";
@@ -74,11 +74,11 @@ export function ToastCard(props: { toast: Toast; control: ToastControl; width: n
         </>
       )}
       {props.toast.progress !== undefined && (
-        <Box width={textWidth()} height={6} radius={3} color={theme.colors.muted}>
+        <Box width={textWidth()} height={6} radius={roundRadius(theme, 3)} color={theme.colors.muted}>
           <Box
             width={Math.round(textWidth() * Math.max(0, Math.min(1, props.toast.progress)))}
             height={6}
-            radius={3}
+            radius={roundRadius(theme, 3)}
             color={accent() ?? theme.colors.primary}
             transition={{ width: { duration: theme.motion.duration } }}
           />
@@ -107,7 +107,7 @@ export function ToastCard(props: { toast: Toast; control: ToastControl; width: n
       alpha={props.control.shown() ? 1 : 0}
       transition={{ alpha: { duration: theme.motion.duration, easing: theme.motion.easing } }}
     >
-      {accent() && <Box width={8} height={type.md.lineHeight} radius={4} color={accent()} />}
+      {accent() && <Box width={8} height={type.md.lineHeight} radius={roundRadius(theme, 4)} color={accent()} />}
       {props.toast.onPress ? (
         <Focusable
           label={[props.toast.title, props.toast.message].filter(Boolean).join(", ")}

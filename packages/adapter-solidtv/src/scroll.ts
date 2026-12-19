@@ -8,9 +8,12 @@ import { smoothScrollAt, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/
 import type { HostAdapterExtension, HostScroll, HostScrollBarInput, HostScrollMetrics, HostWheelEvent, PointerOptions, TargetFilter } from "@tv-ui/base";
 import type { Orientation } from "@tv-ui/core";
 import { clearCursor, holdCursor } from "./cursor";
+import { inTopLayer } from "./layer";
+import { listHooks } from "./list-hooks";
 import { animationFrames, prefersReducedMotion } from "./motion";
 import { reveal, restingOffset, settleFocus } from "./reveal";
 import { absOf, axisOf, contentOf, listView, orientationOf, restOf, scrolled, type ListNode } from "./view";
+import { pressHooks } from "./press-hooks";
 
 /** Wheel events this close together (in milliseconds) are one gesture. */
 const GESTURE = 150;
@@ -22,17 +25,48 @@ export { listView };
  * A list's metrics now: the animated position, against where it rests. The viewport is the part
  * that shows from where the list rests: to its clipping parent's end, else to the stage's. Past the
  * viewport, the content takes the space the remote leaves after the last child (`listView`'s
- * `trail`: the list's inset from the stage's start), so the wheel, a drag and the bar stop where the
- * keys stop.
+ * `trail`: the list's inset from the stage's start), so the wheel, a drag, a glide and the bar stop
+ * with the last child against the view's end, its inset after it. A row ({@link rowView}) ends at
+ * least as far after its last child as it starts before its first: its end gap is the row's padding on
+ * both sides alike. A list the keys run on past its end (`scrollPastEnd`) ends there for the pointer
+ * all the same; when the keys took it further, the pointer stops where it is.
  */
 export function scrollMetrics(node: ElementNode, o: Orientation): HostScrollMetrics {
   const list = node as ListNode;
   const position = ((list.lng[axisOf(o)] as number | undefined) ?? (list[axisOf(o)] as number)) || 0;
-  const view = listView(list, o);
+  const row = o === "horizontal" ? rowView(list) : undefined;
+  const view = row ?? listView(list, o);
   const viewport = Math.max(0, view.end - view.at);
-  let content = contentOf(list, o);
-  if (content > viewport) content += view.trail;
-  return { content, viewport, offset: restOf(list, o) - position };
+  const past = listHooks.pastEnd?.(list) ?? 0;
+  let content = contentOf(list, o) - past;
+  if (content > viewport) content = row ? Math.max(content + row.trail, row.reach) : content + view.trail;
+  const offset = restOf(list, o) - position;
+  if (past > 0) content = Math.max(content, viewport + offset);
+  return { content, viewport, offset };
+}
+
+/**
+ * Where a row shows for the pointer, as `listView` gives it but cut by its nearest clipping ancestor
+ * (as adapter-viestack cuts it), and `reach`: how far its content goes when it leaves after its last
+ * child the space it leaves before its first, from where its view starts (that ancestor's start, else
+ * the stage's) to its first child (the row's inset and its start padding). Without it a row with its
+ * own width (whose box no longer holds its end padding) or in a clipping box (where it keeps no inset
+ * after it) stopped with its last child flush against the view's end.
+ */
+function rowView(list: ElementNode): { at: number; end: number; trail: number; reach: number } {
+  const view = listView(list, "horizontal") as { at: number; end: number; trail: number; reach: number };
+  let clip = list.parent;
+  while (clip && !clip.clipping) clip = clip.parent;
+  const from = clip ? absOf(clip, "horizontal") : 0;
+  if (clip && clip !== list.parent) {
+    view.end = Math.min(view.end, from + ((clip.width as number) || 0));
+    view.trail = 0;
+  }
+  const kids = list.children as ElementNode[];
+  let last = 0;
+  for (let i = 0; i < kids.length; i++) last = Math.max(last, ((kids[i]!.x as number) || 0) + ((kids[i]!.width as number) || 0));
+  view.reach = last + Math.max(0, view.at - from) + (((kids[0]?.x as number) || 0));
+  return view;
 }
 
 // Settings that place a value at once: one object, so the renderer reuses its controller for it.
@@ -147,7 +181,7 @@ function moveList(node: ElementNode, o: Orientation, offset: number, smooth = fa
 let pointerSignal: ReturnType<typeof createSignal<boolean>> | undefined;
 const pointer = () => (pointerSignal ??= runWithOwner(null, () => createSignal(false))!);
 
-interface Bar {
+export interface Bar {
   node: ElementNode;
   o: Orientation;
   input: HostScrollBarInput;
@@ -174,6 +208,12 @@ export const inside = (node: ElementNode, x: number, y: number) => {
   const top = (node.lng.absY as number) || 0;
   return x >= left && x <= left + (node.width || 0) && y >= top && y <= top + (node.height || 0);
 };
+
+/** The scroll bar under a stage point, in the topmost layer there; drag scrolling leaves a press on it to the bar. */
+export function barAt(x: number, y: number): Bar | undefined {
+  for (const bar of bars) if (shown(bar.node) && inside(bar.node, x, y) && inTopLayer(bar.node, x, y)) return bar;
+  return undefined;
+}
 
 const along = (bar: Bar, x: number, y: number) => (bar.o === "vertical" ? y - absOf(bar.node, "vertical") : x - absOf(bar.node, "horizontal"));
 
@@ -202,10 +242,6 @@ function listen(ignoreTarget?: TargetFilter): () => void {
     pointing = on;
   };
 
-  const barAt = (x: number, y: number) => {
-    for (const bar of bars) if (shown(bar.node) && inside(bar.node, x, y)) return bar;
-    return undefined;
-  };
   const call = (fn: () => void) => runWithOwner(null, fn);
 
   const onMove = (e: MouseEvent) => {
@@ -240,6 +276,8 @@ function listen(ignoreTarget?: TargetFilter): () => void {
     const taken = runWithOwner(null, () => bar.input.down(along(bar, x, y))) === true;
     if (!taken) return;
     press = bar;
+    // The bar's press presses nothing: no `$active` look on what lies under it.
+    pressHooks.cancel?.();
     e.preventDefault();
     e.stopImmediatePropagation();
   };
@@ -295,9 +333,10 @@ function listen(ignoreTarget?: TargetFilter): () => void {
       return;
     }
     latch(undefined);
-    // Innermost first: the smallest viewport under the pointer.
+    // Innermost first: the smallest viewport under the pointer, in the topmost layer there (a dialog's
+    // lists, or none over its scrim: never the app's behind it).
     const under = [...areas]
-      .filter((a) => (!ctrl || a.ctrl) && a.node.parent && shown(a.node) && inside(a.node.parent, x, y))
+      .filter((a) => (!ctrl || a.ctrl) && a.node.parent && shown(a.node) && inside(a.node.parent, x, y) && inTopLayer(a.node, x, y))
       .sort((a, b) => (a.node.parent!.width || 0) * (a.node.parent!.height || 0) - (b.node.parent!.width || 0) * (b.node.parent!.height || 0));
     let along = false;
     for (const area of under) {

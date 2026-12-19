@@ -75,7 +75,7 @@ export function Artwork(props: ArtworkProps) {
 
 /**
  * A card's artwork: the placeholder and the image side by side in the card, which forwards them its
- * states, so each draws the card's ring and hover border from `frame`. The placeholder shows while the
+ * states, so each draws the card's ring and hover look from `frame`. The placeholder shows while the
  * image loads (or when there is none, or it failed) and turns transparent once it shows; it stays
  * made, so a card a rail reuses for another item makes and drops no box as its image comes. Internal
  * to the blocks.
@@ -86,15 +86,15 @@ export function CardArtwork(props: ArtworkProps & { frame: BoxStyleSheet }) {
   const round = radius > 0 ? { radius } : {};
   const state = useImageState(() => props.src);
   const color = () => props.color ?? skeletonColor(theme);
-  // Set once: a style sheet is not set again.
-  const frame = untrack(() => props.frame);
+  // A new sheet only when the theme changes (`liveTheme`): every adapter draws a sheet set again.
+  const frame = () => props.frame;
   return (
     <>
-      <Box width={props.width} height={props.height} {...round} color={state.covered() ? "#00000000" : color()} style={frame}>
+      <Box width={props.width} height={props.height} {...round} color={state.covered() ? "#00000000" : color()} style={frame()}>
         <Title {...props} />
         <Loading {...props} radius={radius} color={color()} when={state.loading()} />
       </Box>
-      <Image {...props} round={round} style={frame} onShown={state.onShown} />
+      <Image {...props} round={round} style={frame()} onShown={state.onShown} />
     </>
   );
 }
@@ -103,7 +103,7 @@ export function CardArtwork(props: ArtworkProps & { frame: BoxStyleSheet }) {
 function Title(props: ArtworkProps) {
   const theme = useTheme();
   const pad = theme.spacing.sm;
-  const text = textOf(theme, "sm", theme.colors.mutedForeground);
+  const text = textOf(theme, "sm", () => theme.colors.mutedForeground);
   // The renderer may draw text above images, so the title shows only where there is no image.
   return (
     <Show when={props.title && !props.src}>

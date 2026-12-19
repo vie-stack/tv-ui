@@ -3,6 +3,7 @@ import { pulse, spinnerAlpha } from "@tv-ui/core";
 import { Box, useAnnounce, type BoxProps, type BoxStyle, type OmitProps } from "../host";
 import { createLoop, useReducedMotion } from "../motion";
 import { DotRing } from "./DotRing";
+import { useRound } from "../theme";
 
 export type SpinnerShape = "ring" | "dots";
 
@@ -32,6 +33,7 @@ export interface SpinnerProps extends OmitProps<BoxProps, "children" | "width" |
  * a row. It takes no focus; `label` with `speak` tells a screen reader what is loading.
  */
 export function Spinner(props: SpinnerProps): Element {
+  const round = useRound();
   const say = useAnnounce();
   const reduced = useReducedMotion();
   const rest = omit(props, "shape", "size", "count", "dotSize", "dot", "period", "label", "speak", "animated");
@@ -58,7 +60,7 @@ export function Spinner(props: SpinnerProps): Element {
       ) : (
         <Box direction="row" align="center" gap={dot() / 2} height={size()}>
           <For each={Array.from({ length: count() }, (_, i) => i)} keyed={false}>
-            {(_, i) => <Box style={props.dot} width={dot()} height={dot()} radius={dot() / 2} alpha={alpha(i)} />}
+            {(_, i) => <Box style={props.dot} width={dot()} height={dot()} radius={round(dot() / 2)} alpha={alpha(i)} />}
           </For>
         </Box>
       )}

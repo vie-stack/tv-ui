@@ -1,5 +1,5 @@
 import { createContext, useContext, type Element } from "solid-js";
-import type { ThemeTokens } from "@tv-ui/core";
+import { roundRadius, type ThemeTokens } from "@tv-ui/core";
 
 export type { Color, TextStyleToken, ThemeTokens, Easing, EasingName } from "@tv-ui/core";
 
@@ -28,4 +28,14 @@ export function useTheme(fallback?: ThemeTokens): ThemeTokens {
   const theme = useContext(ThemeContext) ?? fallback;
   if (!theme) throw new Error("useTheme: no ThemeProvider above this component and no fallback theme given");
   return theme;
+}
+
+/**
+ * The corner radius for a shape a base component draws round (a pill, a knob, a track, a dot):
+ * `radius`, but no more than the provided theme's `radius.full` (core's `roundRadius`), so an app
+ * whose theme has square corners gets square shapes. Without a theme, `radius` as it is.
+ */
+export function useRound(): (radius: number) => number {
+  const theme = useContext(ThemeContext);
+  return (radius) => roundRadius(theme, radius);
 }

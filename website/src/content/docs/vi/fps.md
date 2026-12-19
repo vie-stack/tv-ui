@@ -68,7 +68,7 @@ Bộ đếm là trơ: một cú click hay chạm lên nó đến được thứ 
 
 ## Adapter
 
-| | `@tv-ui/adapter-solidtv` | `@tv-ui/adapter-tvstack` |
+| | `@tv-ui/adapter-solidtv` | `@tv-ui/adapter-viestack` |
 | --- | --- | --- |
 | Do renderer vẽ | có | có |
 | Phía trên ứng dụng (`overlay` của adapter) | có | có |

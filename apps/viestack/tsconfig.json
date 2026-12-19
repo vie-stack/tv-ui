@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "types": ["vite/client"],
+    "paths": {
+      "@tv-ui/core": ["../../packages/core/src/index.ts"],
+      "@tv-ui/base": ["../../packages/base/src/index.ts"],
+      "@tv-ui/base/jsx-runtime": ["../../packages/base/src/jsx-runtime.ts"],
+      "@tv-ui/component": ["../../packages/component/src/index.ts"],
+      "@tv-ui/block": ["../../packages/block/src/index.ts"],
+      "@tv-ui/adapter-viestack": ["../../packages/adapter-viestack/src/index.ts"],
+      "@tv-ui/adapter-viestack/*": ["../../packages/adapter-viestack/src/*"],
+      "@tv-ui/app": ["../../packages/app/src/index.ts"],
+      "@tv-ui/app/*": ["../../packages/app/src/*"],
+      "@tv-ui/core/*": ["../../packages/core/src/*/index"],
+      "@tv-ui/base/*": ["../../packages/base/src/*/index"],
+      "@tv-ui/component/*": ["../../packages/component/src/*/index"],
+      "@tv-ui/block/*": ["../../packages/block/src/*/index"]
+    }
+  },
+  "include": ["src"]
+}

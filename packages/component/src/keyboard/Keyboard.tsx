@@ -15,6 +15,7 @@ export {
   symbolsLayout,
   symbolsMoreLayout,
   type KeyboardAction,
+  type KeyboardControl,
   type KeyboardField,
   type KeyboardKey,
   type KeyboardKeyState,
@@ -52,7 +53,8 @@ export interface KeyboardProps extends BaseKeyboardProps {
 
 /**
  * The keys' look in `theme` at `size`: square keys as tall as a line of `typography[size]` plus
- * `spacing.sm` above and below, `muted` character keys, `secondary` action keys, `primary` for Done
+ * `spacing.sm` above and below, `muted` character keys, `secondary` action keys whose text is a step smaller on the type
+ * scale, the tone keys' marks as large as a letter, `primary` for Done
  * and Shift or Caps lock while on, and the focused key in the focus fill or ringed (`focusStyle`,
  * default the theme's `focus.buttons`). With `variant` `"outline"`, see `KeyboardVariant`.
  */
@@ -60,6 +62,7 @@ export function keyboardLook(theme: ThemeTokens, size: KeyboardSize = "md", vari
   const c = theme.colors;
   const type = theme.typography[size];
   const height = type.lineHeight + 2 * theme.spacing.sm;
+  const action = theme.typography[size === "lg" ? "md" : "sm"].fontSize;
   const filled: KeyboardLook = {
     keyWidth: height,
     keyHeight: height,
@@ -67,7 +70,7 @@ export function keyboardLook(theme: ThemeTokens, size: KeyboardSize = "md", vari
     radius: theme.radius.sm,
     fontFamily: theme.typography.fontFamily,
     fontSize: type.fontSize,
-    actionFontSize: theme.typography[size === "lg" ? "md" : "sm"].fontSize,
+    actionFontSize: action,
     textColor: c.foreground,
     keyColor: c.muted,
     actionKeyColor: c.secondary,

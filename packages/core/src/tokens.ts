@@ -1,5 +1,11 @@
 import type { Easing } from "./easing";
 
+/** One motion of the theme: how long it runs, in milliseconds, and on which curve. */
+export interface MotionToken {
+  duration: number;
+  easing: Easing;
+}
+
 /** A color as a full hex string with alpha, e.g. `"#3b82f6ff"`. Adapters convert it to what their renderer takes. */
 export type Color = `#${string}`;
 
@@ -39,8 +45,17 @@ export interface ThemeTokens {
     warningForeground?: Color;
     info?: Color;
     infoForeground?: Color;
-    /** The scrim drawn over the app behind a dialog or a sheet. Optional: default black at 70%. */
+    /**
+     * The scrim drawn over the app behind a dialog (and a sheet, without `sheetOverlay`). Optional:
+     * the styled overlays use black at 80% without it (the desktop themes set 70%).
+     */
     overlay?: Color;
+    /**
+     * The scrim behind a sheet that slides in from a side, lighter than a dialog's: the app beside
+     * the panel still reads. Optional: default `overlay`, else black at 60% (the desktop themes set
+     * 70%).
+     */
+    sheetOverlay?: Color;
     /**
      * The fill of a focused button-like control (a button, a tab, a key, a menu or nav item) when it
      * shows focus with a fill (`focus.buttons`, `"fill"` by default), and the text on it. Optional:
@@ -48,6 +63,24 @@ export interface ThemeTokens {
      */
     focus?: Color;
     focusForeground?: Color;
+    /**
+     * The ring the opt-in outline hover (`focus.hover: hoverOutline`) draws outside a control
+     * (`hoverRing`), and around a picture: subtler than the focus ring, so hover and focus never look
+     * alike. Optional: without it `foreground` at 40%.
+     */
+    hover?: Color;
+    /**
+     * The text color of a title that opens something (a card's title, a profile's name) while the
+     * pointer is over its card: the mouse on a desktop, never a finger and never the remote's focus.
+     * Optional: without it `ring`, the theme's accent.
+     */
+    linkHover?: Color;
+    /**
+     * The color a finger's press tints a control's fill toward (`pressFill`, by `focus.pressTint`), in
+     * place of the default: `foreground`, or `background` for a fill already near the foreground.
+     * Optional: set it for a press color of the app's own, such as a dark overlay in a light theme.
+     */
+    pressed?: Color;
   };
   /**
    * The width of a frame's border, in pixels: a field (Input, Select, Number Input, OTP Input), a
@@ -59,8 +92,28 @@ export interface ThemeTokens {
    */
   borderWidth?: number;
   radius: { sm: number; md: number; lg: number; full: number };
-  spacing: { xs: number; sm: number; md: number; lg: number; xl: number };
-  typography: { fontFamily: string; sm: TextStyleToken; md: TextStyleToken; lg: TextStyleToken };
+  spacing: {
+    xs: number;
+    sm: number;
+    md: number;
+    lg: number;
+    xl: number;
+    /**
+     * The room a screen keeps on its left and right on a narrow stage (a phone held upright), in stage
+     * pixels: `sideInset` reads it there. Optional: `narrowTheme` sets it from the stage's scale, so the
+     * inset is `NARROW_INSET` (16) CSS pixels on the phone's screen whatever its width; without it,
+     * `spacing.md`.
+     */
+    narrow?: number;
+  };
+  typography: {
+    fontFamily: string;
+    sm: TextStyleToken;
+    md: TextStyleToken;
+    lg: TextStyleToken;
+    /** A hero's or a page's title. Optional: without it, `lg` times 1.6. `narrowTheme` sets it on a phone held upright. */
+    display?: TextStyleToken;
+  };
   focus: {
     /** Width of the focus ring, in pixels. */
     ringWidth: number;
@@ -73,12 +126,35 @@ export interface ThemeTokens {
     /** The gap between an outer ring and the control's edge, in pixels. Optional: default 3. */
     ringOffset?: number;
     /**
+     * How far a finger's press (a touch or a pen, never the mouse or the remote) tints a control's fill
+     * while it is down, as a phone's own controls do (`pressFill`): toward `colors.pressed`, else the
+     * foreground (the background for a light fill), a clear fill becoming the foreground at this alpha;
+     * a picture (a card's artwork) darkens under black at this alpha (`pressShade`). Nothing scales or moves, no ring.
+     * Optional: default 0.24 (`PRESS_FILL_TINT`, twice the hover's); 0 turns the press look off.
+     */
+    pressTint?: number;
+    /**
+     * How opaque a control is while a finger presses it, on top of the press tint: the whole control,
+     * its ring and content included. Optional: default 1 (no fade).
+     */
+    pressAlpha?: number;
+    /**
      * How button-like controls (buttons, tabs, keyboard keys, menu and nav items, chips, list rows)
      * show focus: `"fill"` (the default) turns their fill to `colors.focus` and their text to
      * `colors.focusForeground`; `"ring"` draws the focus ring as on every other control. Content
      * tiles (cards, posters, thumbnails) and other controls always show the ring.
      */
     buttons?: "fill" | "ring";
+    /**
+     * The pointer's hover look on a control whose style sheet has no `$hover` of its own: from the
+     * control's base look (its `color` and `border`, either may be missing), what its sheet takes: a
+     * `$hover` look (a `color`, a `border`) and the base values that look goes back to; or `undefined`
+     * for none. Optional: without it the background changes alone (core's `hoverFill`: the fill tinted
+     * toward `foreground`, a clear one or none a faint `foreground`, no ring), and a picture fades a step.
+     * Give core's `hoverOutline` for an outer ring instead (`hoverRing`, a picture ringed tight in it): an
+     * opt-in import, so an app without it carries none of its code. The focus look is unchanged either way.
+     */
+    hover?: (style: HoverLook, theme: ThemeTokens) => HoverStyle | undefined;
     /** Scale applied to a focused control. The kit's themes use 1 (no scale); set it above 1, such as 1.08, to make focused controls grow. */
     scale: number;
   };
@@ -93,6 +169,15 @@ export interface ThemeTokens {
      * adapter reports it, applies either way.
      */
     reduced?: boolean;
+    /**
+     * How a sheet that slides in from a side comes and goes: `enter` decelerates it into place,
+     * `exit` speeds it off its edge, and `scrim` fades the scrim, both ways (default: with the
+     * panel). Optional: without it the styled Sheet comes in over 300 ms on `[0.05, 0.7, 0.1, 1]`,
+     * leaves over 200 ms on `[0.3, 0, 0.8, 0.15]`, its scrim 200 ms `"ease-in-out"`; the desktop
+     * themes set 250 ms `"ease-out"` both ways. A sheet docked at the bottom (drag to close) uses
+     * `duration` and `easing`, as a dialog does.
+     */
+    sheet?: { enter: MotionToken; exit: MotionToken; scrim?: MotionToken };
   };
   /**
    * The text caret of every Input. Optional: without it a caret blinks every 500 ms. An Input's own
@@ -108,19 +193,49 @@ export interface ThemeTokens {
   };
   /**
    * Scroll bars (`@tv-ui/component/scroll-bar`). Optional, and so is each field: without them a
-   * bar is 8 pixels thick (16 while the pointer is over it or drags it), with a `mutedForeground`
-   * thumb (`foreground` while active) on a `muted` track, and a thumb never shorter than 48.
+   * bar's track and thumb are 5 pixels thick and stay so while the pointer is over the bar or drags
+   * it (only the thumb's color changes), in a 16-pixel strip the pointer takes; the thumb is
+   * `mutedForeground` (`foreground` under the pointer and while it drags) on a `muted` track, and
+   * never shorter than 48.
    */
   scrollBar?: {
-    /** Thickness at rest, in pixels. */
+    /** Thickness of the drawn track and thumb, in pixels. Default 5. */
     thickness?: number;
-    /** Thickness while the pointer is over the bar or drags it. */
+    /** Thickness of the drawn track and thumb while the pointer is over the bar or drags it. Default `thickness`: the bar does not grow. */
     hoverThickness?: number;
+    /** Width (or height) of the strip along the list's edge that takes the pointer, wider than the drawn bar. Default 16. */
+    hitThickness?: number;
     /** The shortest the thumb gets. */
     minThumb?: number;
     track?: Color;
     thumb?: Color;
-    /** The thumb while the pointer is over the bar or drags it. */
+    /** The thumb while the pointer is over the bar. */
     thumbActive?: Color;
+    /** The thumb while the pointer drags it or holds a press on the track. Default `thumbActive`. */
+    thumbPressed?: Color;
   };
+  /**
+   * Frosted panels (`Backdrop`, and the open left rail with `navRail({ backdrop: true })`): what is
+   * behind them blurred, with a tint over it. Optional, and so is each field: without them the blur is
+   * 28 pixels (the Gaussian's standard deviation, as CSS `blur()` takes) and the tint `surface` at 65%.
+   */
+  backdrop?: {
+    /** The blur, in stage pixels. Default 28. */
+    blur?: number;
+    /** Mixed over the blur; its alpha is how much. Default `surface` at 65%. */
+    tint?: Color;
+    /** How much of the scrim (`overlay`) a rail open over the page keeps while it is frosted, 0 to 1. Default 0.5. */
+    scrim?: number;
+  };
+}
+
+/** A control's look under the pointer, or at rest: a fill, a border (with `offset`, a ring outside the box). */
+export interface HoverLook {
+  color?: Color;
+  border?: { width: number; color: Color; offset?: number };
+}
+
+/** What the theme's `focus.hover` adds to a control's style sheet: the `$hover` look and the base values it goes back to. */
+export interface HoverStyle extends HoverLook {
+  $hover: HoverLook;
 }

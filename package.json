@@ -20,7 +20,7 @@
     "@solidtv/renderer": "^2.1.0",
     "@solidtv/solid": "2.0.0-1",
     "@tv-ui/adapter-solidtv": "workspace:*",
-    "@tv-ui/adapter-tvstack": "workspace:*",
+    "@tv-ui/adapter-viestack": "workspace:*",
     "@tv-ui/app": "workspace:*",
     "@tv-ui/base": "workspace:*",
     "@tv-ui/block": "workspace:*",

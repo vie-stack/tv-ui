@@ -1,8 +1,8 @@
-import { focusFill, borderWidth } from "@tv-ui/core";
+import { focusFill, borderWidth, hoverTint, withAlpha } from "@tv-ui/core";
 import { omit, type Element } from "solid-js";
 import { chevronRight } from "@tv-ui/core/icons";
 import { Icon } from "../icon";
-import { Box, Menu as BaseMenu, createMenuTrigger, type MenuEntry, type MenuLook, type MenuProps as BaseMenuProps, type MenuTriggerOptions, type OmitProps, type PopupPlacement } from "@tv-ui/base";
+import { Box, HOVER_TINT, Menu as BaseMenu, createMenuTrigger, type MenuEntry, type MenuLook, type MenuProps as BaseMenuProps, type MenuTriggerOptions, type OmitProps, type PopupPlacement } from "@tv-ui/base";
 import type { ThemeTokens } from "@tv-ui/core";
 import { Button, type ButtonProps } from "../button";
 import { useTheme } from "../theme";
@@ -30,7 +30,11 @@ export {
 
 const MARK = 14;
 
-/** A menu's look in `theme`: a surface card with the theme's border, the focused item in the theme's focus fill. */
+/**
+ * A menu's look in `theme`: a surface card with the theme's border, the focused item in the
+ * theme's focus fill; the item under the pointer takes the theme's hover look, a destructive one
+ * a faint `destructive`.
+ */
 export function menuLook(theme: ThemeTokens): MenuLook {
   const c = theme.colors;
   return {
@@ -39,6 +43,10 @@ export function menuLook(theme: ThemeTokens): MenuLook {
     textColor: c.surfaceForeground,
     mutedTextColor: c.mutedForeground,
     destructiveColor: c.destructive,
+    // A row in a panel shows hover with a faint fill, not the hover ring a control gets: a ring would
+    // cross the rows beside it and the panel's edge.
+    hoverColor: hoverTint("#00000000", c.foreground, c.background, HOVER_TINT),
+    destructiveHoverColor: withAlpha(c.destructive, HOVER_TINT),
     color: c.surface,
     focusColor: focusFill(theme).fill,
     focusTextColor: focusFill(theme).ink,

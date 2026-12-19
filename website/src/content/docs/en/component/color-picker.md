@@ -58,7 +58,7 @@ Every [base Color Picker](/base/color-picker) prop except `look`, plus:
 
 | State | Look |
 | --- | --- |
-| Idle | Panel fill `colors.surface` with `colors.border` border; sub-controls have `noRing(theme)`. |
+| Idle | Panel fill `colors.surface` with the theme's frame border, `frameBorder(theme)` (`borderWidth`, else 2, in `colors.border`), as the hex input, the preview and every swatch: a swatch (or a picked color) the same as the panel still shows its edge. The area and the bars have `noRing(theme)`. Hover turns a swatch's outline `colors.mutedForeground`. |
 | `$focus` | Outer `focusRing(theme)` on the focused area, slider, input, or swatch, `scale: focus.scale` (1). |
 | `$disabled` | Disabled controls dim and skip pointer/focus. |
 
@@ -85,4 +85,4 @@ Works on every adapter.
 
 ## Theme tokens
 
-`colors.surface`, `colors.background`, `colors.muted`, `colors.secondary`, `colors.border`, `colors.foreground`, `colors.mutedForeground`, `colors.ring`, `radius.sm`, `radius.md`, `spacing.xs`, `spacing.sm`, `typography.sm`, `typography.md`, `focus.scale`, `focus.ringWidth`, `focus.ringOffset`.
+`colors.surface`, `colors.background`, `colors.muted`, `colors.secondary`, `colors.border`, `colors.foreground`, `colors.mutedForeground`, `colors.ring`, `borderWidth`, `radius.sm`, `radius.md`, `spacing.xs`, `spacing.sm`, `typography.sm`, `typography.md`, `focus.scale`, `focus.ringWidth`, `focus.ringOffset`.

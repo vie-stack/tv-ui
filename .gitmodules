@@ -1,3 +1,3 @@
 [submodule "vendor/stack"]
 	path = vendor/stack
-	url = https://github.com/tv-stack/stack.git
+	url = https://github.com/vie-stack/stack.git

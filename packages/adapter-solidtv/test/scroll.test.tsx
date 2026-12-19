@@ -26,7 +26,7 @@ function page(onPress = vi.fn()) {
             <Button label={`Row ${i}`} y={i * 400} width={1800} height={400} onPress={onPress} />
           ))}
         </List>
-        <ScrollBar target={() => list} x={1904} y={0} height={1080} show="always" />
+        <ScrollBar target={() => list} x={1904} y={0} height={1080} show="always" thumb={{ color: "#888888ff" }} thumbActive={{ color: "#ffffffff" }} />
       </Box>
     ),
     {},
@@ -74,7 +74,9 @@ test("dragging the thumb scrolls the list, and neither hover nor the click reach
   const focused = activeElement();
   await pointer.move(1912, 100);
   const bar = list.parent!.children[1] as ElementNode;
-  expect((bar.children[1] as ElementNode).width).toBe(16);
+  // The hover reached the bar: its thumb turned active, and kept its size.
+  expect((bar.children[1] as ElementNode).color).toBe("#ffffffff");
+  expect((bar.children[1] as ElementNode).width).toBe(5);
   expect(activeElement()).toBe(focused);
   pointer.mouseDown(1912, 100);
   pointer.mouseMove(1912, 300);
@@ -282,17 +284,17 @@ test("a list at the stage's edge ends at the other edge, by keys and by the whee
   expect(after(list)).toBe(0);
 });
 
-test("in a clipping parent, the rail stops at the parent's end, by keys and by the wheel", async () => {
+test("in a clipping parent, the keys stop the rail at the parent's end, and the wheel with its inset after its last card", async () => {
   const list = rail(24, true);
-  expect(scrollMetrics(list, "horizontal")).toEqual({ content: 3144, viewport: 1600 - 24, offset: 0 });
+  // The pointer's content: the cards and, after the last, the 24 the rail starts with in the parent.
+  expect(scrollMetrics(list, "horizontal")).toEqual({ content: 3144 + 24, viewport: 1600 - 24, offset: 0 });
   await toEnd(list);
   expect(after(list, 1600)).toBe(0);
-  const byKeys = list.x;
   scrollListTo(list, "horizontal", 0);
   await pointer.move(600, 200);
   await wheelAt(600, 200, { deltaX: 9000, wheelDeltaX: -9000 });
   await pointer.wait(400);
-  expect(list.x).toBe(byKeys);
+  expect(after(list, 1600)).toBe(24);
 });
 
 test("a column at the top of the stage ends at its bottom, and a list that fits does not grow", async () => {

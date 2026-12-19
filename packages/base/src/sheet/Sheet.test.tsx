@@ -53,4 +53,51 @@ describe("Sheet", () => {
       vi.useRealTimers();
     }
   });
+
+  test("leaves on its exitMotion once it is in, its scrim on scrimMotion, and unmounts after the longer of them", async () => {
+    vi.useFakeTimers();
+    try {
+      const [open, setOpen] = createSignal(false);
+      const enter = { duration: 300, easing: [0.05, 0.7, 0.1, 1] as const };
+      const exit = { duration: 200, easing: [0.3, 0, 0.8, 0.15] as const };
+      const scrim = { duration: 250, easing: "ease-in-out" as const };
+      const { host } = await mount(() => (
+        <Box>
+          <Sheet open={open()} onOpenChange={setOpen} side="left" size={400} motion={enter} exitMotion={exit} scrimMotion={scrim}>
+            <Button label="Item" width={100} height={50} />
+          </Sheet>
+        </Box>
+      ));
+      setOpen(true);
+      await vi.advanceTimersByTimeAsync(20);
+      flush();
+      const scope = () => host.overlays[1]!.children[0]!;
+      const fill = () => host.overlays[0]!.children[0]!;
+      // Coming in: on its enter, the scrim on its own.
+      expect(scope().get("x")).toBe(0);
+      expect(scope().props.transition?.x).toEqual(enter);
+      expect(fill().props.transition?.alpha).toEqual(scrim);
+      // In: the exit is set before it leaves.
+      await vi.advanceTimersByTimeAsync(300);
+      flush();
+      expect(scope().props.transition?.x).toEqual(exit);
+      setOpen(false);
+      flush();
+      expect(scope().get("x")).toBe(-400);
+      expect(scope().props.transition?.x).toEqual(exit);
+      expect(fill().get("alpha")).toBe(0);
+      await vi.advanceTimersByTimeAsync(220);
+      expect(host.overlays).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(40);
+      expect(host.overlays).toHaveLength(0);
+      // Opened again, it comes in on its enter.
+      setOpen(true);
+      flush();
+      await vi.advanceTimersByTimeAsync(20);
+      flush();
+      expect(scope().props.transition?.x).toEqual(enter);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

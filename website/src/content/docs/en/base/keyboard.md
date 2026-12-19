@@ -242,6 +242,7 @@ Every [Box](/base/host#box) prop except `children`, `width` and `height` (the ke
 | `look` | `KeyboardLook` | | The keys' look, below. |
 | `renderKey` | `(key: KeyboardKeyState) => Element` | | Draws inside a key. |
 | `keyIcon` | `KeyIconRenderer` | the layout's, else none | Draws the keys' icons: `keyIcon` from `@tv-ui/base/keyboard/icons`. Without it, a key with an icon shows its label. |
+| `control` | `(control: KeyboardControl) => void` | | Called once at mount with `focusRow(y, side)`: focus the first (`"start"`) or last (`"end"`) key of the row nearest stage height `y`, so a Left from content beside the keyboard lands at the same height. Returns `false` where the adapter has no `bounds` (the `overlay` extension). Read once. |
 
 ### `KeyboardLook`
 
@@ -251,6 +252,7 @@ Every [Box](/base/host#box) prop except `children`, `width` and `height` (the ke
 | `gap` | `8` | Between keys and rows. |
 | `radius` | `8` | Key corners. |
 | `fontFamily`, `fontSize`, `actionFontSize` | the default font, `28`, `fontSize * 0.75` | Character keys, other keys. |
+| `toneFontSize` | `fontSize` | A tone key's text (a `mark` key with `tone`: its mark on a dotted circle, ◌́ ◌̀ ◌̉ ◌̃ ◌̣), as large as a letter key's. |
 | `textColor`, `keyColor`, `actionKeyColor` | `#fafafaff`, `#262626ff`, `#404040ff` | The labels, character keys, other keys. |
 | `activeKeyColor`, `activeTextColor` | `#fafafaff`, `#171717ff` | Done, and Shift or Caps lock while on. |
 | `focusTextColor` | unchanged | The text and icon of the focused key, for a `focus` that fills it. |

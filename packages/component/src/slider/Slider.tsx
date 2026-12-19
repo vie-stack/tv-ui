@@ -1,5 +1,5 @@
 import { createSignal, omit, untrack } from "solid-js";
-import { sliderThumbs, withAlpha } from "@tv-ui/core";
+import { roundRadius, sliderThumbs, withAlpha } from "@tv-ui/core";
 import { Box, Slider as BaseSlider, Text, useMeasureText, type OmitProps, type SliderProps as BaseSliderProps, type SliderState, useFocusVisible } from "@tv-ui/base";
 import { useTheme } from "../theme";
 
@@ -125,7 +125,7 @@ export function Slider(props: SliderProps) {
         <Box
           width={t.size}
           height={t.size}
-          radius={t.size / 2}
+          radius={roundRadius(theme, t.size / 2)}
           color={c.primaryForeground}
           border={{ width: grown() ? ring() : 3, color: grown() ? c.ring : (props.color ?? c.primary) }}
           scale={grown() ? theme.focus.scale : 1}
@@ -136,7 +136,7 @@ export function Slider(props: SliderProps) {
             y={t.size / 4}
             width={t.size / 2}
             height={t.size / 2}
-            radius={t.size / 4}
+            radius={roundRadius(theme, t.size / 4)}
             color={withAlpha(props.color ?? c.primary, grown() ? 1 : 0)}
           />
         </Box>

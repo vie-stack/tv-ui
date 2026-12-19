@@ -1,0 +1,140 @@
+{
+  "name": "@tv-ui/adapter-viestack",
+  "version": "0.0.0",
+  "description": "Runs tv-ui on @js-stack/renderer (WebGL1, a retained node tree): the host components (Box, Text, Focusable, List, VirtualList), focus, pointer and announcer for @tv-ui/base and @tv-ui/component, with the same opt-in extensions as @tv-ui/adapter-solidtv (overlay, focus-scope, image, clipboard, motion, hover, right-click, pointer-target, gestures, paste-files, scroll, reveal, drag-scroll, touch, focus-entry, focus-visible, truncate, live-texture, backdrop, live-viewport, desktop, spring-scroll).",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./overlay": {
+      "types": "./dist/overlay.d.ts",
+      "import": "./dist/overlay.js"
+    },
+    "./focus-scope": {
+      "types": "./dist/focus-scope.d.ts",
+      "import": "./dist/focus-scope.js"
+    },
+    "./image": {
+      "types": "./dist/image.d.ts",
+      "import": "./dist/image.js"
+    },
+    "./clipboard": {
+      "types": "./dist/clipboard.d.ts",
+      "import": "./dist/clipboard.js"
+    },
+    "./motion": {
+      "types": "./dist/motion.d.ts",
+      "import": "./dist/motion.js"
+    },
+    "./hover": {
+      "types": "./dist/hover.d.ts",
+      "import": "./dist/hover.js"
+    },
+    "./right-click": {
+      "types": "./dist/right-click.d.ts",
+      "import": "./dist/right-click.js"
+    },
+    "./pointer-target": {
+      "types": "./dist/pointer-target.d.ts",
+      "import": "./dist/pointer-target.js"
+    },
+    "./gestures": {
+      "types": "./dist/gestures.d.ts",
+      "import": "./dist/gestures.js"
+    },
+    "./links": {
+      "types": "./dist/links.d.ts",
+      "import": "./dist/links.js"
+    },
+    "./paste-files": {
+      "types": "./dist/paste-files.d.ts",
+      "import": "./dist/paste-files.js"
+    },
+    "./scroll": {
+      "types": "./dist/scroll.d.ts",
+      "import": "./dist/scroll.js"
+    },
+    "./reveal": {
+      "types": "./dist/reveal.d.ts",
+      "import": "./dist/reveal.js"
+    },
+    "./desktop": {
+      "types": "./dist/desktop.d.ts",
+      "import": "./dist/desktop.js"
+    },
+    "./drag-scroll": {
+      "types": "./dist/drag-scroll.d.ts",
+      "import": "./dist/drag-scroll.js"
+    },
+    "./touch": {
+      "types": "./dist/touch.d.ts",
+      "import": "./dist/touch.js"
+    },
+    "./focus-entry": {
+      "types": "./dist/focus-entry.d.ts",
+      "import": "./dist/focus-entry.js"
+    },
+    "./focus-visible": {
+      "types": "./dist/focus-visible.d.ts",
+      "import": "./dist/focus-visible.js"
+    },
+    "./fixed-focus": {
+      "types": "./dist/fixed-focus.d.ts",
+      "import": "./dist/fixed-focus.js"
+    },
+    "./scroll-past-end": {
+      "types": "./dist/scroll-past-end.d.ts",
+      "import": "./dist/scroll-past-end.js"
+    },
+    "./scroll-margin": {
+      "types": "./dist/scroll-margin.d.ts",
+      "import": "./dist/scroll-margin.js"
+    },
+    "./spring-scroll": {
+      "types": "./dist/spring-scroll.d.ts",
+      "import": "./dist/spring-scroll.js"
+    },
+    "./truncate": {
+      "types": "./dist/truncate.d.ts",
+      "import": "./dist/truncate.js"
+    },
+    "./live-texture": {
+      "types": "./dist/live-texture.d.ts",
+      "import": "./dist/live-texture.js"
+    },
+    "./backdrop": {
+      "types": "./dist/backdrop.d.ts",
+      "import": "./dist/backdrop.js"
+    },
+    "./live-viewport": {
+      "types": "./dist/live-viewport.d.ts",
+      "import": "./dist/live-viewport.js"
+    }
+  },
+  "scripts": {
+    "build": "rolldown -c rolldown.config.js && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@tv-ui/base": "workspace:*",
+    "@tv-ui/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@solidjs/universal": "^2.0.5",
+    "@js-stack/renderer": "*",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@solidjs/universal": "^2.0.5",
+    "@js-stack/renderer": "workspace:*",
+    "@tv-ui/component": "workspace:*"
+  }
+}

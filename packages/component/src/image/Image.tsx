@@ -37,18 +37,21 @@ export function Image(props: ImageProps) {
       </Show>
     </Box>
   );
-  const rest = omit(props, "showFallback");
-  return (
-    <BaseImage
-      {...merge(
-        {
-          color: skeletonColor(theme),
-          radius: theme.radius.md,
-          fadeIn: { duration: theme.motion.duration, easing: theme.motion.easing },
-        },
-        rest,
-      )}
-      fallback={props.fallback ?? (props.showFallback === false ? undefined : fallback())}
-    />
+  // Getters in a merge made once: a theme that changes (`liveTheme`) restyles the image in place, and
+  // never makes it again (a picture already in would show its placeholder again).
+  const merged = merge(
+    {
+      get color() {
+        return skeletonColor(theme);
+      },
+      get radius() {
+        return theme.radius.md;
+      },
+      get fadeIn() {
+        return { duration: theme.motion.duration, easing: theme.motion.easing };
+      },
+    },
+    omit(props, "showFallback"),
   );
+  return <BaseImage {...merged} fallback={props.fallback ?? (props.showFallback === false ? undefined : fallback())} />;
 }

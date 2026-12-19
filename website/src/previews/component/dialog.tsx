@@ -2,6 +2,7 @@
 import { createSignal } from "solid-js";
 import { AlertDialog, Box, Button, Dialog, Input, List, Switch, Text, useOverlay, useTheme } from "@tv-ui/component";
 import { dragToClose } from "@tv-ui/component/dialog/drag";
+import { dialogResize } from "@tv-ui/component/dialog/resize";
 import { Caption, StatusMark } from "../shared/overlays";
 
 function Body(props: { children: string }) {
@@ -260,6 +261,28 @@ export const motion = () => (
     ))}
   </List>
 );
+
+// Its content grows and shrinks while it is open: the panel eases to each height from its middle.
+export const resize = () => {
+  const [details, setDetails] = createSignal(false);
+  return (
+    <Dialog
+      title="Download quality"
+      resize={dialogResize()}
+      trigger={(d) => (
+        <Button autofocus onPress={d.open}>
+          Quality
+        </Button>
+      )}
+      footer={<Close variant="primary">Done</Close>}
+    >
+      <List orientation="vertical" gap={16}>
+        <Switch label="Show details" pressed={details()} onPressedChange={setDetails} />
+        {details() && <Body>High uses about 1.4 GB an hour, standard about 0.7 GB. Downloads made before a change keep their quality.</Body>}
+      </List>
+    </Dialog>
+  );
+};
 
 // `touch: true` shows the touch look on any screen; an app leaves it out, so only a touch screen gets it.
 export const drag = () => (

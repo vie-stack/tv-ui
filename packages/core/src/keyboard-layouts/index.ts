@@ -10,3 +10,4 @@ export { searchLayout } from "./search";
 export { vietnameseLayout } from "./vietnamese";
 export { spanishLayout } from "./spanish";
 export { germanLayout } from "./german";
+export { compactLayout, compactVietnameseLayout, compactAccentsLayout, compactSymbolsLayout, compactLayouts, compactVietnameseLayouts } from "./compact";

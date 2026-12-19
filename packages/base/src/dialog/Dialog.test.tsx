@@ -97,6 +97,19 @@ describe("Dialog", () => {
     expect(reasons).toEqual(["outside", "close"]);
   });
 
+  test("Backspace left over inside it closes it, as Back and Escape do (the app's frame goes back on it too)", async () => {
+    const onOpenChange = vi.fn();
+    const { host } = await mount(() => (
+      <Dialog defaultOpen width={600} onOpenChange={onOpenChange}>
+        <Button label="Inside" width={100} height={50} autofocus />
+      </Dialog>
+    ));
+    await settle();
+    expect(host.focused()?.label).toBe("Inside");
+    expect(host.keyDown("Backspace")).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledWith(false, "back");
+  });
+
   test("closeOnBack and closeOnPressOutside off; no scrim", async () => {
     const onOpenChange = vi.fn();
     const { host } = await mount(() => (

@@ -11,8 +11,8 @@ import { solidtv } from "../src";
 class KeyboardEventStub extends Event {
   key: string;
   keyCode: number;
-  constructor(type: string, init: { key?: string; keyCode?: number } = {}) {
-    super(type);
+  constructor(type: string, init: { key?: string; keyCode?: number } & EventInit = {}) {
+    super(type, init);
     this.key = init.key ?? "";
     this.keyCode = init.keyCode ?? 0;
   }
@@ -51,6 +51,31 @@ export function layout(node: ElementNode, absX: number, absY: number): void {
   let offset = vertical ? padTop : padLeft;
   const crossStart = vertical ? padLeft : padTop;
   const crossBox = (vertical ? node.width : node.height) - (vertical ? padLeft + padRight : padTop + padBottom);
+  // A child with `flexGrow` takes its share of the line's free space, as the renderer's flex does.
+  const main = vertical ? node.height : node.width;
+  const kids = node.children.filter((c): c is ElementNode => c instanceof ElementNode);
+  const growth = node.display === "flex" ? kids.reduce((sum, c) => sum + (Number(c.flexGrow) || 0), 0) : 0;
+  if (growth > 0 && main > 0) {
+    const used = kids.reduce((sum, c) => sum + (Number(c.flexGrow) ? 0 : ((vertical ? c.height : c.width) || 0)), 0) + (node.gap ?? 0) * Math.max(0, kids.length - 1);
+    const free = Math.max(0, main - (vertical ? padTop + padBottom : padLeft + padRight) - used);
+    for (const c of kids) {
+      const g = Number(c.flexGrow) || 0;
+      if (g > 0) {
+        if (vertical) c.height = (free * g) / growth;
+        else c.width = (free * g) / growth;
+      }
+    }
+  }
+  // The line's free space goes before, around or between the children as `justifyContent` says, as
+  // the renderer's flex places them (a line with a growing child has none left).
+  let between = 0;
+  if (node.display === "flex" && growth === 0 && main > 0 && node.justifyContent && node.justifyContent !== "flexStart") {
+    const used = kids.reduce((sum, c) => sum + ((vertical ? c.height : c.width) || 0), 0) + (node.gap ?? 0) * Math.max(0, kids.length - 1);
+    const free = Math.max(0, main - (vertical ? padTop + padBottom : padLeft + padRight) - used);
+    if (node.justifyContent === "flexEnd") offset += free;
+    else if (node.justifyContent === "center") offset += free / 2;
+    else if (node.justifyContent === "spaceBetween" && kids.length > 1) between = free / (kids.length - 1);
+  }
   for (const child of node.children) {
     if (!(child instanceof ElementNode)) continue;
     if (node.display === "flex") {
@@ -62,7 +87,7 @@ export function layout(node: ElementNode, absX: number, absY: number): void {
       const cross =
         node.alignItems === "center" && crossBox > 0 ? crossStart + (crossBox - (vertical ? child.width : child.height)) / 2 : crossStart;
       layout(child, absX + (vertical ? cross : offset), absY + (vertical ? offset : cross));
-      offset += (vertical ? child.height : child.width) + (node.gap ?? 0);
+      offset += ((vertical ? child.height : child.width) || 0) + (node.gap ?? 0) + between;
     } else layout(child, absX + (child.x ?? 0), absY + (child.y ?? 0));
   }
 }
@@ -77,14 +102,25 @@ ElementNode.prototype.render = function (this: ElementNode, topNode?: boolean) {
   layout(this, ((parent.lng.absX as number) || 0) + (this.x ?? 0), ((parent.lng.absY as number) || 0) + (this.y ?? 0));
 };
 
-const at = (type: string, x: number, y: number, extra: object = {}) =>
-  Object.assign(new Event(type, { cancelable: true }), { pageX: x, pageY: y, clientX: x, clientY: y, button: 0, detail: 1 }, extra);
+/**
+ * Stamps an event with the time it was made (`timeStamp`, on the page's clock, `performance.now`: the
+ * frames' in the tests), as a browser does: `time`, else now.
+ */
+const stamped = <E extends Event>(e: E, time?: number): E => Object.defineProperty(e, "timeStamp", { value: time ?? performance.now() });
 
-/** A touch event with one finger (identifier 1) at (x, y); `touches` is empty once it lifts. */
-const touchAt = (type: string, x: number, y: number) => {
-  const touch = { identifier: 1, clientX: x, clientY: y, pageX: x, pageY: y };
+const at = (type: string, x: number, y: number, extra: object = {}, time?: number) =>
+  stamped(Object.assign(new Event(type, { cancelable: true }), { pageX: x, pageY: y, clientX: x, clientY: y, button: 0, detail: 1 }, extra), time);
+
+/** The fingers on the screen, by identifier: what a touch event's `touches` lists. */
+const fingers = new Map<number, { identifier: number; clientX: number; clientY: number; pageX: number; pageY: number }>();
+
+/** A touch event of finger `id` (1 by default) at (x, y), made at `time`; `touches` holds every finger still down. */
+const touchAt = (type: string, x: number, y: number, id = 1, time?: number) => {
+  const touch = { identifier: id, clientX: x, clientY: y, pageX: x, pageY: y };
   const lifted = type === "touchend" || type === "touchcancel";
-  return Object.assign(new Event(type, { cancelable: true }), { touches: lifted ? [] : [touch], changedTouches: [touch] });
+  if (lifted) fingers.delete(id);
+  else fingers.set(id, touch);
+  return stamped(Object.assign(new Event(type, { cancelable: true }), { touches: [...fingers.values()], changedTouches: [touch] }), time);
 };
 
 /**
@@ -137,6 +173,7 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
   const animations = Config.animationsEnabled;
   Config.animationsEnabled = false;
 
+  fingers.clear();
   // A new app starts with nothing focused, as a page that has just loaded: not the last test's node.
   setActiveElement(undefined);
   let dispose!: () => void;
@@ -172,21 +209,21 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
       await settle();
     },
     /** A mouse button goes down at (x, y). Returns the event, to read `defaultPrevented`. */
-    mouseDown: (x: number, y: number, extra: { detail?: number; shiftKey?: boolean } = {}) => {
-      const e = at("mousedown", x, y, extra);
+    mouseDown: (x: number, y: number, extra: { detail?: number; shiftKey?: boolean } = {}, time?: number) => {
+      const e = at("mousedown", x, y, extra, time);
       win.dispatchEvent(e);
       flush();
       return e;
     },
-    mouseMove: (x: number, y: number) => {
-      const e = at("mousemove", x, y);
+    mouseMove: (x: number, y: number, time?: number) => {
+      const e = at("mousemove", x, y, {}, time);
       win.dispatchEvent(e);
       flush();
       return e;
     },
     /** Releases the mouse button, and sends the click that follows. */
-    mouseUp: async (x: number, y: number) => {
-      win.dispatchEvent(at("mouseup", x, y));
+    mouseUp: async (x: number, y: number, time?: number) => {
+      win.dispatchEvent(at("mouseup", x, y, {}, time));
       win.dispatchEvent(at("click", x, y));
       await settle();
     },
@@ -203,22 +240,29 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
       flush();
     },
     /** A finger touches (x, y). Returns the event. */
-    touchStart: (x: number, y: number) => {
-      const e = touchAt("touchstart", x, y);
+    touchStart: (x: number, y: number, finger?: number, time?: number) => {
+      const e = touchAt("touchstart", x, y, finger, time);
       win.dispatchEvent(e);
       flush();
       return e;
     },
     /** The finger moves to (x, y). Returns the event, to read `defaultPrevented` (no page scroll). */
-    touchMove: (x: number, y: number) => {
-      const e = touchAt("touchmove", x, y);
+    touchMove: (x: number, y: number, finger?: number, time?: number) => {
+      const e = touchAt("touchmove", x, y, finger, time);
       win.dispatchEvent(e);
       flush();
       return e;
     },
     /** The finger lifts at (x, y). Returns the event. */
-    touchEnd: (x: number, y: number) => {
-      const e = touchAt("touchend", x, y);
+    touchEnd: (x: number, y: number, finger?: number) => {
+      const e = touchAt("touchend", x, y, finger);
+      win.dispatchEvent(e);
+      flush();
+      return e;
+    },
+    /** The browser cancels the finger's touch at (x, y). Returns the event. */
+    touchCancel: (x: number, y: number, finger?: number) => {
+      const e = touchAt("touchcancel", x, y, finger);
       win.dispatchEvent(e);
       flush();
       return e;
@@ -227,8 +271,8 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
      * A finger lifts at (x, y), and the browser follows a tap with the mouse events it makes up
      * (move, down, up, click) unless the touchend was prevented. Returns the touchend.
      */
-    tapEnd: async (x: number, y: number) => {
-      const e = touchAt("touchend", x, y);
+    tapEnd: async (x: number, y: number, finger?: number, time?: number) => {
+      const e = touchAt("touchend", x, y, finger, time);
       win.dispatchEvent(e);
       flush();
       if (!e.defaultPrevented) for (const type of ["mousemove", "mousedown", "mouseup", "click"]) win.dispatchEvent(at(type, x, y));

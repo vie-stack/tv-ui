@@ -1,6 +1,6 @@
 // Live versions of the examples on docs/component/sheet.
 import { createSignal } from "solid-js";
-import { Box, Button, Checkbox, Input, List, Sheet, Switch, Text, useOverlay, useTheme } from "@tv-ui/component";
+import { Box, Button, Checkbox, Input, List, Sheet, Switch, Text, ThemeProvider, useOverlay, useTheme } from "@tv-ui/component";
 import { dragToClose } from "@tv-ui/component/dialog/drag";
 import { Caption } from "../shared/overlays";
 
@@ -41,6 +41,28 @@ export const placement = () => (
     ))}
   </List>
 );
+
+// The default sheet motion (slows into place, speeds off its edge) beside one slid evenly both ways.
+export const motion = () => {
+  const theme = useTheme();
+  const slide = { duration: 300, easing: "ease-out" } as const;
+  const even = { ...theme, motion: { ...theme.motion, sheet: { enter: slide, exit: slide } } };
+  return (
+    <List gap={24} autofocus>
+      <Sheet side="left" title="Default motion" description="In over 300 ms, slowing down; out over 200 ms, speeding up." trigger={(d) => <Button onPress={d.open}>Default</Button>}>
+        <Close variant="primary">Close</Close>
+      </Sheet>
+      <ThemeProvider theme={even}>
+        <Sheet side="left" title="Even" description="300 ms ease-out both ways." trigger={(d) => <Button onPress={d.open}>Even</Button>}>
+          <Close variant="primary">Close</Close>
+        </Sheet>
+      </ThemeProvider>
+      <Sheet side="left" animated={false} title="None" trigger={(d) => <Button onPress={d.open}>None</Button>}>
+        <Close variant="primary">Close</Close>
+      </Sheet>
+    </List>
+  );
+};
 
 export const size = () => (
   <List gap={24} autofocus>

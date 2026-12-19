@@ -22,6 +22,7 @@ import {
   symbolsLayout,
   symbolsMoreLayout,
   vietnameseToneIndex,
+  type KeyboardKey,
   type KeyboardLayout,
   type TextEditState,
 } from "./index";
@@ -37,6 +38,9 @@ import {
   spanishLayout,
   urlLayout,
   vietnameseLayout,
+  compactLayouts,
+  compactVietnameseLayouts,
+  compactAccentsLayout,
 } from "./keyboard-layouts";
 
 const m = { keyWidth: 100, keyHeight: 80, gap: 10 };
@@ -413,6 +417,15 @@ describe("every layout", () => {
     for (const ch of "ăâđêôơư") expect(typed).toContain(ch);
     expect(vietnameseLayout.rows.flat().filter((k) => k.action.type === "mark" && k.action.tone)).toHaveLength(5);
   });
+
+  test("the tone keys of both Vietnamese layouts show the tone's mark on a dotted circle and say the tone's name", () => {
+    for (const layout of [vietnameseLayout, compactAccentsLayout]) {
+      const tones = layout.rows.flat().filter((k) => k.action.type === "mark" && k.action.tone);
+      expect(tones.map((k) => (k.action.type === "mark" ? k.action.mark : ""))).toEqual(["\u0301", "\u0300", "\u0309", "\u0303", "\u0323"]);
+      expect(tones.map((k) => keyLabel(k))).toEqual(["\u25cc\u0301", "\u25cc\u0300", "\u25cc\u0309", "\u25cc\u0303", "\u25cc\u0323"]);
+      expect(tones.map((k) => keySpokenLabel(k, undefined, layout.locale))).toEqual(["Sắc tone", "Huyền tone", "Hỏi tone", "Ngã tone", "Nặng tone"]);
+    }
+  });
 });
 
 describe("the alphanumeric grid", () => {
@@ -486,5 +499,33 @@ describe("the alphanumeric grid", () => {
     // Space and Delete stay on Space and Delete.
     expect(label(symbolsLayout, keyboardNearest(symbols, keyCenter(g, { row: 3, index: 6 })!, { type: "backspace" }))).toBe("Delete");
     expect(findLayout([grid, symbolsLayout, symbolsMoreLayout], "abc")).toBe(grid);
+  });
+});
+
+describe("the compact keyboard", () => {
+  const units = (row: readonly KeyboardKey[]) => row.reduce((w, k) => w + (k.width ?? 1), 0);
+
+  test("every page is six square keys wide, its keys of action on top, and switches only to its own pages", () => {
+    for (const pages of [compactLayouts, compactVietnameseLayouts]) {
+      const ids = pages.map((l) => l.id);
+      for (const page of pages) {
+        for (const row of page.rows) expect(units(row)).toBe(6);
+        expect(page.rows[0]!.map((k) => k.action.type).slice(0, 3)).toEqual(["space", "backspace", "clear"]);
+        for (const k of page.rows.flat()) if (k.action.type === "layout") expect(ids).toContain(k.action.layout);
+        expect(keyboardWidth([page], m)).toBe(keyboardWidth(pages, m));
+      }
+    }
+  });
+
+  test("the letters are in alphabetical order, then the digits", () => {
+    const typed = compactLayouts[0]!.rows.slice(1).flat().map((k) => (k.action.type === "char" ? k.action.text : ""));
+    expect(typed.join("")).toBe("abcdefghijklmnopqrstuvwxyz1234567890");
+  });
+
+  test("the Vietnamese page has ă â đ ê ô ơ ư and the five tones", () => {
+    const typed = compactAccentsLayout.rows.flat().flatMap((k) => (k.action.type === "char" ? [k.action.text] : []));
+    for (const ch of "ăâđêôơư") expect(typed).toContain(ch);
+    expect(compactAccentsLayout.rows.flat().filter((k) => k.action.type === "mark" && k.action.tone)).toHaveLength(5);
+    expect(compactVietnameseLayouts[0]!.locale).toBe("vi");
   });
 });

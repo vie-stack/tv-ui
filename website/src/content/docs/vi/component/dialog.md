@@ -262,7 +262,7 @@ const [open, setOpen] = createSignal(false);
 
 ### Chuyển động
 
-Dialog mờ dần vào và lớn dần từ 96% tới kích thước của nó theo `motion` của theme (200 ms, ease-out), lớp phủ mờ dần vào cùng lúc; khi đóng thì chạy ngược lại, và trong lúc rời đi nó không nhận phím hay lần nhấn nào. `entrance` chọn `"scale"` (mặc định), `"fade"`, `"slide"` (trượt xuống một chút khi mờ dần) hoặc `"none"`; `animated={false}` hiện nó ngay lập tức:
+Dialog mờ dần vào và lớn dần từ 96% tới kích thước của nó theo `motion` của theme (200 ms, ease-out), lớp phủ (`colors.overlay`, đen 80% trừ khi theme đặt nó) mờ dần vào cùng lúc; khi đóng thì chạy ngược lại (200 ms, ease-out, thu về 96% trong lúc mờ đi), và trong lúc rời đi nó không nhận phím hay lần nhấn nào. `entrance` chọn `"scale"` (mặc định), `"fade"`, `"slide"` (trượt xuống một chút khi mờ dần) hoặc `"none"`; `animated={false}` hiện nó ngay lập tức:
 
 <tv-preview name="component/dialog/motion"></tv-preview>
 
@@ -293,9 +293,36 @@ Dialog mờ dần vào và lớn dần từ 96% tới kích thước của nó t
 
 Khi người dùng muốn giảm chuyển động (cài đặt của nền tảng, hoặc theme có `motion.reduced`), mọi kiểu xuất hiện chỉ còn mờ dần: không gì di chuyển hay lớn dần. Trên TV chậm, hãy truyền một theme có `motion.duration` bằng `0` để dialog hiện ngay.
 
+### Đổi chiều cao
+
+Truyền `resize={dialogResize()}`, từ `@tv-ui/component/dialog/resize`, và khi nội dung lớn lên hay nhỏ đi lúc đang mở (một công tắc hiện thêm, một tab có các ô khác, một thông báo xuất hiện hay biến mất), bảng đổi dần sang chiều cao mới theo `motion` của theme (200 ms, ease-out) thay vì nhảy: dialog ở giữa lớn và nhỏ từ tâm của nó, dialog neo ở đáy nhờ kéo để đóng thì từ cạnh dưới của stage. Bảng cắt nội dung trong lúc đổi, nên không gì hiện ra ngoài nó, và mỗi khung hình chỉ bảng được dàn lại, không bao giờ là ứng dụng phía sau. Khi giảm chuyển động, với `animated={false}` hoặc một `height` cố định, nó nhận chiều cao mới ngay. Đây là một module riêng: dialog không dùng nó thì không mang theo nó (`dialogResize({ motion })` dùng một chuyển động khác):
+
+<tv-preview name="component/dialog/resize"></tv-preview>
+
+```tsx
+import { dialogResize } from "@tv-ui/component/dialog/resize";
+
+const [details, setDetails] = createSignal(false);
+
+<Dialog
+  title="Download quality"
+  resize={dialogResize()}
+  trigger={(d) => <Button onPress={d.open}>Quality</Button>}
+>
+  <List orientation="vertical" gap={16}>
+    <Switch
+      label="Show details"
+      pressed={details()}
+      onPressedChange={setDetails}
+    />
+    {details() && <Text>High uses about 1.4 GB an hour.</Text>}
+  </List>
+</Dialog>;
+```
+
 ### Kéo để đóng
 
-Trên màn hình cảm ứng, dialog có thể hoạt động như bottom sheet của điện thoại. Truyền cho nó `drag={dragToClose()}` từ `@tv-ui/component/dialog/drag`: trên màn hình cảm ứng (con trỏ chính là loại thô, `(pointer: coarse)`) nó neo ở cạnh dưới stage, rộng hết stage, trượt lên từ đó trong 200 ms, và hiện một thanh nắm (pill) ở đầu. Bảng đi theo ngón tay kéo dải trên cùng (hàng của pill) xuống; thả ra khi đã kéo quá 240 pixel stage (120 pixel CSS trên điện thoại), hoặc hất nhanh xuống, thì nó đóng (`reason` là `"dismiss"`); thả sớm hơn thì nó bật về chỗ cũ trong 250 ms. Chạm vào pill cũng đóng nó. Khi có chuột (con trỏ loại mịn, `(any-pointer: fine)`) dialog vẫn ở giữa, với hiệu ứng của nó, và hiện cùng pill đó ở đầu: chuột kéo nó xuống y như vậy, cùng khoảng cách, cú hất và cú bật về, và nhấp vào nó thì đóng. Trên TV chỉ có remote thì không có gì thay đổi.
+Trên màn hình cảm ứng, dialog có thể hoạt động như bottom sheet của điện thoại. Truyền cho nó `drag={dragToClose()}` từ `@tv-ui/component/dialog/drag`: trên màn hình cảm ứng (con trỏ chính là loại thô, `(pointer: coarse)`) nó neo ở cạnh dưới stage, rộng hết stage, trượt lên từ đó trong 200 ms, và hiện một thanh nắm (pill) mảnh ở đầu, thay cho khoảng đệm phía trên: cách mép hai `spacing.xs` và cách tiêu đề nửa `spacing.xs`, nên tiêu đề nằm ngay dưới nó, khoảng trống phía trên pill bằng khoảng giữa pill và chữ của tiêu đề. Pill co giãn theo `spacing.xs` của theme (`36×4` trong theme desktop gọn, `72×8` trong theme 1080p/điện thoại). Bảng đi theo ngón tay kéo dải trên cùng xuống; thả ra khi đã kéo quá `distance` (120 pixel CSS: `120` trong theme desktop gọn, `240` trên stage 2× của điện thoại), hoặc hất nhanh xuống, thì nó trượt xuống trong 220 ms và đóng (`reason` là `"dismiss"`); thả sớm hơn thì nó bật về chỗ cũ trong 250 ms. Chạm hoặc nhấp vào pill cũng đóng nó và trượt xuống khi có hoạt ảnh. Khi có chuột (con trỏ loại mịn, `(any-pointer: fine)`) dialog vẫn ở giữa với pill mảnh ở đầu: chuột kéo nó xuống y như vậy, trượt xuống đồng thời mờ dần khi đóng. Trên TV chỉ có remote thì không có gì thay đổi.
 
 Preview truyền `touch: true` để giao diện cảm ứng hiện trên mọi màn hình; hãy kéo pill bằng chuột hoặc ngón tay. Ứng dụng thì bỏ `touch` đi:
 
@@ -317,20 +344,31 @@ import { dragToClose } from "@tv-ui/component/dialog/drag";
 | --- | --- | --- | --- |
 | `touch` | `boolean` | `(pointer: coarse)` | Có neo kèm pill hay không. Chỉ đọc một lần. |
 | `pointer` | `boolean` | `(any-pointer: fine)`, hoặc `touch` | Có hiện pill trên dialog ở giữa cho chuột hay không. Chỉ đọc một lần. |
-| `distance` | `number` | `240` | Kéo xuống bao xa (pixel stage) thì thả ra sẽ đóng. |
+| `distance` | `number` | `30 × spacing.xs` (`120` desktop, `240` TV/điện thoại) | Kéo xuống bao xa (pixel stage) thì thả ra sẽ đóng. |
 | `label` | `string` | `"Close"` | Điều pill đọc lên; **OK** trên nó sẽ đóng. |
 | `color` | `Color` | `colors.border` | Màu của pill. |
 | `focusColor` | `Color` | màu nền focus | Màu của pill khi dải của nó có focus. |
+| `pill` | `{ width?: number; height?: number; radius?: number }` | `9 × spacing.xs` × `spacing.xs` (`36×4` desktop, `72×8` TV/điện thoại); `radius` bằng nửa chiều cao, tối đa `radius.full` của theme | Kích thước và bán kính góc của pill theo pixel stage: theme có góc vuông (`radius.full` bằng 0) cho pill vuông. |
 
 Khi có chuột mà không có màn hình cảm ứng (ở đây là `touch: false, pointer: true`, để nó hiện trên mọi màn hình):
 
 <tv-preview name="component/dialog/dragDesktop"></tv-preview>
 
+### Vùng tiêu đề
+
+Với extension `pointerTarget` của adapter (`@tv-ui/adapter-solidtv/pointer-target` hoặc `@tv-ui/adapter-viestack/pointer-target`), vùng tiêu đề (box của header: icon, tiêu đề và mô tả) cũng kéo được dialog, như pill: con trỏ là `grab` khi ở trên nó và `grabbing` khi đang kéo, và cùng khoảng cách hay cú vuốt đó sẽ đóng nó. Chạm vào đó không đóng gì (chỉ chạm vào pill mới đóng). Các nút và ô nhập trong header giữ cách nhấn và con trỏ của chúng: nhấn vào × là của ×. Nó chỉ dành cho con trỏ: phím không bao giờ tới nó, và focus không dừng ở đó. Không có extension thì chỉ pill kéo được.
+
+```tsx
+import { pointerTarget } from "@tv-ui/adapter-solidtv/pointer-target";
+
+const { render } = createRendererWith([overlay, pointerTarget]);
+```
+
 Phần kéo là một module riêng: ứng dụng không import `@tv-ui/component/dialog/drag` thì không mang theo chút nào của nó. Focus vẫn như khi không có nó: khi mở, focus đi vào nội dung của dialog (không phải pill), và quay về trigger ngay khi nó bắt đầu đóng, nên không gì đang rời đi còn giữ focus. Khi giảm chuyển động, phần kéo vẫn theo ngón tay, nhưng dialog đóng và bật về ngay lập tức.
 
 ### Tiêu đề căn giữa
 
-`titleAlign="center"` căn giữa tiêu đề và mô tả theo toàn bộ chiều rộng phần đầu (khi có `closeButton` mà không có `icon`, một khoảng đệm tương ứng ở bên trái cân bằng với nút ×). Nó đi cùng `drag={dragToClose()}` rất gọn gàng:
+`titleAlign="center"` căn giữa tiêu đề và mô tả theo toàn bộ chiều rộng phần đầu, từng dòng một, nên mô tả dài xuống thành các dòng căn giữa (khi có `closeButton` mà không có `icon`, một khoảng đệm tương ứng ở bên trái cân bằng với nút ×). Nó đi cùng `drag={dragToClose()}` rất gọn gàng:
 
 <tv-preview name="component/dialog/centeredTitle"></tv-preview>
 
@@ -371,7 +409,7 @@ Mọi prop của [Dialog base](/base/dialog#props) đều được nhận (`open
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `title` | `string` | | Tiêu đề, theo cỡ chữ `lg` của theme; cũng được đọc lên. |
+| `title` | `string` | | Tiêu đề, theo cỡ chữ `lg` của theme; cũng được đọc lên. Tiêu đề dài xuống dòng trong phần chỗ biểu tượng và nút × chừa lại, không bao giờ nằm dưới nút ×. |
 | `description` | `string` | | Văn bản dưới tiêu đề, màu nhạt; cũng được đọc lên. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
 | `icon` | `Element` | | Trước tiêu đề. |
@@ -384,7 +422,7 @@ Mọi prop của [Dialog base](/base/dialog#props) đều được nhận (`open
 | `bodyHeight` | `number` | | Biến phần thân thành vùng cuộn có chiều cao này. |
 | `bodyLabel` | `string` | `title` | Điều phần thân cuộn đọc lên khi nhận focus. |
 | `scrim` | `boolean` | `true` | Làm tối ứng dụng phía sau. |
-| `animated` | `boolean` | `true` | `false`: không có hiệu ứng vào hay ra. |
+| `animated` | `boolean` | `true` | `false`: không có hiệu ứng vào hay ra (và với `resize`, nhận chiều cao mới ngay). |
 | `entrance` | `"scale" \| "fade" \| "slide" \| "none"` | `"scale"` | Cách nó xuất hiện; chỉ mờ dần khi giảm chuyển động. |
 | `drag` | `DialogDrag` | | Kéo để đóng trên màn hình cảm ứng hoặc bằng chuột: `dragToClose()` từ `@tv-ui/component/dialog/drag` (xem [Kéo để đóng](#kéo-để-đóng)). Chỉ đọc một lần. |
 
@@ -396,7 +434,8 @@ Mọi prop của [Dialog base](/base/dialog#props) đều được nhận (`open
 | --- | --- |
 | đóng | Không vẽ gì ngoài `trigger`. |
 | đang mở | Mờ dần vào và lớn dần từ 96% (hoặc trượt) trong `motion.duration` của theme, lớp phủ mờ dần vào cùng lúc. Có kéo để đóng trên màn hình cảm ứng thì nó trượt lên từ cạnh dưới; khi giảm chuyển động thì chỉ mờ dần. |
-| mở | Một bảng tô `colors.surface`, viền 2px `colors.border`, góc `radius.lg`, đệm `spacing.lg`, phía trên ứng dụng được làm tối bằng `colors.overlay` (70% đen khi theme không có). |
+| mở | Một bảng tô `colors.surface`, viền 2px `colors.border`, góc `radius.lg`, đệm `spacing.lg`, phía trên ứng dụng được làm tối bằng `colors.overlay` (đen 80% trừ khi theme đặt nó; 70% trong các theme desktop). |
+| đang đổi cỡ | Với `resize`, nội dung lớn lên hay nhỏ đi: bảng đổi dần sang chiều cao mới trong `motion.duration`, cắt nội dung trong lúc đó. |
 | đang đóng | Chạy ngược kiểu xuất hiện; focus đã quay về, và trong lúc đó nó không nhận phím hay lần nhấn nào. |
 | đang kéo | Có kéo để đóng: đi theo ngón tay xuống, rồi đóng hoặc bật về. |
 
@@ -417,8 +456,8 @@ Khi [`usePointer`](/base/pointer) đang chạy:
 
 - **Rê chuột** đánh dấu nút dưới con trỏ, chỉ bên trong dialog; click chuyển focus tới nó và bấm nó.
 - **Click** nhấn một nút; một ô nhập bắt đầu chỉnh sửa.
-- **Click bên ngoài** bảng sẽ đóng dialog (`reason` là `"outside"`), trừ khi `closeOnPressOutside` là `false`. Ứng dụng phía sau không nhận rê chuột hay lần nhấn nào khi một dialog đang mở, dù có lớp phủ hay không.
-- **Con lăn** và **kéo** cuộn một phần thân cuộn.
+- **Click bên ngoài** bảng sẽ đóng dialog (`reason` là `"outside"`), trừ khi `closeOnPressOutside` là `false`. Cú click đó không nhấn gì phía sau, và click phải lên vùng bị làm tối không làm gì. Ứng dụng phía sau không nhận rê chuột, con trỏ chuột hay lần nhấn nào khi một dialog đang mở, dù có lớp phủ hay không, kể cả khi nó đang rời đi; dialog trên một sheet tự đóng một mình (xem [Base: Chuột và con trỏ](/base/dialog#chuột-và-con-trỏ)).
+- **Con lăn**, trackpad và **kéo** cuộn một phần thân cuộn theo từng pixel, và thanh cuộn của nó (thanh cuộn mặc định của ứng dụng) kéo được. Chúng chỉ tới dialog: màn hình phía sau không bao giờ cuộn, và con lăn trên vùng bị làm tối không cuộn gì.
 
 ## Cảm ứng
 
@@ -444,4 +483,4 @@ Thêm cả `hover`, cho các component phản hồi khi con trỏ lướt qua (`
 
 ## Theme token
 
-`colors.surface`, `surfaceForeground`, `mutedForeground`, `border`, `ring`, `muted`, `overlay` (tùy chọn: lớp phủ; 70% đen khi không có); `typography.fontFamily`, `sm`, `md`, `lg`; `spacing.xs`, `sm`, `md`, `lg`; `radius.sm`, `lg`, `full`; `focus.ringWidth`, `scale`; `motion.duration`, `easing`. Các nút là [Button](/components/button), với các token của nó.
+`colors.surface`, `surfaceForeground`, `mutedForeground`, `border`, `ring`, `muted`, `overlay` (tùy chọn: lớp phủ; đen 80% khi không có); `typography.fontFamily`, `sm`, `md`, `lg`; `spacing.xs`, `sm`, `md`, `lg`; `radius.sm`, `lg`, `full`; `focus.ringWidth`, `scale`; `motion.duration`, `easing`. Các nút là [Button](/components/button), với các token của nó.

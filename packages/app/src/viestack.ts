@@ -1,0 +1,137 @@
+// The app's start on @tv-ui/adapter-viestack: @js-stack/renderer on the stage (./stage), the theme's
+// font, the pointer and the browser setup. One call:
+//
+//   const { render } = await startVieStack();
+//   render(() => <AppFrame><Home /></AppFrame>);
+import { createRenderer, type Renderer, type RendererOptions } from "@js-stack/renderer";
+import { render as renderVieStack, type VieStackOptions } from "@tv-ui/adapter-viestack";
+import { focusScope } from "@tv-ui/adapter-viestack/focus-scope";
+import { hover } from "@tv-ui/adapter-viestack/hover";
+import { reveal } from "@tv-ui/adapter-viestack/reveal";
+import { scroll } from "@tv-ui/adapter-viestack/scroll";
+import { dragScroll } from "@tv-ui/adapter-viestack/drag-scroll";
+import { nearestVisible } from "@tv-ui/adapter-viestack/focus-entry";
+import { createFocusVisible } from "@tv-ui/adapter-viestack/focus-visible";
+import { touch } from "@tv-ui/adapter-viestack/touch";
+import { truncate } from "@tv-ui/adapter-viestack/truncate";
+import { overlay } from "@tv-ui/adapter-viestack/overlay";
+import { usePointer, type HostAdapterExtension, type ExternalTarget } from "@tv-ui/base";
+import { darkTheme } from "@tv-ui/component";
+import type { Element } from "solid-js";
+import { appRoot, setupBrowser, type BrowserOptions } from "./browser";
+import { hasTouch, startsWithPointer, stage as defaultStage, type Stage } from "./stage";
+import { touchRendererOptions } from "./touch-renderer";
+import { APP_FONT } from "./font";
+
+export { PHONE_UPLOAD_BYTES, touchRendererOptions } from "./touch-renderer";
+import { globalScope } from "@tv-ui/core";
+
+/** The default extensions, by name, as on @tv-ui/adapter-solidtv (`SolidTVDefault`). */
+export type VieStackDefault = "focusScope" | "reveal" | "hover" | "scroll" | "dragScroll" | "nearestVisible" | "focusVisible" | "touch" | "truncate" | "overlay";
+
+/**
+ * The adapter's extensions an app gets by default, the same as `solidTVDefaults` and in the same
+ * order: `focusScope` (the focused node and the kit's tree, for the focus memory and the frame's
+ * Back), `reveal`, `hover`, `scroll`, `dragScroll`, `nearestVisible`, `focusVisible` (hidden until the
+ * first key where `startsWithPointer()`), `touch` on
+ * anything with a touch screen, `truncate`, and `overlay` (dialogs above the app: the exit
+ * confirmation). A TV runs none of the pointer's.
+ * `pointer`: the focus look starts hidden, as with the pointer in use (default `startsWithPointer()`).
+ */
+export function vieStackDefaults(off: readonly VieStackDefault[] = [], pointer: boolean = startsWithPointer()): HostAdapterExtension[] {
+  const all: [VieStackDefault, HostAdapterExtension][] = [
+    ["focusScope", focusScope],
+    ["reveal", reveal],
+    ["hover", hover],
+    ["scroll", scroll],
+    ["dragScroll", dragScroll],
+    ["nearestVisible", nearestVisible],
+    ["focusVisible", createFocusVisible({ pointer })],
+    ["touch", touch],
+    ["truncate", truncate],
+    ["overlay", overlay],
+  ];
+  return all.filter(([name]) => !off.includes(name) && (name !== "touch" || hasTouch())).map(([, ext]) => ext);
+}
+
+export interface VieStackStartOptions {
+  /** The app's theme: its font family is the adapter's default. Default `darkTheme`. */
+  theme?: { typography: { fontFamily: string }; colors: { background: string } };
+  /** The stage to draw. Default this window's (`stage` from `@tv-ui/app`). */
+  stage?: Stage;
+  /** The font's web font (`.woff`), loaded before the app draws: Canvas2D draws the text. Default the kit's font, Geist 400, `fonts/Geist-Regular.woff` under `root`: it holds every character the kit draws, the Vietnamese letters included, so this start needs no `languages`. */
+  fontUrl?: string;
+  /** The URL the app is served from, ending in "/": where the default font is. Default `appRoot()`. */
+  root?: string;
+  /** Default extensions to leave out, by name: `off: ["touch", "focusVisible"]`. Their code stays in the bundle. */
+  off?: readonly VieStackDefault[];
+  /** Replaces the default extensions (see {@link vieStackDefaults}): only these apply. */
+  extensions?: readonly HostAdapterExtension[];
+  /** Extensions to add after the defaults. */
+  add?: readonly HostAdapterExtension[];
+  /** The adapter's own options (announcer, animate, scrollDuration). */
+  adapter?: Omit<VieStackOptions, "fontFamily">;
+  /**
+   * @js-stack/renderer's own options (budgets, workers). The stage's size, ratio and canvas are the start's.
+   * On a phone or a tablet (`isTouch`) pictures go up {@link PHONE_UPLOAD_BYTES} a frame, a larger one in
+   * bands (`uploadByteBudget`), and in WebKit text lines are drawn in memory (`textInMemory`), unless these
+   * set them.
+   */
+  renderer?: Omit<RendererOptions, "width" | "height" | "ratio">;
+  /** The browser setup (`setupBrowser`); `false` leaves the browser alone. */
+  browser?: BrowserOptions | false;
+  /**
+   * For a page with DOM elements of its own over the canvas (a code editor): `externalTarget()` from
+   * `@tv-ui/base`. The keys, the pointer and the wheel over them are left to them. Default none.
+   */
+  ignoreTarget?: ExternalTarget;
+  /** The mouse, a pointer remote and a finger (`usePointer`). Default `true`. */
+  pointer?: boolean;
+  /** The element (or its id) the canvas goes in. Default `"app"`, else the body. */
+  target?: HTMLElement | string;
+}
+
+/**
+ * Starts @js-stack/renderer for the app's stage, its canvas covering the window, and loads the font.
+ * Resolves to `render`, which mounts the app with the pointer and the browser setup, and the renderer.
+ */
+export async function startVieStack(options: VieStackStartOptions = {}) {
+  const stage = options.stage ?? defaultStage;
+  const theme = options.theme ?? darkTheme;
+  const family = theme.typography.fontFamily;
+  const fontUrl = options.fontUrl ?? `${options.root ?? appRoot()}fonts/${APP_FONT}.woff`;
+  const font = new FontFace(family, `url(${fontUrl})`);
+  document.fonts.add(await font.load());
+
+  const target = typeof options.target === "string" ? document.getElementById(options.target) : (options.target ?? document.getElementById("app"));
+  const renderer: Renderer = createRenderer({
+    clearColor: theme.colors.background,
+    ...touchRendererOptions(),
+    ...options.renderer,
+    target: target ?? document.body,
+    width: stage.width,
+    height: stage.height,
+    ratio: stage.ratio * stage.pixelRatio,
+  });
+  const canvas = (renderer as { canvas?: HTMLCanvasElement }).canvas;
+  if (canvas) Object.assign(canvas.style, { width: `${stage.width * stage.ratio}px`, height: `${stage.height * stage.ratio}px` });
+
+  const { ignoreTarget } = options;
+  const extensions = [...(options.extensions ?? vieStackDefaults(options.off, options.pointer !== false && startsWithPointer())), ...(options.add ?? [])];
+  const render = (app: () => Element) => {
+    const adapterOptions = { ...options.adapter, fontFamily: family, extensions, ignoreTarget };
+    const mounted = renderVieStack(
+      () => {
+        if (options.browser !== false) setupBrowser({ ignoreTarget, ...options.browser });
+        if (options.pointer !== false) usePointer({ ignoreTarget });
+        return app();
+      },
+      renderer,
+      adapterOptions,
+    );
+    // For end-to-end checks: the focused node.
+    Object.assign(globalScope, { __active: () => mounted.activeNode?.() ?? null, __app: mounted, __renderer: renderer });
+    return mounted;
+  };
+  return { render, renderer, stage };
+}

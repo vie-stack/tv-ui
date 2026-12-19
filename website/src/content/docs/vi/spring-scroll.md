@@ -14,10 +14,10 @@ Extension tự chọn `springScroll` chạy các lần cuộn đó bằng một 
 Thêm extension một lần, cạnh các extension khác khi ứng dụng khởi động. `settle` là thời gian một bước của phím cần để dừng hẳn, tính bằng mili giây:
 
 ```tsx
-import { scrollMargin } from "@tv-ui/adapter-tvstack/scroll-margin";
-import { springScroll } from "@tv-ui/adapter-tvstack/spring-scroll";
+import { scrollMargin } from "@tv-ui/adapter-viestack/scroll-margin";
+import { springScroll } from "@tv-ui/adapter-viestack/spring-scroll";
 
-const { render } = await startTvStack({
+const { render } = await startVieStack({
   add: [scrollMargin, springScroll({ settle: 700 })],
 });
 ```
@@ -63,4 +63,4 @@ Không có extension thì prop này không làm gì.
 
 ## Kích thước
 
-Nó là một module riêng. Ứng dụng không import nó thì không mang theo chút mã nào: lõi của adapter chỉ gọi thêm một hook khi cuộn. Khi dùng, ứng dụng trên `@tv-ui/adapter-tvstack` lớn thêm khoảng 1 kB gzip.
+Nó là một module riêng. Ứng dụng không import nó thì không mang theo chút mã nào: lõi của adapter chỉ gọi thêm một hook khi cuộn. Khi dùng, ứng dụng trên `@tv-ui/adapter-viestack` lớn thêm khoảng 1 kB gzip.

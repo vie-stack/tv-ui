@@ -73,7 +73,7 @@ Mọi `Link` bên dưới một `LinkProvider` mở qua nó:
 
 ```tsx
 import { links } from "@tv-ui/adapter-solidtv/links";
-// hoặc "@tv-ui/adapter-tvstack/links"
+// hoặc "@tv-ui/adapter-viestack/links"
 
 createRendererWith([overlay, clipboard, links]);
 ```
@@ -216,7 +216,7 @@ Một liên kết được đọc bằng `label` kèm ", link": `"Menu docs, lin
 
 ## Adapter
 
-`Link` được dựng từ `Focusable` và chạy trên mọi adapter. Tiện ích `links` có cùng API và hành vi trên `@tv-ui/adapter-solidtv` và `@tv-ui/adapter-tvstack` (`@tv-ui/adapter-<name>/links`); bộ kiểm thử tính năng dùng chung kiểm tra cả hai. Menu cần `overlay` của adapter (và `clipboard` cho các mục sao chép).
+`Link` được dựng từ `Focusable` và chạy trên mọi adapter. Tiện ích `links` có cùng API và hành vi trên `@tv-ui/adapter-solidtv` và `@tv-ui/adapter-viestack` (`@tv-ui/adapter-<name>/links`); bộ kiểm thử tính năng dùng chung kiểm tra cả hai. Menu cần `overlay` của adapter (và `clipboard` cho các mục sao chép).
 
 ## Theme token
 

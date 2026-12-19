@@ -42,7 +42,7 @@ As [ContentRail](/blocks/rail#focus-and-remote-keys): Left and Right between car
 
 ## Mouse and pointer
 
-As a [ContentRail](/blocks/rail#mouse-and-pointer): with [`usePointer`](/base/pointer) running, hovering shows a card's hover look, a click calls `onSelect`, and a sideways wheel scrolls the row. It takes a rail's `scrollBar` too.
+As a [ContentRail](/blocks/rail#mouse-and-pointer): with [`usePointer`](/base/pointer) running, hovering shows a card's hover look, a click or a tap on a card, its picture or its title, calls `onSelect`, the mouse over it turns its title the theme's link color (see [Card](/blocks/card#the-title-opens-the-card)), and a sideways wheel scrolls the row. It takes a rail's `scrollBar` too.
 
 ## Accessibility
 

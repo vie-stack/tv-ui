@@ -274,10 +274,10 @@ const bars = scrollBar({ drag: true });
 - `drag: { snap: true }` trượt mượt về đầu mục gần nhất khi thả, thay vì trôi.
 - Một lần kéo đi qua cùng cơ chế cuộn với con lăn: nó dừng ở cùng điểm cuối, và con lăn cùng các phím mũi tên đi tiếp từ chỗ lần kéo để lại danh sách (một phím mũi tên đi tiếp từ focus, và mục nó rơi vào được cuộn vào tầm nhìn).
 - Kéo ngang thì kéo hàng trong cùng dưới chỗ nhấn; kéo lên xuống thì kéo danh sách dọc trong cùng (một rail trong một trang kéo ngang, trang kéo lên xuống).
-- Ngón tay hoặc bút kéo theo cùng cách. Lần nhấn bằng ngón tay thành một lần kéo khi đi quá 10 pixel CSS (`TOUCH_SLOP`), bất kể tỉ lệ của stage, nên một cú chạm hơi rung vẫn là một lần nhấn; cú vuốt của ngón tay trôi xa hơn, như cách điện thoại tự cuộn (`TOUCH_INERTIA_TIME`, 500 ms). Khi một ngón tay đang kéo danh sách, trang bên dưới không bị cuộn theo.
+- Ngón tay hoặc bút kéo theo cùng cách. Lần nhấn bằng ngón tay thành một lần kéo khi đi quá 10 pixel CSS (`TOUCH_SLOP`), bất kể tỉ lệ của stage, nên một cú chạm hơi rung vẫn là một lần nhấn; cú vuốt của ngón tay trôi xa hơn, như cách điện thoại tự cuộn (`TOUCH_INERTIA_TIME`, 500 ms). Các lần chạm của điện thoại không đến đúng nhịp khung hình (hai lần trong một khung, không lần nào ở khung sau), nên danh sách theo ngón tay không nhảy tới từng lần: mỗi khung nó đi tới chỗ ngón tay ở cách đó một khoảng giữa hai lần chạm (`resample` trong `@tv-ui/core`, tối đa `RESAMPLE_DELAY`, 34 ms), mỗi khung một bước đều; cú trôi sau đó bù lại độ trễ nhỏ ấy. Mỗi lần chạm được tính theo lúc trình duyệt tạo ra nó (`timeStamp` của sự kiện, `eventTime`), không theo lúc trang nhận được: điện thoại giữ lại các lần chạm tạo ra trong một khung hình dài (khi tải lên một ảnh lớn) rồi giao chúng cùng lúc sau khung đó, và danh sách khi ấy đọc lùi xa hơn đúng chừng ấy, nên vẫn đi một bước đều mỗi khung thay vì đứng yên rồi nhảy. Kéo bằng chuột thì theo từng lần di chuyển ngay. Khi một ngón tay đang kéo danh sách, trang bên dưới không bị cuộn theo.
 - Khi giảm chuyển động, lúc thả ra danh sách không trôi tiếp.
 - **Mọi danh sách đều kéo được, có hay không có thanh cuộn.** Với `dragScroll`, nhấn và kéo cuộn bất kỳ danh sách nào có các mục dài quá chỗ nó hiện: một hàng chip hay tab, một rail, một cột, một [List](/components/list) thường không có thanh cuộn. `drag` của một thanh cuộn cho cú kéo đi qua thanh đó (cú kéo, con lăn và thanh cuộn dùng chung một vị trí cuộn) và thêm `snap`; không có thanh thì cú kéo dời danh sách trực tiếp, với cùng cảm giác: nội dung theo con trỏ tới từng phần pixel, trôi tiếp và dừng ở chỗ các phím dừng, và lúc thả không click gì.
-- **Click lên một mục bị danh sách che mất một phần** cuộn danh sách, mượt, vừa đủ để mục hiện đầy đủ, chừa quanh nó khoảng lùi đầu và padding của danh sách; mục đang hiện đầy đủ thì đứng yên (extension `reveal` của adapter, mà `scroll` áp dụng). Xem [List: chuột và con trỏ](/base/list#chuột-và-con-trỏ).
+- **Click hay chạm lên một mục bị danh sách che mất một phần** focus nó ở chỗ đang hiện và không cuộn gì: danh sách đứng yên ở chỗ con trỏ để nó. Trong danh sách mà app đặt `selected` (chip thể loại hay bộ lọc), cú nhấn là chọn, và mục được chọn được đưa vào tầm nhìn. Xem [List: chuột và con trỏ](/base/list#chuột-và-con-trỏ).
 
 Không phần nào của nó chạy trên một TV dùng remote: nó chỉ nghe con trỏ, và một app không import `dragScroll` không mang theo chút code nào của nó. Con lăn hoặc một phím remote dừng đoạn trôi.
 
@@ -298,14 +298,15 @@ const bars = scrollBar({ drag: true, show: "scroll" });
 
 - **Vuốt để cuộn.** Vuốt lên xuống cuộn danh sách dọc trong cùng dưới ngón tay (màn hình), vuốt ngang cuộn hàng trong cùng (một rail). Trục là trục mà ngón tay đi nhiều nhất lúc lần nhấn thành lần kéo, và giữ nguyên suốt cú vuốt: một cú vuốt dọc bắt đầu trên một rail cuộn màn hình, và rail không trôi ngang khi màn hình đang cuộn.
 - **Thả tay thì trôi tiếp** và chậm dần như cách điện thoại tự cuộn, rồi dừng ở cuối danh sách, đúng điểm cuối mà remote và con lăn dừng. Chạm vào lúc đang trôi làm nó dừng tại đó và không nhấn gì.
-- **Chạm để nhấn** vào thứ nằm dưới ngón tay và đưa focus tới nó, như một cú click, mà không hiện kiểu hover: các sự kiện chuột mà trình duyệt gửi sau một cú chạm bị bỏ trước khi tới hover, nên chỉ chuột thật mới hiện `$hover` và đổi hình con trỏ (kéo bằng ngón tay cũng không hiện `grabbing`). Một lần nhấn đi quá 10 pixel CSS là một cú vuốt, không nhấn gì và không dời focus.
+- **Chạm để nhấn** vào thứ nằm dưới ngón tay và đưa focus tới nó, như một cú click, mà không hiện kiểu hover: các sự kiện chuột mà trình duyệt gửi sau một cú chạm bị bỏ trước khi tới hover, nên chỉ chuột thật mới hiện `$hover` và đổi hình con trỏ (kéo bằng ngón tay cũng không hiện `grabbing`). Một lần nhấn đi quá 10 pixel CSS (`TOUCH_SLOP`) là một cú vuốt, không nhấn gì và không dời focus, dù có danh sách nào cuộn theo hay không.
+- **Cú chạm với tới cả control nhỏ.** Ngón tay phủ nhiều hơn một pixel: một cú chạm không trúng thứ gì nhấn được sẽ nhấn control đang bật gần nó nhất trong vòng 12 pixel CSS (`TOUCH_REACH`, từ `@tv-ui/core`), trong lớp mà nó chạm vào (khung của một dialog, hoặc app; không bao giờ xuyên qua lớp phủ của dialog). Nhờ vậy một icon 24 pixel nhận cú chạm trên 48 pixel, và các control có thể giữ gọn trên điện thoại mà vẫn vừa một ngón tay. Giữa hai control, cái gần hơn thắng; chạm trúng một control thì luôn là của control đó, chạm vào một control đang tắt (hoặc gần một control đang tắt hơn mọi control khác) thì không nhấn gì, và cú click chuột không bao giờ với tới.
 - **Canvas nhận mọi cử chỉ** (`touch-action: none`): trang không bị kéo, không phóng to bằng hai ngón hay chạm đúp, không kéo để tải lại. Nhấn giữ không mở menu của trình duyệt và không bôi chọn chữ.
 
 Không phần nào của nó chạy cho tới khi một ngón tay chạm màn hình, và một app không import `touch` không mang theo chút code nào của nó. Với `@tv-ui/adapter-solidtv`, app cũng giữ cho trang không cuộn (một `body` cố định) và chọn kích thước stage hợp với điện thoại; [app OTT](/apps/ott) có cả hai.
 
 ## Props
 
-Mọi prop của [Scroll Bar base](/base/scroll-bar#props) trừ `track`, `thumb` và `thumbActive`, vốn lấy từ theme. Các prop của base:
+Mọi prop của [Scroll Bar base](/base/scroll-bar#props) trừ `track`, `thumb`, `thumbActive` và `thumbPressed`, vốn lấy từ theme. Các prop của base:
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
@@ -313,15 +314,16 @@ Mọi prop của [Scroll Bar base](/base/scroll-bar#props) trừ `track`, `thumb
 | `orientation` | `"vertical" \| "horizontal"` | `"vertical"` | Hướng của danh sách. Đọc một lần. |
 | `show` | `"pointer" \| "scroll" \| "always" \| "never"` | `"pointer"` | Khi nào thanh hiện. `never` không vẽ gì, và con lăn vẫn cuộn. Không bao giờ hiện khi mọi thứ đều vừa. |
 | `hideDelay` | `number` | `1000` | Số mili giây thanh còn hiện sau khi danh sách dừng, với `show="scroll"`. |
-| `thickness` | `number` | `scrollBar.thickness`, nếu không có thì 8 | Độ dày của rãnh và con chạy khi nghỉ. |
-| `hoverThickness` | `number` | `scrollBar.hoverThickness`, nếu không có thì 16 | Độ dày khi con trỏ nằm trên thanh hoặc đang kéo nó, và là bề rộng (hoặc chiều cao) của thanh với con trỏ. |
+| `thickness` | `number` | `scrollBar.thickness`, nếu không có thì 5 | Độ dày của rãnh và con chạy. |
+| `hoverThickness` | `number` | `scrollBar.hoverThickness`, nếu không có thì `thickness` | Độ dày khi con trỏ nằm trên thanh hoặc đang kéo nó. Mặc định thanh không dày lên. |
+| `hitThickness` | `number` | `scrollBar.hitThickness`, nếu không có thì 16 | Bề rộng (hoặc chiều cao) của thanh với con trỏ: một dải rộng hơn thanh được vẽ, để chuột dễ tìm thấy. |
 | `minThumb` | `number` | `scrollBar.minThumb`, nếu không có thì 48 | Độ dài ngắn nhất của con chạy. |
-| `motion` | `Motion` | `motion.duration`, `motion.easing` | Cách thanh mờ dần và lớn lên. Không có khi giảm chuyển động. |
+| `motion` | `Motion` | `motion.duration`, `motion.easing` | Cách thanh mờ dần. Không có khi giảm chuyển động. |
 | `wheel` | `boolean` | `true` | Con lăn và bàn di chuột cuộn danh sách khi con trỏ nằm trên nó. Đọc một lần. |
 | `drag` | `boolean \| { snap?: boolean }` | `false` | Nhấn và kéo để cuộn danh sách (cần `dragScroll` của adapter); `snap` dừng đúng một mục. Xem [Kéo để cuộn](#kéo-để-cuộn). Đọc một lần. |
 | `onScroll` | `(offset: number) => void` | | Được gọi với offset mà thanh đã cuộn danh sách tới. |
 | `x`, `y` | `number` | | Vị trí của thanh. |
-| `width`, `height` | `number` | | Với thanh dọc, `height` là chiều dài (mặc định: viewport của danh sách) và `width` là bề rộng (mặc định `hoverThickness`); với một hàng thì ngược lại. |
+| `width`, `height` | `number` | | Với thanh dọc, `height` là chiều dài (mặc định: viewport của danh sách) và `width` là bề rộng (mặc định `hitThickness`); với một hàng thì ngược lại. |
 
 `scrollBar(options)` nhận cùng các prop trừ `target`, `orientation`, `x`, `y`, `width` và `height`, thêm:
 
@@ -343,9 +345,10 @@ Mọi prop của [Scroll Bar base](/base/scroll-bar#props) trừ `track`, `thumb
 | --- | --- |
 | Ẩn | `alpha` 0: ở chế độ phím với `show="pointer"`, khi danh sách đứng yên với `show="scroll"`, hoặc khi mọi thứ đều vừa. |
 | Hiện | Rãnh `colors.muted` và con chạy `colors.mutedForeground`, dày `thickness`, sát cạnh xa. |
-| Hover, kéo | Cả hai dày lên `hoverThickness`; con chạy chuyển sang `colors.foreground`. |
+| Hover | Con chạy chuyển sang `colors.foreground` (`scrollBar.thumbActive`); rãnh và con chạy giữ nguyên kích thước. |
+| Kéo | Con chạy vẫn là `colors.foreground` (`scrollBar.thumbPressed`, nếu không có thì `thumbActive`); vẫn giữ nguyên kích thước. |
 
-Việc mờ dần và lớn lên dùng `motion.duration` và `motion.easing`.
+Việc mờ dần dùng `motion.duration` và `motion.easing`.
 
 ## Focus và phím remote
 
@@ -355,7 +358,7 @@ Thanh không nhận focus và không nhận phím: remote cuộn danh sách bằ
 
 Khi [`usePointer`](/base/pointer) đang chạy:
 
-- **Hover** trên thanh làm nó dày lên và hiện con trỏ `pointer`. Nó không chuyển focus tới thứ nằm bên dưới.
+- **Hover** trên dải 16 pixel của thanh làm con chạy chuyển sang `colors.foreground` và hiện con trỏ `pointer`; thanh không dày lên. Nó không chuyển focus tới thứ nằm bên dưới.
 - **Kéo** con chạy: danh sách đi theo, theo tỉ lệ chiều dài nội dung trên khoảng mà con chạy có thể di chuyển.
 - **Click** vào rãnh trước hoặc sau con chạy: danh sách lật một trang theo hướng đó, bằng 90% viewport, chuyển động mượt. Cú click không nhấn thứ nằm dưới thanh.
 - **Con lăn** và **bàn di chuột**: xem [Con lăn và bàn di chuột](#con-lăn-và-bàn-di-chuột).
@@ -371,11 +374,17 @@ Nó cần `scroll` không bắt buộc của adapter (xem [Host components](/bas
 
 ## Theme token
 
-`scrollBar.thickness`, `scrollBar.hoverThickness`, `scrollBar.minThumb`, `scrollBar.track`, `scrollBar.thumb` và `scrollBar.thumbActive`, đều không bắt buộc; khi không có thì dùng `colors.muted` (rãnh), `colors.mutedForeground` (con chạy), `colors.foreground` (con chạy khi đang dùng), 8, 16 và 48. `motion.duration` và `motion.easing` cho việc mờ dần và lớn lên.
+`scrollBar.thickness`, `scrollBar.hoverThickness`, `scrollBar.hitThickness`, `scrollBar.minThumb`, `scrollBar.track`, `scrollBar.thumb`, `scrollBar.thumbActive` và `scrollBar.thumbPressed`, đều không bắt buộc; khi không có thì dùng `colors.muted` (rãnh), `colors.mutedForeground` (con chạy), `colors.foreground` (con chạy dưới con trỏ và, khi không có `thumbPressed`, lúc đang kéo), thanh dày 5 pixel giữ nguyên kích thước dưới con trỏ, dải 16 pixel nhận con trỏ, và con chạy ngắn nhất 48 pixel. `motion.duration` và `motion.easing` cho việc mờ dần.
 
 ```tsx
 const theme = {
   ...darkTheme,
-  scrollBar: { thickness: 6, hoverThickness: 14, thumb: "#737373ff" },
+  scrollBar: {
+    thickness: 4,
+    hitThickness: 20,
+    thumb: "#737373ff",
+    thumbActive: "#a3a3a3ff",
+    thumbPressed: "#fafafaff",
+  },
 };
 ```

@@ -4,6 +4,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { createSignal, flush, untrack, type Element } from "solid-js";
 import type { Direction } from "@tv-ui/core";
+import { withAlpha } from "@tv-ui/core";
 import {
   Box,
   Button,
@@ -58,11 +59,34 @@ import {
   SplitPane,
   Collapsible,
   TreeView,
+  Tabs,
+  ThemeProvider,
 } from "@tv-ui/base";
-import { IMAGE_RING_OVERLAP, Switch, darkTheme, skeletonColor, Button as StyledButton, Tag as StyledTag } from "@tv-ui/component";
+import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
+import {
+  IMAGE_RING_OVERLAP,
+  Switch,
+  darkTheme,
+  lightTheme,
+  focusFill,
+  linkHoverColor,
+  skeletonColor,
+  ColorPicker as StyledColorPicker,
+  Button as StyledButton,
+  Dialog as StyledDialog,
+  Image as StyledImage,
+  Tabs as StyledTabs,
+  Tag as StyledTag,
+} from "@tv-ui/component";
+import { liveTheme } from "@tv-ui/component/theme/live";
 import { Artwork, Card } from "@tv-ui/block/card";
+import { HeroBanner } from "@tv-ui/block/hero";
+import { heroPortrait } from "@tv-ui/block/hero/portrait";
+import { heroSlides } from "@tv-ui/block/hero/slides";
 import { titleMarquee } from "@tv-ui/block/card/marquee";
+import { ProfilePicker } from "@tv-ui/block/profile-picker";
 import { FPS_METER_WIDTH, FpsMeter, fpsMeterHeight } from "@tv-ui/app/fps";
+import { createI18n } from "@tv-ui/app/i18n";
 
 /** A style property as the probe reports it: colors as lowercase `#rrggbbaa`. */
 /** `clip`: whether the node cuts its children off at its bounds. */
@@ -93,6 +117,15 @@ export interface ProbeNode {
    * once it is in, and nothing before it).
    */
   fill(): string;
+  /** The gradient the renderer paints the node's fill with (`colorEnd`): its two colors, lowercase `#rrggbbaa`, and its way; `null` for a plain fill. */
+  gradient(): ProbeGradient | null;
+}
+
+/** A box's gradient fill as the probe reads it. */
+export interface ProbeGradient {
+  from: string;
+  to: string;
+  direction: "vertical" | "horizontal";
 }
 
 export interface ProbeApp {
@@ -236,6 +269,222 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       expect(second!.children().some((c) => c.text() === "Missing")).toBe(true);
     });
 
+    spec("a hero's backdrop keeps its shape: it covers the banner, cut where it overflows, its top right kept in view", async () => {
+      const { root, loadImage, settle } = await mount(() => (
+        <Box width={1920} height={1800} direction="column">
+          <HeroBanner title="Wide" image="https://example.com/wide.jpg" width={1920} height={760} />
+          <HeroBanner title="Narrow" image="https://example.com/narrow.jpg" width={960} height={900} />
+        </Box>
+      ));
+      // The banner's box, its backdrop (a fill) and in it the box that clips the picture.
+      const pictureOf = (banner: ProbeNode) => {
+        const clip = banner.children()[0]!.children()[0]!;
+        expect(clip.style("clip")).toBe(true);
+        return clip.children()[0]!;
+      };
+      const [wide, narrow] = root.children();
+      const a = pictureOf(wide!);
+      const b = pictureOf(narrow!);
+      // A 1280 x 720 still: 1.5 times to cover 1920 x 760, its top kept (the bottom 320 cut).
+      await loadImage(a, 1280, 720);
+      await settle();
+      expect([a.style("x"), a.style("y"), a.style("width"), a.style("height")]).toEqual([0, 0, 1920, 1080]);
+      // 1.25 times to cover 960 x 900: 1600 wide, its right edge kept (640 cut on the left).
+      await loadImage(b, 1280, 720);
+      await settle();
+      expect([b.style("x"), b.style("y"), b.style("width"), b.style("height")]).toEqual([-640, 0, 1600, 900]);
+      // A picture of another shape is placed by its own size once it is in: a square one, 1920 square, top kept.
+      await loadImage(a, 500, 500);
+      await settle();
+      expect([a.style("x"), a.style("y"), a.style("width"), a.style("height")]).toEqual([0, 0, 1920, 1920]);
+    });
+
+    spec("a hero's header lies over the banner's top, its picture under it: Up from the actions goes to it, Down comes back, and Up from below lands on the actions", async () => {
+      const { root, focus, key, focused, bounds } = await mount(() => (
+        <List orientation="vertical" gap={0} scroll="none" width={1920} height={1720}>
+          <HeroBanner
+            title="Under the bar"
+            image="https://example.com/still.jpg"
+            width={1920}
+            height={860}
+            header={
+              <List height={88} align="center">
+                <Button label="Menu" width={200} height={56} />
+              </List>
+            }
+            actions={<Button label="Play" width={200} height={56} />}
+          />
+          <HeroBanner title="No bar" image="https://example.com/still.jpg" width={1920} height={860} actions={<Button label="Plain" width={200} height={56} />} />
+        </List>
+      ));
+      const all = (n: ProbeNode): ProbeNode[] => [n, ...n.children().flatMap(all)];
+      const find = (label: string) => all(root).find((n) => n.label() === label)!;
+      await focus(find("Play"));
+      // From the row below (a rail under a billboard), Up comes back to the actions, never the bar.
+      await key("down");
+      expect(focused()).toBe("Plain");
+      await key("up");
+      expect(focused()).toBe("Play");
+      await key("up");
+      expect(focused()).toBe("Menu");
+      await key("down");
+      expect(focused()).toBe("Play");
+      if (!bounds) return;
+      // The header in the banner's top 88, taking no room: the actions rest where they rest without one.
+      expect(bounds(find("Menu")).y).toBeGreaterThanOrEqual(0);
+      expect(bounds(find("Menu")).y + 56).toBeLessThanOrEqual(88);
+      const [withBar, without] = root.children();
+      expect(bounds(find("Play")).y - bounds(withBar!).y).toBe(bounds(find("Plain")).y - bounds(without!).y);
+    });
+
+    spec("a hero's backdrop fades into the background at its bottom: one gradient quad, the background at alpha 0 to the background, over 30% of its height; its scrims are gradient quads too", async () => {
+      const { root, bounds } = await mount(() => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1400} direction="column">
+            <HeroBanner title="Fades" image="https://example.com/still.jpg" width={1920} height={800} />
+            <HeroBanner title="Lighter" image="https://example.com/still.jpg" width={1920} height={500} bottomFade={0.5} />
+          </Box>
+        </ThemeProvider>
+      ));
+      const background = darkTheme.colors.background.toLowerCase();
+      const clear = withAlpha(darkTheme.colors.background, 0).toLowerCase();
+      const [fades, lighter] = root.children();
+      const gradients = (banner: ProbeNode) => banner.children().filter((n) => n.gradient());
+      const bottom = (banner: ProbeNode) => gradients(banner).find((n) => n.gradient()!.to === background)!;
+      expect(bottom(fades!).gradient()).toEqual({ from: clear, to: background, direction: "vertical" });
+      expect([bottom(fades!).style("y"), bottom(fades!).style("height"), bottom(fades!).style("width")]).toEqual([560, 240, 1920]);
+      expect([bottom(lighter!).style("y"), bottom(lighter!).style("height")]).toEqual([250, 250]);
+      // Behind the text: a solid scrim, then one horizontal gradient fading it out; no stack of bands.
+      expect(gradients(fades!).map((n) => n.gradient()!.direction).sort()).toEqual(["horizontal", "vertical"]);
+      expect(fades!.children().length).toBeLessThanOrEqual(5);
+      if (!bounds) return;
+      // The fade ends on the banner's bottom edge.
+      const b = bounds(bottom(fades!));
+      expect(b.y + b.height).toBe(bounds(fades!).y + 800);
+    });
+
+    spec('a hero with imageFit="width" draws its picture whole below its box, as wide as the banner and as tall as its shape; its scrims and bottom fade reach down with it, and a row after it lies over it and takes the click', async () => {
+      const onPress = vi.fn();
+      const { root, loadImage, settle, bounds, click } = await mount(() => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1600}>
+            <HeroBanner title="Whole" image="https://example.com/still.jpg" imageFit="width" width={1920} height={860} />
+            <Button label="Row" y={860} width={400} height={200} onPress={onPress} />
+          </Box>
+        </ThemeProvider>
+      ));
+      const [banner, row] = root.children();
+      const clip = banner!.children()[0]!.children()[0]!;
+      const picture = clip.children()[0]!;
+      const background = darkTheme.colors.background.toLowerCase();
+      const bottom = () => banner!.children().find((n) => n.gradient()?.to === background)!;
+      const rect = (n: ProbeNode) => [n.style("x"), n.style("y"), n.style("width"), n.style("height")];
+      // Taken as 16:9 until its size is known: 1080 tall on the first frame, the fade on its last 30%.
+      expect(clip.style("height")).toBe(1080);
+      expect([bottom().style("y"), bottom().style("height")]).toEqual([756, 324]);
+      await loadImage(picture, 1280, 720);
+      await settle();
+      expect(rect(picture)).toEqual([0, 0, 1920, 1080]);
+      // The text's scrim reaches as far down: no edge where the banner's box ends.
+      expect(banner!.children().filter((n) => !n.gradient() && n.style("height") === 1080).length).toBeGreaterThanOrEqual(2);
+      // A taller picture reaches further, the fade on its bottom edge.
+      await loadImage(picture, 1000, 800);
+      await settle();
+      expect(rect(picture)).toEqual([0, 0, 1920, 1536]);
+      expect([bottom().style("y"), bottom().style("height")]).toEqual([1075, 461]);
+      // A picture shorter than the banner covers it, as "cover" does.
+      await loadImage(picture, 1500, 500);
+      await settle();
+      expect(rect(picture)).toEqual([-660, 0, 2580, 860]);
+      expect([bottom().style("y"), bottom().style("height")]).toEqual([602, 258]);
+      await loadImage(picture, 1280, 720);
+      await settle();
+      // The banner's own box, where a page lays out its next row, stays 860 tall; the row lies over the picture.
+      if (bounds) {
+        expect(bounds(banner!).height).toBe(860);
+        expect(bounds(picture).y + bounds(picture).height).toBe(bounds(banner!).y + 1080);
+        expect(bounds(row!).y).toBeLessThan(bounds(picture).y + 1080);
+      }
+      // A row drawn after the banner, over the picture, takes the press.
+      await click(row!, 200, 100);
+      expect(onPress).toHaveBeenCalledOnce();
+    });
+
+    spec("a narrow hero draws its portrait picture, else its image; a tall one keeps the picture's top clear and rests its text on a scrim rising from the bottom; a wide one is as it was", async () => {
+      const { root, loadImage, settle } = await mount(() => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={3200} direction="column">
+            <HeroBanner title="Poster" image="https://example.com/still.jpg" portraitImage="https://example.com/poster.jpg" portrait={heroPortrait()} width={960} height={1400} actions={<Button label="Play" width={200} height={56} />} />
+            <HeroBanner title="No poster" image="https://example.com/still.jpg" portrait={heroPortrait()} width={960} height={1400} />
+            <HeroBanner title="Wide" image="https://example.com/still.jpg" portraitImage="https://example.com/poster.jpg" portrait={heroPortrait()} width={1920} height={400} />
+          </Box>
+        </ThemeProvider>
+      ));
+      const [poster, still, wide] = root.children();
+      const pictureOf = (banner: ProbeNode) => banner.children()[0]!.children()[0]!.children()[0]!;
+      // Which picture each draws (a renderer's image node; the headless adapter's box with a `src`, read in hero.test.tsx).
+      if (pictureOf(poster!).image()) {
+        expect(pictureOf(poster!).image()!.src).toBe("https://example.com/poster.jpg");
+        expect(pictureOf(still!).image()!.src).toBe("https://example.com/still.jpg");
+        expect(pictureOf(wide!).image()!.src).toBe("https://example.com/still.jpg");
+      }
+      // A 2:3 poster covers 960 x 1400 from its top, its middle kept across: 960 x 1440, 40 cut at the bottom.
+      const picture = pictureOf(poster!);
+      await loadImage(picture, 500, 750);
+      await settle();
+      expect([picture.style("x"), picture.style("y"), picture.style("width"), picture.style("height")]).toEqual([0, 0, 960, 1440]);
+      // The scrim: clear over the picture's top quarter, rising to the background at 90% by 60% of the height, then solid.
+      const background = darkTheme.colors.background;
+      const rising = poster!.children().find((n) => n.gradient()?.direction === "vertical" && n.gradient()!.to === withAlpha(background, 0.9).toLowerCase())!;
+      expect(rising.gradient()!.from).toBe(withAlpha(background, 0).toLowerCase());
+      expect([rising.style("y"), rising.style("height"), rising.style("width")]).toEqual([350, 490, 960]);
+      expect(poster!.children().some((n) => n.gradient()?.direction === "horizontal")).toBe(false);
+      // The wide banner keeps its scrim behind the text on the left, fading out to the right.
+      expect(wide!.children().some((n) => n.gradient()?.direction === "horizontal")).toBe(true);
+    });
+
+    spec("hero slides crossfade their backdrop: the next picture loads under the shown one, which fades out over it once it is in, on the theme's motion, then goes; never more than two", async () => {
+      const [index, setIndex] = createSignal(0, { ownedWrite: true });
+      const images = ["https://example.com/a.jpg", "https://example.com/b.jpg", "https://example.com/c.jpg"];
+      const { root, loadImage, settle, wait } = await mount(() => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <HeroBanner title="Slides" image={images[index()]} slides={heroSlides()} count={3} index={index()} onIndexChange={setIndex} width={1920} height={860} />
+          </Box>
+        </ThemeProvider>
+      ));
+      // Each picture of the backdrop, in drawing order: its clipping box's alpha and its image (the
+      // unit test in hero.test.tsx reads their sources).
+      const pictures = () => root.children()[0]!.children()[0]!.children().map((clip) => ({ alpha: clip.style("alpha"), image: clip.children()[0]! }));
+      const seen = () => pictures().map((p) => p.alpha);
+      // The first picture shows at once.
+      expect(pictures().length).toBe(1);
+      await loadImage(pictures()[0]!.image, 1280, 720);
+      await settle();
+      expect(seen()).toEqual([1]);
+      // The next one loads under it, whole (a box at alpha 0 asks for no picture), hidden by the one shown.
+      setIndex(1);
+      await settle();
+      expect(seen()).toEqual([1, 1]);
+      // While it loads, the one shown stays whole: no empty frame, nothing fades yet.
+      await wait(600);
+      expect(seen()).toEqual([1, 1]);
+      // The one under (the next) comes in: the one shown over it fades out.
+      await loadImage(pictures()[0]!.image, 1280, 720);
+      await settle();
+      expect(seen()).toEqual([1, 0]);
+      // Twice the theme's motion (400 ms), then the one that faded out goes.
+      await wait(500);
+      await settle();
+      expect(seen()).toEqual([1]);
+      // A slide picked while the next one loads takes its place: still two pictures.
+      setIndex(2);
+      await settle();
+      setIndex(0);
+      await settle();
+      expect(seen()).toEqual([1, 1]);
+    });
+
     spec("an image box paints nothing until its image is in: a card's artwork shows the skeleton color while it loads, never white", async () => {
       const { root, loadImage, failImage, settle } = await mount(() => (
         <Box width={1200} height={400} direction="row" gap={20}>
@@ -285,10 +534,66 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       setItem({ id: 2, title: "Harbor", image: "https://example.com/d.png" });
       await settle();
       expect(art()[0]!.fill()).toBe(skeletonColor(darkTheme).toLowerCase());
-      expect(card.children()[1]!.text()).toBe("Harbor");
+      // The title and the subtitle are in a box after the artwork, inside the focusable: a click on them opens the card.
+      expect(card.children()[0]!.children().at(-1)!.children()[0]!.text()).toBe("Harbor");
       await loadImage(art()[1]!, 480, 720);
       await settle();
       expect(art()[0]!.fill()).toBe("#00000000");
+    });
+
+    spec("a card's title and subtitle lie in its focusable: a click on them opens the card; the mouse over the card turns the title the link color and back; a card that opens nothing keeps it", async () => {
+      const opened = vi.fn();
+      const { root, click, hover, settle, bounds } = await mount(() => (
+        <Box direction="row" gap={40} width={1800} height={500}>
+          <Card variant="landscape" width={400} item={{ id: 1, title: "Night Train", subtitle: "2024" }} onPress={opened} />
+          <Card variant="landscape" width={400} item={{ id: 2, title: "Harbor", subtitle: "2023" }} />
+        </Box>
+      ));
+      const [card, plain] = root.children().map((c) => c.children()[0]!);
+      const text = card!.children().at(-1)!;
+      const title = () => text.children()[0]!;
+      const ink = darkTheme.colors.foreground.toLowerCase();
+      const link = linkHoverColor(darkTheme).toLowerCase();
+      expect(link).not.toBe(ink);
+      expect(title().text()).toBe("Night Train");
+      expect(String(title().style("color")).toLowerCase()).toBe(ink);
+      if (bounds) {
+        const [box, line] = [bounds(card!), bounds(title())];
+        expect(line.y).toBeGreaterThanOrEqual(box.y + 225);
+        expect(line.y + line.height).toBeLessThanOrEqual(box.y + box.height);
+      }
+      // The title's line is under the 225-tall artwork, in the card's own coordinates.
+      await hover(card!, 100, 240);
+      await settle();
+      expect(String(title().style("color")).toLowerCase()).toBe(link);
+      await hover(null);
+      await settle();
+      expect(String(title().style("color")).toLowerCase()).toBe(ink);
+      await click(card!, 100, 240);
+      expect(opened).toHaveBeenCalledTimes(1);
+      const plainTitle = plain!.children().at(-1)!.children()[0]!;
+      await hover(plain!, 100, 240);
+      await settle();
+      expect(String(plainTitle.style("color")).toLowerCase()).toBe(ink);
+      await hover(null);
+    });
+
+    spec("a profile's name lies in its focusable: a click on it picks the profile; the mouse over the tile turns the name the link color and back", async () => {
+      const picked = vi.fn();
+      const { root, click, hover, settle } = await mount(() => <ProfilePicker width={1920} height={1080} profiles={[{ id: 1, name: "Sam" }]} onSelect={(p) => picked(p.id)} />);
+      const tile = root.children()[1]!.children()[0]!;
+      const name = tile.children()[1]!;
+      expect(name.text()).toBe("Sam");
+      const ink = darkTheme.colors.foreground.toLowerCase();
+      expect(String(name.style("color")).toLowerCase()).toBe(ink);
+      await hover(tile, 100, 235);
+      await settle();
+      expect(String(name.style("color")).toLowerCase()).toBe(linkHoverColor(darkTheme).toLowerCase());
+      await hover(null);
+      await settle();
+      expect(String(name.style("color")).toLowerCase()).toBe(ink);
+      await click(tile, 100, 235);
+      expect(picked.mock.calls).toEqual([[1]]);
     });
 
     spec("an Icon is an SVG image, white and tinted", async () => {
@@ -324,6 +629,145 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       await key("right");
       expect(landscape!.children()[0]!.children()[0]!.style("border")).toEqual(ring);
       expect((placeholder!.style("border") as { width?: number } | undefined)?.width ?? 0).toBe(0);
+    });
+
+    spec("a live theme switches in place: the page, a focused card's ring and an open dialog take the new colors, the focus stays", async () => {
+      const [light, setLight] = createSignal(false, { ownedWrite: true });
+      const statuses: string[] = [];
+      const app = await mount(() => (
+        <ThemeProvider theme={liveTheme(() => (light() ? lightTheme : darkTheme))}>
+          <Box width={1920} height={1080}>
+            <List width={800} height={400} gap={40}>
+              <Card item={{ id: 1, title: "Night Train", image: "https://example.com/c.png" }} />
+              <StyledButton variant="secondary">Details</StyledButton>
+            </List>
+            <StyledDialog open animated={false} title="Settings">
+              <StyledButton autofocus>Close</StyledButton>
+              <StyledImage src="https://example.com/logo.png" width={240} height={31} fit="contain" alt="Logo" onStatusChange={(s) => statuses.push(s)} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      ));
+      await app.settle();
+      const [cards] = app.root.children();
+      const [card, details] = cards!.children();
+      const placeholder = card!.children()[0]!.children()[0]!;
+      const close = () => {
+        let found: ProbeNode | undefined;
+        const walk = (n: ProbeNode) => (n.label() === "Close" ? (found = n) : n.children().forEach(walk));
+        app.overlays().forEach(walk);
+        return found!;
+      };
+      expect(app.focused()).toBe("Close");
+      const picture = () => {
+        let found: ProbeNode | undefined;
+        const walk = (n: ProbeNode) => (n.image()?.src === "https://example.com/logo.png" ? (found = n) : n.children().forEach(walk));
+        app.overlays().forEach(walk);
+        return found!;
+      };
+      await app.loadImage(picture(), 240, 31);
+      await app.settle();
+      expect(statuses.at(-1)).toBe("loaded");
+      const loads = statuses.length;
+      const overlays = app.overlays().length;
+      expect(details!.fill()).toBe(darkTheme.colors.secondary.toLowerCase());
+      expect(close().fill()).toBe(focusFill(darkTheme).fill.toLowerCase());
+      // The card, focused under the dialog: its ring in the theme's ring color.
+      await app.focus(card!);
+      expect((placeholder.style("border") as { color: string }).color.toLowerCase()).toBe(darkTheme.colors.ring.toLowerCase());
+      await app.focus(close());
+      setLight(true);
+      await app.settle();
+      expect(app.focused()).toBe("Close");
+      expect(details!.fill()).toBe(lightTheme.colors.secondary.toLowerCase());
+      expect(close().fill()).toBe(focusFill(lightTheme).fill.toLowerCase());
+      expect(app.overlays().length).toBe(overlays);
+      // A picture already in stays in: it is not made again, so nothing loads again.
+      expect(statuses.length).toBe(loads);
+      await app.focus(card!);
+      expect((card!.children()[0]!.children()[0]!.style("border") as { color: string }).color.toLowerCase()).toBe(lightTheme.colors.ring.toLowerCase());
+    });
+
+    spec("a language and theme switch change text and colors in place: the scroll, the focus, an open dialog and text being typed stay", async () => {
+      const en = { row: "Row {{n}}", settings: "Settings", name: "Name", close: "Close" };
+      const i18n = createI18n<"en" | "vi", keyof typeof en>({
+        fallback: "en",
+        messages: en,
+        languages: { vi: async () => ({ row: "Hàng {{n}}", settings: "Cài đặt", name: "Tên", close: "Đóng" }) },
+      });
+      const [light, setLight] = createSignal(false, { ownedWrite: true });
+      const [open, setOpen] = createSignal(false, { ownedWrite: true });
+      let host: ReturnType<typeof useHost> | undefined;
+      let list!: HostNode;
+      let field!: TextField;
+      let made = 0;
+      const { t } = i18n;
+      function Row(props: { n: number }) {
+        // Counts the rows made: a switch that draws the app again makes them all again.
+        made++;
+        return <StyledButton label={t("row", { n: props.n })} width={400} height={100}>{t("row", { n: props.n })}</StyledButton>;
+      }
+      function Probe() {
+        host = useHost();
+        return (
+          <Box width={1920} height={1080}>
+            <List orientation="vertical" width={400} height={300} gap={10} ref={(n: HostNode) => (list = n)}>
+              {Array.from({ length: 12 }, (_, i) => <Row n={i} />)}
+            </List>
+            <StyledDialog open={open()} onOpenChange={setOpen} animated={false} title={t("settings")}>
+              <Input label={t("name")} width={300} fieldRef={(f) => (field = f)} autofocus />
+              <StyledButton>{t("close")}</StyledButton>
+            </StyledDialog>
+          </Box>
+        );
+      }
+      const app = await mount(() => (
+        <ThemeProvider theme={liveTheme(() => (light() ? lightTheme : darkTheme))}>
+          <Probe />
+        </ThemeProvider>
+      ));
+      await app.settle();
+      const rows = app.root.children()[0]!;
+      await app.focus(rows!);
+      for (let i = 0; i < 5; i++) await app.key("down");
+      await app.settle();
+      expect(app.focused()).toBe("Row 5");
+      const offset = host!.listState?.(list)?.offset;
+      expect(made).toBe(12);
+      // Phase one: the scrolled list keeps its place, its focus and its nodes; the focused label reads in the new language.
+      setLight(true);
+      await app.settle();
+      await i18n.setLang("vi");
+      await app.settle();
+      expect(app.focused()).toBe("Hàng 5");
+      expect(made).toBe(12);
+      if (offset !== undefined) expect(host!.listState!(list)!.offset).toBeCloseTo(offset, 0);
+      expect(rows!.children()[0]!.fill()).toBe(lightTheme.colors.primary.toLowerCase());
+      // Phase two: a dialog open with text being typed keeps both through a switch back.
+      setOpen(true);
+      await app.settle();
+      expect(app.focused()).toMatch(/^Tên/);
+      await app.key("enter");
+      for (const name of ["A", "d", "a"]) await app.keyDown(name);
+      const overlays = app.overlays().length;
+      const texts = () => {
+        const all: string[] = [];
+        const walk = (n: ProbeNode) => (n.text() && all.push(n.text()), n.children().forEach(walk));
+        app.overlays().forEach(walk);
+        return all;
+      };
+      expect(texts()).toContain("Cài đặt");
+      await i18n.setLang("en");
+      setLight(false);
+      await app.settle();
+      expect(app.overlays().length).toBe(overlays);
+      expect(texts()).toContain("Settings");
+      expect(texts()).not.toContain("Cài đặt");
+      expect(field.editing()).toBe(true);
+      expect(field.value()).toBe("Ada");
+      await app.keyDown("Escape");
+      expect(app.focused()).toBe("Name, text field, Ada");
+      expect(made).toBe(12);
     });
 
     spec("a border with an offset is an outer ring: drawn outside the box, it moves and resizes nothing", async () => {
@@ -371,6 +815,87 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       expect(a!.has("$focus")).toBe(true);
       expect(a!.style("color")).toBe("#3b82f6ff");
       expect(b!.style("color")).toBe("#262626ff");
+    });
+
+    spec("a style sheet that changes is drawn: its base look, and under a state, after the state leaves", async () => {
+      const [fill, setFill] = createSignal<`#${string}`>("#112233ff");
+      const [radius, setRadius] = createSignal(4);
+      const app = await mount(() => (
+        <Box direction="row" gap={10}>
+          <Focusable label="one" width={100} height={50} style={{ color: fill(), radius: radius(), $focus: { color: "#ffffffff" } }} />
+          <Focusable label="two" width={100} height={50} color="#00ff00ff" style={{ color: fill() }} />
+        </Box>
+      ));
+      const [one, two] = app.root.children();
+      expect(one!.fill()).toBe("#112233ff");
+      setFill("#445566ff");
+      setRadius(8);
+      await app.settle();
+      expect(one!.fill()).toBe("#445566ff");
+      expect(one!.style("radius")).toBe(8);
+      // A prop set on the box wins over its style sheet, as at first.
+      expect(two!.fill()).toBe("#00ff00ff");
+      await app.focus(one!);
+      expect(one!.fill()).toBe("#ffffffff");
+      // A new base look under the focus: the focus look stays, and the new base shows once it leaves.
+      setFill("#778899ff");
+      await app.settle();
+      expect(one!.fill()).toBe("#ffffffff");
+      await app.focus(two!);
+      expect(app.focused()).toBe("two");
+      expect(one!.fill()).toBe("#778899ff");
+    });
+
+    spec("the styled Tabs' fill follows the selected and the focused tab", async () => {
+      const items = [
+        { value: "a", label: "A" },
+        { value: "b", label: "B" },
+        { value: "c", label: "C" },
+      ];
+      const app = await mount(() => <StyledTabs items={items} variant="pill" defaultValue="a" autofocus />);
+      await app.settle();
+      const tabs = app.root.children();
+      const focus = focusFill(darkTheme).fill.toLowerCase();
+      const selected = darkTheme.colors.primary.toLowerCase();
+      const fills = () => tabs.map((t) => t.fill());
+      expect(fills()).toEqual([focus, "#00000000", "#00000000"]);
+      await app.key("right");
+      expect(fills()).toEqual([selected, focus, "#00000000"]);
+      await app.key("enter");
+      await app.key("right");
+      expect(fills()).toEqual(["#00000000", selected, focus]);
+      await app.key("left");
+      await app.key("left");
+      expect(fills()).toEqual([focus, selected, "#00000000"]);
+    });
+
+    spec("the styled Color Picker's panel, swatches and preview take the theme's frame border; a focused swatch its ring", async () => {
+      // A theme whose frames are 3 wide, and a swatch the color of the panel: its outline still shows it.
+      const theme = { ...darkTheme, borderWidth: 3 };
+      const frame = { width: 3, color: theme.colors.border.toLowerCase() };
+      const app = await mount(() => (
+        <ThemeProvider theme={theme}>
+          <StyledColorPicker size="sm" alpha={false} defaultValue="#3b82f6ff" swatches={[theme.colors.surface, "#ff0000ff"]} />
+        </ThemeProvider>
+      ));
+      await app.settle();
+      const all = (n: ProbeNode): ProbeNode[] => [n, ...n.children().flatMap(all)];
+      const nodes = all(app.root);
+      const panel = nodes.find((n) => n.style("color") === theme.colors.surface.toLowerCase() && n.style("width") === 240)!;
+      expect(panel.style("border")).toMatchObject(frame);
+      const swatches = nodes.filter((n) => n.label()?.startsWith("Color swatch"));
+      expect(swatches).toHaveLength(2);
+      for (const swatch of swatches) expect(swatch.style("border")).toMatchObject(frame);
+      // The first swatch is the panel's own color: only its outline tells it apart.
+      expect(swatches[0]!.fill()).toBe(panel.fill());
+      // The preview beside the hex input: an outline above its color.
+      const outlines = nodes.filter((n) => n.fill() === "#00000000" && (n.style("border") as { width?: number } | undefined)?.width === 3);
+      expect(outlines.length).toBeGreaterThan(0);
+      await app.focus(swatches[0]!);
+      expect(swatches[0]!.style("border")).toMatchObject({ width: theme.focus.ringWidth, color: theme.colors.ring.toLowerCase(), offset: theme.focus.ringOffset });
+      await app.focus(swatches[1]!);
+      expect(swatches[0]!.style("border")).toMatchObject(frame);
+      expect((swatches[0]!.style("border") as { offset?: number }).offset ?? 0).toBe(0);
     });
 
     spec("a horizontal List moves with Left/Right and skips disabled items", async () => {
@@ -973,6 +1498,31 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       stop?.();
     });
 
+    spec("restoreList leaves the index of a list whose selected the app sets to the app, and places its offset", async () => {
+      let host: ReturnType<typeof useHost> | undefined;
+      let list!: HostNode;
+      function Probe() {
+        host = useHost();
+        return (
+          <List orientation="vertical" width={400} height={300} gap={10} selected={2} ref={(n: HostNode) => (list = n)}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <Focusable label={`Row ${i}`} y={i * 110} width={400} height={100} />
+            ))}
+          </List>
+        );
+      }
+      const app = await mount(() => <Probe />);
+      await app.settle();
+      // A grid's row, restored to the column it had once, would send the next Up or Down there.
+      expect(host!.restoreList!(list, { offset: 200, selected: 5 })).toBe(true);
+      await app.settle();
+      expect(host!.listState!(list)!.offset).toBeCloseTo(200, 0);
+      expect(host!.listState!(list)!.selected).toBe(2);
+      host!.focus(list);
+      await app.settle();
+      expect(app.focused()).toBe("Row 2");
+    });
+
     spec("a key scrolls the focused item into view: a rail past the stage's end, and a page of rails at their own x", async () => {
       const rows = 6;
       const app = await mount(() => (
@@ -1355,11 +1905,146 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
           ))}
         </Box>
       );
-      // A card: its focusable, its title line (the marquee's box) and its subtitle.
+      // A card: its focusable, which holds the artwork and a box of its title line (the marquee's box) and its subtitle.
       const tile = (card: ProbeNode) => card.children()[0]!;
-      const title = (card: ProbeNode) => card.children()[1]!;
+      const title = (card: ProbeNode) => tile(card).children().at(-1)!.children()[0]!;
       const lines = (card: ProbeNode) => title(card).children();
       const moved = (card: ProbeNode) => 0 - Number(lines(card)[0]!.style("x") ?? 0);
+
+      // A bar with a sliding indicator: the list, each tab in a box that fits it, the indicator in the first
+      // tab's box (in a box of no size before the tab), so it lies in the list's content.
+      const indicatorOf = (list: ProbeNode) => list.children()[0]!.children()[0]!.children()[0]!;
+      const tabsOf = (list: ProbeNode) => list.children().map((box) => box.children()[box.children().length - 1]!);
+
+      spec("tabs indicator: it lies under the selected tab, then slides (place and width) to the tab OK selects", async () => {
+        const items = [
+          { value: "a", label: "A" },
+          { value: "b", label: "Bee" },
+          { value: "c", label: "Sea" },
+        ];
+        const widths = [100, 160, 120];
+        const app = await mount(() => (
+          <Tabs
+            items={items}
+            x={20}
+            y={10}
+            gap={10}
+            padding={6}
+            color="#222222ff"
+            autofocus
+            tabStyle={(s) => ({ width: widths[s.index], height: 50 })}
+            indicator={tabsIndicator({ color: "#ffffffff", radius: 8, motion: { duration: 100 } })}
+          />
+        ));
+        await app.settle();
+        // The frame draws the bar's fill; the list (clear) above it holds the indicator under the tabs.
+        expect(app.root.style("color")).toBe("#222222ff");
+        const [list] = app.root.children();
+        const indicator = indicatorOf(list!);
+        const tabs = tabsOf(list!);
+        expect(tabs).toHaveLength(3);
+        expect(indicator.style("color")).toBe("#ffffffff");
+        const { bounds } = app;
+        if (bounds) {
+          expect(bounds(indicator)).toEqual(bounds(tabs[0]!));
+          expect(bounds(tabs[0]!)).toMatchObject({ width: 100, height: 50 });
+          expect(bounds(tabs[1]!).x - bounds(tabs[0]!).x).toBe(110);
+        }
+        await app.key("right");
+        await app.key("right");
+        await app.key("enter");
+        await app.settle();
+        expect(tabs[2]!.has("$pressed")).toBe(true);
+        await app.wait(250);
+        if (bounds) expect(bounds(indicator)).toEqual(bounds(tabs[2]!));
+        // Another tab: the indicator slides there (an animation starts), it does not jump.
+        const count = app.countAnimations?.();
+        await app.key("left");
+        await app.key("enter");
+        await app.settle();
+        expect(tabs[1]!.has("$pressed")).toBe(true);
+        if (count) expect(count()).toBeGreaterThan(0);
+      });
+
+      spec("tabs indicator: in a bar that scrolls its tabs, it scrolls with them and stays under the selected tab", async () => {
+        const items = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map((label) => ({ value: label, label }));
+        const app = await mount(() => (
+          <Tabs
+            items={items}
+            width={500}
+            clip
+            gap={10}
+            autofocus
+            activation="automatic"
+            tabStyle={{ width: 150, height: 50 }}
+            indicator={tabsIndicator({ color: "#ffffffff", motion: { duration: 60 } })}
+          />
+        ));
+        await app.settle();
+        // The frame takes the bar's width and its clip: the list scrolls in it.
+        expect(app.root.style("clip")).toBe(true);
+        const [list] = app.root.children();
+        const indicator = indicatorOf(list!);
+        const tabs = tabsOf(list!);
+        for (let i = 0; i < 5; i++) await app.key("right");
+        await app.settle();
+        await app.wait(400);
+        expect(tabs[5]!.has("$pressed")).toBe(true);
+        expect(app.focused()).toContain("Six");
+        const { bounds } = app;
+        if (!bounds) return;
+        console.log("DBGS", bounds(list!), list!.children().map((w) => bounds(w)), tabs.map((t) => bounds(t)));
+        // The row scrolled: the selected tab shows inside the bar, and the indicator with it.
+        const tab = bounds(tabs[5]!);
+        expect(tab.x + tab.width).toBeLessThanOrEqual(500);
+        expect(tab.x).toBeGreaterThan(0);
+        expect(bounds(indicator)).toEqual(tab);
+        await app.key("left");
+        await app.key("left");
+        await app.key("left");
+        await app.key("left");
+        await app.settle();
+        await app.wait(400);
+        expect(bounds(indicator)).toEqual(bounds(tabs[1]!));
+      });
+
+      spec("tabs indicator: a label takes the selected ink as the indicator covers half of it, the old one as it leaves half of it", async () => {
+        const items = [
+          { value: "a", label: "A" },
+          { value: "b", label: "B" },
+          { value: "c", label: "C" },
+        ];
+        const [value, setValue] = createSignal("a");
+        const app = await mount(() => (
+          <Tabs
+            items={items}
+            value={value()}
+            autofocus
+            gap={100}
+            textColor="#888888ff"
+            selectedTextColor="#000000ff"
+            tabStyle={{ width: 100, height: 50 }}
+            indicator={tabsIndicator({ color: "#ffffffff", motion: { duration: 600, easing: "linear" } })}
+          />
+        ));
+        // Laid out (the motion is set a moment after the first place).
+        await app.settle();
+        await app.wait(30);
+        const [list] = app.root.children();
+        const tabs = tabsOf(list!);
+        const ink = () => tabs.map((tab) => tab.children()[0]!.style("color"));
+        expect(ink()).toEqual(["#000000ff", "#888888ff", "#888888ff"]);
+        // An adapter with no layout pass reports no places: the ink switches with the selection there.
+        if (!app.bounds) return;
+        // From [0, 100] to [400, 500], linearly over 600 ms: half of A is left at 75 ms, half of C covered at 525 ms.
+        setValue("c");
+        await app.settle();
+        expect(ink()).toEqual(["#000000ff", "#888888ff", "#888888ff"]);
+        await app.wait(300);
+        expect(ink()).toEqual(["#888888ff", "#888888ff", "#888888ff"]);
+        await app.wait(400);
+        expect(ink()).toEqual(["#888888ff", "#888888ff", "#000000ff"]);
+      });
 
       spec("marquee: a title that fits never moves, focused or hovered", async () => {
         const { root, focus, hover, wait } = await mount(cards(["Up"]));

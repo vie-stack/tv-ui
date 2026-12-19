@@ -120,6 +120,16 @@ In `mountWithPointer` the stubbed window stands in for the canvas too (`tagName:
 cursor the pointer set on it ("" for the page's own). `packages/adapter-solidtv/test/cursor.test.tsx`
 checks hover, disabled controls, keys, the scroll bar and drag-scroll's `grab` and `grabbing` with it.
 
+In the feature suite, the solidtv probe's `layout()` (`flexLayout` in
+`packages/adapter-solidtv/test/features.test.ts`, then the harness's `layout`) places a flex box's
+children children first, after the box's start `padding`, so a box with no length takes its children's
+(and both paddings) once theirs are known, as the renderer's flex layout does; a child
+with no length (a text not measured yet) counts as 0, never `NaN`, which would leave every node under it
+at no place the pointer can hit. Read a point to hover or click from `host().bounds(node)` after
+`layout()`, not from `drawn`. A list's scroll moves the list's own `x` or `y`, which the harness places
+only when the list is not a flex child: a spec that clicks a row after scrolling it puts the row in a
+plain `Box` and calls `layout()` after the scroll, or the click lands on where the cards were.
+
 `packages/adapter-solidtv/test/scroll.test.tsx` tests the `scroll` extension (wheel, trackpad,
 Scroll Bar drag, chaining, `revealFocus`). It replaces `requestAnimationFrame` with a fake clock
 (the extension's frame loop runs only when a test advances it) and gives each child an explicit
@@ -127,6 +137,9 @@ Scroll Bar drag, chaining, `revealFocus`). It replaces `requestAnimationFrame` w
 `HostScroll` instead (`packages/base/src/scroll-bar/ScrollBar.test.tsx`), and the scroll math is
 plain core tests (`packages/core/src/scroll-bar/scroll-bar.test.ts`). The `scroll` member of the
 host contract has no conformance spec: the test adapter has no layout to measure.
+The scroll bar's look on each real adapter (5 pixels thick, the same size under hover and a drag,
+the thumb's color per state) is the spec "scroll: the theme's bar is 5 pixels thick…" in
+`test/features.tsx`, which reads a node's fill through the feature probes' `fill(node)`.
 
 `page-scroll.test.tsx` checks the rule that every screen scrolls: a screen's page list with the
 app's default bar (`ScrollBarProvider bar`, read with `useScrollBar`) scrolls by the wheel, a swipe
@@ -149,7 +162,9 @@ window first (the scroll extension listens there) and on the document only if it
 `focus-visible.test.tsx` checks the opt-in `focusVisible`: a mouse move, the wheel or a click takes
 `$focus` off the focused node (focus stays, hover shows on it), a key gives it back and moves on, a
 lone Shift does not, and without the extension nothing hides. Its keys go to the window too, where
-the extension listens.
+the extension listens. The shared spec "focus-visible started from the pointer…" in `test/features.tsx` mounts
+`createFocusVisible({ pointer: true })` (the probes' `focusVisiblePointer`) and checks that the focus an app
+gives at mount shows no look in the first frame, nor after a focus given without a key, until a real key.
 `grid-window.test.tsx` mounts a flat `CardGrid` in a page list, writes each row box's `y` (the
 harness does not), calls `scrolled()` from `src/view.ts` and waits out the 350 ms settle: only the
 rows near the view are made, every row box keeps its height (the page's content is the whole grid's,
@@ -159,9 +174,19 @@ away focuses the card below it, in view (the harness has a `ScrollBar` so the wh
 focus given deep inside a list that already held it moves the list's selection there.
 
 `drag-scroll.test.tsx` and `touch.test.tsx` drive presses with `mouseDown`/`mouseMove`/`mouseUp`
-and `touchStart`/`touchMove`/`touchEnd`, stub `Date.now` and `requestAnimationFrame` with one fake
-clock for the glide, and set `Config.rendererOptions.deviceLogicalPixelRatio` for a phone's small
-stage. `tapEnd(x, y)` lifts a finger and then sends the mouse events and the click a browser makes
+and `touchStart`/`touchMove`/`touchEnd`, stub `Date.now`, `performance.now` and
+`requestAnimationFrame` with one fake clock for the glide, and set
+`Config.rendererOptions.deviceLogicalPixelRatio` for a phone's small stage. Each of them takes an
+optional `finger` (a touch's `identifier`, 1 by default; `touches` lists every finger still down), so a
+spec pinches with two; the feature probes pass it on (`touchStart(x, y, finger)`, `touchMove(x, y, ms,
+finger)`, `touchEnd(x, y, finger)`) and add `doubleClick(x, y)`, two clicks as fast as a double click
+(each probe's other pointer calls wait 600 ms after a release). A drag times its samples by each event's
+own `timeStamp` (core's `eventTime`), so the harness stamps every pointer and touch event with the fake
+`performance.now` (an optional last `time` argument gives an earlier one: a touch handed over late); an
+event made with a bare `new Event` carries Node's own clock instead: stamp it too. A block driven by the
+fingers is unit-tested on the test adapter with a stand-in `host.gestureTarget` that keeps the target and
+calls its `onDown`/`onMove`/`onUp` (the Picture Viewer's `picture-viewer.test.tsx`, `performance.now`
+mocked to `host.time`). `tapEnd(x, y)` lifts a finger and then sends the mouse events and the click a browser makes
 up after a tap, unless the touchend was prevented: use it to check that a tap presses, that a swipe
 does not, and that a touch shows no hover.
 
@@ -178,33 +203,35 @@ still, jumps or speeds up, and on a glide that stops mid-move or between pixels.
 must pass. Every kit feature and extension works fully on every adapter (owner rule 1 in
 `AGENTS.md`), so a behavior that both adapters share is tested here, not in one adapter's tests
 only. Every adapter runs it (`packages/adapter-test/src/conformance.test.ts`,
-`packages/adapter-solidtv/test/conformance.test.ts`, `packages/adapter-tvstack/test/conformance.test.ts`).
+`packages/adapter-solidtv/test/conformance.test.ts`, `packages/adapter-viestack/test/conformance.test.ts`).
 A third argument, `{ skip: [titles] }`, skips the specs an adapter's renderer cannot pass (a gap its
-docs page lists: `@tv-ui/adapter-tvstack` skips "rotation is drawn"). Each skip is a debt to
+docs page lists: `@tv-ui/adapter-viestack` skips "rotation is drawn"). Each skip is a debt to
 close, never a way to land a feature: add no new skip, and when a spec fails on one adapter, fix
 that adapter in the same PR. A new adapter ships only when it runs the whole suite with no skip. A
 probe's optional `countAnimations()` turns the adapter's transitions on and counts its animations
-(adapter-solidtv: the ones that start; adapter-tvstack: the ones running,
+(adapter-solidtv: the ones that start; adapter-viestack: the ones running,
 `internalOf(adapter).animations()`): the instant focus spec (`focus(node, { instant: true })`)
-expects none, and some for a plain focus. A probe's optional `bounds(node)` gives where a node
-shows on the stage after layout and every list's scroll (adapter-tvstack: `adapter.bounds`, the
+expects none, and some for a plain focus. `internalOf(adapter).tweened()` counts the nodes adapter-viestack holds for its
+own width, height and color tweens: none once they end (a test in `adapter.test.tsx` checks a
+node is let go). A probe's optional `bounds(node)` gives where a node
+shows on the stage after layout and every list's scroll (adapter-viestack: `adapter.bounds`, the
 renderer's `liveRect`; adapter-solidtv: each node's `x`/`y` summed up the tree); the headless test
 adapter, which lays nothing out, leaves it out and its specs return early. The spec "a key scrolls
 the focused item into view" checks with it that a rail past the stage's end and a page of rails
 (each at its own `x` in the page's column) scroll the focused card into view. A probe's optional `capBand(node)` gives the stage rows a text node's
-first line draws its capitals between, from the renderer's own line layout (adapter-tvstack: the
-node's `textLayout`, `baseline` and `capHeight` from @tv-stack/renderer's `layoutText`, which the
+first line draws its capitals between, from the renderer's own line layout (adapter-viestack: the
+node's `textLayout`, `baseline` and `capHeight` from @js-stack/renderer's `layoutText`, which the
 harness's stage runs on every text node; adapter-solidtv: @solidtv/renderer's baseline for the
 `textBaselineMode` of `solidTVRendererOptions` from `@tv-ui/app/solidtv`, with the metrics of the
 font in `packages/app/fonts`, after the row is laid out); the spec "a label's capitals are centered
 top to bottom in its Button and Tag, at every size" holds them within a pixel of the box's middle.
-A probe's `style("clip")` reads whether a node clips its children (adapter-tvstack: `_clip`;
+A probe's `style("clip")` reads whether a node clips its children (adapter-viestack: `_clip`;
 adapter-solidtv: `clipping`; the test adapter: its `clip` prop): the `marquee:` specs check with it
 that a long card title moves only inside its clipping box, after its delay, on focus and on hover,
 never when it fits, and is back at its start with no clip once the focus or the pointer leaves.
 Timing specs wait in real milliseconds on the probes that need it, so keep their delays near a
 second. Every probe's `fill(node)` gives the plain fill the renderer paints for a node now: a box's
-`color`, and none (`#00000000`) for a box with a `src`, whose color is its image's tint (adapter-tvstack:
+`color`, and none (`#00000000`) for a box with a `src`, whose color is its image's tint (adapter-viestack:
 the node's `_color`, which the adapter keeps 0 on such a box; adapter-solidtv: the node's
 `placeholderColor`, unset, since @solidtv/renderer draws a textured node only once its texture is in;
 the test adapter: none for a box with a `src`). The spec "an image box paints nothing until its image is
@@ -246,8 +273,8 @@ ends; entry, leaving and an instant focus; the wheel and a drag; a Content Rail'
 the card with its corners, held keys that leave no empty place, a page appended at the row's end; a
 vertical list that rings only each row's thumbnail; a Card Grid's mask on its artwork, sliding between
 columns and holding its row, held keys in all four directions, Back, the wheel and a drag), `scrollPastEnd` (the place kept to the
-row's last item, entry and an instant focus at the end, the wheel and a drag stopping where the keys
-stop, a Content Rail's still mask with Back at its last card and held keys both ways, a Card Grid
+row's last item, entry and an instant focus at the end, the wheel, a drag, a swipe's glide and the
+bar stopping at the row's own end while only the keys run past it, a Content Rail's still mask with Back at its last card and held keys both ways, a Card Grid
 holding its row to the last), `scrollMargin` (Down and Up keeping the room at each end as little as
 it takes, a number with `scroll="auto"`, an instant focus to a far row, the arrow after the wheel
 landing between the margins, a click that moves nothing, `fixedFocus` winning, and rails with masks in
@@ -262,7 +289,7 @@ ease; rails, then a grid whose rows fit the view, then rails (`gridPage`): every
 on, and a held key glides through; the same page with `gridMoves`, the exact target per key for Down
 into and through the grid, Down Up Down Up, Down Down Up, Up Up, Right Right Left Left: keys 1 s apart
 (`key`) and 300 ms apart (`repeat(key, 0)` and 16 ms frames), no target against its key, no frame
-moving away from the target; on 100 ms frames (the probe's `frameTime(ms)`, adapter-tvstack's
+moving away from the target; on 100 ms frames (the probe's `frameTime(ms)`, adapter-viestack's
 harness also giving `performance.now` its clock) two keys a frame keep the page within `maxLag` and it
 rests within 500 ms; a key held down a long `CardGrid` whose rows are not made yet and which grows
 meanwhile (`longGrid`), centred and between margins, moves the page by no jump and never back; the probe's `longFrame(ms)` makes one frame that long), `truncate` (text cut by `maxLines` fits its width while one more
@@ -272,7 +299,7 @@ probe's `text(node)`), `links` (a middle click, Ctrl/Cmd+click and Shift+click o
 `window.open` and press nothing; without the extension they do nothing special; a right click, OK held,
 the Menu key and a finger held open the link's own menu and its items open, copy and give the focus
 back; the link under the pointer is `links.hovered()`), instant focus, `activeNode` after the focused node unmounts). Both browser adapters run it:
-`packages/adapter-solidtv/test/features.test.ts` and `packages/adapter-tvstack/test/features.test.ts`.
+`packages/adapter-solidtv/test/features.test.ts` and `packages/adapter-viestack/test/features.test.ts`.
 The probe mounts a UI with the extensions a spec names, and drives `mouseMove`/`mouseDown`/`mouseUp`,
 `wheel`, `touchStart`/`touchMove`/`touchEnd`, `click(x, y, { button, ctrl, meta, shift })` (a whole
 click with a button and the keys held; resolves to whether the press's default was prevented),
@@ -284,9 +311,9 @@ its frames) at stage coordinates, and reads what the renderer draws with `drawn(
 draws now, an eased scroll's step included; `bounds` may read where it is going), `radius(node)`, `ring(node)` (an outer ring's edge and outer radius, in stage pixels) and `clips(node)` (whether the renderer clips its children: a ring is whole when every clipping ancestor holds it); offsets are compared
 with `toBeCloseTo(…, 0)`, since a wheel notch eases. Both probes land list scrolls at once
 (`animate: false`, and adapter-solidtv's harness has no renderer); the optional `ease()` turns the
-eases on for the rest of a spec where the probe's clock runs them (adapter-tvstack), for specs about
+eases on for the rest of a spec where the probe's clock runs them (adapter-viestack), for specs about
 how a scroll trails its target. adapter-solidtv's own `test/scroll-lag.test.ts` checks its part. Every spec's `stop` runs even when it fails, so
-one failure does not leak a scroll watch into the next spec. The tvstack probe's canvas and wheel
+one failure does not leak a scroll watch into the next spec. The viestack probe's canvas and wheel
 events carry their fields as prototype getters, as a browser's do (a spread of a DOM event copies
 none of them).
 
@@ -302,17 +329,17 @@ layout correction. Probes without `ease()` check only where the page ends.
 page); a feature missing from an adapter is a failing spec, never a skip. A new extension, or a new
 behavior of one, gets a spec here in the same PR, and every browser adapter implements it.
 
-## The tvstack adapter's tests
+## The viestack adapter's tests
 
-`packages/adapter-tvstack/test/harness.ts` mounts a UI with `@tv-ui/adapter-tvstack` on a stage
-without WebGL: the nodes are @tv-stack/renderer's own, laid out by its `runLayout`, text is measured
+`packages/adapter-viestack/test/harness.ts` mounts a UI with `@tv-ui/adapter-viestack` on a stage
+without WebGL: the nodes are @js-stack/renderer's own, laid out by its `runLayout`, text is measured
 at half the font size per character, and `advance(ms)` moves the frame clock. Read a node's kit side
 with `metaOf(node)` (its kind, props, `focused()`, a list's `content` and `offset`) and its children
 with `kitChildren(node)`; drive it with `adapter.keyDown(event)` and `adapter.pointer.down/move/up`
 at stage coordinates. `mount` applies every extension that needs no layout by default (`ALL`:
 overlay, focus scope, image, clipboard, motion, hover, right click, paste files, reveal); pass
 `extensions` to choose. An extension's internals are reached with `internalOf(adapter)` from
-`src/kit.ts`. They need @tv-stack/renderer built (`pnpm build`), like the example app.
+`src/kit.ts`. They need @js-stack/renderer built (`pnpm build`), like the example app.
 
 ## Overlay features in the shared suite
 
@@ -345,7 +372,7 @@ is no help here: it averages over a second, so a page that jumps 300 px at each 
   that time, the drawn position of the scrolled list's content (its `y` for a page, its `x` for a
   rail) and the focused node's position on the stage. Record each key too: its time, how long its
   handler took, and the content's position before and after it (a change inside the handler is a
-  throw: the list moved before any frame eased it). On @tv-stack/renderer the start exposes
+  throw: the list moved before any frame eased it). On @js-stack/renderer the start exposes
   `__renderer` and `__active()`; inject the probe through the browser's debugging protocol, so the
   build under test needs no change.
 - Run four cases from a page that has loaded (on a TV about 30 s after launch), 3 runs each: single

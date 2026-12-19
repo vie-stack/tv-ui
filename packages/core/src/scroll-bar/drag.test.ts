@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DRAG_THRESHOLD, INERTIA_SETTLE, INERTIA_TIME, dragAxis, dragOffset, inertia, isDrag, releaseVelocity, snapScroll } from ".";
+import { DRAG_THRESHOLD, EVENT_AGE, INERTIA_SETTLE, INERTIA_TIME, RESAMPLE_AHEAD, RESAMPLE_DELAY, TRACK_SAMPLES, dragAxis, dragOffset, eventTime, inertia, isDrag, releaseVelocity, resample, snapScroll, trackSample, type DragSample } from ".";
 
 const m = (offset: number) => ({ content: 2000, viewport: 1000, offset });
 
@@ -80,4 +80,77 @@ test("snap settles on the item start nearest to where inertia would carry the li
   // Past the room, starts are kept to it: 1200 and 1600 become 1000.
   expect(snapScroll(m(900), starts, 2)).toBe(1000);
   expect(snapScroll(m(100), [], -1)).toBe(0);
+});
+
+test("a drag reads the pointer once a frame between two samples, so uneven touches move it evenly", () => {
+  expect(resample([], 10)).toBeUndefined();
+  expect(resample([{ time: 0, at: 5 }], 10)).toBe(5);
+  // A finger at 1 px/ms whose touches come 16 ms apart, two in one frame and none in the next.
+  const samples = [0, 16, 32, 48, 64].map((time) => ({ time, at: time }));
+  // One interval (16 ms) behind the frame, on the line between the samples around it.
+  expect(resample(samples, 60)).toBeCloseTo(44);
+  expect(resample(samples, 76.7)).toBeCloseTo(60.7);
+  // Frames 16.7 ms apart move it by 16.7 each, whenever the touches came.
+  const at = [50, 66.7, 83.4].map((t) => resample(samples, t)!);
+  expect(at[1]! - at[0]!).toBeCloseTo(16.7);
+  expect(at[2]! - at[1]!).toBeCloseTo(16.7);
+  // Past the newest sample it goes on at its speed, RESAMPLE_AHEAD ms at most, then waits.
+  expect(resample(samples, 100)).toBeCloseTo(64 + RESAMPLE_AHEAD);
+  // Before the first sample, it is where the press began.
+  expect(resample(samples, 5)).toBe(0);
+  // The delay is the samples' interval, at most RESAMPLE_DELAY.
+  const slow = [0, 100, 200].map((time) => ({ time, at: time }));
+  expect(resample(slow, 200)).toBeCloseTo(200 - RESAMPLE_DELAY);
+});
+
+test("touches the page got late, together, are read further back: a frame still lies between two of them", () => {
+  // A finger at 1 px/ms, a touch made every 16 ms; the last two reached the page together after a long
+  // frame, at 68 ms: 20 and 4 ms after they were made.
+  const track: DragSample[] = [];
+  for (const time of [0, 16, 32, 48, 64]) trackSample(track, time, time, time >= 48 ? 68 : time);
+  // Read 16 + 20 ms back, at most RESAMPLE_DELAY: between two samples, not past the newest.
+  expect(resample(track, 96)).toBeCloseTo(96 - RESAMPLE_DELAY);
+  expect(96 - RESAMPLE_DELAY).toBeLessThan(64);
+  // None late: one interval back, past the newest sample (it goes on RESAMPLE_AHEAD ms, then waits).
+  expect(resample(track.map((s) => ({ time: s.time, at: s.at })), 96)).toBeCloseTo(64 + RESAMPLE_AHEAD);
+});
+
+test("a drag's track keeps its latest samples and the most they were late, so the delay it reads at never goes down", () => {
+  const track: DragSample[] = [];
+  trackSample(track, 0, 0, 2);
+  trackSample(track, 16, 16, 40);
+  for (let time = 32; time < 32 + 16 * TRACK_SAMPLES; time += 16) trackSample(track, time, time, time + 1);
+  expect(track.length).toBe(TRACK_SAMPLES);
+  expect(track.map((s) => s.late)).toEqual(Array.from({ length: TRACK_SAMPLES }, () => 24));
+  // Each frame reads a later time than the one before: the list never stands still or steps back.
+  let before = -Infinity;
+  for (let frame = 100; frame < 160; frame += 16.7) {
+    const at = resample(track, frame)!;
+    expect(at).toBeGreaterThanOrEqual(before);
+    before = at;
+  }
+});
+
+test("an event's own time is taken when it is on the page's clock, else now", () => {
+  // Made 30 ms ago: its own time.
+  expect(eventTime(970, 1000)).toBe(970);
+  // None, 0, older than EVENT_AGE (an epoch time), or after now: now.
+  expect(eventTime(undefined, 1000)).toBe(1000);
+  expect(eventTime(0, 1000)).toBe(1000);
+  expect(eventTime(1000 - EVENT_AGE - 1, 1000)).toBe(1000);
+  expect(eventTime(1_700_000_000_000, 1000)).toBe(1000);
+  expect(eventTime(1001, 1000)).toBe(1000);
+});
+
+test("a glide makes up how far the content is behind the finger, its speed still only falling", () => {
+  const path = inertia(1, 100, 500, 16);
+  const plain = inertia(1, 100, 500);
+  // It rests where it would from where the finger let go, on a whole pixel.
+  expect(path.at(path.duration) - 16).toBeCloseTo(plain.at(plain.duration));
+  let before = Infinity;
+  for (let t = 16; t <= path.duration; t += 16) {
+    const step = path.at(t) - path.at(t - 16);
+    expect(step).toBeLessThanOrEqual(before + 1e-9);
+    before = step;
+  }
 });

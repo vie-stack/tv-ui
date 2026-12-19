@@ -157,8 +157,11 @@ Every [Focusable](/base/host#focusable) prop except `children`, `onPress`, `onKe
 | `look` | `SelectLook` | | The menu's look, below. |
 | `chevron` | `boolean` | `true` | A chevron at the field's end: the `chevronDown` vector icon, centered both ways (the drawn `Chevron` when the adapter has no images). |
 | `width`, `height` | `number` | `400`, `itemHeight` | The field's size. |
+| `labelPress` | `(handlers: SelectLabelPress) => void` | | Gets `onPointerDown` and `onPress`: spread them on a `Focusable` of your own (the field's label) and a click or a tap on it opens or closes the menu as one on the field does. Read once. |
 
 `SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, headings, descriptions), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, between the field and the menu).
+
+A value or an option too long for its box keeps to one line, cut with an ellipsis (`maxLines={1}`): the field's value before the chevron, an option's label and description before the selected mark. The field and the option still announce the whole label. A `renderValue` or `renderItem` of your own sizes its text itself.
 
 `Chevron` is the field's chevron as a component (`color`, `size`), for a `renderValue` of your own.
 
@@ -181,7 +184,7 @@ While the pointer is in use under an adapter that hides the focus look (`focusVi
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, a click or a tap on the field opens the menu, hovering an option marks it, a click or a tap chooses it, the wheel moves through the options, and a press outside the menu closes it.
+With [`usePointer`](/base/pointer) running, a click or a tap on the field opens the menu, and another closes it again, as a web page's select does (the press outside the menu that comes with it never opens it again); focus goes back to the field. Hovering an option marks it, a click or a tap chooses it, the wheel moves through the options, and a press anywhere else outside the menu closes it.
 
 ## Accessibility
 

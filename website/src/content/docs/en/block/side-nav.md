@@ -51,7 +51,7 @@ The menu and the content sit in a horizontal `List`: Left from the content's fir
 | `end` | `Element` | | Focusables after the items, apart from them (a settings button): Up and Down reach them, and the menu stays open while one has focus. |
 | `height` | `number` | the stage's height | `useViewport()`: 1080 on a TV. |
 
-An item's `icon` is a short glyph of one or two characters; without one the menu shows the label's first letter.
+An item's `icon` is a short glyph of one or two characters, or a `NavIcon`, a component that draws a vector icon in the color and size the menu gives it (`icon: (p) => <Icon icon={search} color={p.color} size={p.size} strokeWidth={p.strokeWidth} />`): 1.25 times the label's font size, its stroke as thick as the label's letters. A vector icon draws on every device whatever fonts it has: a TV may have no font with a symbol such as ⌕ and show a missing-glyph box. Without one the menu shows the label's first letter.
 
 ## States
 

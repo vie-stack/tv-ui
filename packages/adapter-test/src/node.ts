@@ -3,7 +3,7 @@ import { listStep, nextListIndex, type Direction, type Orientation } from "@tv-u
 import type { BoxStyle, HostLayout, HostPointerEvent, StateName } from "@tv-ui/base";
 import type { TestHost } from "./adapter";
 
-export type TestNodeKind = "box" | "text" | "focusable" | "list" | "virtual" | "overlay" | "scope" | "image" | "live";
+export type TestNodeKind = "box" | "text" | "focusable" | "list" | "virtual" | "overlay" | "scope" | "image" | "live" | "backdrop";
 
 const STATE_ORDER: StateName[] = ["$focus", "$pressed", "$disabled"];
 

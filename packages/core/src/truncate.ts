@@ -56,6 +56,32 @@ export function headBefore(s: string, width: number, measure: (text: string) => 
 }
 
 /**
+ * The lines `text` wraps to at `width`, as a renderer wraps them: at spaces, a word wider than the
+ * line cut between characters, each line's leading spaces dropped; a `\n` starts a new line. For text
+ * whose every line is placed on its own (centered lines of a dialog's description).
+ */
+export function wrapText(text: string, width: number, measure: (text: string) => number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.split("\n")) {
+    let s = paragraph;
+    if (!(width > 0) || measure(s) <= width) {
+      lines.push(s);
+      continue;
+    }
+    while (s) {
+      if (measure(s) <= width) {
+        lines.push(s);
+        break;
+      }
+      const end = lineEnd(s, width, measure);
+      lines.push(s.slice(0, end).replace(TRAILING, ""));
+      s = s.slice(end).replace(/^ +/, "");
+    }
+  }
+  return lines;
+}
+
+/**
  * `text` as it shows in `maxLines` lines of `width`: unchanged when it fits; otherwise its lines,
  * joined by `\n`, each wrapped at spaces (a word wider than the line is cut between characters), the
  * last one holding every character that fits with `suffix` after it, its trailing spaces dropped

@@ -1,9 +1,9 @@
 import { For, Show, createSignal, omit, type Element } from "solid-js";
 import { Box, Focusable, List, Text, useActiveNode, useHost, useTheme, useViewport, type HostNode, type ListProps, type OmitProps } from "@tv-ui/component";
-import type { NavItem } from "../top-nav";
+import { navIcon, navIconSize, navIconStroke, type NavItem } from "../shared/nav";
 import { lineOf, motionOf, rowStyle, textOf, useRowFocus } from "../shared/style";
 
-export type { NavItem } from "../top-nav";
+export type { NavIcon, NavItem } from "../shared/nav";
 
 /** The default width of a collapsed `SideNav`: what it takes beside the content. */
 export const SIDE_NAV_WIDTH = 112;
@@ -73,10 +73,15 @@ export function SideNav(props: SideNavProps) {
     >
       <Show when={props.header}>{props.header}</Show>
       <List gap={theme.spacing.xs} selected={activeIndex()} {...rest} orientation="vertical">
-        <For each={props.items}>
-          {(item, index) => {
+        {/* Keyed by id: new item objects with the same ids (labels in another language) keep their rows and the focus. */}
+        <For each={props.items} keyed={(item) => item.id}>
+          {(entry, index) => {
+            // The item as it is now: every read goes to the latest object with this id.
+            const item = new Proxy({} as NavItem, { get: (_, key) => (entry() as unknown as Record<PropertyKey, unknown>)[key] });
             const active = () => item.id === props.active;
             const look = useRowFocus(theme);
+            const ink = () => look.ink(active() ? theme.colors.foreground : theme.colors.mutedForeground);
+            const Glyph = navIcon(item);
             return (
               <Focusable
                 style={rowStyle(theme, { direction: "row", align: "center", gap: theme.spacing.md, padding: [0, theme.spacing.sm], height: itemHeight })}
@@ -94,9 +99,13 @@ export function SideNav(props: SideNavProps) {
               >
                 <Box width={4} height={glyph} radius={theme.radius.full} color={active() ? look.ink(theme.colors.foreground) : "#00000000"} />
                 <Box width={glyph} height={glyph} direction="row" justify="center" align="center">
-                  <Text {...text} color={look.ink(active() ? theme.colors.foreground : theme.colors.mutedForeground)}>
-                    {item.icon ?? item.label.slice(0, 1).toUpperCase()}
-                  </Text>
+                  {Glyph ? (
+                    <Glyph color={ink()} size={navIconSize(theme)} strokeWidth={navIconStroke()} />
+                  ) : (
+                    <Text {...text} color={ink()}>
+                      {(item.icon as string | undefined) ?? item.label.slice(0, 1).toUpperCase()}
+                    </Text>
+                  )}
                 </Box>
                 <Text {...text} alpha={open() ? 1 : 0} color={look.ink(active() ? theme.colors.foreground : theme.colors.mutedForeground)}>
                   {item.label}

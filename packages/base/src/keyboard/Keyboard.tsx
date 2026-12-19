@@ -4,6 +4,7 @@ import {
   defaultKeyboardLayouts,
   findLayout,
   firstKey,
+  isFocusableKey,
   keyboardEdit,
   keyboardGeometry,
   keyboardMove,
@@ -24,7 +25,7 @@ import {
   type ShiftState,
   type TextEditState,
 } from "@tv-ui/core";
-import { Box, Focusable, Text, useAnnounce, useFocus, type Border, type BoxProps, type BoxStyle, type HostKeyEvent, type HostNode, type OmitProps, useFocusVisible } from "../host";
+import { Box, Focusable, Text, useAnnounce, useBounds, useFocus, type Border, type BoxProps, type BoxStyle, type HostKeyEvent, type HostNode, type OmitProps, useFocusVisible } from "../host";
 import type { TextField, TextFieldExtension, TextFieldProps } from "../input/createTextField";
 
 export type { KeyboardAction, KeyboardKey, KeyboardLayout, KeyPosition } from "@tv-ui/core";
@@ -100,6 +101,11 @@ export interface KeyboardLook {
   fontSize?: number;
   /** The text of a key that names an action (Space, Delete, ?123). Default `fontSize * 0.75`. */
   actionFontSize?: number;
+  /**
+   * The text of a tone key (a `mark` key with `tone`: sắc, huyền, hỏi, ngã, nặng), whose label is its
+   * mark alone on a dotted circle, as large as a letter key's. Default `fontSize`.
+   */
+  toneFontSize?: number;
   /** Default `"#fafafaff"`. */
   textColor?: Color;
   /** A character key's fill. Default `"#262626ff"`. */
@@ -138,6 +144,16 @@ export type KeyIconRenderer = (icon: IconData, state: KeyIconState) => Element;
 /** A layout that draws its keys' icons itself, as `withKeyIcons` makes one. */
 export interface KeyboardLayoutWithIcons extends KeyboardLayout {
   keyIcon?: KeyIconRenderer;
+}
+
+/** What a Keyboard's owner may ask of it, from its `control` prop. */
+export interface KeyboardControl {
+  /**
+   * Gives the focus to the key of the row nearest `y` (stage pixels, as the adapter's `bounds`
+   * gives them): its last key when `side` is `"end"` (focus coming from the right), its first when
+   * `"start"`. Returns `false`, doing nothing, when the adapter cannot tell where the keyboard is.
+   */
+  focusRow(y: number, side: "start" | "end"): boolean;
 }
 
 /** What `renderKey` gets for each key. */
@@ -209,6 +225,12 @@ export interface KeyboardProps extends OmitProps<BoxProps, "children" | "width" 
    * either, a key with an icon shows its label, and the app ships no icon code.
    */
   keyIcon?: KeyIconRenderer;
+  /**
+   * Called once, as the keyboard mounts, with what its owner may ask of it: `focusRow` gives the
+   * focus to a key of the row at a height of the stage, so a Left from the results beside the
+   * keyboard lands on the key at the same height. Read once.
+   */
+  control?: (control: KeyboardControl) => void;
 }
 
 const DIRECTIONS: Record<string, KeyboardDirection> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
@@ -226,6 +248,7 @@ const isCharacter = (a: KeyboardAction) => a.type === "char";
  */
 export function Keyboard(props: KeyboardProps): Element {
   const focusNode = useFocus();
+  const bounds = useBounds();
   // The focus look shows only while the focus is visible (not while the pointer is in use).
   const shown = useFocusVisible();
   const say = useAnnounce();
@@ -360,6 +383,27 @@ export function Keyboard(props: KeyboardProps): Element {
     return true;
   };
 
+  untrack(() => props.control)?.({
+    focusRow(y, side) {
+      const g = geometry();
+      let first: KeyRect | undefined;
+      for (const row of g.rows) if (!first) first = row.find((r) => nodes.has(id(r)));
+      const at = first && bounds(nodes.get(id(first))!);
+      if (!first || !at) return false;
+      const top = at.y - first.y;
+      let best: KeyRect[] | null = null;
+      for (const row of g.rows) {
+        const keys = row.filter((r) => isFocusableKey(r.key) && nodes.has(id(r)));
+        if (!keys.length) continue;
+        const d = Math.abs(top + keys[0]!.y + keys[0]!.height / 2 - y);
+        if (!best || d < Math.abs(top + best[0]!.y + best[0]!.height / 2 - y)) best = keys;
+      }
+      if (!best) return false;
+      focusNode(nodes.get(id(side === "end" ? best[best.length - 1]! : best[0]!))!);
+      return true;
+    },
+  });
+
   const rest = omit(
     props,
     "layouts",
@@ -380,6 +424,7 @@ export function Keyboard(props: KeyboardProps): Element {
     "look",
     "renderKey",
     "keyIcon",
+    "control",
   );
 
   const key = (rect: KeyRect) => {
@@ -394,7 +439,9 @@ export function Keyboard(props: KeyboardProps): Element {
     const character = isCharacter(a);
     const fill = () => (active() ? (look().activeKeyColor ?? "#fafafaff") : character ? (look().keyColor ?? "#262626ff") : (look().actionKeyColor ?? "#404040ff"));
     const color = () => (active() ? (look().activeTextColor ?? "#171717ff") : (look().textColor ?? "#fafafaff"));
-    const fontSize = () => (character ? (look().fontSize ?? 28) : (look().actionFontSize ?? Math.round((look().fontSize ?? 28) * 0.75)));
+    const actionSize = () => look().actionFontSize ?? Math.round((look().fontSize ?? 28) * 0.75);
+    const tone = a.type === "mark" && !!a.tone;
+    const fontSize = () => (character ? (look().fontSize ?? 28) : tone ? (look().toneFontSize ?? look().fontSize ?? 28) : actionSize());
     // Read once, as the key is made: the first key on mount, or the key nearest the one that had focus.
     const autofocus = untrack(() => {
       const at = pending ?? (props.autofocus && rects() === initial ? firstKey(geometry()) : null);

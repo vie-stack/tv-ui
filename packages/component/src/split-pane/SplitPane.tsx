@@ -1,5 +1,5 @@
 import { omit, untrack, type Element } from "solid-js";
-import { noRing, type Color } from "@tv-ui/core";
+import { roundRadius, noRing, type Color } from "@tv-ui/core";
 import { Box, SplitPane as BaseSplitPane, type SplitPaneProps as BaseSplitPaneProps, type OmitProps } from "@tv-ui/base";
 import { useTheme } from "../theme";
 
@@ -38,7 +38,7 @@ export function SplitPane(props: SplitPaneProps): Element {
         <Box
           width={vertical ? 32 : 2}
           height={vertical ? 2 : 32}
-          radius={1}
+          radius={roundRadius(theme, 1)}
           color={state.dragging || state.focused ? c.focusForeground : c.mutedForeground}
         />
       )}

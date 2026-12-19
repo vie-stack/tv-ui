@@ -31,6 +31,8 @@ export interface EditMenuLook {
   focusColor?: Color;
   /** The focused item's text. Default: `textColor`. */
   focusTextColor?: Color;
+  /** The fill of an item under the pointer (a row shows hover with a fill, not a ring). Default: the theme's hover look. */
+  hoverColor?: Color;
   border?: { width: number; color: Color };
   /** Default 12. */
   radius?: number;
@@ -112,7 +114,12 @@ export function EditMenu(props: EditMenuProps): Element {
               align="center"
               padding={[0, itemPad()]}
               radius={Math.max(0, (look().radius ?? 12) - pad() / 2)}
-              color={shown() && focused() === i ? (look().focusColor ?? "#3b82f6ff") : "#00000000"}
+              // A style sheet, so the pointer's hover look (the theme's) reaches the item.
+              style={(() => {
+                const color = shown() && focused() === i ? (look().focusColor ?? "#3b82f6ff") : "#00000000";
+                const hover = look().hoverColor;
+                return hover ? { color, $hover: { color: hover } } : { color };
+              })()}
               onFocusChange={(on) => setFocused((f) => (on ? i : f === i ? -1 : f))}
               onKeyDown={onKeyDown}
               onPress={item.onSelect}

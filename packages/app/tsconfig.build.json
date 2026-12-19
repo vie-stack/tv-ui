@@ -1,8 +1,8 @@
 {
-  // Declarations against the built packages (tsconfig.base.json), not their sources. src/tvstack.ts
-  // has its own (tsconfig.build-tvstack.json): see tsconfig.json.
+  // Declarations against the built packages (tsconfig.base.json), not their sources. src/viestack.ts
+  // has its own (tsconfig.build-viestack.json): see tsconfig.json.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/tvstack.ts"]
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/viestack.ts"]
 }

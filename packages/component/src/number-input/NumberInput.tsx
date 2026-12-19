@@ -166,7 +166,12 @@ export function NumberInput(props: NumberInputProps): Element {
   const scrubExtensions = scrub && scrubContext ? [scrub.extension(scrubContext)] : [];
   const labelNode = () => {
     if (!props.label) return null;
-    const node = text(props.label, c.foreground);
+    // A label longer than the field is cut to its width, never drawn over what is beside it.
+    const node = (
+      <Text fontFamily={theme.typography.fontFamily} fontSize={small().fontSize} lineHeight={small().lineHeight} color={c.foreground} width={width()} maxLines={1}>
+        {props.label}
+      </Text>
+    );
     return scrub && scrubContext ? scrub.handle(scrubContext, node) : node;
   };
 

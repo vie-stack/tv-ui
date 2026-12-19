@@ -1,6 +1,7 @@
 // Live versions of the examples on docs/base/scroll-bar.
 import { createSignal } from "solid-js";
 import { Box, Button, List, Text, type HostNode } from "@tv-ui/base";
+import { mixColor } from "@tv-ui/core";
 import { ScrollBar } from "@tv-ui/base/scroll-bar";
 import { useLook, usePalette } from "./look";
 
@@ -24,7 +25,8 @@ export const usage = () => {
         show="always"
         track={{ color: p.fill }}
         thumb={{ color: p.subtle }}
-        thumbActive={{ color: p.text }}
+        thumbActive={{ color: mixColor(p.subtle, p.text, 0.5) }}
+        thumbPressed={{ color: p.text }}
       />
     </Box>
   );

@@ -20,7 +20,7 @@ apps/<name>/
   tsconfig.json     # extends tsconfig.base.json, "declaration": false, paths to packages/*/src
   vite.config.js    # plugins: [tvApp({ name, workspace })] from @tv-ui/app's preset
   src/
-    main.tsx        # startSolidTV (or startTvStack), then render(<Router> in nav.Frame)
+    main.tsx        # startSolidTV (or startVieStack), then render(<Router> in nav.Frame)
     router.tsx      # routes, typed paths; the screen stack from createNavigation (push / replace / reset / back)
     layout.ts       # the app's own layout constants (the side inset); `stage` comes from @tv-ui/app
     data.ts state.ts
@@ -98,6 +98,10 @@ Rules the OTT app follows:
   between are two routes (`/movies`, `/series`), so each mounts anew and takes the focus.
 - **Same route, other params** (another title, another episode): wrap the screen in a keyed
   `<Show>` on `p.location.pathname`, so it mounts again and `autofocus` runs.
+- **A language or theme setting never remounts** (owner rule 14): a keyed `<Show>` is for another
+  screen, never for `lang()` or the theme's name. `t()` from `createI18n` (`@tv-ui/app/i18n`) and
+  `liveTheme` in `nav.Frame`'s `theme` switch both in place, keeping the focus, the scroll and an
+  open dialog (`website/src/content/docs/en/languages.md`).
 - **URLs**: `Router.paths` builds them with the base: `paths.title(id)`. An optional param stops a
   call (`paths.watch(id)(episode)`; `paths.watch(id)(undefined)` writes `undefined`), so give such
   a route a small helper (`watchPath`). The root is `appRoot` (with its slash), not `paths()`.
@@ -113,8 +117,30 @@ Rules the OTT app follows:
   step. At depth 0 (a deep link), open the route's parent in place: each route names it in
   `info.parent` (`@tv-ui/app/router` augments `RouteInfo`), found with the `match` you give
   `createNavigation`.
-  Return `false` on a screen without a parent (Home, the profiles), so the key goes on to the
-  platform.
+  On a screen without a parent (Home, the profiles) the frame asks first where the app can exit
+  (`ExitConfirm` from `@tv-ui/app/exit-confirm`: the styled AlertDialog, Cancel and Exit side by side, the focus on Cancel; give
+  its texts in the app's language with `createNavigation({ confirmExit: () => ({ title, description,
+  exit, cancel }) })`, never a dialog of the app's own), then calls `exit` (default `exitApp` from
+  `@tv-ui/app/back`: webOS's `platformBack`, Tizen's `exit`; elsewhere it returns `false` and the key
+  goes on to the platform, so a phone shell closes the app).
+- **Back on every platform** (`packages/app/src/back.ts`, wired by `nav.Frame`; docs page `back.md`):
+  the browser's Back (`popstate`, a phone's Back gesture) is heard through the router's
+  `useBeforeLeave` and sent down the focus path as an Escape key (`sendBack`): an open layer that
+  takes it keeps the entry (the router steps forward again), one that reaches `nav.back()` lets the
+  router show the entry. The mouse's back button and Alt+Left / Cmd+[ (`listenBackButtons`, the
+  `backButtons` option) are taken before the browser acts and sent the same way. `own` counts the
+  steps `nav.back()` and `reset` asked of the history, so they are not sent again. A screen never
+  calls `history.back()` itself. Specs `back:` in `test/features.tsx`, on both adapters. A webOS
+  package sets `disableBackHistoryAPI: true`.
+- **A Back button where there is no menu bar** (a title's page on its full-bleed picture): render
+  `BackButton` from `@tv-ui/app/back-button` after the page, in a box that does not scroll, with
+  `nav={nav}`. It shows only where the app starts with a pointer (`startsWithPointer()`; a TV draws
+  nothing), sits in no list (the remote never stops on it), and goes `backOrHome`: `nav.back()` while
+  `nav.depth() > 0`, else `nav.replace(root + home, 0)`, never out of the app. It slides up out of the
+  stage while the page beside it scrolls down and comes back on a scroll up or at the top
+  (`hideOnScroll={false}` keeps it). Screens with the menu
+  bar keep it as it is. A page whose content starts in its top left corner gets
+  `top={backButtonRoom(theme, stage.width)}` (`TitleDetail`), so the button never covers it. Specs `back button:` in `test/features.tsx`; size app `app-back-button`.
 - **Start over** (`reset`, after picking a profile): `history.go(-depth)`, then replace the first
   entry with the target once `popstate` has come, so Back from Home does not walk into the old
   screens.
@@ -131,7 +157,9 @@ Rules the OTT app follows:
   `listState`, `restoreList`, `onScroll`). Recording runs O(depth) on `activeNode` changes (ancestor
   lists) and on `onScroll(lists)` (any list scrolled by keys, wheel, bar or drag). When an entry is
   shown again, it restores every saved list (outer lists like the page before inner rails and grids)
-  with `restoreList` and focuses the kept node with `focus(node, { instant: true })`, all at once
+  with `restoreList` (a list whose `selected` prop the app sets, a Card Grid's row following its one
+  column, gets only its offset back: its saved index can be older than the column, since a Left or
+  Right moves every row with no focus or scroll in them) and focuses the kept node with `focus(node, { instant: true })`, all at once
   with no scroll or focus animation, retrying across initial microtasks (for cached paged data and
   trailing `autofocus`), on `onScroll`, and on a timer for up to two seconds (for slow-loading
   screens or load-more pages whose restored offset is past the first page; user key, wheel or
@@ -168,15 +196,26 @@ Give one
 control `autofocus`. Put a top bar and the content in one vertical `List` (`screens/Shell.tsx`)
 so Up and Down move between them; for a menu the user can move to the left, use `NavLayout`
 (`@tv-ui/block/nav-layout`, `position` "top" or "left") and size the page's rows from
-`navPageWidth(position, stage.width)`. Read the block's docs page for its props and keys. Call
+`navPageWidth(position, stage.width)`; for a left menu that opens over the page (icons collapsed, labels and a
+scrim when open, no layout shift) pass `rail={navRail()}` from `@tv-ui/block/nav-layout/rail` and put a
+`NavRailButton` in `end`. At the top the bar stays fixed while the page scrolls (`fixed`, default `true`);
+`endAt="edge"` puts `end` (icon buttons) at the bar's right edge, and `drawer={navDrawer()}` from
+`@tv-ui/block/nav-layout/drawer` puts the items in a drawer from the left behind a menu button on a phone held
+upright (a finger or the mouse drags it closed). `onStartPress` makes the logo in `start` (and the drawer's
+`header`) a click or a tap that goes home; the remote never stops on it. Read the block's docs page for its props
+and keys. Call
 `push(paths.x(...))` from `onSelect` and `onPress`, and pass `back` to a block's `onBack`.
 
 Layout follows the stage's size, never a fixed 1920x1080: on a desktop the stage grows with a wide
 or tall window, and a hard-coded 1920 leaves an empty strip. Full-screen blocks (`HeroBanner`,
 `TitleDetail`, `PlayerControls`, `ProfilePicker`, `TopNav`, `SideNav`) already default to the
 stage through `useViewport()`; size the rest from `stage.width` and `stage.height` less `inset`
-(the theme's `spacing.xl`, 64) on the sides. Backdrops cover the stage (cropped, never stretched);
-request them at the stage's size, not the largest one. Rails run to the right edge; grids keep the
+(`sideInset(theme, stage.width)` from `@tv-ui/core`: `spacing.xl`, 64, at 1920, `lg` on a tablet, and
+on a phone held upright `spacing.narrow`, 16 CSS pixels, which `narrowTheme(theme, stage.width, stage.ratio)` sets) on the sides, and a phone's text at its own sizes in CSS pixels (`NARROW_TYPE`: 14, 16, 20, 26) with the same `narrowTheme`. Backdrops cover the stage (cropped, never stretched);
+request them at the stage's size, not the largest one. On a phone held upright a hero takes a poster with
+`portrait={heroPortrait()}` and `portraitImage`, and a portrait height, `heroPortraitHeight(stage.width,
+stageHeight)`, both from `@tv-ui/block/hero/portrait`, its text resting at its bottom over a scrim rising from
+the page's background. Rails run to the right edge; grids keep the
 card size and add columns (`apps/ott/src/screens/Browse.tsx`); give a grid the width between the
 insets (`stage.width - 2 * inset`) and its cards grow so the columns fill it, with the same space on
 the left and the right. A screen scrolls as one page: a
@@ -199,7 +238,7 @@ from `@tv-ui/app/scroll-bars` (undefined on a TV) and `showScrollBars` (the OTT 
 rails and the episodes), and a screen of the app draws it for its page list with `useScrollBar()`
 (`screens/Shell.tsx`). Each screen taller than the window scrolls by the wheel, the bar, a drag and
 a swipe; the keys still move the focus and the page follows it; a screen that fits never moves.
-Give a page list at the top of the stage the screen's side inset (`spacing.xl`, 64) as its end
+Give a page list at the top of the stage the screen's side inset (`sideInset`) as its end
 padding, so at its end the space below the last row is the space on its sides. Check every new
 screen at a short window (1280x720), a phone held both ways and a tablet: it must scroll to its end
 by every input, or fit.
@@ -216,10 +255,12 @@ by default (owner rule 2):
   stage pixels it would draw 30px text at 6 CSS pixels. Screens must therefore lay out at 960 wide:
   no row wider than `stage.width` less the insets (the blocks shrink their text column, poster and
   avatars on a narrow stage; `Shell` drops the wordmark under 1200 wide).
-- **The canvas has a pixel budget** (`pixelRatioFor`): at most 2 device pixels per CSS pixel and
-  2560x1440 device pixels, set as `devicePhysicalPixelRatio`. A 3x phone held upright then holds a
-  canvas of 780x1688 (1.3 million pixels, about 5 MB a buffer) instead of 1170x2532 (3 million,
-  12 MB), and its text still reads sharp. On a TV (`isTV`) it is at most 1920x1080 device pixels
+- **The canvas has a pixel budget** (`pixelRatioFor`): at most 3 device pixels per CSS pixel
+  (`TOUCH_MAX_DPR`) and 2560x1440 device pixels (`TOUCH_MAX_PIXELS`), set as
+  `devicePhysicalPixelRatio`. A 3x phone held upright draws at its own ratio (1170x2532, 3 million
+  pixels, sharp text); a large tablet is held at 2560x1440. A pinch of the page draws more only
+  under `createViewport` (`zoomedPixelRatio`: up to 3840x2160 and 4096 a side, `ZOOM_MAX_PIXELS`,
+  `ZOOM_MAX_SIDE`); the app's own pages turn page zoom off. On a TV (`isTV`) it is at most 1920x1080 device pixels
   (`TV_MAX_PIXELS`): a TV that reports 2 device pixels per CSS pixel still shows its page on a
   1080p plane, so a bigger canvas only costs fill, and images sized by `stage.pixelRatio` twice as
   wide to decode and upload.
@@ -227,8 +268,14 @@ by default (owner rule 2):
   sets `maximum-scale=1, user-scalable=no`, and leaves `viewport-fit` at `auto`, so the browser
   keeps the page out of the notch and the home bar; the body's color fills those strips.
 - **Turning the phone starts the app again** at the new size (`setupBrowser`): the renderer fixes
-  its size when it starts. Only a new width counts: the browser's bars and the on-screen keyboard
-  change the height alone, and the stage stays as it is under them.
+  its size when it starts. The stage is as tall as the window shows with the browser's bars out
+  (`shownHeight`: `innerHeight`, at most CSS `100svh`), so the bars coming and going start nothing
+  and never cover the last row; the height alone never starts the app again. A window that still
+  turns out shorter than the stage (a first visit, whose address bar settles after the stage was
+  read) is followed in place by `createViewport({ heightOnly: true })` with the adapter's
+  `liveViewport`, never while text is typed; screens then read `useViewport().height`. On a desktop a
+  new size, zoom or pixel ratio (the window moved to another screen, told by a `resolution` media
+  query that stops matching) starts it again, so the canvas is drawn sharp for it.
 - **Back to the remote**: the start adds `nearestVisible` (`@tv-ui/adapter-solidtv/focus-entry`,
   after `scroll`): after the mouse or a finger scrolled a rail, a key that enters that rail lands on
   the card that shows nearest the focus instead of scrolling back to the remembered one, and an
@@ -237,7 +284,8 @@ by default (owner rule 2):
   the focused card out of lands on the card that shows in full nearest it, and with `fixedFocus` on
   the one at the focus's place, so the mask slides there instead of the rail jumping back. It also adds `focusVisible`
   (`@tv-ui/adapter-solidtv/focus-visible`): the focus ring hides while the mouse or a finger is in
-  use and comes back at the next key; on a TV, with no pointer, it never runs. Leave
+  use and comes back at the next key, and on a desktop, a phone or a tablet it is hidden from the first
+  frame (`startsWithPointer()`), so no ring flashes at start or on reload; on a TV, with no pointer, it never runs. Leave
   it out to keep the default (the remembered card, scrolled into place).
 - **Touch** comes from the adapter's `touch` extension, after `scroll` and `dragScroll`
   (`startSolidTV`), and bars with `drag` and `show: "scroll"` (`defaultScrollBar`):

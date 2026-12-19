@@ -104,7 +104,7 @@ const [open, setOpen] = createSignal(false);
 
 ### Scrolling body
 
-`ScrollBody` is a focus stop that clips its content to its height and scrolls it: **Up** and **Down** by `step` (80), **Page Up** and **Page Down** by a page, the wheel and a drag. At either end the arrow goes on to the next focus stop, so the buttons below stay in reach. `thumbColor` draws a scroll thumb:
+`ScrollBody` is a focus stop that clips its content to its height and scrolls it: **Up** and **Down** by `step` (80), **Page Up** and **Page Down** by a page, the wheel and a drag. At either end the arrow goes on to the next focus stop, so the buttons below stay in reach. Its content sits in a List the adapter scrolls, so with the adapter's `scroll` extension the wheel and the trackpad scroll it by pixels and its scroll bar drags it (the app's default bar, from `ScrollBarProvider`, or its own `scrollBar`), and with `dragScroll` a mouse or a finger drags it and it glides on. The wheel, a drag and a bar reach only the topmost layer under the pointer: the dialog's own lists, never the screen behind it, and nothing over the scrim. Without a bar (a TV), `thumbColor` draws a scroll thumb:
 
 <tv-preview name="base/dialog/scrolling"></tv-preview>
 
@@ -173,12 +173,13 @@ const [open, setOpen] = createSignal(false);
 | `restoreFocus` | `boolean` | `true` | Gives focus back when it closes. |
 | `layer` | `number` | `0` | Stacking among overlays; a later one at the same layer is above. |
 | `motion` | `Motion` | none | Its enter and exit. |
+| `resize` | `DialogResize` | | Eases a change of its height while it is open (its content grew or shrank) instead of a jump: `resize={dialogResize()}` from `@tv-ui/base/dialog/resize` (`dialogResize({ motion })`, default the dialog's `motion`). A centered dialog from its middle, a docked one from the stage's bottom, the panel clipping its content meanwhile; only with no `height`, at once under reduced motion. The content lays out in a box of its own that the dialog measures, and only the panel's height and place step each frame. Opt-in: a dialog without it ships none of it. Read once. |
 | `entrance` | `"fade" \| "scale" \| "slide" \| "none"` | `"fade"` | How it comes in, with a `motion`: a fade, a fade growing from 96%, or a fade sliding down 40 pixels. Only a fade under reduced motion. |
 | `drag` | `DialogDrag` | | Drag to close on a touch screen (see below). Read once. |
 
 ### Drag to close
 
-`drag={dragToClose()}`, from `@tv-ui/base/dialog/drag`, makes a dialog a bottom sheet on a touch screen (a coarse main pointer, `(pointer: coarse)`): it docks at the stage's bottom across its full width, slides up from it with a `motion`, and draws a pill centered in a 48-pixel strip at its top, before the content. A finger (or the mouse) dragging anywhere on that strip moves the panel with it, one to one; let go past `distance` stage pixels (`240`), or flicked down fast (its speed carried 150 ms reaches 1.6 times that), it falls out over 220 ms (accelerating) and closes with `"dismiss"`, and otherwise springs back over 250 ms (decelerating). A tap on the pill, or **OK** on it, closes it too. With a mouse (`(any-pointer: fine)`) the dialog stays centered and draws the same pill at its top, which the mouse drags the same way. On a TV with only its remote it changes nothing.
+`drag={dragToClose()}`, from `@tv-ui/base/dialog/drag`, makes a dialog a bottom sheet on a touch screen (a coarse main pointer, `(pointer: coarse)`): it docks at the stage's bottom across its full width, slides up from it with a `motion`, and draws a slim pill in a grab strip at its top, before the content: the pill `2 × spacing.xs` below the panel's edge and `spacing.xs / 2` above the content (a panel's own top padding counts toward the space above), so a title sits right under it. The pill scales with the theme's `spacing.xs` (`36×4` in compact desktop themes, `72×8` in 1080p themes or without a theme). A finger (or the mouse) dragging anywhere on that strip moves the panel with it, one to one; let go past `distance` stage pixels (`30 × spacing.xs`: `120` in compact desktop themes, `240` in 1080p themes or without a theme), or flicked down fast (its speed carried 150 ms reaches 1.6 times that), it slides down over 220 ms (accelerating, and fading out when centered) and closes with `"dismiss"`, and otherwise springs back over 250 ms (decelerating). A tap or click on the pill, or **OK** on it, closes it too (sliding down when animated). With a mouse (`(any-pointer: fine)`) the dialog stays centered and draws the pill at its top, which the mouse drags and slides down the same way. Over the strip the cursor is `grab`, and `grabbing` while a press drags it (held wherever the mouse goes, with the `desktop` extension); once let go it is `grab` again, and the controls inside the dialog keep their own cursor. On a TV with only its remote it changes nothing.
 
 ```tsx
 import { dragToClose } from "@tv-ui/base/dialog/drag";
@@ -197,10 +198,11 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 | --- | --- | --- | --- |
 | `touch` | `boolean` | `(pointer: coarse)` | Dock with the pill. Read once. |
 | `pointer` | `boolean` | `(any-pointer: fine)`, or `touch` | The pill on the centered dialog, for the mouse. Read once. |
-| `distance` | `number` | `240` | How far down a drag closes it. |
+| `distance` | `number` | `30 × spacing.xs` (`120` desktop, `240` TV/phone) | How far down a drag closes it. |
 | `label` | `string` | `"Close"` | What the pill announces. |
 | `color` | `Color` | `colors.border`, else white at 24% | The pill. |
 | `focusColor` | `Color` | the theme's focus fill | The pill while its strip has the focus. |
+| `pill` | `{ width?: number; height?: number }` | `9 × spacing.xs` by `spacing.xs` (`36×4` desktop, `72×8` TV/phone) | The pill's size in stage pixels. |
 
 `dragCloses(distance, speed, threshold?)` is the rule it lets go by. With the pill, the first focus goes to the content, not the pill. A Sheet takes `drag` too: wherever its pill shows (a touch screen or a mouse), it becomes a bottom sheet whatever its `side`. The module is opt-in: a dialog without `drag` ships none of it.
 
@@ -208,7 +210,7 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 
 ### `ScrollBody`
 
-Every [Focusable](/base/host#focusable) prop except the key and pointer handlers, plus `width` and `height` (required: the clip), `step` (`80`), `thumbColor`, `onScroll(y)` and `children`.
+Every [Focusable](/base/host#focusable) prop except the key and pointer handlers, plus `width` and `height` (required: the clip), `step` (`80`), `thumbColor` (drawn when no bar is), `scrollBar` (default: the app's, from `ScrollBarProvider`), `onScroll(y)` and `children`.
 
 ### `Layer`
 
@@ -230,7 +232,18 @@ When it opens, focus goes to the first focus stop inside it (or the one with `au
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, presses and hover reach the dialog's content only. A press on the scrim, or anywhere outside the panel, calls `onPressOutside` (closing it unless `closeOnPressOutside` is `false`); without a scrim, the app still takes no press while it is open.
+With [`usePointer`](/base/pointer) running, presses and hover reach the dialog's content only: the dialog is modal. A press on the scrim, or anywhere outside the panel, calls `onPressOutside` (closing it unless `closeOnPressOutside` is `false`); without a scrim, the app still takes no press while it is open.
+
+The scrim holds every pointer gesture over the app, from the moment the dialog opens to the end of its exit:
+
+- **Nothing behind is pressed.** The press that closes the dialog ends there: its click, and a drag that follows it, reach nothing behind it, even though the dialog is gone (or leaving) by the time the button comes up. A press lands in the layer it went down on.
+- **No hover and no cursor** behind it, **no right click** (a right click on the scrim neither closes the dialog nor opens a menu behind it), and **no wheel, drag or swipe**: the screen behind keeps its scroll, while the dialog is open and after it closes.
+- **While it leaves**, the panel lets the pointer through but the scrim still holds it, so a second click as it fades presses nothing either.
+- **Stacked layers.** A press on the topmost scrim reaches only the layers above it: a dialog over a sheet closes alone, and the sheet stays until a press on its own scrim.
+
+A [Popover](/base/popover) has no scrim and is not modal: a press outside closes it and goes on to what is under it.
+
+`Layer` does the same for an overlay of your own once it has a `scrim` (`"#00000000"` for a modal layer that does not dim).
 
 ## Touch
 

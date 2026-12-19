@@ -1,6 +1,6 @@
 import { omit, untrack, type Element } from "solid-js";
 import { borderWidth } from "@tv-ui/core";
-import { type OmitProps, useViewport, Dialog as BaseDialog, type DialogProps as BaseDialogProps, type HostNode } from "@tv-ui/base";
+import { type OmitProps, useViewport, Dialog as BaseDialog, type DialogProps as BaseDialogProps, type HostNode, type Padding } from "@tv-ui/base";
 import { useTheme } from "../theme";
 import { Panel, scrimColor } from "../overlay";
 
@@ -33,7 +33,7 @@ export interface DialogProps extends OmitProps<BaseDialogProps, "children" | "sc
   bodyLabel?: string;
   /** Dims the app behind it. Default `true`. */
   scrim?: boolean;
-  /** Its enter and exit: `false` for none. Default: the theme's motion. */
+  /** Its enter and exit (and, with `resize`, a change of its height): `false` for none. Default: the theme's motion. */
   animated?: boolean;
 }
 
@@ -41,7 +41,9 @@ export interface DialogProps extends OmitProps<BaseDialogProps, "children" | "sc
  * A styled dialog: a surface panel centered over a dimmed app, with a title, a description, a close
  * button, a body and a row of buttons. The remote moves between them with the arrows (Up and Down
  * between the header, the body and the buttons); Back, a press outside or the close button closes
- * it, and focus goes back to what opened it. It fades in and out with the theme's motion.
+ * it, and focus goes back to what opened it. It fades in and out with the theme's motion; with
+ * `resize={dialogResize()}` (from `@tv-ui/component/dialog/resize`) it eases to a new height when its
+ * content changes while it is open.
  */
 export function Dialog(props: DialogProps) {
   const theme = useTheme();
@@ -63,14 +65,18 @@ export function Dialog(props: DialogProps) {
     "bodyLabel",
     "scrim",
     "animated",
+    "padding",
   );
-  // With drag to close: docked at the bottom on a touch screen; the pill on top wherever it shows, close under the panel's edge.
+  // With drag to close: docked at the bottom on a touch screen; the pill strip takes the place of the
+  // top padding, the pill close above the title.
   const docked = untrack(() => !!props.drag?.touch);
   const handle = untrack(() => docked || !!props.drag?.pointer);
   const viewport = useViewport();
   // Docked, it spans the stage like a phone's bottom sheet.
   const width = () => (docked ? viewport().width : (props.width ?? WIDTHS[props.size ?? "md"]));
   const pad = () => (typeof props.padding === "number" ? props.padding : theme.spacing.lg);
+  const padding = (): Padding =>
+    props.padding !== undefined && typeof props.padding !== "number" ? props.padding : handle ? [0, pad(), pad(), pad()] : pad();
   return (
     <BaseDialog
       motion={props.animated === false ? undefined : { duration: theme.motion.duration, easing: theme.motion.easing }}
@@ -78,7 +84,7 @@ export function Dialog(props: DialogProps) {
       color={theme.colors.surface}
       radius={theme.radius.lg}
       border={{ width: borderWidth(theme), color: theme.colors.border }}
-      padding={handle ? [theme.spacing.sm, pad(), pad(), pad()] : pad()}
+      padding={padding()}
       autofocus={() => first?.() ?? null}
       {...rest}
       width={width()}

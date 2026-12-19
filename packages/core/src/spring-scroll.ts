@@ -3,7 +3,7 @@
 // and a held key shows a still frame, then a jump, per key. A spring keeps its speed when a new key
 // sends it on, so a held key glides; each frame moves it on at most `SPRING_SCROLL_MAX_STEP` ms, so a
 // long frame never makes it jump; and it stops on its target instead of passing it. Plain math, read
-// by each adapter's `springScroll` extension (the tvstack adapter runs it on the renderer's spring).
+// by each adapter's `springScroll` extension (the viestack adapter runs it on the renderer's spring).
 
 /** How long a step of the spring scroll takes to come to rest: ms, or a preset. */
 export type SpringScrollSettle = number | "soft" | "firm";

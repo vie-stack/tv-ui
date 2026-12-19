@@ -1,4 +1,4 @@
-import { focusRing, noRing } from "@tv-ui/core";
+import { roundRadius, focusRing, noRing } from "@tv-ui/core";
 import { Show, omit, type Element } from "solid-js";
 import {
   Box,
@@ -111,8 +111,8 @@ function Grip(props: { x: number; y: number; active: boolean }) {
   const color = () => (props.active ? theme.colors.primary : theme.colors.mutedForeground);
   return (
     <Box x={props.x} y={props.y} width={GRIP} height={GRIP}>
-      <Box x={GRIP - 4} y={0} width={4} height={GRIP} radius={2} color={color()} />
-      <Box x={0} y={GRIP - 4} width={GRIP} height={4} radius={2} color={color()} />
+      <Box x={GRIP - 4} y={0} width={4} height={GRIP} radius={roundRadius(theme, 2)} color={color()} />
+      <Box x={0} y={GRIP - 4} width={GRIP} height={4} radius={roundRadius(theme, 2)} color={color()} />
     </Box>
   );
 }

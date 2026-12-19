@@ -593,7 +593,7 @@ Every [base Input](/base/input) prop is accepted except the look ones (`fontFami
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `label` | `string` | | Text above the field, also announced. |
+| `label` | `string` | | Text above the field, also announced. One line, cut with `…` to the field's width when longer. |
 | `placeholder` | `string` | | Shown in the muted color while the value is empty. |
 | `value` | `string` | | Controlled value. |
 | `defaultValue` | `string` | `""` | Initial value when uncontrolled. |

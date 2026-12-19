@@ -274,10 +274,10 @@ const bars = scrollBar({ drag: true });
 - `drag: { snap: true }` eases to the nearest item's start on release instead of gliding.
 - A drag goes through the same scrolling as the wheel: it stops at the same end, and the wheel and the arrow keys go on from where the drag left the list (an arrow moves on from the focus, and the item it lands on scrolls into view).
 - Sideways, it drags the innermost row under the press; up and down, the innermost vertical list (a rail inside a page drags sideways, the page up and down).
-- A finger or a pen drags the same way. A finger's press becomes a drag past 10 CSS pixels (`TOUCH_SLOP`), whatever the stage's scale, so a tap that jitters still presses; its fling glides on longer, as a phone's own scrolling does (`TOUCH_INERTIA_TIME`, 500 ms). While a finger drags a list, the page under it does not pan.
+- A finger or a pen drags the same way. A finger's press becomes a drag past 10 CSS pixels (`TOUCH_SLOP`), whatever the stage's scale, so a tap that jitters still presses; its fling glides on longer, as a phone's own scrolling does (`TOUCH_INERTIA_TIME`, 500 ms). A phone's touches come off the frames' beat (two in one frame, none in the next), so a finger's list does not jump to each one: once a frame it moves to where the finger was a sample's interval back (`resample` in `@tv-ui/core`, at most `RESAMPLE_DELAY`, 34 ms), an even step each frame; the glide after it makes up that little lag. Each touch is timed by when the browser made it (its event's `timeStamp`, `eventTime`), never by when the page got it: a phone holds the touches made during a long frame (a big picture's upload) and hands them over together after it, and the list then reads that much further back, so it still moves an even step each frame instead of standing still and then jumping. A mouse's drag follows each move at once. While a finger drags a list, the page under it does not pan.
 - With reduced motion, the release does not glide.
 - **Every list drags, with a bar or without one.** With `dragScroll`, a press and drag scrolls any list whose items reach past where it shows: a row of chips or tabs, a rail, a column, a plain [List](/components/list) with no bar. A bar's `drag` sends the drag through the bar (the drag, the wheel and the bar share one offset) and adds `snap`; without one the drag moves the list directly, with the same feel: the content follows the pointer to a fraction of a pixel, glides on and stops where the keys stop, and the release clicks nothing.
-- **A click on an item a list cuts** scrolls the list, eased, just far enough to show the item in full, the list's start inset and padding around it; an item in full view stays where it is (the adapter's `reveal`, which `scroll` applies). See [List: mouse and pointer](/base/list#mouse-and-pointer).
+- **A click or a tap on an item a list cuts** focuses it where it shows and scrolls nothing: the list stays where the pointer left it. In a list whose `selected` the app sets (genre or filter chips), the press chooses, and the chosen item comes into view. See [List: mouse and pointer](/base/list#mouse-and-pointer).
 
 Nothing of it runs on a TV driven by the remote: it listens only to the pointer, and an app that does not import `dragScroll` ships none of its code. A wheel or a remote key stops a glide.
 
@@ -298,14 +298,15 @@ const bars = scrollBar({ drag: true, show: "scroll" });
 
 - **A swipe scrolls.** Up and down scrolls the innermost vertical list under the finger (the screen), sideways the innermost row (a rail). The axis is the one the finger moved most along when the press became a drag, and it stays for the whole swipe: a vertical swipe that starts on a rail scrolls the screen, and a rail does not drift while the screen scrolls.
 - **The release glides** and slows down as a phone's own scrolling does, and stops at the list's end, the same end the remote and the wheel stop at. A touch during the glide stops it there and presses nothing.
-- **A tap presses** what it lands on and focuses it, as a click does, with no hover look: the mouse events a browser sends after a tap are dropped before they reach hover, so only a real mouse shows `$hover` and changes the cursor (a finger's drag shows no `grabbing` either). A press that moves more than 10 CSS pixels is a swipe, which presses nothing and moves no focus.
+- **A tap presses** what it lands on and focuses it, as a click does, with no hover look: the mouse events a browser sends after a tap are dropped before they reach hover, so only a real mouse shows `$hover` and changes the cursor (a finger's drag shows no `grabbing` either). A press that moves more than 10 CSS pixels (`TOUCH_SLOP`) is a swipe, which presses nothing and moves no focus, whether or not a list scrolled under it.
+- **A tap reaches past small controls.** A finger covers more than a pixel: a tap that lands on nothing pressable presses the enabled control nearest it within 12 CSS pixels (`TOUCH_REACH`, from `@tv-ui/core`), in the layer it lands in (a dialog's panel, or the app; never through a dialog's scrim). So a 24-pixel icon takes taps over 48 pixels, and controls can stay compact on a phone while each still takes a finger. Of two controls, the nearer wins; a tap on a control is always that control's, a tap on a disabled control (or nearer a disabled one than any other) presses nothing, and a mouse click never reaches.
 - **The canvas takes every gesture** (`touch-action: none`): no page pan, no pinch or double-tap zoom, no pull to refresh. A long press opens neither the browser's menu nor a text selection.
 
 Nothing of it runs until a finger touches the screen, and an app that does not import `touch` ships none of its code. Under `@tv-ui/adapter-solidtv`, the app also keeps its page from scrolling (a fixed `body`) and sizes its stage for the phone; the [OTT app](/apps/ott) shows both.
 
 ## Props
 
-Every [base Scroll Bar](/base/scroll-bar#props) prop except `track`, `thumb` and `thumbActive`, which come from the theme. The base props:
+Every [base Scroll Bar](/base/scroll-bar#props) prop except `track`, `thumb`, `thumbActive` and `thumbPressed`, which come from the theme. The base props:
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -313,15 +314,16 @@ Every [base Scroll Bar](/base/scroll-bar#props) prop except `track`, `thumb` and
 | `orientation` | `"vertical" \| "horizontal"` | `"vertical"` | The list's direction. Read once. |
 | `show` | `"pointer" \| "scroll" \| "always" \| "never"` | `"pointer"` | When it shows. `never` draws nothing, and the wheel still scrolls. Never when everything fits. |
 | `hideDelay` | `number` | `1000` | Milliseconds it stays after the list stops, with `show="scroll"`. |
-| `thickness` | `number` | `scrollBar.thickness`, else 8 | Thickness of the track and thumb at rest. |
-| `hoverThickness` | `number` | `scrollBar.hoverThickness`, else 16 | Thickness while the pointer is over the bar or drags it, and the bar's width (or height) for the pointer. |
+| `thickness` | `number` | `scrollBar.thickness`, else 5 | Thickness of the track and thumb. |
+| `hoverThickness` | `number` | `scrollBar.hoverThickness`, else `thickness` | Thickness while the pointer is over the bar or drags it. By default the bar does not grow. |
+| `hitThickness` | `number` | `scrollBar.hitThickness`, else 16 | The bar's width (or height) for the pointer: a strip wider than the drawn bar, so a mouse finds it easily. |
 | `minThumb` | `number` | `scrollBar.minThumb`, else 48 | The shortest the thumb gets. |
-| `motion` | `Motion` | `motion.duration`, `motion.easing` | How the bar fades and grows. None while motion is reduced. |
+| `motion` | `Motion` | `motion.duration`, `motion.easing` | How the bar fades. None while motion is reduced. |
 | `wheel` | `boolean` | `true` | The wheel and the trackpad scroll the list while the pointer is over it. Read once. |
 | `drag` | `boolean \| { snap?: boolean }` | `false` | Press and drag scrolls the list (with the adapter's `dragScroll`); `snap` settles on an item. See [Drag to scroll](#drag-to-scroll). Read once. |
 | `onScroll` | `(offset: number) => void` | | Called with the offset the bar scrolled the list to. |
 | `x`, `y` | `number` | | The bar's place. |
-| `width`, `height` | `number` | | A vertical bar's `height` is its length (default: the list's viewport) and `width` its breadth (default `hoverThickness`); the other way round for a row. |
+| `width`, `height` | `number` | | A vertical bar's `height` is its length (default: the list's viewport) and `width` its breadth (default `hitThickness`); the other way round for a row. |
 
 `scrollBar(options)` takes the same props but `target`, `orientation`, `x`, `y`, `width` and `height`, plus:
 
@@ -343,9 +345,10 @@ Every [base Scroll Bar](/base/scroll-bar#props) prop except `track`, `thumb` and
 | --- | --- |
 | Hidden | `alpha` 0: in key mode with `show="pointer"`, when the list is still with `show="scroll"`, or when everything fits. |
 | Shown | A `colors.muted` track and a `colors.mutedForeground` thumb, `thickness` thick against the far edge. |
-| Hover, drag | Both grow to `hoverThickness`; the thumb turns `colors.foreground`. |
+| Hover | The thumb turns `colors.foreground` (`scrollBar.thumbActive`); the track and thumb keep their size. |
+| Drag | The thumb stays `colors.foreground` (`scrollBar.thumbPressed`, else `thumbActive`); still the same size. |
 
-Fading and growing use `motion.duration` and `motion.easing`.
+Fading uses `motion.duration` and `motion.easing`.
 
 ## Focus and remote keys
 
@@ -355,7 +358,7 @@ It takes no focus and no keys: the remote scrolls the list by moving its focus, 
 
 With [`usePointer`](/base/pointer) running:
 
-- **Hover** over the bar thickens it and shows the `pointer` cursor. It does not move focus to what is under it.
+- **Hover** over the bar's 16-pixel strip turns the thumb `colors.foreground` and shows the `pointer` cursor; the bar does not grow. It does not move focus to what is under it.
 - **Drag** the thumb: the list follows, by the content's length over the room the thumb has to move.
 - **Click** the track before or after the thumb: the list pages that way by 90% of its viewport, eased. The click does not press what is under the bar.
 - **Wheel** and **trackpad**: see [Wheel and trackpad](#wheel-and-trackpad).
@@ -371,11 +374,17 @@ It needs the adapter's optional `scroll` (see [Host components](/base/host#scrol
 
 ## Theme tokens
 
-`scrollBar.thickness`, `scrollBar.hoverThickness`, `scrollBar.minThumb`, `scrollBar.track`, `scrollBar.thumb` and `scrollBar.thumbActive`, all optional; without them `colors.muted` (track), `colors.mutedForeground` (thumb), `colors.foreground` (active thumb), 8, 16 and 48. `motion.duration` and `motion.easing` for the fade and the growth.
+`scrollBar.thickness`, `scrollBar.hoverThickness`, `scrollBar.hitThickness`, `scrollBar.minThumb`, `scrollBar.track`, `scrollBar.thumb`, `scrollBar.thumbActive` and `scrollBar.thumbPressed`, all optional; without them `colors.muted` (track), `colors.mutedForeground` (thumb), `colors.foreground` (the thumb under the pointer and, without `thumbPressed`, while it drags), a 5-pixel bar that keeps its size under the pointer, a 16-pixel strip for the pointer, and a 48-pixel shortest thumb. `motion.duration` and `motion.easing` for the fade.
 
 ```tsx
 const theme = {
   ...darkTheme,
-  scrollBar: { thickness: 6, hoverThickness: 14, thumb: "#737373ff" },
+  scrollBar: {
+    thickness: 4,
+    hitThickness: 20,
+    thumb: "#737373ff",
+    thumbActive: "#a3a3a3ff",
+    thumbPressed: "#fafafaff",
+  },
 };
 ```

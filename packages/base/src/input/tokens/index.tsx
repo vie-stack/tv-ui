@@ -380,7 +380,8 @@ export function tokens(options: TokensOptions): TextFieldExtension {
                 align="center"
                 padding={[0, 12]}
                 radius={Math.max(0, (look().radius ?? 8) - 2)}
-                color={active() === i ? (look().activeColor ?? "#3b82f6ff") : "#00000000"}
+                // A style sheet, so the pointer's hover look (the theme's) reaches the row.
+                style={{ color: active() === i ? (look().activeColor ?? "#3b82f6ff") : "#00000000" }}
                 onFocusChange={(on) => on && setActive(i)}
                 onKeyDown={(e) => field.onKeyDown(e)}
                 onPress={() => choose(token)}

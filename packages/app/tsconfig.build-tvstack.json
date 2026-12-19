@@ -1,6 +1,0 @@
-{
-  // The declarations of src/tvstack.ts: see tsconfig.build.json.
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
-  "files": ["src/tvstack.ts"]
-}

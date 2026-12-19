@@ -14,10 +14,10 @@ The opt-in `springScroll` extension runs those scrolls on a spring instead. A ne
 Add the extension once, beside the other extensions of the app's start. `settle` is how long one key's step takes to come to rest, in milliseconds:
 
 ```tsx
-import { scrollMargin } from "@tv-ui/adapter-tvstack/scroll-margin";
-import { springScroll } from "@tv-ui/adapter-tvstack/spring-scroll";
+import { scrollMargin } from "@tv-ui/adapter-viestack/scroll-margin";
+import { springScroll } from "@tv-ui/adapter-viestack/spring-scroll";
 
-const { render } = await startTvStack({
+const { render } = await startVieStack({
   add: [scrollMargin, springScroll({ settle: 700 })],
 });
 ```
@@ -63,4 +63,4 @@ Without the extension, the prop does nothing.
 
 ## Size
 
-It is its own module. An app that does not import it ships none of it: the adapter's core only calls one more hook when it scrolls. With it, an app on `@tv-ui/adapter-tvstack` grows by about 1 kB gzip.
+It is its own module. An app that does not import it ships none of it: the adapter's core only calls one more hook when it scrolls. With it, an app on `@tv-ui/adapter-viestack` grows by about 1 kB gzip.

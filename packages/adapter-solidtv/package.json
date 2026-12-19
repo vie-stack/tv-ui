@@ -22,6 +22,14 @@
       "types": "./dist/right-click.d.ts",
       "import": "./dist/right-click.js"
     },
+    "./pointer-target": {
+      "types": "./dist/pointer-target.d.ts",
+      "import": "./dist/pointer-target.js"
+    },
+    "./gestures": {
+      "types": "./dist/gestures.d.ts",
+      "import": "./dist/gestures.js"
+    },
     "./links": {
       "types": "./dist/links.d.ts",
       "import": "./dist/links.js"
@@ -101,6 +109,10 @@
     "./live-texture": {
       "types": "./dist/live-texture.d.ts",
       "import": "./dist/live-texture.js"
+    },
+    "./backdrop": {
+      "types": "./dist/backdrop.d.ts",
+      "import": "./dist/backdrop.js"
     },
     "./live-viewport": {
       "types": "./dist/live-viewport.d.ts",

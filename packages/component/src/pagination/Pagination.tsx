@@ -77,8 +77,9 @@ export function Pagination(props: PaginationProps) {
       : { scale: theme.focus.scale, border: focusRing(theme), color: s.current && !dots() ? c.primary : c.surface },
     $disabled: { alpha: s.page === 0 && !s.control ? 1 : 0.4 },
   });
-  const label = (content: string, color: Color) => (
-    <Text fontFamily={theme.typography.fontFamily} fontSize={text().fontSize} lineHeight={text().lineHeight} color={color}>
+  // The color is read where the Text draws it: focus and a theme that changes recolor the text, never make it again.
+  const label = (content: string, color: () => Color) => (
+    <Text fontFamily={theme.typography.fontFamily} fontSize={text().fontSize} lineHeight={text().lineHeight} color={color()}>
       {content}
     </Text>
   );
@@ -105,15 +106,15 @@ export function Pagination(props: PaginationProps) {
               transition={{ width: motion(), color: motion() }}
             />
           ) : (
-            label(String(page), s().focused && fills() ? focusFill(theme).ink : s().current ? c.primaryForeground : c.foreground)
+            label(String(page), () => (s().focused && fills() ? focusFill(theme).ink : s().current ? c.primaryForeground : c.foreground))
           ))
       }
-      renderControl={props.renderControl ?? ((control, s) => label(GLYPHS[control], s().focused && fills() ? focusFill(theme).ink : c.foreground))}
-      renderEllipsis={props.renderEllipsis ?? (() => label("…", c.mutedForeground))}
+      renderControl={props.renderControl ?? ((control, s) => label(GLYPHS[control], () => (s().focused && fills() ? focusFill(theme).ink : c.foreground)))}
+      renderEllipsis={props.renderEllipsis ?? (() => label("…", () => c.mutedForeground))}
       renderStatus={
         props.renderStatus ??
         ((page, total) => (
-          <Box direction="row" padding={[0, theme.spacing.sm]}>{label(`${page} / ${total}`, c.mutedForeground)}</Box>
+          <Box direction="row" padding={[0, theme.spacing.sm]}>{label(`${page} / ${total}`, () => c.mutedForeground)}</Box>
         ))
       }
     />

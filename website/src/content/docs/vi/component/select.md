@@ -290,11 +290,11 @@ Nhận mọi prop của [Select của base](/base/select) trừ `style` (`items`
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `label` | `string` | | Chữ phía trên ô, cũng được đọc lên. |
+| `label` | `string` | | Chữ phía trên ô, cũng được đọc lên. Một dòng, cắt bằng `…` theo bề rộng của ô khi dài hơn. Click hay chạm vào nó mở hoặc đóng menu, như trên ô; remote không bao giờ dừng ở nó. |
 | `description` | `string` | | Dòng gợi ý dưới ô. |
 | `error` | `string \| boolean` | | Đánh dấu giá trị không hợp lệ: khung đỏ, và một chuỗi hiện bên dưới thay cho `description`. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Chiều cao và cỡ chữ, cho ô và menu. |
-| `width` | `number` | `480` | Chiều rộng của ô, và của menu nếu không đặt `menuWidth`. |
+| `width` | `number` | `480` | Chiều rộng của ô, và của menu nếu không đặt `menuWidth`. Một giá trị hay một lựa chọn dài hơn thế giữ trên một dòng, cắt bằng dấu ba chấm, và vẫn được đọc lên đầy đủ. |
 | `look` | `Partial<SelectLook>` | | Ghi đè giao diện menu của theme (xem [Select của base](/base/select#props)). |
 
 `selectLook(theme, size)` trả về giao diện menu theo một theme, cho một `Select` base của riêng bạn.
@@ -329,14 +329,15 @@ Khi con trỏ đang được dùng với một adapter ẩn dáng focus (`focusV
 
 Khi [`usePointer`](/base/pointer) đang chạy:
 
-- **Click** vào ô mở menu; **click** vào một lựa chọn sẽ chọn nó.
+- **Click** vào ô hay vào nhãn của nó mở menu, và click lần nữa vào một trong hai sẽ đóng nó lại, như select của một trang web; focus quay về ô. **Click** vào một lựa chọn sẽ chọn nó.
+- Con trỏ là bàn tay khi ở trên ô và trên chữ của nhãn.
 - **Rê chuột** lên ô đổi viền của nó sang `colors.mutedForeground` cùng độ rộng (không có vòng); lên một lựa chọn sẽ đánh dấu nó, và click sẽ chọn nó.
 - **Con lăn** di chuyển qua các lựa chọn.
 - Một cú **click** bên ngoài menu sẽ đóng nó.
 
 ## Cảm ứng
 
-- **Chạm** vào ô để mở menu, và vào một lựa chọn để chọn nó.
+- **Chạm** vào ô hay nhãn của nó để mở menu, và chạm lần nữa để đóng; chạm vào một lựa chọn để chọn nó.
 - Chạm bên ngoài menu sẽ đóng nó.
 
 ## Trợ năng

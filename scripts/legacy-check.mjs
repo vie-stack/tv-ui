@@ -10,9 +10,14 @@
 // - CSS: the page CSS the Vite preset writes (and any CSS text in shipped code) must not use `inset`
 //   (Chromium 87), and a `dvh`, `svh` or `lvh` length (Chromium 108) needs a `vh` one for the same
 //   property before it in the same rule, which an old browser keeps.
+// - Polyfills: the built-ins an app's libraries call are `oldTv()`'s (OLD_TV_BUILT_INS), which the kit's
+//   code may still not call (`AbortController` among the APIS below). Its script (OLD_TV_POLYFILLS,
+//   from app/dist/old-tv.js) runs here in a context without them and must define each, and that list
+//   must name every one of POLYFILLED: an app's check may count on those because they are in its build.
 //
 // Run `pnpm build` first.
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { createContext, runInContext } from "node:vm";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +30,7 @@ const SKIP = /^adapter-test\//;
 // Built-ins newer than Chromium 53, with the version that added them.
 const APIS = [
   [/\bqueueMicrotask\b/, "queueMicrotask (Chromium 71): use microtask from @tv-ui/core"],
+  [/\bAbortController\b|\bAbortSignal\b/, "AbortController (Chromium 66): oldTv() polyfills it for an app's libraries, the kit uses none"],
   [/\bglobalThis\b/, "globalThis (Chromium 71): use globalScope from @tv-ui/core"],
   [/\.at\(/, "Array.prototype.at (Chromium 92): index from the length"],
   [/\.flat\(|\.flatMap\(/, "Array.prototype.flat/flatMap (Chromium 69): concat"],
@@ -49,6 +55,8 @@ const ALLOWED = [
   [/^core\/dist\/compat\.js$/, "globalThis"],
   // The drag's inertia path: its own `at(t)`, not Array.prototype.at.
   [/drag-scroll\.js$/, "Array.prototype.at"],
+  // The Picture Viewer's glide of a zoomed picture: the same inertia's `at(t)`.
+  [/picture-viewer\/PictureViewer\.js$/, "Array.prototype.at"],
 ];
 // CSS text: a string holding a rule (`selector { ... }`).
 const CSS_TEXT = /(["'`])([^"'`]*\{[^"'`]*\}[^"'`]*)\1/g;
@@ -107,6 +115,17 @@ for (const pkg of readdirSync(packages)) {
     });
   }
 }
+
+// What an app built with oldTv() may count on (each in OLD_TV_BUILT_INS), and that the script defines.
+const POLYFILLED = ["globalThis", "queueMicrotask", "AbortController", "Array.prototype.at", "Array.prototype.flat", "Object.fromEntries", "Object.values", "Promise.prototype.finally", "String.prototype.padStart", "String.prototype.matchAll"];
+const { OLD_TV_BUILT_INS, OLD_TV_POLYFILLS } = await import(join(packages, "app/dist/old-tv.js"));
+for (const name of POLYFILLED) if (!OLD_TV_BUILT_INS.includes(name)) failures.push(`oldTv(): OLD_TV_BUILT_INS does not name ${name}`);
+const old = createContext({});
+runInContext("var self = this; delete this.globalThis;", old);
+for (const name of OLD_TV_BUILT_INS) runInContext(`delete ${name.includes(".") ? name : "self." + name}`, old);
+runInContext(OLD_TV_POLYFILLS, old);
+for (const name of OLD_TV_BUILT_INS)
+  if (runInContext(`typeof ${name}`, old) === "undefined") failures.push(`oldTv(): OLD_TV_POLYFILLS does not define ${name}`);
 
 if (!count) throw new Error("No built package found: run pnpm build first.");
 if (failures.length) {

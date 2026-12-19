@@ -293,7 +293,7 @@ Mọi prop của [Image base](/base/image), cùng với:
 
 ## Adapter
 
-`Image` vẽ bằng host component `Image` tuỳ chọn của adapter. Với `@tv-ui/adapter-solidtv` đó là module tuỳ chọn `image` (`@tv-ui/adapter-solidtv/image`): một `<view src>` có `fit` thành `resizeMode` của renderer, `tint` là màu của node, và việc tải xong hay lỗi đến từ sự kiện `loaded` và `failed` của renderer. Renderer tải ảnh khi nó lần đầu xuất hiện trên màn hình. Với `@tv-ui/adapter-tvstack`, extension `image` cùng tên vẽ ảnh; trên cả hai, ảnh không vẽ gì cho tới khi tải xong, nên màu của box hiện trong lúc tải. Không có module này, mọi Image hiện fallback, nên một app không hiện ảnh nào không phải mang theo module.
+`Image` vẽ bằng host component `Image` tuỳ chọn của adapter. Với `@tv-ui/adapter-solidtv` đó là module tuỳ chọn `image` (`@tv-ui/adapter-solidtv/image`): một `<view src>` có `fit` thành `resizeMode` của renderer, `tint` là màu của node, và việc tải xong hay lỗi đến từ sự kiện `loaded` và `failed` của renderer. Renderer tải ảnh khi nó lần đầu xuất hiện trên màn hình. Với `@tv-ui/adapter-viestack`, extension `image` cùng tên vẽ ảnh; trên cả hai, ảnh không vẽ gì cho tới khi tải xong, nên màu của box hiện trong lúc tải. Không có module này, mọi Image hiện fallback, nên một app không hiện ảnh nào không phải mang theo module.
 
 ## Theme token
 

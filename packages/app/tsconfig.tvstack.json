@@ -1,5 +1,0 @@
-{
-  // src/tvstack.ts on its own: see tsconfig.json.
-  "extends": "../../tsconfig.source.json",
-  "files": ["src/tvstack.ts"]
-}

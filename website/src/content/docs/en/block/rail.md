@@ -99,7 +99,7 @@ import { focusMask } from "@tv-ui/component/list/focus-mask";
 - **Holding Left or Right** never shows an empty place at either edge, and the row keeps up with the ring: its scroll trails a held key by two cards at most, however slow the TV's frames, so when the key is let go the ring is back on a card within one scroll.
 - **A next page appended** while the focus sits at the row's end leaves the row, the card and the ring where they are; the next key brings the next card to the place.
 
-`fixedFocus` alone keeps the focus at its place with each card's own ring. Both need the adapter's `fixedFocus` extension (`@tv-ui/adapter-solidtv/fixed-focus`, `@tv-ui/adapter-tvstack/fixed-focus`); without it the rail scrolls as before.
+`fixedFocus` alone keeps the focus at its place with each card's own ring. Both need the adapter's `fixedFocus` extension (`@tv-ui/adapter-solidtv/fixed-focus`, `@tv-ui/adapter-viestack/fixed-focus`); without it the rail scrolls as before.
 
 ### Every card at the start
 
@@ -124,11 +124,11 @@ const { render } = createRendererWith([scrollPastEnd]);
 
 - **Every arrow** moves the cards by one, to the last card; the ring holds still from the first card to the last.
 - **Entering the rail** and **Back** land the focused card at the start, the last card included.
-- **The wheel, a drag and the scroll bar** reach as far as the keys and no further: until the last card sits at the start. The bar's thumb measures that length.
+- **The wheel, a trackpad, a drag, a swipe's glide and the scroll bar** stop at the row's own end, the last card as far before it as the first card starts after the row's start (its inset or padding on both sides): only the keys take the row past it.
 - **Holding Left or Right** to the end and back never shows an empty place where a card should be.
 - Without a focus mask, each card's own ring stays at the start the same way.
 
-It needs the adapter's `scrollPastEnd` extension (`@tv-ui/adapter-solidtv/scroll-past-end`, `@tv-ui/adapter-tvstack/scroll-past-end`), which applies `fixedFocus` too; an app with fixed focus alone carries none of its code. Without it, the rail stops at its end as before.
+It needs the adapter's `scrollPastEnd` extension (`@tv-ui/adapter-solidtv/scroll-past-end`, `@tv-ui/adapter-viestack/scroll-past-end`), which applies `fixedFocus` too; an app with fixed focus alone carries none of its code. Without it, the rail stops at its end as before.
 
 ## Long rails
 
@@ -148,7 +148,7 @@ A card a rail reuses gets its new item through its props: a picture that changes
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, hovering a card shows its hover look and a click focuses it and calls `onSelect`; the arrows go on from the focused card. The vertical wheel steps between rails as Up and Down would; the horizontal wheel (a trackpad swipe) scrolls the row as Left and Right. The rail adds no pointer code of its own.
+With [`usePointer`](/base/pointer) running, hovering a card shows its hover look and a click or a tap focuses it where it shows and calls `onSelect`: the row does not move, even for a card cut at its edge, so going Back from the screen it opened finds the row and the card as they were. The arrows go on from the focused card. With `fixedFocus` the ring goes to the clicked card, and the next arrow brings the focus back to its place. The vertical wheel steps between rails as Up and Down would; the horizontal wheel (a trackpad swipe) scrolls the row as Left and Right. The rail adds no pointer code of its own. A click or a tap on a card's title or subtitle opens it as one on its picture does, and the mouse over a card turns its title the theme's link color (`linkHoverColor`; see [Card](/blocks/card#the-title-opens-the-card)); a drag or a swipe that starts on it opens nothing.
 
 With a `scrollBar`, a sideways swipe (or Shift with the wheel) scrolls the row by pixels instead of card by card. A row draws no bar by default; with `scrollBar({ horizontal: true })`, a bar under the cards shows while the pointer is in use: drag its thumb or click its track to scroll the row. An arrow after that moves on from the focused card even when the row scrolled it away, and the card it lands on scrolls into view; **OK** on a card out of view brings it back into view first.
 

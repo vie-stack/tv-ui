@@ -192,7 +192,7 @@ Every [base Number Input](/base/number-input#props) prop except its look props (
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `label` | `string` | | Text above the field, also announced. |
+| `label` | `string` | | Text above the field, also announced. One line, cut with `…` to the field's width when longer. |
 | `description` | `string` | | Help below the field, also announced. |
 | `error` | `string \| boolean` | | A red frame, and the message below in place of `description`. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Type, height and buttons from the theme's scale. |
@@ -240,7 +240,7 @@ While the pointer is in use under an adapter that hides the focus look (`focusVi
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, hover tints a button's fill, and over the field turns the frame's border `colors.mutedForeground` at the same width (with the adapter's `hover` extension). A press on a button steps once, and held it repeats (after 400 ms, every 80 ms). A press on the field edits it and places the caret.
+With [`usePointer`](/base/pointer) running, hover changes a button's background, and over the field tints the field's fill, its frame unchanged (with the adapter's `hover` extension). A press on a button steps once, and held it repeats (after 400 ms, every 80 ms). A press on the field edits it and places the caret.
 
 ## Touch
 

@@ -10,7 +10,7 @@
     "**/.astro/**",
     "**/coverage/**",
     "website/public/**",
-    // The tv-stack submodule is another repository, linted there.
+    // The vie-stack submodule is another repository, linted there.
     "vendor/**"
   ],
   "rules": {

@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { flush } from "solid-js";
 import { activeElement, ElementNode } from "@solidtv/solid";
 import { extendAdapter, type HostAdapter } from "@tv-ui/base";
+import { numberToColor } from "@tv-ui/core";
 import { runFeatures, type FeatureName } from "../../../test/features";
 import { layout, mountWithPointer } from "./harness";
 import { solidtv } from "../src";
@@ -21,40 +22,47 @@ import { reveal } from "../src/reveal";
 import { dragScroll } from "../src/drag-scroll";
 import { touch } from "../src/touch";
 import { nearestVisible } from "../src/focus-entry";
-import { focusVisible } from "../src/focus-visible";
+import { createFocusVisible, focusVisible } from "../src/focus-visible";
 import { fixedFocus } from "../src/fixed-focus";
 import { scrollPastEnd } from "../src/scroll-past-end";
 import { scrollMargin } from "../src/scroll-margin";
 import { truncate } from "../src/truncate";
 import { springScroll } from "../src/spring-scroll";
 import { desktop } from "../src/desktop";
+import { pointerTarget } from "../src/pointer-target";
+import { gestures } from "../src/gestures";
 import { liveViewport } from "../src/live-viewport";
 import { scrolled } from "../src/view";
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, springScroll: springScroll({ settle: 700 }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, springScroll: springScroll({ settle: 700 }) };
 
 const CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93 };
 
 /** Writes the place a flex layout gives each child of a row or a column, and its length when it has none (the harness lays out without it). */
 function flexLayout(node: ElementNode): void {
+  // Children first: a box without a length takes its children's, so theirs must be known.
+  for (const child of node.children) if (child instanceof ElementNode) flexLayout(child);
   if (node.display === "flex") {
     const vertical = node.flexDirection === "column";
-    let at = 0;
+    // The padding before the first child and after the last, as the renderer's flex layout reads it.
+    const pad = node.padding as number | number[] | undefined;
+    const side = (i: number) => (typeof pad === "number" ? pad : Array.isArray(pad) ? (pad[pad.length === 2 ? i % 2 : pad.length === 3 && i === 3 ? 1 : i] ?? 0) : 0);
+    const [lead, end] = vertical ? [side(0), side(2)] : [side(3), side(1)];
+    let at = lead;
     let cross = 0;
     for (const child of node.children) {
       if (!(child instanceof ElementNode)) continue;
       if (vertical ? child.y !== at : child.x !== at) child[vertical ? "y" : "x"] = at;
       if (child[vertical ? "x" : "y"] === undefined) child[vertical ? "x" : "y"] = 0;
-      at += (vertical ? child.height : child.width) + (node.gap ?? 0);
+      at += ((vertical ? child.height : child.width) || 0) + (node.gap ?? 0);
       cross = Math.max(cross, (vertical ? child.width : child.height) || 0);
     }
     // A flex box without a length along its axis takes its children's, as the renderer sizes it.
     const size = vertical ? "height" : "width";
     const crossKey = vertical ? "width" : "height";
-    if (!node[size] && at > 0) node[size] = at - (node.gap ?? 0);
+    if (!node[size] && at > lead) node[size] = at - (node.gap ?? 0) + end;
     if (!node[crossKey] && cross > 0) node[crossKey] = cross;
   }
-  for (const child of node.children) if (child instanceof ElementNode) flexLayout(child);
 }
 
 /** Calls each flex node's `onLayout`, as the renderer does once it has laid the node out. */
@@ -94,6 +102,8 @@ runFeatures("solidtv", {
       return nextId;
     });
     vi.stubGlobal("cancelAnimationFrame", (id: number) => void queued.delete(id));
+    // The page's clock is the frames' (a finger's drag reads its touches against a frame's time).
+    vi.spyOn(performance, "now").mockImplementation(() => frameTime);
     const adapter: HostAdapter = extendAdapter(solidtv, ...names.map((n) => extensions[n]));
     const pointer = mountWithPointer(ui, {}, adapter);
     const win = pointer.window as EventTarget & { style: Record<string, string> };
@@ -108,6 +118,7 @@ runFeatures("solidtv", {
       focused: () => activeElement()?.announce as string | undefined,
       focusLook: (node) => (node as ElementNode).states.has("$focus"),
       hovered: (node) => (node as ElementNode).states.has("$hover"),
+      active: (node) => (node as ElementNode).states.has("$active"),
       labels: () => labels(pointer.root),
       async key(name) {
         const e = Object.assign(new Event("keydown", { cancelable: true }), { key: name, keyCode: CODES[name] ?? 0 });
@@ -144,6 +155,7 @@ runFeatures("solidtv", {
         await wait(ms);
       },
       radius: (node) => Number((node as ElementNode).borderRadius ?? 0),
+      fill: (node) => String(numberToColor(((node as ElementNode).color ?? 0) as number)).toLowerCase(),
       drawn(node) {
         // The renderer's own values, which its eases step: summed up the tree.
         let [x, y] = [0, 0];
@@ -170,14 +182,14 @@ runFeatures("solidtv", {
         flush();
       },
       mouseMove: (x, y) => pointer.move(x, y),
-      async mouseDown(x, y) {
-        pointer.mouseDown(x, y);
+      async mouseDown(x, y, time) {
+        pointer.mouseDown(x, y, {}, time);
       },
-      async mouseDrag(x, y) {
-        pointer.mouseMove(x, y);
+      async mouseDrag(x, y, time) {
+        pointer.mouseMove(x, y, time);
         await wait(32);
       },
-      mouseUp: (x, y) => pointer.mouseUp(x, y),
+      mouseUp: (x, y, time) => pointer.mouseUp(x, y, time),
       async click(x, y, options = {}) {
         const button = options.button ?? 0;
         const mouse = (type: string) =>
@@ -200,6 +212,14 @@ runFeatures("solidtv", {
         win.dispatchEvent(mouse(button === 0 ? "click" : "auxclick"));
         await wait(600);
         return down.defaultPrevented;
+      },
+      async doubleClick(x, y) {
+        for (const detail of [1, 2]) {
+          pointer.mouseDown(x, y, { detail });
+          for (const type of ["mouseup", "click"]) win.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pageX: x, pageY: y, clientX: x, clientY: y, button: 0, detail }));
+          await wait(80);
+        }
+        await wait(520);
       },
       async contextMenu(x, y) {
         const e = pointer.contextMenu(x, y);
@@ -224,15 +244,19 @@ runFeatures("solidtv", {
         );
         await wait(600);
       },
-      async touchStart(x, y) {
-        pointer.touchStart(x, y);
+      async touchStart(x, y, finger, time) {
+        pointer.touchStart(x, y, finger, time);
       },
-      async touchMove(x, y) {
-        pointer.touchMove(x, y);
+      async touchMove(x, y, ms = 32, finger, time) {
+        pointer.touchMove(x, y, finger, time);
+        await wait(ms);
+      },
+      async touchEnd(x, y, finger, time) {
+        await pointer.tapEnd(x, y, finger, time);
+      },
+      async touchCancel(x, y) {
+        pointer.touchCancel(x, y);
         await wait(32);
-      },
-      async touchEnd(x, y) {
-        await pointer.tapEnd(x, y);
       },
       cursor: pointer.cursor,
       touchAction: () => win.style.touchAction ?? "",

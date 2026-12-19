@@ -61,8 +61,8 @@ const [place, setPlace] = createSignal<FocusPlace | null>(null);
 - Nó ẩn khi focus ở ngoài hàng và khi con trỏ đang được dùng, và không có gì phóng to.
 - Vẽ các mục không có vòng focus riêng (giữ dáng hover của chúng). Đặt mask sau List, trong một box không có `direction`.
 - **Dùng nó ở mọi chỗ focus cố định.** Một rail, một lưới hay một list có `fixedFocus` đều dùng mask trong mọi app: các rail của app OTT dùng nó (`focusMask={focusMask()}`, với extension `fixedFocus` của adapter thêm vào hàm khởi động). Nó vẫn là một import riêng, nên app không có focus cố định không mang theo phần nào của nó.
-- Nó cần tiện ích `fixedFocus` của adapter (`@tv-ui/adapter-solidtv/fixed-focus`, `@tv-ui/adapter-tvstack/fixed-focus`). Xem [Focus cố định](/base/list#focus-cố-định) để biết hàng di chuyển thế nào.
-- Với `scrollPastEnd`, hàng cuộn qua khỏi mục cuối, nên mask đứng yên đến tận cuối: xem [Đến tận cuối](/base/list#đến-tận-cuối). Nó cần tiện ích `scrollPastEnd` của adapter (`@tv-ui/adapter-solidtv/scroll-past-end`, `@tv-ui/adapter-tvstack/scroll-past-end`).
+- Nó cần tiện ích `fixedFocus` của adapter (`@tv-ui/adapter-solidtv/fixed-focus`, `@tv-ui/adapter-viestack/fixed-focus`). Xem [Focus cố định](/base/list#focus-cố-định) để biết hàng di chuyển thế nào.
+- Với `scrollPastEnd`, hàng cuộn qua khỏi mục cuối, nên mask đứng yên đến tận cuối: xem [Đến tận cuối](/base/list#đến-tận-cuối). Nó cần tiện ích `scrollPastEnd` của adapter (`@tv-ui/adapter-solidtv/scroll-past-end`, `@tv-ui/adapter-viestack/scroll-past-end`).
 
 Một block tự vẽ List của nó nhận mask như một tính năng: `<ContentRail fixedFocus={1} focusMask={focusMask()} />` (xem [ContentRail](/blocks/rail#fixed-focus)) hoặc `<CardGrid fixedFocus focusMask={focusMask()} />` (xem [CardGrid](/blocks/grid#fixed-focus)). `focusMask(options)` nhận các props của `FocusMask` bên dưới trừ `place`, `x`, `y`, `width` và `height`.
 
@@ -124,7 +124,7 @@ Cùng các props như [List của base](/base/list) (`orientation`, `selected`, 
 Giống như [List của base](/base/list#chuột-và-con-trỏ), khi [`usePointer`](/base/pointer) đang chạy:
 
 - **Rê chuột** đánh dấu mục dưới con trỏ; focus và mục được chọn giữ nguyên. Click chuyển focus tới mục và chọn nó, và các phím mũi tên đi tiếp từ đó.
-- **Click** bấm mục đó. Mục bị danh sách che ở mép sẽ cuộn vào, mượt, vừa đủ để hiện đầy đủ; mục đang hiện đầy đủ thì đứng yên. Với `fixedFocus` nó về chỗ cố định của danh sách, như một phím đưa nó về.
+- **Click** hay **chạm** bấm mục đó và focus nó ở chỗ đang hiện: không danh sách nào cuộn, kể cả với mục bị danh sách che ở mép, trừ danh sách mà app đặt `selected` (chip thể loại hay bộ lọc), nơi mục vừa được chọn được đưa vào tầm nhìn. Với `fixedFocus` hàng đứng yên và mask đi tới mục đó; phím mũi tên kế tiếp đưa focus về lại chỗ cố định.
 - **Nhấn và kéo** cuộn một danh sách có các mục dài quá chỗ nó hiện (một hàng chip hay tab, một rail), có hay không có [Scroll Bar](/components/scroll-bar); cú kéo không bấm gì. Xem [Kéo để cuộn](/components/scroll-bar#kéo-để-cuộn).
 - **Con lăn** di chuyển danh sách đang có focus từng bước như các phím mũi tên: lăn xuống và lăn lên là Down và Up; lăn ngang hoặc vuốt trên trackpad là Right và Left. Một danh sách có [Scroll Bar](/components/scroll-bar) thì cuộn theo từng điểm ảnh dưới con lăn.
 - Các mục **bị vô hiệu hóa** bỏ qua hover và click, và con lăn đi qua chúng.

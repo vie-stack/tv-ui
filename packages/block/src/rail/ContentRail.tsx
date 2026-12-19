@@ -93,7 +93,8 @@ export function ContentRail<T extends CardItem = CardItem>(props: ContentRailPro
       titleMarquee={props.titleMarquee}
       ring={!mask}
       autofocus={autofocus}
-      onPress={() => props.onSelect?.(item(), index())}
+      // None without `onSelect`: a card that opens nothing keeps its title plain under the mouse.
+      onPress={props.onSelect ? () => props.onSelect?.(item(), index()) : undefined}
       onFocusChange={(focused) => {
         if (!focused) return;
         cards.focus(index());

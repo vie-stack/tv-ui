@@ -105,7 +105,7 @@ const [open, setOpen] = createSignal(false);
 
 ### Phần thân cuộn
 
-`ScrollBody` là một điểm dừng focus cắt nội dung của nó theo chiều cao và cuộn nó: **Up** và **Down** theo `step` (80), **Page Up** và **Page Down** theo một trang, con lăn và thao tác kéo. Ở hai đầu, phím mũi tên đi tiếp tới điểm dừng focus kế tiếp, nên các nút bên dưới vẫn trong tầm với. `thumbColor` vẽ một thanh cuộn:
+`ScrollBody` là một điểm dừng focus cắt nội dung của nó theo chiều cao và cuộn nó: **Up** và **Down** theo `step` (80), **Page Up** và **Page Down** theo một trang, con lăn và thao tác kéo. Ở hai đầu, phím mũi tên đi tiếp tới điểm dừng focus kế tiếp, nên các nút bên dưới vẫn trong tầm với. Nội dung của nó nằm trong một List mà adapter cuộn, nên với extension `scroll` của adapter, con lăn và trackpad cuộn nó theo từng pixel và thanh cuộn của nó kéo được (thanh cuộn mặc định của ứng dụng, từ `ScrollBarProvider`, hoặc `scrollBar` riêng của nó), còn với `dragScroll`, chuột hay ngón tay kéo được nó và nó trôi tiếp sau khi thả. Con lăn, thao tác kéo và thanh cuộn chỉ tới lớp trên cùng dưới con trỏ: các danh sách của chính dialog, không bao giờ là màn hình phía sau, và không gì khi con trỏ ở trên lớp phủ. Khi không có thanh cuộn (trên TV), `thumbColor` vẽ một thanh cuộn:
 
 <tv-preview name="base/dialog/scrolling"></tv-preview>
 
@@ -174,12 +174,13 @@ const [open, setOpen] = createSignal(false);
 | `restoreFocus` | `boolean` | `true` | Trả focus lại khi nó đóng. |
 | `layer` | `number` | `0` | Thứ tự xếp chồng giữa các overlay; cái mở sau ở cùng lớp nằm trên. |
 | `motion` | `Motion` | không có | Hiệu ứng vào và ra. |
+| `resize` | `DialogResize` | | Đổi dần chiều cao khi đang mở (nội dung lớn lên hay nhỏ đi) thay vì nhảy: `resize={dialogResize()}` từ `@tv-ui/base/dialog/resize` (`dialogResize({ motion })`, mặc định là `motion` của dialog). Dialog ở giữa từ tâm, dialog neo ở đáy từ cạnh dưới của stage, bảng cắt nội dung trong lúc đó; chỉ khi không có `height`, đổi ngay khi giảm chuyển động. Nội dung được dàn trong một box riêng mà dialog đo, và mỗi khung hình chỉ chiều cao và vị trí của bảng thay đổi. Tùy chọn: dialog không dùng nó thì không mang theo nó. Chỉ đọc một lần. |
 | `entrance` | `"fade" \| "scale" \| "slide" \| "none"` | `"fade"` | Cách nó xuất hiện, khi có `motion`: mờ dần, mờ dần và lớn dần từ 96%, hoặc mờ dần và trượt xuống 40 pixel. Chỉ mờ dần khi giảm chuyển động. |
 | `drag` | `DialogDrag` | | Kéo để đóng trên màn hình cảm ứng (xem bên dưới). Chỉ đọc một lần. |
 
 ### Kéo để đóng
 
-`drag={dragToClose()}`, từ `@tv-ui/base/dialog/drag`, biến dialog thành bottom sheet trên màn hình cảm ứng (con trỏ chính là loại thô, `(pointer: coarse)`): nó neo ở cạnh dưới stage, rộng hết stage, trượt lên từ đó khi có `motion`, và vẽ một pill ở giữa một dải cao 48 pixel ở đầu, trước nội dung. Ngón tay (hoặc chuột) kéo bất kỳ đâu trên dải đó xuống sẽ kéo bảng theo, đúng từng pixel; thả ra khi đã quá `distance` pixel stage (`240`), hoặc hất nhanh xuống (tốc độ mang thêm 150 ms vượt 1,6 lần khoảng đó), nó rơi xuống trong 220 ms (nhanh dần) và đóng với `"dismiss"`, nếu không thì bật về trong 250 ms (chậm dần). Chạm vào pill, hoặc **OK** trên nó, cũng đóng nó. Khi có chuột (`(any-pointer: fine)`) dialog vẫn ở giữa và vẽ cùng pill đó ở đầu, chuột kéo nó y như vậy. Trên TV chỉ có remote thì nó không thay đổi gì.
+`drag={dragToClose()}`, từ `@tv-ui/base/dialog/drag`, biến dialog thành bottom sheet trên màn hình cảm ứng (con trỏ chính là loại thô, `(pointer: coarse)`): nó neo ở cạnh dưới stage, rộng hết stage, trượt lên từ đó khi có `motion`, và vẽ một pill mảnh trong dải nắm trên cùng, trước nội dung: pill cách mép bảng `2 × spacing.xs` và cách nội dung `spacing.xs / 2` (khoảng đệm trên của chính bảng được tính vào khoảng phía trên), nên tiêu đề nằm ngay dưới nó. Pill co giãn theo `spacing.xs` của theme (`36×4` trong theme desktop gọn, `72×8` trong theme 1080p hoặc khi không có theme). Ngón tay (hoặc chuột) kéo bất kỳ đâu trên dải đó xuống sẽ kéo bảng theo, đúng từng pixel; thả ra khi đã quá `distance` pixel stage (`30 × spacing.xs`: `120` trong theme desktop gọn, `240` trong theme 1080p hoặc khi không có theme), hoặc hất nhanh xuống (tốc độ mang thêm 150 ms vượt 1,6 lần khoảng đó), nó trượt xuống trong 220 ms (nhanh dần, đồng thời mờ dần khi ở giữa) và đóng với `"dismiss"`, nếu không thì bật về trong 250 ms (chậm dần). Chạm hoặc nhấp vào pill, hoặc **OK** trên nó, cũng đóng nó (trượt xuống khi có hoạt ảnh). Khi có chuột (`(any-pointer: fine)`) dialog vẫn ở giữa và vẽ pill ở đầu, chuột kéo và trượt xuống đóng y như vậy. Trên dải nắm con trỏ là `grab`, và `grabbing` khi một lần nhấn đang kéo nó (giữ nguyên dù chuột đi đâu, với extension `desktop`); thả ra thì lại là `grab`, còn các control trong dialog giữ con trỏ riêng của chúng. Trên TV chỉ có remote thì nó không thay đổi gì.
 
 ```tsx
 import { dragToClose } from "@tv-ui/base/dialog/drag";
@@ -198,10 +199,11 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 | --- | --- | --- | --- |
 | `touch` | `boolean` | `(pointer: coarse)` | Neo kèm pill. Chỉ đọc một lần. |
 | `pointer` | `boolean` | `(any-pointer: fine)`, hoặc `touch` | Pill trên dialog ở giữa, cho chuột. Chỉ đọc một lần. |
-| `distance` | `number` | `240` | Kéo xuống bao xa thì đóng. |
+| `distance` | `number` | `30 × spacing.xs` (`120` desktop, `240` TV/điện thoại) | Kéo xuống bao xa thì đóng. |
 | `label` | `string` | `"Close"` | Điều pill đọc lên. |
 | `color` | `Color` | `colors.border`, nếu không thì trắng 24% | Pill. |
 | `focusColor` | `Color` | màu nền focus của theme | Pill khi dải của nó có focus. |
+| `pill` | `{ width?: number; height?: number }` | `9 × spacing.xs` × `spacing.xs` (`36×4` desktop, `72×8` TV/điện thoại) | Kích thước pill theo pixel stage. |
 
 `dragCloses(distance, speed, threshold?)` là quy tắc nó dùng khi thả ra. Khi có pill, focus đầu tiên đi vào nội dung, không phải pill. Sheet cũng nhận `drag`: ở đâu pill của nó hiện (màn hình cảm ứng hoặc có chuột), nó thành bottom sheet bất kể `side`. Module này là opt-in: dialog không có `drag` thì không mang theo chút nào của nó.
 
@@ -209,7 +211,7 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 
 ### `ScrollBody`
 
-Mọi prop của [Focusable](/base/host#focusable) trừ các trình xử lý phím và con trỏ, cộng thêm `width` và `height` (bắt buộc: vùng cắt), `step` (`80`), `thumbColor`, `onScroll(y)` và `children`.
+Mọi prop của [Focusable](/base/host#focusable) trừ các trình xử lý phím và con trỏ, cộng thêm `width` và `height` (bắt buộc: vùng cắt), `step` (`80`), `thumbColor` (vẽ khi không có thanh cuộn), `scrollBar` (mặc định: của ứng dụng, từ `ScrollBarProvider`), `onScroll(y)` và `children`.
 
 ### `Layer`
 
@@ -231,7 +233,18 @@ Khi nó mở, focus đi tới điểm dừng focus đầu tiên bên trong (ho�
 
 ## Chuột và con trỏ
 
-Khi [`usePointer`](/base/pointer) đang chạy, lần nhấn và rê chuột chỉ tới nội dung của dialog. Một lần nhấn lên lớp phủ, hoặc bất kỳ đâu ngoài bảng, gọi `onPressOutside` (đóng nó trừ khi `closeOnPressOutside` là `false`); khi không có lớp phủ, ứng dụng vẫn không nhận lần nhấn nào khi nó đang mở.
+Khi [`usePointer`](/base/pointer) đang chạy, lần nhấn và rê chuột chỉ tới nội dung của dialog: dialog là modal. Một lần nhấn lên lớp phủ, hoặc bất kỳ đâu ngoài bảng, gọi `onPressOutside` (đóng nó trừ khi `closeOnPressOutside` là `false`); khi không có lớp phủ, ứng dụng vẫn không nhận lần nhấn nào khi nó đang mở.
+
+Lớp phủ giữ mọi thao tác con trỏ trên ứng dụng, từ lúc dialog mở tới khi nó rời đi xong:
+
+- **Không gì phía sau bị nhấn.** Lần nhấn đóng dialog dừng ở đó: cú click của nó, và thao tác kéo theo sau, không tới được gì phía sau, dù dialog đã đóng (hoặc đang rời đi) khi nút chuột được nhả. Một lần nhấn rơi vào lớp mà nó bắt đầu.
+- **Không rê chuột, không con trỏ chuột** phía sau, **không click phải** (click phải lên lớp phủ không đóng dialog và không mở menu phía sau), và **không con lăn, kéo hay vuốt**: màn hình phía sau giữ nguyên vị trí cuộn, khi dialog đang mở và sau khi nó đóng.
+- **Khi đang rời đi**, bảng cho con trỏ đi qua nhưng lớp phủ vẫn giữ nó, nên cú click thứ hai lúc nó mờ dần cũng không nhấn gì.
+- **Các lớp chồng nhau.** Một lần nhấn lên lớp phủ trên cùng chỉ tới các lớp phía trên nó: dialog trên một sheet tự đóng một mình, sheet ở lại tới khi có lần nhấn lên lớp phủ của chính nó.
+
+Một [Popover](/base/popover) không có lớp phủ và không phải modal: một lần nhấn bên ngoài đóng nó và đi tiếp tới thứ nằm dưới.
+
+`Layer` làm điều tương tự cho một lớp phủ của riêng bạn khi nó có `scrim` (`"#00000000"` cho một lớp modal không làm tối).
 
 ## Cảm ứng
 

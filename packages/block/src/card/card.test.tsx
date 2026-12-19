@@ -1,7 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { flush } from "solid-js";
-import { mount, type TestNode } from "@tv-ui/adapter-test";
-import { ThemeProvider, IMAGE_RING_OVERLAP, darkTheme } from "@tv-ui/component";
+import { createTestHost, mount, type TestNode } from "@tv-ui/adapter-test";
+import { ThemeProvider, IMAGE_RING_OVERLAP, darkTheme, lightTheme, linkHoverColor, pressStyle } from "@tv-ui/component";
+import { ContentRail } from "../rail";
 import { Artwork, Card, cardHeight, cardLabel, cardSize } from ".";
 import { artworkShimmer } from "./shimmer";
 
@@ -47,9 +48,12 @@ test("a poster card: focus draws the ring without scaling, Enter presses, progre
   // The placeholder, in the skeleton color (the progress bar's track shares it, without the frame).
   const placeholder = (n: TestNode) => n.find((c) => c.props.color === darkTheme.colors.secondary && c.props.style !== undefined);
   const frame = placeholder(root)!;
-  const sheet = frame.props.style as { $focus: { border: unknown } };
+  const sheet = frame.props.style as { $focus: { border: unknown }; $hover: object };
   // The ring hugs the picture: its inner edge over the picture's, no gap (imageRing).
   expect(sheet.$focus.border).toEqual({ width: darkTheme.focus.ringWidth, color: darkTheme.colors.ring, offset: -IMAGE_RING_OVERLAP });
+  // Hovered, the picture fades a step and draws no ring.
+  expect(sheet).toMatchObject({ alpha: 1, $hover: { alpha: 0.88 } });
+  expect(sheet.$hover).not.toHaveProperty("border");
   const image = root.find((n) => n.props.src === item.image)!;
   expect(image.props.style).toBe(sheet);
   // Once the image shows, the placeholder is let go: the card draws the image alone.
@@ -99,4 +103,47 @@ test("a card's placeholder takes its own color, and an opt-in loading look shows
   // No image: the title, no shimmer.
   const { root: none } = await mount(() => <Card item={{ id: 2, title: "Quiet Field" }} artworkLoading={artworkShimmer()} />);
   expect(shimmer(none)).toBeUndefined();
+});
+
+test("the mouse over a card turns its title the link color, only where the card opens something: a rail without onSelect keeps it", async () => {
+  const items = [{ id: 1, title: "Harbor Lights" }];
+  const titleOf = (root: TestNode) => root.find((n) => n.kind === "text" && n.text === "Harbor Lights")!;
+  for (const onSelect of [vi.fn(), undefined]) {
+    const { root } = await mount(() => <ContentRail variant="landscape" items={items} onSelect={onSelect} />);
+    const tile = focusable(root);
+    expect(titleOf(root).get("color")).toBe(darkTheme.colors.foreground);
+    tile.hover({ x: 20, y: 240 });
+    expect(titleOf(root).get("color")).toBe(onSelect ? linkHoverColor(darkTheme) : darkTheme.colors.foreground);
+    tile.hover(null);
+    expect(titleOf(root).get("color")).toBe(darkTheme.colors.foreground);
+    tile.click(20, 240);
+    if (onSelect) expect(onSelect).toHaveBeenCalledTimes(1);
+  }
+});
+
+test("a finger's press darkens the picture under a black shade in both themes, made only with the adapter's touch extension", async () => {
+  const shades = (root: TestNode) => [...root.walk()].filter((n: TestNode) => n.kind === "box" && (n.props.style as { $active?: { color?: string } } | undefined)?.$active?.color?.startsWith("#000000"));
+  const plain = await mount(() => (
+    <ThemeProvider theme={darkTheme}>
+      <Card item={item} />
+    </ThemeProvider>
+  ));
+  expect(shades(plain.root)).toHaveLength(0);
+  for (const theme of [darkTheme, lightTheme]) {
+    const host = createTestHost();
+    host.pressLook = pressStyle;
+    const { root } = await mount(
+      () => (
+        <ThemeProvider theme={theme}>
+          <Card item={item} />
+        </ThemeProvider>
+      ),
+      host,
+    );
+    const [shade] = shades(root);
+    // Clear at rest, black at the press amount pressed, over the artwork; the card's own box takes no fill.
+    expect(shade!.props.style).toEqual({ color: "#00000000", $active: { color: "#0000003d" } });
+    expect(shade!.get("width")).toBe(240);
+    expect(focusable(root).props.style.$active).toEqual({});
+  }
 });

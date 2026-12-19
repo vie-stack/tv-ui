@@ -2,13 +2,16 @@
 // over a WebGL canvas that records its calls (./fake-gl). The headless suites (./conformance,
 // ./features) have no GPU to look at.
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Show, createSignal, flush, type Element } from "solid-js";
-import { Box, Focusable, List, LiveTexture, Marquee, createElapsed, createLiveSource, useHost, useViewport, type Color, type FocusPlace, type HostAdapter, type HostNode, type LiveTextureSource } from "@tv-ui/base";
+import { Show, createSignal, flush, onCleanup, type Element } from "solid-js";
+import { Backdrop, Box, Dialog, Focusable, List, LiveTexture, Marquee, Sheet, ThemeProvider, createElapsed, createLiveSource, useHost, useViewport, type FocusPlace, type HostAdapter, type HostNode, type LiveTextureSource } from "@tv-ui/base";
 import { FocusMask } from "@tv-ui/base/list/focus-mask";
+import { dialogResize } from "@tv-ui/base/dialog/resize";
+import { darkTheme } from "@tv-ui/component";
+import { easingToFunction, type Color, type Easing } from "@tv-ui/core";
 import { fakeGl, fakePixels, fakeTextCanvas, type FakeGl } from "./fake-gl";
 
 export interface LiveProbe {
-  /** Starts the adapter's renderer on `canvas` with its `liveTexture`, `liveViewport`, `reveal`, `fixedFocus`, `scrollMargin`, `springScroll`, `overlay` and (unless `motion: false`) `motion`, and renders `ui`. */
+  /** Starts the adapter's renderer on `canvas` with its `liveTexture`, `backdrop`, `liveViewport`, `reveal`, `fixedFocus`, `scrollMargin`, `springScroll`, `overlay` and (unless `motion: false`) `motion`, and renders `ui`. */
   mount(ui: () => Element, canvas: HTMLCanvasElement, options?: { motion?: boolean }): { dispose(): void };
   /** Whether text is drawn here: an adapter whose renderer needs a font file first has none to load. */
   text: boolean;
@@ -25,8 +28,8 @@ export function runLive(name: string, probe: LiveProbe): void {
     });
 
     /** Mounts `ui` and lets frames run (and what waits for a frame or a timer). */
-    async function mount(ui: () => Element) {
-      const gl = fakeGl();
+    async function mount(ui: () => Element, gpu: { noFramebuffer?: boolean } = {}) {
+      const gl = fakeGl(gpu);
       vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 4));
       vi.stubGlobal("cancelAnimationFrame", (h: ReturnType<typeof setTimeout>) => clearTimeout(h));
       const page = Object.assign(new EventTarget(), { hidden: false, baseURI: "http://localhost/", createElement: () => fakePixels(0, 0), getElementById: () => null });
@@ -61,6 +64,38 @@ export function runLive(name: string, probe: LiveProbe): void {
       expect(gl.whole).toHaveLength(1);
       expect(gl.inPlace).toEqual([canvas]);
       expect(gl.textures.size).toBe(made);
+    });
+
+    test("a backdrop blurs what is drawn behind it, again only when that changes, never what is drawn over it", async () => {
+      // Colors as numbers, as the Vite preset makes the literals of an app (a renderer may not parse strings).
+      const rgba = (n: number) => n as unknown as Color;
+      const [x, setX] = createSignal(100);
+      const [ink, setInk] = createSignal(0xffff00ff);
+      const said: [boolean, string | null][] = [];
+      const { gl, frames } = await mount(() => (
+        <Box width={800} height={480}>
+          <Box x={x()} y={100} width={80} height={80} color={rgba(0xff0000ff)} />
+          <Box x={600} y={100} width={80} height={80} color={rgba(0x00ff00ff)} />
+          <Backdrop width={300} height={480} blur={12} tint={rgba(0x00000080)} color={rgba(0xff00ffff)} onActive={(on, why) => said.push([on, why])} />
+          <Box x={20} y={20} width={40} height={40} color={rgba(ink())} />
+        </Box>
+      ));
+      expect(said).toEqual([[true, null]]);
+      const passes = gl.passes;
+      expect(passes).toBeGreaterThan(0);
+      expect(gl.framebuffers.size).toBeGreaterThan(0);
+      setInk(0x00ffffff);
+      await frames();
+      expect(gl.passes).toBe(passes);
+      setX(120);
+      await frames();
+      expect(gl.passes).toBeGreaterThan(passes);
+    });
+
+    test("a GPU that cannot draw into a texture: the backdrop draws its color and says why", async () => {
+      const said: [boolean, string | null][] = [];
+      await mount(() => <Backdrop width={300} height={480} blur={12} tint="#00000080" color="#ff00ffff" onActive={(on, why) => said.push([on, why])} />, { noFramebuffer: true });
+      expect(said.at(-1)).toEqual([false, "unsupported"]);
     });
 
     test("one source in two boxes is one texture, freed when the last of them unmounts", async () => {
@@ -246,6 +281,154 @@ export function runLive(name: string, probe: LiveProbe): void {
       expect(seen).toHaveBeenCalled();
       off();
     });
+
+    test("a sheet comes in on its motion and leaves on its exitMotion, in every frame", async () => {
+      let host!: HostAdapter;
+      let inside: HostNode | undefined;
+      let mounted = false;
+      const [open, setOpen] = createSignal(false, { ownedWrite: true });
+      const enter = { duration: 300, easing: [0.05, 0.7, 0.1, 1] as Easing };
+      const exit = { duration: 200, easing: [0.3, 0, 0.8, 0.15] as Easing };
+      const ui = () => {
+        host = useHost();
+        return (
+          <Box width={1920} height={1080}>
+            <Sheet
+              open={open()}
+              onOpenChange={setOpen}
+              side="left"
+              size={400}
+              motion={enter}
+              exitMotion={exit}
+              scrimMotion={{ duration: 200, easing: "ease-in-out" }}
+            >
+              {(() => {
+                mounted = true;
+                onCleanup(() => (mounted = false));
+                return (
+                  <Focusable
+                    ref={(n) => (inside = n)}
+                    label="Inside"
+                    width={400}
+                    height={100}
+                  />
+                );
+              })()}
+            </Sheet>
+          </Box>
+        );
+      };
+      const { frames } = await mount(ui);
+      let path: { t: number; x: number }[] = [];
+      let start = 0;
+      const unwatch = host.frames!(() => {
+        if (inside && mounted)
+          path.push({
+            t: performance.now() - start,
+            x: host.bounds!(inside).x,
+          });
+      });
+      // Where the panel stands `t` ms into a slide from `from` to `to` on `motion`.
+      const along = (
+        motion: { duration: number; easing: Easing },
+        from: number,
+        to: number,
+        t: number,
+      ) =>
+        from +
+        (to - from) *
+          easingToFunction(motion.easing)(
+            Math.min(1, Math.max(0, t / motion.duration)),
+          );
+      // Each frame stands where the curve puts it, counted from when the slide began (between the last
+      // frame that stood at `from` and the first that did not): at a time no earlier than the frame
+      // before it and no later than its own, as a frame may draw what the renderer worked out at the
+      // last one (and @solidtv/renderer's first step counts the time since its last frame: 40 ms more).
+      const follows = (motion: { duration: number; easing: Easing }, from: number, to: number) => {
+        const first = path.findIndex((f) => f.x !== from);
+        expect(first).toBeGreaterThan(0);
+        const [early, late] = [path[first - 1]!.t - 40, path[first]!.t + 5];
+        expect(path.slice(first).filter((f) => f.x !== to).length).toBeGreaterThan(5);
+        for (let i = first; i < path.length && path[i]!.x !== to; i++) {
+          const f = path[i]!;
+          const a = along(motion, from, to, f.t - early);
+          const b = along(motion, from, to, path[i - 1]!.t - late);
+          expect(f.x).toBeGreaterThanOrEqual(Math.min(a, b) - 1);
+          expect(f.x).toBeLessThanOrEqual(Math.max(a, b) + 1);
+        }
+        return path[first - 1]!.t;
+      };
+      start = performance.now();
+      setOpen(true);
+      await frames(500);
+      expect(host.bounds!(inside!).x).toBe(0);
+      // In, on the enter: three quarters of the way within its first third.
+      const began = follows(enter, -400, 0);
+      for (const f of path.filter((f) => f.t >= began + 110))
+        expect(f.x).toBeGreaterThan(-100);
+      path = [];
+      start = performance.now();
+      setOpen(false);
+      await frames(300);
+      // Out, on the exit: slow at first, under a quarter of the way halfway through; then gone.
+      const left = follows(exit, 0, -400);
+      for (const f of path.filter((f) => f.t <= left + 90))
+        expect(f.x).toBeGreaterThan(-100);
+      expect(mounted).toBe(false);
+      unwatch();
+    });
+
+    for (const reduced of [false, true]) {
+      test(`a dialog whose content grows while it is open ${reduced ? "takes its new height at once under reduced motion" : "eases to its new height, from its middle, in every frame"}`, async () => {
+        let host!: HostAdapter;
+        let panel: HostNode | undefined;
+        const [tall, setTall] = createSignal(false, { ownedWrite: true });
+        const ui = () => {
+          host = useHost();
+          return (
+            <ThemeProvider
+              theme={{ ...darkTheme, motion: { ...darkTheme.motion, reduced } }}
+            >
+              <Box width={1920} height={1080}>
+                <Dialog
+                  defaultOpen
+                  width={600}
+                  padding={20}
+                  ref={(n: HostNode) => (panel = n)}
+                  motion={{ duration: 200 }}
+                  resize={dialogResize({ motion: { duration: 200, easing: "ease-out" } })}
+                >
+                  <Focusable
+                    label="Inside"
+                    width={560}
+                    height={tall() ? 360 : 160}
+                  />
+                </Dialog>
+              </Box>
+            </ThemeProvider>
+          );
+        };
+        const { frames } = await mount(ui);
+        await frames(300);
+        expect(host.bounds!(panel!)).toMatchObject({ y: 440, height: 200 });
+        const path: { y: number; height: number }[] = [];
+        const unwatch = host.frames!(() => {
+          const b = host.bounds!(panel!);
+          path.push({ y: b.y, height: b.height });
+        });
+        setTall(true);
+        await frames(400);
+        unwatch();
+        expect(host.bounds!(panel!)).toMatchObject({ y: 340, height: 400 });
+        // On its way: no jump from 200 to 400, every frame a little taller, and centred on the stage.
+        const between = path.filter((f) => f.height > 200 && f.height < 400);
+        if (reduced) return void expect(between).toEqual([]);
+        expect(between.length).toBeGreaterThan(5);
+        for (let i = 1; i < path.length; i++)
+          expect(path[i]!.height).toBeGreaterThanOrEqual(path[i - 1]!.height);
+        for (const f of path) expect(f.y + f.height / 2).toBeCloseTo(540, 0);
+      });
+    }
 
     for (const spring of [true, false]) {
       test(`a focus mask in a page that scrolls its list stays still on the stage in every frame the page glides (${spring ? "springScroll" : "the default ease"})`, async () => {

@@ -219,9 +219,45 @@ Với `bodyHeight`, phần thân cuộn bằng **Up** và **Down**, con lăn và
 </List>;
 ```
 
+### Chuyển động
+
+Từ cạnh bên, nó vào trong 300 ms theo `[0.05, 0.7, 0.1, 1]`, nhanh lúc đầu rồi chậm dần vào chỗ, và ra trong 200 ms theo `[0.3, 0, 0.8, 0.15]`, chậm lúc đầu rồi nhanh dần ra khỏi cạnh. Lớp phủ (`colors.sheetOverlay`, đen 60% trừ khi theme đặt nó, nhạt hơn của dialog để ứng dụng bên cạnh vẫn đọc được) mờ dần trong 200 ms `"ease-in-out"` mỗi chiều. Chỉ `x` hoặc `y` và độ mờ của lớp phủ thay đổi, thứ mà TV cũ vẽ được mà không phải dàn lại gì. Theme có thể đặt chuyển động riêng trong `motion.sheet` (các theme desktop: 250 ms `"ease-out"` cả hai chiều); `animated={false}` hiện nó ngay, và khi giảm chuyển động thì nó chỉ mờ dần. Khi neo ở đáy nhờ kéo để đóng, nó chuyển động như dialog (bên dưới). Nút đầu dùng chuyển động mặc định, nút thứ hai dùng một theme có `motion.sheet` trượt đều cả hai chiều:
+
+<tv-preview name="component/sheet/motion"></tv-preview>
+
+```tsx
+const even = { duration: 300, easing: "ease-out" } as const;
+
+<List gap={24}>
+  <Sheet
+    side="left"
+    title="Default motion"
+    trigger={(d) => <Button onPress={d.open}>Default</Button>}
+  />
+  <ThemeProvider
+    theme={{
+      ...darkTheme,
+      motion: { ...darkTheme.motion, sheet: { enter: even, exit: even } },
+    }}
+  >
+    <Sheet
+      side="left"
+      title="Even"
+      trigger={(d) => <Button onPress={d.open}>Even</Button>}
+    />
+  </ThemeProvider>
+  <Sheet
+    side="left"
+    animated={false}
+    title="None"
+    trigger={(d) => <Button onPress={d.open}>None</Button>}
+  />
+</List>;
+```
+
 ### Kéo để đóng
 
-`drag={dragToClose()}`, từ `@tv-ui/component/dialog/drag`, biến sheet thành bottom sheet trên màn hình cảm ứng (con trỏ chính là loại thô) hoặc khi có chuột (con trỏ loại mịn), bất kể `side`: nó trượt lên từ cạnh dưới, rộng hết stage, trong 200 ms (`motion` của theme, không phải 300 ms của sheet cạnh bên) với một pill ở đầu, đi theo ngón tay hoặc chuột kéo pill xuống, và đóng khi thả ra đủ xa hoặc hất nhanh xuống; nếu không thì bật về. Trên TV chỉ có remote nó vẫn ở cạnh của nó. Các tùy chọn giống [Dialog](/components/dialog#kéo-để-đóng). Preview truyền `touch: true` để giao diện cảm ứng hiện trên mọi màn hình:
+`drag={dragToClose()}`, từ `@tv-ui/component/dialog/drag`, biến sheet thành bottom sheet trên màn hình cảm ứng (con trỏ chính là loại thô) hoặc khi có chuột (con trỏ loại mịn), bất kể `side`: nó trượt lên từ cạnh dưới, rộng hết stage, trong 200 ms (`motion` của theme, không phải 300 ms của sheet cạnh bên) với một pill ở đầu, đi theo ngón tay hoặc chuột kéo pill xuống, và đóng khi thả ra đủ xa hoặc hất nhanh xuống; nếu không thì bật về. Trên TV chỉ có remote nó vẫn ở cạnh của nó. Các tùy chọn giống [Dialog](/components/dialog#kéo-để-đóng). Với extension `pointerTarget` của adapter, vùng tiêu đề cũng kéo được nó ([Vùng tiêu đề](/components/dialog#vùng-tiêu-đề)). Preview truyền `touch: true` để giao diện cảm ứng hiện trên mọi màn hình:
 
 <tv-preview name="component/sheet/drag"></tv-preview>
 
@@ -267,9 +303,9 @@ Mọi prop của [Sheet base](/base/sheet#props) đều được nhận (`side`,
 
 | Trạng thái | Giao diện |
 | --- | --- |
-| đang mở | Trượt vào từ cạnh của nó trong `motion.duration` của theme cộng 100 ms, lớp phủ mờ dần vào. Khi giảm chuyển động thì chỉ mờ dần. |
-| mở | Một bảng tô `colors.surface`, cạnh viền 2px `colors.border`, đệm `spacing.lg`, phía trên ứng dụng được làm tối bằng `colors.overlay`. |
-| đang đóng | Trượt ra; focus đã quay về, và trong lúc đó nó không nhận phím hay lần nhấn nào. |
+| đang mở | Trượt vào từ cạnh của nó trong 300 ms, chậm dần vào chỗ (hoặc theo `motion.sheet.enter` của theme), lớp phủ mờ dần vào. Khi giảm chuyển động thì chỉ mờ dần. |
+| mở | Một bảng tô `colors.surface`, cạnh viền 2px `colors.border`, đệm `spacing.lg`, phía trên ứng dụng được làm tối bằng `colors.sheetOverlay` (nếu không có thì `colors.overlay`; khi neo ở đáy thì `colors.overlay`). |
+| đang đóng | Trượt ra trong 200 ms, nhanh dần ra khỏi cạnh (hoặc theo `motion.sheet.exit`), lớp phủ mờ đi; focus đã quay về, và trong lúc đó nó không nhận phím hay lần nhấn nào. |
 | đang kéo | Có kéo để đóng: đi theo ngón tay xuống, rồi đóng hoặc bật về. |
 
 ## Focus và phím remote
@@ -285,7 +321,7 @@ Khi nó mở, focus đi tới mục đầu tiên của nó; khi nó đóng, quay
 
 ## Chuột và con trỏ
 
-Khi [`usePointer`](/base/pointer) đang chạy, rê chuột đánh dấu thứ nằm dưới con trỏ bên trong sheet, click để chuyển focus và nhấn, con lăn và kéo cuộn một phần thân cuộn, và một cú click lên phần ứng dụng bị làm tối sẽ đóng nó (trừ khi `closeOnPressOutside` là `false`). Ứng dụng không nhận rê chuột hay lần nhấn nào khi nó đang mở.
+Khi [`usePointer`](/base/pointer) đang chạy, rê chuột đánh dấu thứ nằm dưới con trỏ bên trong sheet, click để chuyển focus và nhấn, con lăn, trackpad, thao tác kéo và thanh cuộn của nó cuộn một phần thân cuộn (không bao giờ cuộn ứng dụng phía sau sheet), và một cú click lên phần ứng dụng bị làm tối sẽ đóng nó (trừ khi `closeOnPressOutside` là `false`) mà không nhấn gì ở đó. Ứng dụng không nhận rê chuột, con trỏ chuột, click phải hay lần nhấn nào khi nó đang mở hoặc đang rời đi; một dialog mở trên sheet tự đóng một mình khi click lên lớp phủ của chính nó.
 
 ## Cảm ứng
 
@@ -301,4 +337,4 @@ Như [Dialog](/components/dialog#adapter): `Overlay` và `FocusScope`, các modu
 
 ## Theme token
 
-`colors.surface`, `surfaceForeground`, `mutedForeground`, `border`, `ring`, `muted`, `overlay` (tùy chọn); `typography.fontFamily`, `sm`, `md`, `lg`; `spacing.xs`, `sm`, `md`, `lg`; `radius.sm`, `full`; `focus.ringWidth`, `scale`; `motion.duration`, `easing`.
+`colors.surface`, `surfaceForeground`, `mutedForeground`, `border`, `ring`, `muted`, `overlay`, `sheetOverlay` (tùy chọn); `typography.fontFamily`, `sm`, `md`, `lg`; `spacing.xs`, `sm`, `md`, `lg`; `radius.sm`, `full`; `focus.ringWidth`, `scale`; `motion.duration`, `easing`, `sheet` (tùy chọn).

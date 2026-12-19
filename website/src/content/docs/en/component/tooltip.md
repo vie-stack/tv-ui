@@ -183,6 +183,7 @@ The tooltip has no keys of its own and never takes focus; the arrows and **OK** 
 | --- | --- |
 | Focus enters the button | Shows it after `delay` (at once within `skipDelay` of another). |
 | Focus leaves | Hides it after `closeDelay`. |
+| **OK** / **Enter** / click on an action trigger, or an overlay opens | Cancels any pending delay and hides it immediately. |
 | **Back** / **Escape** | Hides a tooltip that is showing, and goes no further; when none is showing, Back reaches the app. |
 
 ## Mouse and pointer

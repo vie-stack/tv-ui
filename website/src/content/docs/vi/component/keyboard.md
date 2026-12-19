@@ -158,9 +158,26 @@ const [query, setQuery] = createSignal("");
 </Box>;
 ```
 
+### Bàn phím TV gọn
+
+Bàn phím TV gọn vừa một cột hẹp cạnh kết quả tìm kiếm: sáu phím vuông một hàng, Space (rộng 2), Delete và Clear ở trên cùng với các phím chuyển trang, rồi a tới z theo thứ tự chữ cái và các chữ số. `compactLayouts` là bộ tiếng Anh (chữ cái, rồi `&?` sang `compactSymbolsLayout`); `compactVietnameseLayouts` thêm `ăá`, mở `compactAccentsLayout`: ă â đ ê ô ơ, rồi ư và năm phím dấu, đặt dấu như `vietnameseLayout`. Trang nào cũng rộng sáu đơn vị, nên bàn phím không đổi bề rộng khi chuyển trang. Nó không có phím Done: tìm kiếm đi theo những gì được gõ. Space, Delete và Clear có icon; tạo các bố cục bằng `withKeyIcons` (hoặc truyền `keyIcon`) để vẽ chúng:
+
+<tv-preview name="component/keyboard/compact"></tv-preview>
+
+```tsx
+import { compactVietnameseLayouts } from "@tv-ui/component/keyboard/layouts";
+import { withKeyIcons } from "@tv-ui/component/keyboard/icons";
+
+<Keyboard
+  layouts={compactVietnameseLayouts.map(withKeyIcons)}
+  value={query()}
+  onValueChange={setQuery}
+/>;
+```
+
 ### Tiếng Việt
 
-`vietnameseLayout` thêm các chữ ă â đ ê ô ơ ư và năm phím dấu thanh (sắc, huyền, hỏi, ngã, nặng). Gõ một từ, rồi chọn dấu: dấu được đặt lên nguyên âm theo quy tắc chính tả (`hoa` + sắc thành `hóa`, `muôn` + sắc thành `muốn`, `qua` + sắc thành `quá`), thay dấu cũ của từ, và bỏ đi khi nhấn lại, như Telex:
+`vietnameseLayout` thêm các chữ ă â đ ê ô ơ ư và năm phím dấu thanh (sắc, huyền, hỏi, ngã, nặng). Gõ một từ, rồi chọn dấu: dấu được đặt lên nguyên âm theo quy tắc chính tả (`hoa` + sắc thành `hóa`, `muôn` + sắc thành `muốn`, `qua` + sắc thành `quá`), thay dấu cũ của từ, và bỏ đi khi nhấn lại, như Telex. Mỗi phím dấu chỉ hiện dấu đó trên một vòng tròn chấm (◌́ ◌̀ ◌̉ ◌̃ ◌̣: U+25CC và dấu kết hợp), lớn bằng chữ của phím chữ cái (`toneFontSize` trong look), và đọc tên dấu ("Sắc tone"). Phông của kit có vòng tròn chấm cùng điểm neo của các dấu trên nó, và atlas MSDF của phông đặt từng dấu lên vòng tròn, nên cả hai adapter đều vẽ dấu ở giữa phía trên vòng tròn và dấu chấm ở dưới; nếu dùng phông của riêng bạn, hãy kiểm tra nó có U+25CC.
 
 <tv-preview name="component/keyboard/vietnamese"></tv-preview>
 
@@ -328,10 +345,11 @@ Mọi prop của [Keyboard của base](/base/keyboard#props), với `look` lấy
 | `look` | `KeyboardLook` | từ theme | Ghi đè giao diện các phím. |
 | `renderKey` | `(key: KeyboardKeyState) => Element` | | Vẽ bên trong một phím. |
 | `keyIcon` | `KeyIconRenderer` | của bố cục, nếu không thì không có | Vẽ icon của các phím: `keyIcon` từ `@tv-ui/component/keyboard/icons`. `alphanumericGridLayout` tự mang hàm vẽ của nó; xem [Phím có icon](/base/keyboard#phím-có-icon). |
+| `control` | `(control: KeyboardControl) => void` | | Gọi một lần lúc gắn với `focusRow(y, side)`: focus phím đầu (`"start"`) hoặc cuối (`"end"`) của hàng gần độ cao `y` của stage nhất, để phím Left từ nội dung cạnh bàn phím về đúng độ cao. Trả `false` khi adapter không có `bounds` (extension `overlay`). Đọc một lần. |
 
 `keyboardLook(theme, size, variant)` trả về giao diện bàn phím đang dùng, để bắt đầu một giao diện của riêng bạn. `createKeyboardTarget()`, `chars`, `actionKey`, `layoutKey`, `bottomRow`, `qwertyLayout`, `symbolsLayout`, `symbolsMoreLayout` và `defaultKeyboardLayouts` cũng được export.
 
-Các bố cục opt-in nằm trong `@tv-ui/component/keyboard/layouts`: `alphabetLayout`, `alphanumericGridLayout`, `numericLayout`, `pinLayout`, `phoneLayout`, `emailLayout`, `urlLayout`, `searchLayout`, `vietnameseLayout`, `spanishLayout` và `germanLayout`. Ứng dụng chỉ mang theo những bố cục nó import.
+Các bố cục opt-in nằm trong `@tv-ui/component/keyboard/layouts`: `alphabetLayout`, `alphanumericGridLayout`, `numericLayout`, `pinLayout`, `phoneLayout`, `emailLayout`, `urlLayout`, `searchLayout`, `vietnameseLayout`, `spanishLayout`, `germanLayout`, và của bàn phím TV gọn: `compactLayout`, `compactVietnameseLayout`, `compactAccentsLayout` và `compactSymbolsLayout` (theo bộ: `compactLayouts`, `compactVietnameseLayouts`). Ứng dụng chỉ mang theo những bố cục nó import.
 
 ## Trạng thái
 
@@ -371,4 +389,4 @@ Chỉ cần `Focusable` với `autofocus`, `onKeyDown` và `useFocus`, mà adapt
 
 ## Theme token
 
-`colors.surface` (tấm nền), `muted`, `secondary`, `primary`, `primaryForeground`, `foreground`, `ring`, và với `variant="outline"` thêm `border` và `background`; `typography.fontFamily`, `sm`/`md`/`lg` (cỡ phím và chữ; phím hành động nhỏ hơn một bậc, hoặc bằng nhau với `variant="outline"`); `spacing.sm` (đệm phím, đệm tấm nền), `xs` (khoảng cách); `radius.sm` (phím; `md` với `variant="outline"`), `md` (tấm nền); `focus.scale`, `focus.ringWidth`; `motion.duration`, `motion.easing`.
+`colors.surface` (tấm nền), `muted`, `secondary`, `primary`, `primaryForeground`, `foreground`, `ring`, và với `variant="outline"` thêm `border` và `background`; `typography.fontFamily`, `sm`/`md`/`lg` (cỡ phím và chữ; phím hành động nhỏ hơn một bậc, hoặc bằng nhau với `variant="outline"`; phím dấu thanh nhỏ hơn thêm một bậc, dưới `sm` thì bớt đi `md` trừ `sm`); `spacing.sm` (đệm phím, đệm tấm nền), `xs` (khoảng cách); `radius.sm` (phím; `md` với `variant="outline"`), `md` (tấm nền); `focus.scale`, `focus.ringWidth`; `motion.duration`, `motion.easing`.

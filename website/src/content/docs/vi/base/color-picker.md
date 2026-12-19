@@ -53,7 +53,7 @@ Mọi prop của [Box](/base/host#box) ngoại trừ `children`, `direction` và
 | `hueSteps` | `number` | `24` | Số bước sắc độ trên thanh hue. |
 | `disabled` | `boolean` | `false` | Tắt mọi tương tác. |
 | `label` | `string` | `"Color"` | Tiền tố nhãn cho trình đọc màn hình. |
-| `look` | `ColorPickerLook` | — | Bảng kiểu, màu con trỏ, màu ca-rô và prop cho ô nhập hex. |
+| `look` | `ColorPickerLook` | — | Bảng kiểu, màu con trỏ, màu ca-rô, prop cho ô nhập hex và `preview` (`radius` của ô xem trước, mặc định 4, và một `border` vẽ đè lên màu của nó, để màu trùng với bảng vẫn hiện rõ cạnh; mặc định không có). |
 | `autofocus` | `boolean` | `false` | Focus vào vùng 2D khi gắn. |
 
 ## Trạng thái

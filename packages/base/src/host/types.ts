@@ -1,5 +1,5 @@
 import type { Accessor, Component, Element } from "solid-js";
-import type { Color, Easing, Orientation, ScrollMargin, SpringScrollSettle, TextTruncate } from "@tv-ui/core";
+import type { Color, Easing, Orientation, ScrollMargin, SpringScrollSettle, TextTruncate, ThemeTokens } from "@tv-ui/core";
 
 /**
  * Where an adapter names its node type, through declaration merging:
@@ -26,9 +26,12 @@ export type OmitProps<T, K extends PropertyKey> = { [P in keyof T as Exclude<P, 
 
 /**
  * The states a component's style can react to. `$focus` is set by the adapter's focus engine;
- * `$hover` by its pointer, on the focusable under the mouse while it does not hold the focus.
+ * `$hover` by its pointer, on the focusable under the mouse while it does not hold the focus;
+ * `$active` by its pointer, on the enabled focusable a finger's (or a pen's) press is on, never the
+ * mouse's, as CSS's `:active`: a moment after the finger comes down (core's `PRESS_DELAY`) until the
+ * press ends, is cancelled or turns into a drag or a swipe, its look then easing out (`PRESS_FADE`). `$pressed` is a component's own on state (a Switch that is on), set through `states`.
  */
-export type StateName = "$focus" | "$hover" | "$pressed" | "$disabled";
+export type StateName = "$focus" | "$hover" | "$active" | "$pressed" | "$disabled";
 
 /** Space inside a box: all sides, `[vertical, horizontal]`, or `[top, right, bottom, left]`. */
 export type Padding = number | readonly [vertical: number, horizontal: number] | readonly [top: number, right: number, bottom: number, left: number];
@@ -116,7 +119,17 @@ export interface BoxPropsExtra {}
 
 /** A rectangle: layout, fill, border, opacity, scale, state styles and transitions. */
 export interface BoxProps extends BoxStyle, BoxPropsExtra {
-  /** Base look plus `$focus`, `$hover`, `$pressed` and `$disabled` overrides. Props set directly win over it. */
+  /**
+   * With `color`: the box is a gradient from `color` (at its top, or its left with `gradient:
+   * "horizontal"`) to this color (at its bottom or right), drawn by the renderer on the box's own
+   * quad: one node, no bands, nothing more per frame. A fade into a background starts from that
+   * background at alpha 0 (`withAlpha(background, 0)`), never `"#00000000"`, so the colors between
+   * stay the background's. A prop of the box, not of its style sheet; it follows its value.
+   */
+  colorEnd?: Color;
+  /** Which way `color` goes to `colorEnd`: `"vertical"` (top to bottom, the default) or `"horizontal"`. Read once. */
+  gradient?: "vertical" | "horizontal";
+  /** Base look plus `$focus`, `$hover`, `$active`, `$pressed` and `$disabled` overrides. Props set directly win over it. */
   style?: BoxStyleSheet;
   /** States set from outside; `$focus` is the focus engine's. */
   states?: { $pressed?: boolean; $disabled?: boolean };
@@ -124,7 +137,7 @@ export interface BoxProps extends BoxStyle, BoxPropsExtra {
   /**
    * The box carries its children along a little on every frame (a line of text that runs): they are
    * drawn where they are, to a fraction of a pixel, so a slow move takes even steps. An adapter whose
-   * text otherwise goes on whole pixels needs it (adapter-tvstack: a translate layer, at most 63 at
+   * text otherwise goes on whole pixels needs it (adapter-viestack: a translate layer, at most 63 at
    * once, so set it only while the box moves); text in it is on whole pixels again once it holds still.
    * Read once.
    */
@@ -236,6 +249,60 @@ export type TargetFilter = (target: EventTarget | null) => boolean;
 export interface HostPointerUpEvent extends HostPointerEvent {
   /** The platform took the press away (a touch became a scroll or a pinch, the window lost focus). */
   canceled?: boolean;
+}
+
+/**
+ * What a box made a pointer-only target gets ({@link HostAdapter.pointerTarget}): the presses that
+ * land on it and on no focusable inside it, by mouse and by touch, and the cursor shown over it. It
+ * never takes the focus, a key, a click's `onPress` or the hover look.
+ */
+export interface HostPointerTarget {
+  /**
+   * Called when a pointer presses the box where no focusable inside it is (a mouse button goes down,
+   * a finger touches it), with the point in the box's own coordinates. Return `true` to take the
+   * press: `onPointerMove` and `onPointerUp` then follow it until it ends, even outside the box.
+   */
+  onPointerDown(event: HostPointerEvent): boolean | void;
+  /** Called while a press it took moves. */
+  onPointerMove?(event: HostPointerEvent): void;
+  /** Called when a press it took ends: the button or the finger goes up, or the platform cancels it. */
+  onPointerUp?(event: HostPointerUpEvent): void;
+  /** The CSS mouse cursor over the box where no focusable is; read each time the mouse moves over it. */
+  readonly cursor?: string;
+}
+
+/** One pointer of a gesture: a finger, the mouse or a pen, at a point in the target box's own coordinates. */
+export interface HostGesturePointer {
+  /** Tells the fingers of one gesture apart: the same for a pointer from its press to its release. */
+  id: number;
+  x: number;
+  y: number;
+  pointerType: HostPointerType;
+}
+
+/**
+ * What a box made a gesture target gets ({@link HostAdapter.gestureTarget}): every pointer that presses
+ * it where no focusable inside it is, a second finger included, so it can tell a pinch from a drag,
+ * and the wheel over it. It never takes the focus, a key or a click's `onPress`.
+ */
+export interface HostGestureTarget {
+  /**
+   * A pointer presses the box (a finger touches it, the mouse's main button goes down) where no
+   * focusable inside it is, or another finger comes down anywhere while the target holds a press.
+   * Return `true` to take it: its moves and its release then come here, even outside the box.
+   */
+  onDown(pointer: HostGesturePointer): boolean | void;
+  /** A pointer it took moved. */
+  onMove?(pointer: HostGesturePointer): void;
+  /** A pointer it took lifted; `canceled` when the platform took it away (the window lost focus). */
+  onUp?(pointer: HostGesturePointer, canceled: boolean): void;
+  /**
+   * The wheel or a trackpad turned over the box, with the point in its coordinates: a trackpad's
+   * pinch comes with `ctrl`. Return `true` to take it: no list scrolls and the page does not zoom.
+   */
+  onWheel?(event: HostWheelEvent): boolean | void;
+  /** The CSS mouse cursor over the box where no focusable is; read each time the mouse moves over it. */
+  readonly cursor?: string;
 }
 
 /** A box that takes focus and is pressed with Enter or a pointer click. */
@@ -582,6 +649,25 @@ export interface HostLiveTextureProps extends BoxProps {
   fit?: ImageFit;
 }
 
+/** Why a frosted box draws its own fill instead of the blur: the GPU cannot, is too slow, or the renderer has no way to. */
+export type BackdropFallback = "unsupported" | "slow" | "subpixel";
+
+/**
+ * Props of the adapter's backdrop: a box drawn as a blurred copy of what is drawn behind it, with
+ * `tint` mixed over it, its corners following `radius`. Its `color` is what it draws instead while
+ * `enabled` is false or the adapter falls back.
+ */
+export interface HostBackdropProps extends BoxProps {
+  /** The blur, in stage pixels: the Gaussian's standard deviation, as CSS `blur()` takes. */
+  blur: number;
+  /** Mixed over the blur; its alpha is how much. */
+  tint: Color;
+  /** Draws the blur (true, the default) or `color`. */
+  enabled?: boolean;
+  /** Called with whether the blur is drawn: once it is known, and each time it changes. */
+  onActive?: (active: boolean, fallback: BackdropFallback | null) => void;
+}
+
 /** What the platform's text entry is asked to edit. */
 export interface TextInputSession {
   value: string;
@@ -851,6 +937,13 @@ export interface HostAdapter {
    */
   focusVisible?(): boolean;
   /**
+   * The finger's press look, added by the adapter's `touch` extension (core's `pressStyle`): under a
+   * theme, a {@link Focusable}'s style sheet without an `$active` of its own goes through it, and a
+   * picture draws its press shade only when it is there. Without it (a TV, a desktop with no touch
+   * screen) nothing shows a press and the app carries none of its code.
+   */
+  pressLook?(style: BoxStyleSheet, theme: ThemeTokens, alpha?: number): BoxStyleSheet;
+  /**
    * Draws an image in a box. Optional: the components that show images (Image, Avatar, Icon) draw
    * their fallback without it.
    */
@@ -862,6 +955,12 @@ export interface HostAdapter {
    * its fallback.
    */
   LiveTexture?: Component<HostLiveTextureProps>;
+  /**
+   * Draws a box as a blur of what is drawn behind it (a frosted panel), drawn again only when that
+   * changes, and its `color` where the GPU cannot. Optional, from the adapter's `backdrop` extension:
+   * without it, `Backdrop` draws its `color`.
+   */
+  Backdrop?: Component<HostBackdropProps>;
   /**
    * Calls `callback` before every frame the platform draws, with the time in milliseconds, until the
    * returned function is called: the clock of looping animations (a spinner, a shimmer). Optional:
@@ -903,7 +1002,8 @@ export interface HostAdapter {
    * `onScroll` listeners when its offset changed so windowed rails and grids build the items there.
    * Clamps `offset` to the list's current scrollable range and returns `true` when the list was long
    * enough to reach `offset` and `selected`, or `false` when it still awaits layout or more pages.
-   * Optional, with {@link listState}.
+   * A list whose `selected` prop the app sets keeps the app's index (a grid's rows following one
+   * column): only its offset is placed. Optional, with {@link listState}.
    */
   restoreList?(node: HostNode, state: { offset?: number; selected?: number }): boolean;
   /**
@@ -920,6 +1020,22 @@ export interface HostAdapter {
    * `undefined`. Optional, from the adapter's `desktop` extension.
    */
   setCursor?(cursor?: string): void;
+  /**
+   * Makes `node`, a box, a pointer-only target: a press on it that lands on no focusable inside it
+   * goes to `target` (a dialog's title region that drags the dialog), and the mouse shows
+   * `target.cursor` over it; a press on a focusable inside it (a button) stays the focusable's. The
+   * box takes no focus. Returns the function that ends it. Optional, from the adapter's
+   * `pointerTarget` extension; without it the box takes no press.
+   */
+  pointerTarget?(node: HostNode, target: HostPointerTarget): () => void;
+  /**
+   * Makes `node`, a box, a gesture target: the fingers, the mouse and the wheel over it that land on
+   * no focusable inside it go to `target`, every finger of a pinch on its own, and the mouse shows
+   * `target.cursor` over it. While it holds a press, a finger no longer moves the page (no page zoom
+   * or scroll). Returns the function that ends it. Optional, from the adapter's `gestures`
+   * extension; without it the box takes no press (a picture viewer then answers only its keys).
+   */
+  gestureTarget?(node: HostNode, target: HostGestureTarget): () => void;
   /**
    * Whether a platform text input (or an external DOM text control) is currently active for text
    * editing, so global keyboard shortcuts can avoid hijacking typing. Optional.

@@ -1,6 +1,7 @@
 import { Show, children, createSignal, omit, type Element } from "solid-js";
 import { badgeText, type Color } from "@tv-ui/core";
 import { Box, Text, useMeasureText, type BoxProps, type HostLayout, type Motion, type OmitProps } from "../host";
+import { useRound } from "../theme";
 
 /** Which corner of its content a badge sits on. */
 export type BadgePlacement = "top-end" | "top-start" | "bottom-end" | "bottom-start";
@@ -45,6 +46,7 @@ export interface BadgeProps extends OmitProps<BoxProps, "children" | "width" | "
  * `badgeLabel`). Its look (`color`, `border`, `radius`) comes from the props you pass.
  */
 export function Badge(props: BadgeProps) {
+  const round = useRound();
   const measureText = useMeasureText();
   const [anchor, setAnchor] = createSignal<HostLayout>({ x: 0, y: 0, width: 0, height: 0 });
   // Resolved once each: reading an element prop again would make the element again.
@@ -73,7 +75,7 @@ export function Badge(props: BadgeProps) {
   const rest = omit(props, "count", "max", "dot", "icon", "content", "show", "children", "placement", "offset", "size", "dotSize", "textColor", "fontFamily", "fontSize", "paddingX", "motion", "x", "y");
   const pill = (x: () => number, y: () => number) => (
     <Box
-      radius={height() / 2}
+      radius={round(height() / 2)}
       {...rest}
       x={x()}
       y={y()}

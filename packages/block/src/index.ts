@@ -17,3 +17,4 @@ export * from "./search";
 export * from "./profile-picker";
 export * from "./settings-list";
 export * from "./states";
+export * from "./picture-viewer";

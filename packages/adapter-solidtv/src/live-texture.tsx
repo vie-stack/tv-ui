@@ -154,9 +154,11 @@ export const liveTexture: HostAdapterExtension = (adapter) => {
       },
     );
     const texture = createMemo(() => shared()?.texture() ?? null);
+    // Made once, outside the JSX: a spread call there runs again each time a prop changes.
+    const native = toNodeProps(rest as BoxProps);
     return untrack(() => (
       <view
-        {...toNodeProps(rest as BoxProps)}
+        {...native}
         ref={(n: ElementNode) => void (node = n)}
         texture={texture() as NodeProps["texture"]}
         textureOptions={toTextureOptions(props.fit)}

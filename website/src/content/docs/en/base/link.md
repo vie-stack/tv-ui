@@ -73,7 +73,7 @@ Every `Link` below a `LinkProvider` opens through it:
 
 ```tsx
 import { links } from "@tv-ui/adapter-solidtv/links";
-// or "@tv-ui/adapter-tvstack/links"
+// or "@tv-ui/adapter-viestack/links"
 
 createRendererWith([overlay, clipboard, links]);
 ```
@@ -216,7 +216,7 @@ A link is read by its `label` followed by ", link": `"Menu docs, link"`. Its men
 
 ## Adapters
 
-`Link` is built from `Focusable` and works under every adapter. The `links` extension has the same API and behavior on `@tv-ui/adapter-solidtv` and `@tv-ui/adapter-tvstack` (`@tv-ui/adapter-<name>/links`); the shared feature suite checks both. The menu needs the adapter's `overlay` (and `clipboard` for the copy items).
+`Link` is built from `Focusable` and works under every adapter. The `links` extension has the same API and behavior on `@tv-ui/adapter-solidtv` and `@tv-ui/adapter-viestack` (`@tv-ui/adapter-<name>/links`); the shared feature suite checks both. The menu needs the adapter's `overlay` (and `clipboard` for the copy items).
 
 ## Theme tokens
 

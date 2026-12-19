@@ -593,7 +593,7 @@ Nhận mọi prop của [Input của base](/base/input) trừ các prop về gia
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `label` | `string` | | Chữ phía trên ô nhập, cũng được đọc lên. |
+| `label` | `string` | | Chữ phía trên ô nhập, cũng được đọc lên. Một dòng, cắt bằng `…` theo bề rộng của ô khi dài hơn. |
 | `placeholder` | `string` | | Hiện bằng màu nhạt khi giá trị trống. |
 | `value` | `string` | | Giá trị controlled. |
 | `defaultValue` | `string` | `""` | Giá trị ban đầu khi uncontrolled. |

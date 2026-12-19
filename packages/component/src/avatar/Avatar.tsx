@@ -1,5 +1,5 @@
 import { omit } from "solid-js";
-import { borderWidth } from "@tv-ui/core";
+import { roundRadius, borderWidth } from "@tv-ui/core";
 import {
   Avatar as BaseAvatar,
   AvatarGroup as BaseAvatarGroup,
@@ -74,7 +74,7 @@ export function AvatarGroup(props: AvatarGroupProps) {
       ring={props.ring ?? { width: 4, color: theme.colors.background }}
       renderAvatar={(item, s) => <Avatar name={item.name} src={item.src} size={s} border={{ width: 0, color: theme.colors.border }} />}
       renderMore={(more, s) => (
-        <Box width={s} height={s} radius={s / 2} color={theme.colors.muted} direction="row" justify="center" align="center">
+        <Box width={s} height={s} radius={roundRadius(theme, s / 2)} color={theme.colors.muted} direction="row" justify="center" align="center">
           <Text fontFamily={theme.typography.fontFamily} fontSize={Math.round(s * 0.36)} color={theme.colors.mutedForeground}>{`+${more}`}</Text>
         </Box>
       )}

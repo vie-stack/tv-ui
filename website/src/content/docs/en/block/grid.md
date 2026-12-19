@@ -98,7 +98,7 @@ import { focusMask } from "@tv-ui/component/list/focus-mask";
 
 With `scrollPastEnd`, the rows scroll past the last row instead of stopping at it, so the ring holds its row down to the last one; it needs the adapter's `scrollPastEnd` extension (see [Every card at the start](/blocks/rail#every-card-at-the-start)).
 
-A grid without a `height` does not scroll by itself: the page around it does, and the ring slides from row to row. `fixedFocus` alone keeps the focus at its row with each card's own ring. Not with `flat`. Both need the adapter's `fixedFocus` extension (`@tv-ui/adapter-solidtv/fixed-focus`, `@tv-ui/adapter-tvstack/fixed-focus`); without it the grid scrolls as before.
+A grid without a `height` does not scroll by itself: the page around it does, and the ring slides from row to row. `fixedFocus` alone keeps the focus at its row with each card's own ring. Not with `flat`. Both need the adapter's `fixedFocus` extension (`@tv-ui/adapter-solidtv/fixed-focus`, `@tv-ui/adapter-viestack/fixed-focus`); without it the grid scrolls as before.
 
 ### Rows made near the view
 
@@ -136,6 +136,7 @@ There is no prop to set, and a short grid that fits makes all its rows. It needs
 | `renderItem` | `(item: T, index: number) => Element` | | Draws each item instead of a `Card`. Called once per place and item: a new item in a place is drawn anew. |
 | `fallback` | `Element` | | Shown instead of the grid when `items` is empty. |
 | `height` | `number` | | Height of the grid, heading included; rows scroll inside it. The grid clips them with room to spare outside its `width` and `height` (the theme's `focus.ringWidth` plus `spacing.xs` on every side), so a focused card at an edge keeps its whole ring. |
+| `endPadding` | `number` | `0` | With a `height`: the space kept under the last row scrolled to the end, on top of the ring's room. A grid that reaches the stage's bottom edge gives the screen's inset, so its last row rests that far above the edge, as a page's last row does. |
 | `flat` | `boolean` | `false` | Puts the heading and the rows straight into the parent vertical `List`, so the screen scrolls as one page (see above). `x` places every row, `rowGap` adds space above each row after the first, on top of the parent's gap, and `autofocus` focuses the first card. `height`, `scrollBar` and the list props are not used. Read once. |
 | `focusMask` | `FocusMaskFeature` | | Draws the focus once for the whole grid at a fixed row: `focusMask()` from [`@tv-ui/component/list/focus-mask`](/components/list). The rows keep the focus at their `fixedFocus` place (the first row unless `fixedFocus` says another), and the cards draw no ring of their own. See [Fixed focus](#fixed-focus). Not with `flat`. Read once. |
 | `scrollBar` | `ScrollBarFeature` | the app's default bar, with a `height` | A scroll bar over the grid's right edge, under the heading; give the grid a `width` and a `height`, for the pointer: `scrollBar()` from [`@tv-ui/component/scroll-bar`](/components/scroll-bar). Without it, a grid with a `height` (which scrolls by itself) draws the default bar of the nearest [`ScrollBarProvider`](/components/scroll-bar); a grid without one scrolls with the page around it. |
@@ -151,7 +152,7 @@ There is no prop to set, and a short grid that fits makes all its rows. It needs
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, hovering a card shows its hover look and a click focuses it (and moves the remembered column with it) and calls `onSelect`. The vertical wheel moves a row up or down, which scrolls the grid. With a `scrollBar` (or the app's default bar), the wheel and the trackpad scroll the rows by pixels instead, the bar's thumb drags them, and a drag or a swipe moves them with the adapter's `dragScroll` and `touch`. A `flat` grid scrolls with its page.
+With [`usePointer`](/base/pointer) running, hovering a card shows its hover look and a click focuses it (and moves the remembered column with it) and calls `onSelect`. The vertical wheel moves a row up or down, which scrolls the grid. With a `scrollBar` (or the app's default bar), the wheel and the trackpad scroll the rows by pixels instead, the bar's thumb drags them, and a drag or a swipe moves them with the adapter's `dragScroll` and `touch`. A `flat` grid scrolls with its page. A click or a tap on a card's title or subtitle opens it as one on its picture does, and the mouse over a card turns its title the theme's link color (`linkHoverColor`; see [Card](/blocks/card#the-title-opens-the-card)); a drag or a swipe that starts on it opens nothing.
 
 ## Accessibility
 

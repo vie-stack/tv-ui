@@ -1,14 +1,14 @@
 import { useTheme as useBaseTheme, type ThemeTokens } from "@tv-ui/base";
 
 export { ThemeProvider, type Color, type ThemeTokens, type TextStyleToken, type Easing, type EasingName } from "@tv-ui/base";
-export { focusRing, noRing, imageRing, noImageRing, imageRingReach, IMAGE_RING_OVERLAP, focusFill, focusFills, ringReach, skeletonColor, type RingBorder } from "@tv-ui/core";
+export { focusRing, noRing, hoverRing, hoverColor, hoverWidth, linkHoverColor, hoverFill, hoverOutline, pictureHover, pressShade, pressStyle, pressFill, PRESS_FILL_TINT, HOVER_FILL_TINT, imageRing, noImageRing, imageRingReach, IMAGE_RING_OVERLAP, focusFill, focusFills, ringReach, skeletonColor, type HoverLook, type HoverStyle, type RingBorder } from "@tv-ui/core";
 
 // Sizes for a 1920x1080 stage viewed from about three metres.
 const shared: Omit<ThemeTokens, "colors"> = {
   radius: { sm: 8, md: 12, lg: 20, full: 999 },
   spacing: { xs: 8, sm: 16, md: 24, lg: 40, xl: 64 },
   typography: {
-    fontFamily: "Roboto",
+    fontFamily: "Geist",
     sm: { fontSize: 24, lineHeight: 32 },
     md: { fontSize: 30, lineHeight: 40 },
     lg: { fontSize: 40, lineHeight: 52 },
