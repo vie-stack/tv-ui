@@ -189,6 +189,26 @@ describe("styled Dialog", () => {
     }
   });
 
+  test("a long title at the start wraps in the column the × leaves, never under the ×", async () => {
+    const longText = "Captain America: The First Avenger, a title longer than the panel is wide";
+    const { host } = await mount(() => (
+      <ThemeProvider theme={darkTheme}>
+        <Dialog defaultOpen animated={false} width={640} title={longText}>
+          <Button>OK</Button>
+        </Dialog>
+      </ThemeProvider>
+    ));
+    await settle();
+    const header = host.overlays[1]!.children[0]!.children[0]!.children[0]!;
+    const [column, close] = header.children;
+    expect(close!.label).toBe("Close");
+    const title = column!.children[0]!;
+    expect(title.text).toBe(longText);
+    expect(title.props.width).toBe(column!.props.width);
+    expect(column!.props.width).toBeLessThan(640 - 2 * darkTheme.spacing.lg);
+    expect(testMeasureText(longText, { fontSize: title.props.fontSize })).toBeGreaterThan(column!.props.width);
+  });
+
   test("dragToClose() pill renders cleanly with zero-radius theme alongside closeButton and titleAlign=\"center\"", async () => {
     const zeroRadiusTheme = { ...darkTheme, radius: { sm: 0, md: 0, lg: 0, full: 0 } };
     const { host } = await mount(() => (

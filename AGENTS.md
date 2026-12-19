@@ -397,7 +397,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `pointerTarget:` in `test/features.tsx`; the solidtv harness lays boxes out inside out (children
   first) so a column of rows has its height, and gives a flex child with `grow` its share of the line's free space. Styled overlay panels (`Panel` in
   `packages/component/src/overlay/index.tsx`, exposed on `Dialog`, `AlertDialog` and `Sheet`) also
-  take `titleAlign?: "start" | "center"` (default `"start"`): `"center"` balances `CloseButton` with
+  take `titleAlign?: "start" | "center"` (default `"start"`; at the start a long title wraps in the column
+  the icon and the × leave, its `Text` as wide as that column, never running under the ×): `"center"` balances `CloseButton` with
   a matching left spacer when no `icon` is present and centers title and description across the full
   header width a line at a time (`wrapText` in `packages/core/src/truncate.ts` wraps them with the
   adapter's `measureText`; each line is its own `Text`, since a text box centers no line), so a long
