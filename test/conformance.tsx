@@ -2067,8 +2067,9 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
         expect(lines(card!)).toHaveLength(1);
         expect(moved(card!)).toBe(0);
         await wait(1000);
-        // Moving: the line and its copy, inside a box as wide as the card that cuts them off.
-        expect(lines(card!)).toHaveLength(2);
+        // Moving: one box that carries the line and its copy, inside a box as wide as the card that cuts them off.
+        expect(lines(card!)).toHaveLength(1);
+        expect(lines(card!)[0]!.children()).toHaveLength(2);
         expect(moved(card!)).toBeGreaterThan(0);
         expect(title(card!).style("clip")).toBe(true);
         expect(title(card!).style("width")).toBe(320);
@@ -2100,14 +2101,14 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
         const shift = () => 0 - Number(box.children()[0]!.style("x") ?? 0);
         await hover(root, 10, 10);
         await wait(300);
-        expect(box.children()).toHaveLength(1);
+        expect(box.children()[0]!.children()).toHaveLength(0);
         await wait(1000);
-        expect(box.children()).toHaveLength(2);
+        expect(box.children()[0]!.children()).toHaveLength(2);
         expect(shift()).toBeGreaterThan(0);
         expect(box.style("clip")).toBe(true);
         await hover(null);
         await wait(50);
-        expect(box.children()).toHaveLength(1);
+        expect(box.children()[0]!.children()).toHaveLength(0);
         expect(shift()).toBe(0);
       });
     });

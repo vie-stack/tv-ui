@@ -164,7 +164,12 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
   const frames = (callback: (time: number) => void) => {
     let on = true;
     stage.addTicker((time) => {
-      if (on) callback(time);
+      if (on) {
+        callback(time);
+        // What it set reaches the nodes before this frame is drawn, not after: else every frame shows
+        // the one before, and a frame that comes late shows the wrong place for as long as it stays.
+        flush();
+      }
       return on;
     });
     stage.requestFrame();
@@ -941,6 +946,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         if (props.textGroup) node.textGroup = true;
         // Before its style: the first color it gets is already the image's tint.
         if ("src" in props) boxImage(node, m, props);
+        // A translate layer is drawn between pixels while it moves; text anywhere else goes on whole ones.
+        if (props.smooth) node.layer = true;
         styleBox(node, m, props);
         // A focusable's states reach the boxes inside it only with @solidtv/solid's `forwardStates`.
         const forward = kind === "focusable" ? (props.forwardStates ? { focused: () => m.focused() && focusLook(), hovered: () => m.hovered() && !m.focused(), active: () => !!m.pressedOn?.() } : null) : useContext(Forward);

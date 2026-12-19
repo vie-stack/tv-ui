@@ -1,7 +1,7 @@
 // The motion extension: looping animations (spinners, pulses, shimmers) step on the renderer's own
 // frames, and the platform's "reduce motion" setting reaches the kit, as under adapter-solidtv.
 // Opt-in: `render(app, renderer, { extensions: [motion] })`, from `@tv-ui/adapter-viestack/motion`.
-// Without it, the kit steps its loops on a timer and assumes motion is on.
+// Without it, the kit steps its loops on animation frames of its own and assumes motion is on.
 import type { HostAdapterExtension } from "@tv-ui/base";
 import { internalOf } from "./kit";
 

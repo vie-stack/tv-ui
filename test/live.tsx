@@ -3,16 +3,18 @@
 // ./features) have no GPU to look at.
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Show, createSignal, flush, onCleanup, type Element } from "solid-js";
-import { Backdrop, Box, Dialog, Focusable, List, LiveTexture, Sheet, ThemeProvider, createLiveSource, useHost, useViewport, type FocusPlace, type HostAdapter, type HostNode, type LiveTextureSource } from "@tv-ui/base";
+import { Backdrop, Box, Dialog, Focusable, List, LiveTexture, Marquee, Sheet, ThemeProvider, createElapsed, createLiveSource, useHost, useViewport, type FocusPlace, type HostAdapter, type HostNode, type LiveTextureSource } from "@tv-ui/base";
 import { FocusMask } from "@tv-ui/base/list/focus-mask";
 import { dialogResize } from "@tv-ui/base/dialog/resize";
 import { darkTheme } from "@tv-ui/component";
 import { easingToFunction, type Color, type Easing } from "@tv-ui/core";
-import { fakeGl, fakePixels, type FakeGl } from "./fake-gl";
+import { fakeGl, fakePixels, fakeTextCanvas, type FakeGl } from "./fake-gl";
 
 export interface LiveProbe {
-  /** Starts the adapter's renderer on `canvas` with its `liveTexture`, `backdrop`, `liveViewport`, `reveal`, `fixedFocus`, `scrollMargin`, `springScroll` and `overlay` and renders `ui`. */
-  mount(ui: () => Element, canvas: HTMLCanvasElement): { dispose(): void };
+  /** Starts the adapter's renderer on `canvas` with its `liveTexture`, `backdrop`, `liveViewport`, `reveal`, `fixedFocus`, `scrollMargin`, `springScroll`, `overlay` and (unless `motion: false`) `motion`, and renders `ui`. */
+  mount(ui: () => Element, canvas: HTMLCanvasElement, options?: { motion?: boolean }): { dispose(): void };
+  /** Whether text is drawn here: an adapter whose renderer needs a font file first has none to load. */
+  text: boolean;
 }
 
 /** Registers the suite under `describe("live: <name>")`. */
@@ -484,5 +486,112 @@ export function runLive(name: string, probe: LiveProbe): void {
         expect(host.bounds!(refs.rows[5]!).y).toBeCloseTo(390, 0);
       });
     }
+    describe("motion on every frame", () => {
+      const FRAME = 1000 / 60;
+
+      /** Mounts `ui` on animation frames the test steps itself: in the order they were asked for, promises settled after each, as a browser runs them. */
+      async function stepped(ui: () => Element, options?: { motion?: boolean }) {
+        const gl = fakeGl();
+        let queue: [number, (t: number) => void][] = [];
+        let id = 0;
+        let time = 1000;
+        vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => (queue.push([++id, cb]), id));
+        vi.stubGlobal("cancelAnimationFrame", (h: number) => void (queue = queue.filter(([i]) => i !== h)));
+        vi.stubGlobal("document", Object.assign(new EventTarget(), { hidden: false, baseURI: "http://localhost/", createElement: () => fakeTextCanvas(), getElementById: () => null }));
+        vi.stubGlobal("window", new EventTarget());
+        const app = probe.mount(ui, gl.canvas, options);
+        stop = () => app.dispose();
+        flush();
+        const frame = async (after: number) => {
+          time += after;
+          const now = queue;
+          queue = [];
+          for (const [, cb] of now) {
+            cb(time);
+            await Promise.resolve();
+          }
+        };
+        /** Runs `count` frames, `after(i)` ms after the one before: how many of them were drawn, and how far each moved the first quad. */
+        const frames = async (count: number, after: (i: number) => number = () => FRAME) => {
+          const before = gl.frames;
+          const at: number[] = [];
+          for (let i = 0; i < count; i++) {
+            await frame(after(i));
+            // Its own vertices, and what a translate layer adds to them.
+            at.push(gl.vertices[0]! + (gl.uniforms.get("u_offset")?.[2] ?? 0));
+          }
+          return { drawn: gl.frames - before, steps: at.slice(1).map((x, i) => at[i]! - x) };
+        };
+        return { gl, frames };
+      }
+
+      // 45 pixels a second at 60 frames: 0.75 a frame, which whole pixels would make 1, 1, 1, 0.
+      const SPEED = 45;
+      const title = () => (
+        <Marquee fontSize={20} lineHeight={30} width={200} x={10.3} speed={SPEED} delay={100}>
+          The Hunger Games: Sunrise on the Reaping
+        </Marquee>
+      );
+
+      for (const motion of [true, false])
+        test(`a running Marquee is drawn on every frame, each ${SPEED / 60} px on${motion ? "" : ", without the motion extension too"}`, async () => {
+          const { gl, frames } = await stepped(title, { motion });
+          await frames(20);
+          const made = gl.textures.size;
+          const { drawn, steps } = await frames(60);
+          expect(drawn).toBe(60);
+          if (probe.text) for (const step of steps) expect(step).toBeCloseTo(SPEED / 60, 2);
+          expect(gl.textures.size).toBe(made);
+        });
+
+      /** What a Marquee does with its line, on a box every adapter draws here. */
+      function Mover() {
+        const elapsed = createElapsed(() => true);
+        return (
+          <Box width={400} height={60} clip>
+            <Box smooth x={(-elapsed() * SPEED) / 1000} width={900} height={60}>
+              <Box width={300} height={30} color={0xff0000ff as unknown as Color} />
+            </Box>
+          </Box>
+        );
+      }
+
+      test("a smooth box moves what is in it by even parts of a pixel, on every frame", async () => {
+        const { frames } = await stepped(() => <Mover />);
+        await frames(10);
+        const { drawn, steps } = await frames(60);
+        expect(drawn).toBe(60);
+        for (const step of steps) expect(step).toBeCloseTo(SPEED / 60, 2);
+      });
+
+      test("a frame that comes late is drawn where it belongs at its own time, not one frame later", async () => {
+        const { frames } = await stepped(() => <Mover />);
+        await frames(10);
+        const late = (i: number) => (i % 7 === 3 || i % 11 === 6 ? 2 * FRAME : FRAME);
+        const { drawn, steps } = await frames(60, late);
+        expect(drawn).toBe(60);
+        steps.forEach((step, i) => expect(step, `frame ${i + 1}`).toBeCloseTo((late(i + 1) * SPEED) / 1000, 2));
+      });
+
+      test("a screen of 50 pictures a second, told at 60 (16.7, 16.7, 16.7, 16.7, 33.3 ms), gets even steps", async () => {
+        const { frames } = await stepped(() => <Mover />);
+        const told = (i: number) => (i % 5 === 4 ? 2 * FRAME : FRAME);
+        await frames(20, told);
+        const { drawn, steps } = await frames(250, told);
+        expect(drawn).toBe(250);
+        // 20 ms a picture, and at its own speed on the whole.
+        for (const step of steps) expect(Math.abs(step - SPEED / 50)).toBeLessThan(0.03);
+        expect(steps.reduce((a, b) => a + b) / steps.length).toBeCloseTo(SPEED / 50, 2);
+      });
+
+      test("on such a screen a frame told late and a lost picture are drawn in even steps too", async () => {
+        const { frames } = await stepped(() => <Mover />);
+        const told = (i: number) => (i % 5 === 4 ? 2 * FRAME : FRAME);
+        await frames(40, told);
+        // Frame 43 comes 15 ms late (the next one 1.7 ms after it); before frame 82 a picture is lost.
+        const { steps } = await frames(200, (i) => told(i) + (i === 43 ? 15 : i === 44 ? -15 : i === 82 ? 20 : 0));
+        for (const step of steps) expect(Math.abs(step - SPEED / 50)).toBeLessThan(0.05);
+      });
+    });
   });
 }

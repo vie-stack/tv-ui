@@ -1,7 +1,7 @@
 // DOM helpers every adapter that runs in a browser shares: key events in kit terms, the browser's
 // clipboard, the files a paste carries, and the platform's text entry, a hidden DOM input (focusing one is what brings up a TV's or a phone's
 // on-screen keyboard, runs input methods and receives pastes). No renderer: plain DOM.
-import { runWithOwner } from "solid-js";
+import { flush, runWithOwner } from "solid-js";
 import { LINK_LONG_PRESS, openFeatures, globalScope } from "@tv-ui/core";
 import type {
   FocusableProps,
@@ -14,6 +14,36 @@ import type {
   TextInputHandle,
   TextInputSession,
 } from "./types";
+
+type Frame = (callback: (time: number) => void) => unknown;
+
+/**
+ * Calls `callback` on every animation frame, with the frame's time, until the returned function is
+ * called (an adapter's `frames`, and the kit's loops where the adapter has none). Without animation
+ * frames, a timer.
+ *
+ * What the callback changes reaches the adapter's nodes before the next frame is asked for. A renderer
+ * that sleeps when nothing changes asks for its own frame at that write; asked for after ours, it would
+ * draw this write and the next in one frame and sleep through the one between: half the frames, in
+ * steps of two.
+ */
+export function animationFrames(callback: (time: number) => void): () => void {
+  const g = globalScope as { requestAnimationFrame?: Frame; cancelAnimationFrame?: (handle: unknown) => void };
+  const request: Frame = g.requestAnimationFrame?.bind(globalScope) ?? ((cb) => setTimeout(() => cb(Date.now()), 16));
+  const cancel = g.cancelAnimationFrame?.bind(globalScope) ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+  let running = true;
+  const step = (time: number) => {
+    if (!running) return;
+    callback(time);
+    flush();
+    if (running) handle = request(step);
+  };
+  let handle = request(step);
+  return () => {
+    running = false;
+    cancel(handle);
+  };
+}
 
 // What platforms call a remote's Back key: webOS (GoBack, 461), Tizen (XF86Back, 10009), browsers.
 const BACK_NAMES = new Set(["Back", "GoBack", "XF86Back", "BrowserBack"]);

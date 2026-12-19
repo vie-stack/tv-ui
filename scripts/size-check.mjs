@@ -188,7 +188,7 @@ const SCROLL_BAR_CODE = /\/scroll-bar\/|\/adapter-solidtv\/dist\/(scroll|motion|
 const SHIMMER_CODE = /\/block\/dist\/card\/shimmer\/|\/base\/dist\/(skeleton|motion)\/|\/core\/dist\/loop\.js$/;
 // What the card's opt-in title marquee brings (the Marquee, its clock, the reduced-motion and
 // focus-visible checks): allowed only in block-card-marquee.
-const MARQUEE_CODE = /\/block\/dist\/card\/marquee\/|\/(base|component)\/dist\/marquee\/|\/base\/dist\/motion\/|\/core\/dist\/(marquee|loop)\.js$/;
+const MARQUEE_CODE = /\/block\/dist\/card\/marquee\/|\/(base|component)\/dist\/marquee\/|\/base\/dist\/motion\/|\/core\/dist\/(marquee|loop|steady-clock)\.js$/;
 // The icon code the hero's button and chips bring (the Icon component, base and styled, and the icons they draw):
 // allowed only in block-hero-button and block-hero-parts.
 const ICON_CODE_ANY = /\/(base|component)\/dist\/icon\/|\/core\/dist\/(icons\/|icon\.js$)/;

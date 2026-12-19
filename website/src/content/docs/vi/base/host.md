@@ -70,6 +70,7 @@ Một hình chữ nhật: bố cục, màu nền, viền, độ mờ, tỉ lệ,
 | `style` | `BoxStyle` cùng `$focus`, `$pressed`, `$disabled` | Giao diện cơ bản và một phần ghi đè cho mỗi trạng thái. |
 | `states` | `{ $pressed?, $disabled? }` | Các trạng thái được đặt từ bên ngoài. `$focus` thuộc về focus engine. |
 | `transition` | `{ x?, y?, width?, height?, scale?, rotation?, alpha?, color?: { duration, easing? } }` | Tạo animation cho một thuộc tính khi nó thay đổi. `easing` là một [đường cong có tên hoặc cubic](/base/theme#easing). |
+| `smooth` | `boolean` | Cho một box bạn dịch đi một chút ở mỗi khung hình (một dòng chữ đang chạy): những gì nó mang theo được vẽ tới phần lẻ của pixel, nên chuyển động chậm đi từng bước đều nhau, và chữ trong nó nét trở lại khi nó đứng yên. Chỉ đặt khi box đang chuyển động: với `@tv-ui/adapter-viestack`, nó dùng một trong 63 layer. Chỉ đọc một lần. |
 | `onLayout` | `(layout: { x, y, width, height }) => void` | Được gọi với vị trí của box trong phần tử cha và kích thước của nó sau mỗi lần bố cục làm chúng thay đổi. |
 | `ref` | biến hoặc `(node) => void` | Nhận node của adapter (một `ElementNode` với adapter-solidtv). |
 
@@ -179,10 +180,10 @@ Các hoạt ảnh lặp (một [Spinner](/base/spinner), nhịp nhấp nháy c�
 
 | Dịch vụ | Mô tả |
 | --- | --- |
-| `frames(callback)` | Gọi `callback(time)` trước mỗi khung hình nền tảng vẽ, cho tới khi hàm được trả về được gọi. Không có nó, kit chạy các vòng lặp trên một bộ hẹn giờ 16 ms. |
+| `frames(callback)` | Gọi `callback(time)` trước mỗi khung hình nền tảng vẽ, cho tới khi hàm được trả về được gọi; những gì nó thay đổi nằm ngay trong khung hình đó. Không có nó, kit tự chạy các vòng lặp trên các animation frame của trình duyệt (`animationFrames` từ `@tv-ui/base`). |
 | `reducedMotion()` | Nền tảng có yêu cầu giảm chuyển động hay không. Khi đọc trong một scope reactive, nó theo kịp cài đặt ở những nơi adapter theo dõi được. Không có nó, chuyển động được bật. |
 
-`@tv-ui/adapter-solidtv/motion` thêm cả hai: các animation frame của trình duyệt và media query `prefers-reduced-motion`. `useReducedMotion()` trả về một accessor có giá trị true khi adapter hoặc `motion.reduced` của theme được cung cấp yêu cầu giảm chuyển động; `createLoop(() => ({ period, running?, once? }))` trả về pha của một vòng lặp, từ 0 đến 1 (xem [Spinner](/base/spinner#vòng-lặp-của-riêng-bạn-trên-createloop)).
+`@tv-ui/adapter-solidtv/motion` thêm cả hai: khung hình của chính renderer và media query `prefers-reduced-motion`. `useReducedMotion()` trả về một accessor có giá trị true khi adapter hoặc `motion.reduced` của theme được cung cấp yêu cầu giảm chuyển động; `createLoop(() => ({ period, running?, once? }))` trả về pha của một vòng lặp, từ 0 đến 1 (xem [Spinner](/base/spinner#vòng-lặp-của-riêng-bạn-trên-createloop)).
 
 ## Cuộn
 

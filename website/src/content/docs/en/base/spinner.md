@@ -109,7 +109,7 @@ No pointer handling: hover and clicks pass through.
 
 ## Adapters
 
-Works on every adapter. The loop runs on the adapter's `frames` (with `motion` from `@tv-ui/adapter-solidtv/motion`, the browser's animation frames) or on a timer; see [Host components](/base/host#motion).
+Works on every adapter. The loop runs on the adapter's `frames` (with its `motion` extension) or on the browser's animation frames; see [Host components](/base/host#motion).
 
 ## Theme tokens
 

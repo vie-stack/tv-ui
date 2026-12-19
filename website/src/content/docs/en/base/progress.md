@@ -236,7 +236,7 @@ No pointer handling: hover and clicks pass through to what is under the bar. A b
 
 ## Adapters
 
-Works on every adapter: boxes, a clip and the adapter's frame clock. The indeterminate loop runs on `frames` when the adapter has it (`motion` in `@tv-ui/adapter-solidtv`: the browser's animation frames) and on a timer otherwise; a page with no loop running costs nothing. See [Host components](/base/host#motion).
+Works on every adapter: boxes, a clip and the adapter's frame clock. The indeterminate loop runs on `frames` when the adapter has it (with its `motion` extension) and on the browser's animation frames otherwise; a page with no loop running costs nothing. See [Host components](/base/host#motion).
 
 ```tsx
 import { createRendererWith } from "@tv-ui/adapter-solidtv";

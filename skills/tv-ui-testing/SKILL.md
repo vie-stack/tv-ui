@@ -244,12 +244,21 @@ probes if they cannot read the new thing yet. Do not test one adapter's internal
 rules of overlays belong there too: a Menu closed by a press outside takes focus off its items, and
 a Dialog, Sheet or Popover opened with `defaultOpen` gives focus to its trigger when it closes.
 
-## Live textures and live resize
+## Live textures, live resize and motion per frame
 
 `test/live.tsx` holds `runLive(name, probe)`, run by each browser adapter's `test/live.test.ts` on its
 real renderer over `test/fake-gl.ts`, a WebGL stand-in that keeps no pixels but counts textures,
 uploads, frees and programs. Test there what must not be created or uploaded twice. What is drawn needs
 a browser: compare a page resized while it runs with one loaded at that size.
+
+Motion per frame is tested there too ("motion on every frame"): the test steps the animation frames
+itself, in the order they were asked for, as a browser does, then reads how many frames were drawn
+(`gl.frames`) and where the first quad was in each. A component that moves something on every frame gets
+such a spec: every frame drawn, each step the speed times the frame's time, also when a frame comes late and on a 50 Hz screen told at
+60 (`frames(count, after)` takes the gap before each frame). To see a shake in a browser,
+read the pixels back each frame (`preserveDrawingBuffer`) and follow the center of one glyph, at a window
+of 1920, 1280 and 1512 and at 1 and 2 device pixels per CSS pixel: watching it, or reading the node's `x`,
+does not tell a skipped frame or a rounded place.
 
 ## Feature suite
 

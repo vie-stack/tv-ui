@@ -134,6 +134,14 @@ export interface BoxProps extends BoxStyle, BoxPropsExtra {
   /** States set from outside; `$focus` is the focus engine's. */
   states?: { $pressed?: boolean; $disabled?: boolean };
   transition?: { [P in TransitionProp]?: Motion };
+  /**
+   * The box carries its children along a little on every frame (a line of text that runs): they are
+   * drawn where they are, to a fraction of a pixel, so a slow move takes even steps. An adapter whose
+   * text otherwise goes on whole pixels needs it (adapter-viestack: a translate layer, at most 63 at
+   * once, so set it only while the box moves); text in it is on whole pixels again once it holds still.
+   * Read once.
+   */
+  smooth?: boolean;
   /** Receives the adapter's {@link HostNode}. */
   ref?: HostRef;
   /**

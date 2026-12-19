@@ -25,8 +25,8 @@ export interface MarqueeProps extends Pick<TextProps, "fontFamily" | "fontSize" 
 /**
  * Unstyled one-line text that scrolls sideways while `active` when it is too wide for its `width`,
  * so a cut title can be read in full on a TV. Text that fits never moves. While active and too wide,
- * it rests for `delay`, then moves at `speed` pixels per second (one text node moved inside a
- * clipping box, by fractions of a pixel: nothing is laid out again per frame), rests for `pause`, and
+ * it rests for `delay`, then moves at `speed` pixels per second (one box moved inside a clipping box,
+ * drawn at fractions of a pixel: no text is laid out or drawn again per frame), rests for `pause`, and
  * starts over (`loop`: a copy follows `gap` pixels behind, or the start shows again). When it stops
  * being active it is back at its start, cut with an ellipsis. Under reduced motion it never moves. It
  * takes no focus; the screen reader reads the label of the focusable around it.
@@ -34,11 +34,10 @@ export interface MarqueeProps extends Pick<TextProps, "fontFamily" | "fontSize" 
 export function Marquee(props: MarqueeProps): Element {
   const measure = useMeasureText();
   const reduced = useReducedMotion();
+  // Measured only while it may move: a row of cards given new titles measures none of them.
+  const textWidth = createMemo(() => (props.active === false ? 0 : measure(props.children, { fontFamily: props.fontFamily, fontSize: props.fontSize })));
   const timing = (): MarqueeTiming => ({
-    textWidth: measure(props.children, {
-      fontFamily: props.fontFamily,
-      fontSize: props.fontSize,
-    }),
+    textWidth: textWidth(),
     width: props.width,
     speed: props.speed,
     delay: props.delay,
@@ -70,14 +69,16 @@ export function Marquee(props: MarqueeProps): Element {
           </Text>
         }
       >
-        <Text {...font()} x={-offset()} y={0}>
-          {props.children}
-        </Text>
-        <Show when={(props.loop ?? MARQUEE_DEFAULTS.loop) === "gap"}>
-          <Text {...font()} x={travel() - offset()} y={0}>
-            {props.children}
-          </Text>
-        </Show>
+        {/* One box moves and carries the line and its copy. It is as wide as they are: a renderer
+            skips a box that left the clip with all it holds. */}
+        <Box smooth x={-offset()} width={travel() + textWidth()} height={height()}>
+          <Text {...font()}>{props.children}</Text>
+          <Show when={(props.loop ?? MARQUEE_DEFAULTS.loop) === "gap"}>
+            <Text {...font()} x={travel()}>
+              {props.children}
+            </Text>
+          </Show>
+        </Box>
       </Show>
     </Box>
   );

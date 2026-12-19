@@ -6654,9 +6654,9 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       // Focused, after the delay: the moving line (and its copy) hold the whole title.
       await a.focus(row!);
       await a.wait(800);
-      expect(lines()).toHaveLength(2);
-      expect(a.text(lines()[0]!)).toBe(title);
-      expect(a.text(lines()[1]!)).toBe(title);
+      const moving = a.host().childNodes!(lines()[0]!);
+      expect(moving).toHaveLength(2);
+      for (const line of moving) expect(a.text(line)).toBe(title);
       // The focus leaves: back to the tight cut.
       await a.focus(other!);
       await a.layout();

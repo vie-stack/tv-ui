@@ -194,7 +194,7 @@ Không xử lý con trỏ: hover và click đi xuyên qua.
 
 ## Adapter
 
-Chạy trên mọi adapter. Vòng lặp không xác định chạy trên đồng hồ khung hình của adapter khi có (`motion` từ `@tv-ui/adapter-solidtv/motion`), nếu không thì trên một bộ hẹn giờ. Với `@tv-ui/adapter-solidtv`, góc bo được vẽ qua các shader mặc định của @solidtv/solid (`registerDefaultShaders`).
+Chạy trên mọi adapter. Vòng lặp không xác định chạy trên đồng hồ khung hình của adapter khi có (`motion` từ `@tv-ui/adapter-solidtv/motion`), nếu không thì trên các animation frame của trình duyệt. Với `@tv-ui/adapter-solidtv`, góc bo được vẽ qua các shader mặc định của @solidtv/solid (`registerDefaultShaders`).
 
 ## Theme token
 

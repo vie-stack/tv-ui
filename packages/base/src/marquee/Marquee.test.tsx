@@ -34,13 +34,19 @@ test("too wide: cut with an ellipsis for the delay, then moves at the speed insi
   expect(root.children[0]!.props.maxLines).toBe(1);
   host.advance(600);
   expect(root.get("clip")).toBe(true);
-  const [text, copy] = root.children;
+  // One box moves; the line and its copy stay where they are in it, so no text is touched per frame.
+  const [line] = root.children;
+  const [text, copy] = line!.children;
+  expect(line!.props.smooth).toBe(true);
   expect(text!.props.maxLines).toBeUndefined();
   // About 500 ms of movement at 100 px/s, to a fraction of a pixel.
-  expect(-text!.props.x!).toBeGreaterThan(40);
-  expect(-text!.props.x!).toBeLessThan(60);
+  expect(-line!.props.x!).toBeGreaterThan(40);
+  expect(-line!.props.x!).toBeLessThan(60);
   // The copy follows the text by its width and the gap.
-  expect(copy!.props.x! - text!.props.x!).toBe(400 + 64);
+  expect(text!.props.x).toBeUndefined();
+  expect(copy!.props.x).toBe(400 + 64);
+  // As wide as both: a box out of the clip may be skipped with all it holds.
+  expect(line!.props.width).toBe(400 + 64 + 400);
 });
 
 test("reset: rests at the end of the line, then starts over", async () => {
@@ -64,10 +70,10 @@ test("active false puts it back at its start with an ellipsis and stops the cloc
     </Marquee>
   ));
   host.advance(1000);
-  expect(root.children).toHaveLength(2);
+  expect(root.children[0]!.children).toHaveLength(2);
   setActive(false);
   flush();
-  expect(root.children).toHaveLength(1);
+  expect(root.children[0]!.children).toHaveLength(0);
   expect(root.children[0]!.props.maxLines).toBe(1);
   expect(host.frameListeners).toBe(0);
   setActive(true);
@@ -94,4 +100,25 @@ test("the trigger is on while focused or hovered, and chains the focusable's own
   expect(seen).toContain("focus true");
   expect(seen).toContain("hover true");
   expect(seen).toContain("hover false");
+});
+
+test("a marquee that is not active measures no text, also when its text changes", async () => {
+  const [title, setTitle] = createSignal(TITLE);
+  const [active, setActive] = createSignal(false);
+  const { root, host } = await mount(() => (
+    <Marquee fontSize={20} width={200} delay={100} active={active()}>
+      {title()}
+    </Marquee>
+  ));
+  const measured: string[] = [];
+  const measureText = host.measureText!.bind(host);
+  host.measureText = (text, font) => (measured.push(text), measureText(text, font));
+  setTitle(`${TITLE} again`);
+  flush();
+  expect(measured).toEqual([]);
+  setActive(true);
+  flush();
+  host.advance(1000);
+  expect(measured).toContain(`${TITLE} again`);
+  expect(root.children[0]!.children).toHaveLength(2);
 });

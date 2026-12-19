@@ -70,6 +70,7 @@ A rectangle: layout, fill, border, opacity, scale, state styles and transitions.
 | `style` | `BoxStyle` plus `$focus`, `$pressed`, `$disabled` | The base look and one override per state. |
 | `states` | `{ $pressed?, $disabled? }` | States set from outside. `$focus` belongs to the focus engine. |
 | `transition` | `{ x?, y?, width?, height?, scale?, rotation?, alpha?, color?: { duration, easing? } }` | Animates a property when it changes. `easing` is a [named curve or a cubic](/base/theme#easing). |
+| `smooth` | `boolean` | For a box you move a little on every frame (a line of text that runs): what it carries is drawn to a fraction of a pixel, so a slow move takes even steps, and text in it is sharp again once it holds still. Set it only while the box moves: under `@tv-ui/adapter-viestack` it takes one of 63 layers. Read once. |
 | `onLayout` | `(layout: { x, y, width, height }) => void` | Called with the box's position in its parent and its size after each layout that changes them. |
 | `ref` | variable or `(node) => void` | Receives the adapter's node (an `ElementNode` under adapter-solidtv). |
 
@@ -179,10 +180,10 @@ Looping animations (a [Spinner](/base/spinner), a [Skeleton](/base/skeleton)'s p
 
 | Service | Description |
 | --- | --- |
-| `frames(callback)` | Calls `callback(time)` before every frame the platform draws, until the returned function is called. Without it, the kit steps loops on a 16 ms timer. |
+| `frames(callback)` | Calls `callback(time)` before every frame the platform draws, until the returned function is called; what it changes is in that frame. Without it, the kit steps loops on the browser's animation frames itself (`animationFrames` from `@tv-ui/base`). |
 | `reducedMotion()` | Whether the platform asks for less motion. Read in a reactive scope, it follows the setting where the adapter can watch it. Without it, motion is on. |
 
-`@tv-ui/adapter-solidtv/motion` adds both: the browser's animation frames and the `prefers-reduced-motion` media query. `useReducedMotion()` returns an accessor that is true when the adapter or the provided theme's `motion.reduced` asks for less motion; `createLoop(() => ({ period, running?, once? }))` returns a loop's phase, from 0 to 1 (see [Spinner](/base/spinner#a-loop-of-your-own-on-createloop)).
+`@tv-ui/adapter-solidtv/motion` adds both: the renderer's own frames and the `prefers-reduced-motion` media query. `useReducedMotion()` returns an accessor that is true when the adapter or the provided theme's `motion.reduced` asks for less motion; `createLoop(() => ({ period, running?, once? }))` returns a loop's phase, from 0 to 1 (see [Spinner](/base/spinner#a-loop-of-your-own-on-createloop)).
 
 ## Scrolling
 

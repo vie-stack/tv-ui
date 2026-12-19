@@ -236,7 +236,7 @@ Không xử lý con trỏ: hover và click đi xuyên qua tới những gì nằ
 
 ## Adapter
 
-Chạy trên mọi adapter: các box, một vùng cắt và đồng hồ khung hình của adapter. Vòng lặp không xác định chạy trên `frames` khi adapter có nó (`motion` trong `@tv-ui/adapter-solidtv`: các animation frame của trình duyệt), nếu không thì trên một bộ hẹn giờ; một trang không có vòng lặp nào đang chạy thì không tốn gì. Xem [Host components](/base/host#chuyển-động).
+Chạy trên mọi adapter: các box, một vùng cắt và đồng hồ khung hình của adapter. Vòng lặp không xác định chạy trên `frames` khi adapter có nó (với extension `motion`), nếu không thì trên các animation frame của trình duyệt; một trang không có vòng lặp nào đang chạy thì không tốn gì. Xem [Host components](/base/host#chuyển-động).
 
 ```tsx
 import { createRendererWith } from "@tv-ui/adapter-solidtv";
