@@ -1333,7 +1333,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   square in a square theme; `heroChipPadding` in `shared/layout.ts`, which the skeleton reads too) with a
   kit icon or a picture; `HeroAside`: controls and the age rating past a divider) and
   `@tv-ui/block/hero/button` (`HeroButton`: text with a kit icon, or a round icon with a `label`; the
-  theme's focus fill, no scale).
+  theme's focus fill, no scale; as tall as `actionsHeight` in `shared/layout.ts`, which a title page's row
+  and the skeletons read too: 36 CSS pixels on a phone held upright, `NARROW_ACTION_HEIGHT`, its icon
+  `spacing.sm` from its text, `actionsGap`).
 - The scrims are gradient quads, never stacks of bands: the text's scrim (`colors.background` at 58%, a
   solid box then one horizontal gradient out to alpha 0), the header's (55% to 0 downward) and the bottom
   fade (`bottomFade`, 0.3 of the height by default, `HERO_BOTTOM_FADE`; `0` turns it off), from the

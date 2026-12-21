@@ -1,7 +1,9 @@
 import { expect, test, vi } from "vitest";
 import { mount, type TestNode } from "@tv-ui/adapter-test";
 import { createSignal } from "solid-js";
-import { Button, List, darkTheme } from "@tv-ui/component";
+import { Button, List, ThemeProvider, darkTheme } from "@tv-ui/component";
+import { narrowTheme } from "@tv-ui/core";
+import { actionsGap, actionsHeight } from "../shared/layout";
 import { heart, info, play, star, volumeX } from "@tv-ui/core/icons";
 import { HeroBanner, metaLine } from ".";
 import { HERO_PORTRAIT_SHARE, heroPortrait, heroPortraitHeight } from "./portrait";
@@ -286,4 +288,21 @@ test("heroPortraitHeight: a poster's shape at the width, at most 82% of the stag
   // Its browser's bars showing: 1640 tall, 1345 at most.
   expect(heroPortraitHeight(960, 1640)).toBe(1345);
   expect(heroPortraitHeight(960, 1640, 0.5)).toBe(820);
+});
+
+test("a hero button is 36 CSS pixels tall on a phone held upright, its icon spacing.sm from its text; elsewhere a line and spacing.xs", async () => {
+  // A phone 390 CSS pixels wide: a 960 stage drawn at 390 / 960.
+  const phone = narrowTheme(darkTheme, 960, 390 / 960);
+  expect(actionsHeight(phone)).toBe(2 * Math.round((phone.spacing.narrow! * 36) / 16 / 2));
+  expect(actionsHeight(phone) * (390 / 960)).toBeCloseTo(36, 0);
+  expect(actionsGap(phone)).toBe(phone.spacing.sm);
+  expect(actionsHeight(darkTheme)).toBe(darkTheme.typography.md.lineHeight + 2 * darkTheme.spacing.xs);
+  expect(actionsGap(darkTheme)).toBe(darkTheme.spacing.xs);
+  const { root } = await mount(() => (
+    <ThemeProvider theme={phone}>
+      <HeroButton icon={play}>Trailer</HeroButton>
+    </ThemeProvider>
+  ));
+  const button = [...root.walk()].find((n) => n.props.label === "Trailer")!;
+  expect(button.props.style).toMatchObject({ height: actionsHeight(phone), gap: phone.spacing.sm });
 });

@@ -196,6 +196,8 @@ const phone = () => isNarrow(theme, stage().width);
 
 Trên banner hẹp, ảnh nền là `portraitImage`, nếu không có thì là `image` (một slide không có poster hiện ảnh phim, được cắt để phủ kín banner). Một banner hẹp cao bằng hoặc hơn chiều rộng giữ trống một phần tư phía trên của ảnh, và đặt chữ, nút, thumbnail và các chấm ở đáy, trên một lớp phủ dâng lên từ màu nền ở alpha 0 tới màu nền ở 90% tại 60% chiều cao rồi giữ nguyên; lớp mờ ở đáy sau đó đưa nó vào `colors.background`, ở cả theme tối lẫn sáng. Ở đó ảnh giữ phần giữa phía trên trong khung nhìn (`imagePosition` vẫn được ưu tiên). Hai quad thay cho hai quad của banner rộng: không phải vẽ thêm gì. Trên TV, desktop hay máy tính bảng, banner vẽ `image` như trước. Với `slides`, poster chuyển mờ giữa các slide giống ảnh phim. Banner không có `portrait` không mang theo chút mã nào của nó.
 
+Trên điện thoại cầm dọc (mọi theme từ `narrowTheme`, có hay không có `portrait`), một `HeroButton` cao 36 pixel CSS, vừa một ngón tay, với `spacing.sm` giữa biểu tượng và chữ; hàng nút của trang một tựa phim (`TitleDetail`) và skeleton của nó cũng vậy. TV, desktop và máy tính bảng giữ một dòng chữ cỡ vừa với `spacing.xs` phía trên và phía dưới.
+
 ## Dưới thanh menu
 
 Trên màn hình chính, billboard bắt đầu từ mép trên của màn hình và thanh menu nằm đè lên ảnh của nó, không còn dải nền trơn phía trên. `first` của [NavLayout](/blocks/nav-layout) trao thanh menu cho hàng đầu tiên của trang, và banner vẽ nó làm `header`, sau ảnh, dưới một lớp phủ ngắn giữ cho menu dễ đọc:
