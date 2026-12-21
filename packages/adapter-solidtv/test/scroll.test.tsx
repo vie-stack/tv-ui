@@ -284,12 +284,12 @@ test("a list at the stage's edge ends at the other edge, by keys and by the whee
   expect(after(list)).toBe(0);
 });
 
-test("in a clipping parent, the keys stop the rail at the parent's end, and the wheel with its inset after its last card", async () => {
+test("in a clipping parent, the keys and the wheel stop the rail with its inset after its last card", async () => {
   const list = rail(24, true);
   // The pointer's content: the cards and, after the last, the 24 the rail starts with in the parent.
   expect(scrollMetrics(list, "horizontal")).toEqual({ content: 3144 + 24, viewport: 1600 - 24, offset: 0 });
   await toEnd(list);
-  expect(after(list, 1600)).toBe(0);
+  expect(after(list, 1600)).toBe(24);
   scrollListTo(list, "horizontal", 0);
   await pointer.move(600, 200);
   await wheelAt(600, 200, { deltaX: 9000, wheelDeltaX: -9000 });

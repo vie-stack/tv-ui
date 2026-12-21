@@ -22,7 +22,8 @@ import { catchUp, type Orientation } from "@tv-ui/core";
  * Where `list` would rest, as an offset from its start, for `child` to sit where the keys put it, or
  * `null` when the child shows in full (or the list does not scroll). A list that keeps the focused
  * child at its start (`scroll` `auto` or `always`) brings it to the start, as far as its end allows;
- * `center` centers it; `edge` scrolls as little as it can, the list's gap around the child.
+ * `center` centers it; `edge` scrolls as little as it can, the list's gap around the child, and at
+ * the view's end as far in as the list keeps there (`trail`).
  */
 export function restingOffset(list: ElementNode, child: ElementNode, o: Orientation = orientationOf(list)): number | null {
   const mode = list.scroll;
@@ -30,14 +31,17 @@ export function restingOffset(list: ElementNode, child: ElementNode, o: Orientat
   const metrics = restingMetrics(list, o);
   const start = (child[axisOf(o)] as number) || 0;
   const length = (child[sizeOf(o)] as number) || 0;
-  if (start >= metrics.offset - 0.5 && start + length <= metrics.offset + metrics.viewport + 0.5) return null;
+  // Its end is the view's less the inset the list keeps there (`trail`), as the keys' end: a tab the
+  // row scrolls to rests as far in from the edge as the row starts.
+  const view = metrics.viewport - metrics.trail;
+  if (start >= metrics.offset - 0.5 && start + length <= metrics.offset + view + 0.5) return null;
   const max = Math.max(0, metrics.content - metrics.viewport);
   const clamp = (v: number) => Math.min(max, Math.max(0, v));
   if (mode === "auto" || mode === "always") return clamp(start);
   if (mode === "center") return clamp(start + length / 2 - metrics.viewport / 2);
   // As little as it takes, with the list's gap around the child: to its start from before, to its end from after.
   const margin = (list.gap as number) || 0;
-  const next = clamp(start < metrics.offset || length + 2 * margin > metrics.viewport ? start - margin : start + length + margin - metrics.viewport);
+  const next = clamp(start < metrics.offset || length + 2 * margin > view ? start - margin : start + length + margin - view);
   return Math.abs(next - metrics.offset) < 0.5 ? null : next;
 }
 

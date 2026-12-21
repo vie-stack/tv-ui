@@ -51,15 +51,16 @@ export const targetOf = (node: ListNode, o: Orientation) => node._targetPosition
  * Where a list shows, along its axis, in stage pixels: `at`, where its box starts at rest; `end`,
  * where the part that shows ends (its clipping parent's end, else the stage's); `trail`, the space
  * it keeps after its content once scrolled to its end. That is the end the remote stops at
- * (`holdWhileFits` in ./host sets it): in a clipping parent none, against the stage as far in from
- * the stage's start as the list rests, so a rail at the safe area ends at the safe area.
+ * (`holdWhileFits` in ./host sets it): as far in from its view's end as the list rests from its
+ * view's start (the stage's, or for a row its clipping parent's; a column in a clipping parent keeps
+ * none), so a rail at the safe area ends at the safe area.
  */
 export function listView(node: ElementNode, o: Orientation): { at: number; end: number; trail: number } {
   const parent = node.parent;
   // The parent's place on the stage, which the list's scrolling never moves, and the list's rest in it.
   const from = parent ? absOf(parent, o) : 0;
   const at = from + restOf(node as ListNode, o);
-  if (parent?.clipping) return { at, end: from + ((parent[sizeOf(o)] as number) || 0), trail: 0 };
+  if (parent?.clipping) return { at, end: from + ((parent[sizeOf(o)] as number) || 0), trail: o === "vertical" ? 0 : Math.max(0, at - from) };
   return { at, end: stageOf(node, o), trail: Math.max(0, at) };
 }
 
@@ -87,15 +88,16 @@ export function contentOf(node: ElementNode, o: Orientation): number {
 
 /**
  * A list's content and viewport (as `scrollMetrics` in ./scroll gives them) and how far it has
- * scrolled once it gets where it is going: a key's scroll counts at its end.
+ * scrolled once it gets where it is going: a key's scroll counts at its end. `trail`: the space the
+ * content keeps after its last child once cut (`listView`'s), 0 when it fits.
  */
-export function restingMetrics(node: ElementNode, o: Orientation): { content: number; viewport: number; offset: number } {
+export function restingMetrics(node: ElementNode, o: Orientation): { content: number; viewport: number; offset: number; trail: number } {
   const list = node as ListNode;
   const view = listView(list, o);
   const viewport = Math.max(0, view.end - view.at);
   let content = contentOf(list, o);
-  if (content > viewport) content += view.trail;
-  return { content, viewport, offset: restOf(list, o) - targetOf(list, o) };
+  const trail = content > viewport ? view.trail : 0;
+  return { content: content + trail, viewport, offset: restOf(list, o) - targetOf(list, o), trail };
 }
 
 /** Where `node` starts on the stage along `o` once the lists around it get where they are going. */
