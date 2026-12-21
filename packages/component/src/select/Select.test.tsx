@@ -101,3 +101,11 @@ test("a label longer than the field is cut to the field's width on one line", as
   expect(label.get("width")).toBe(120);
   expect(label.props.maxLines).toBe(1);
 });
+
+test("a label shorter than the field is laid out at the field's width, so it is never cut before the field ends", async () => {
+  const { root } = await mount(() => <Select width={240} label="Length" items={[{ value: "30", label: "30 s" }]} />);
+  await Promise.resolve();
+  const label = root.children[0]!.children[1]!.children[0]!;
+  expect(label.get("width")).toBe(240);
+  expect(label.props.maxLines).toBe(1);
+});

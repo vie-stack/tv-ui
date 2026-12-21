@@ -6621,6 +6621,49 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.labels().some((l) => l.endsWith(value))).toBe(true);
     });
 
+    spec("truncate: a Select's label shows whole when the field holds it, and is cut only at the field's width", async () => {
+      const width = 240;
+      const short = "Length";
+      const long = "Frames per second of the whole exported video file";
+      const type = darkTheme.typography.sm;
+      let measure: (s: string) => number = () => 0;
+      const fields: HostNode[] = [];
+      function Measure() {
+        const m = useMeasureText();
+        measure = (s) => m(s, { fontFamily: darkTheme.typography.fontFamily, fontSize: type.fontSize });
+        return null;
+      }
+      const a = await mount(
+        () => (
+          <ThemeProvider theme={darkTheme}>
+            <Box width={800} height={400}>
+              <Measure />
+              <List orientation="vertical" gap={40}>
+                <StyledSelect ref={(n: HostNode) => fields.push(n)} width={width} label={short} items={["30 s", "60 s"]} value="30 s" />
+                <StyledSelect ref={(n: HostNode) => fields.push(n)} width={width} label={long} items={["30", "60"]} value="30" />
+              </List>
+            </Box>
+          </ThemeProvider>
+        ),
+        ["focusScope", "overlay", "truncate"],
+      );
+      await a.layout();
+      const labelText = (field: HostNode) => {
+        const [, label] = a.host().childNodes!(a.host().parentNode!(field)!);
+        return a.host().childNodes!(label!)[0]!;
+      };
+      // The short label is laid out at the field's width, not at its own measure: a screen that draws the
+      // font a touch wider than it measures (a phone's browser) still shows it whole.
+      const shortText = labelText(fields[0]!);
+      expect(a.text(shortText)).toBe(short);
+      expect(a.host().bounds!(shortText).width).toBe(width);
+      // The long one is cut on one line at the field's width, tight before the ellipsis.
+      const longText = labelText(fields[1]!);
+      const shown = a.text(longText);
+      expect(shown).not.toContain("\n");
+      expectTightCut(long, shown, width, measure);
+    });
+
     spec("truncate: a marquee at rest is cut tight before the ellipsis; while it moves its line shows the whole title", async () => {
       const title = "The Hunger Games: Sunrise on the Reaping";
       const width = 300;
