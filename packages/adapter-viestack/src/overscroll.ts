@@ -9,7 +9,8 @@
 // Opt-in: `render(app, renderer, { extensions: [scroll, dragScroll, overscroll()] })`, from
 // `@tv-ui/adapter-viestack/overscroll`. It applies `scroll` when missing.
 import type { Node } from "@js-stack/renderer";
-import { createOverscroll, microtask, overscrollPointer, type Orientation } from "@tv-ui/core";
+import { microtask, type Orientation } from "@tv-ui/core";
+import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
 import { canScroll, dragAxis, eventTime, isDrag, maxScroll, TOUCH_SLOP, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll } from "@tv-ui/base";
 import { internalOf, metas, shown, type WheelLike } from "./kit";

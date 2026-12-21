@@ -8,7 +8,7 @@ import {
   overscrollSpring,
   OVERSCROLL_LIMIT,
   OVERSCROLL_WHEEL_IDLE,
-} from "./overscroll";
+} from ".";
 
 describe("overscroll arithmetic", () => {
   test("the rubber band moves less the further it is pulled, and never past the limit", () => {

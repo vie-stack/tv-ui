@@ -906,7 +906,7 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `touch` and `overscroll()` for that page alone) lets a finger's or a mouse's drag, its fling and a
   trackpad pull a list past its start or end as a rubber band, showing empty room, and springs it back on
   release; a glide that runs into an end bounces and settles. Its math and per-list state are core's
-  (`packages/core/src/overscroll.ts`: `overscrollResist`, `overscrollSpring`, `createOverscroll`,
+  (`@tv-ui/core/overscroll`, `packages/core/src/overscroll/index.ts`: `overscrollResist`, `overscrollSpring`, `createOverscroll`,
   `overscrollPointer`), moving the list through the adapter's own `scrollTo` on its frames. Drag-scroll and
   the wheel know nothing of it and hold no hook (an app without it is byte for byte what it was): the
   extension follows the same presses and wheels itself, adapter-solidtv with window listeners registered
@@ -922,7 +922,7 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `input: "touch"` leaves a mouse and the wheel at the ends; an app adds it from its start's `add`, on a
   touch device only with `hasTouch()`; the app-* starts do not turn it on. Specs `overscroll:` in
   `test/features.tsx` (the probes' extensions `overscroll` and `overscrollTouch`); unit tests
-  `packages/core/src/overscroll.test.ts`; size apps `overscroll` (vs `drag-scroll`) and
+  `packages/core/src/overscroll/overscroll.test.ts`; size apps `overscroll` (vs `drag-scroll`) and
   `viestack-overscroll` (vs `viestack-drag-scroll`), the only ones that may hold it (`OVERSCROLL`).
 - Press and drag scrolling is opt-in: the adapter's `dragScroll` extension after `scroll`
   (`@tv-ui/adapter-solidtv/drag-scroll`), which `@tv-ui/app` turns on. It drags every list whose

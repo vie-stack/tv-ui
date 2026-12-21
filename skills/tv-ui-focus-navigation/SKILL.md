@@ -384,7 +384,7 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   spring (`overscrollSpring`, `OVERSCROLL_SPRING`, about 500 ms, never past the end); a glide that runs into
   an end bounces (`bounce`, at most half the limit); a trackpad springs back `OVERSCROLL_WHEEL_IDLE` after
   its last event; a notch never pulls. The keys never take a list past an end, and any key puts one that
-  is back at once (`settle`). The state is core's `createOverscroll` (`packages/core/src/overscroll.ts`),
+  is back at once (`settle`). The state is core's `createOverscroll` (`packages/core/src/overscroll/index.ts`),
   moving the list through the adapter's own `scrollTo`, so its offset past an end is what `scroll.watch`,
   a bar and the focus memory read until it springs back. Drag-scroll and the wheel hold no hook: the
   extension follows the same presses and wheels before them (adapter-solidtv: window listeners registered
@@ -396,7 +396,7 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   around it and pulls the innermost only when every list there is at its end. Only the dragged list
   bounces. `all: false` limits it to lists with `overscroll`; a List's `overscroll={false}` opts out;
   `input: "touch"` leaves a mouse and the wheel at the ends; reduced motion turns it off. Specs
-  `overscroll:` in `test/features.tsx`; math and state in `packages/core/src/overscroll.test.ts`.
+  `overscroll:` in `test/features.tsx`; math and state in `packages/core/src/overscroll/overscroll.test.ts`.
 - The hover look: under a theme and once `usePointer` runs (it sets the look, so an app without a
   pointer carries none of its code), base `Focusable` adds to a style sheet without its own `$hover` the
   theme's `focus.hover`, else core's `hoverFill`: the background changes alone, the fill (`color`) tinted

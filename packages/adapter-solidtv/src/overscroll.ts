@@ -10,7 +10,8 @@
 // `@tv-ui/adapter-solidtv/overscroll`. It applies `scroll` when missing.
 import { createEffect, getOwner, onCleanup, runWithOwner } from "solid-js";
 import { ElementNode, rootNode } from "@solidtv/solid";
-import { createOverscroll, microtask, overscrollPointer, type Orientation } from "@tv-ui/core";
+import { microtask, type Orientation } from "@tv-ui/core";
+import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
 import { canScroll, dragAxis, eventTime, isDrag, maxScroll, TOUCH_SLOP, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll, PointerOptions, TargetFilter } from "@tv-ui/base";
 import { inTopLayer } from "./layer";

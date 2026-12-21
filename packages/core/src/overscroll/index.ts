@@ -3,8 +3,8 @@
 // arithmetic (how far the content goes for how far the pointer pulls, the spring that brings it back)
 // and the state each adapter's opt-in `overscroll` extension keeps per list. Pure: the adapter gives
 // it a list's metrics, a way to move a list and a frame clock.
-import type { Orientation } from "./list";
-import { canScroll, dragOffset, maxScroll, releaseVelocity, resample, trackSample, type DragSample, type ScrollMetrics } from "./scroll-bar";
+import type { Orientation } from "../list";
+import { canScroll, dragOffset, maxScroll, releaseVelocity, resample, trackSample, type DragSample, type ScrollMetrics } from "../scroll-bar";
 
 /** The most a list goes past its end, as a share of its view: the rubber band's limit. */
 export const OVERSCROLL_LIMIT = 0.25;
