@@ -81,6 +81,7 @@ import {
 import { liveTheme } from "@tv-ui/component/theme/live";
 import { Artwork, Card } from "@tv-ui/block/card";
 import { HeroBanner } from "@tv-ui/block/hero";
+import { HERO_LOGO_WAIT, HeroLogo } from "@tv-ui/block/hero/parts";
 import { heroPortrait } from "@tv-ui/block/hero/portrait";
 import { heroSlides } from "@tv-ui/block/hero/slides";
 import { titleMarquee } from "@tv-ui/block/card/marquee";
@@ -267,6 +268,26 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       await settle();
       expect(onError).toHaveBeenCalledOnce();
       expect(second!.children().some((c) => c.text() === "Missing")).toBe(true);
+    });
+
+    spec("a hero's logo handed again with the same address (its data asked for again) stays shown, the title never back in its place", async () => {
+      // Each answer is a new object; its logo's address is the same as before.
+      const [images, setImages] = createSignal({ logo: "https://example.com/logo.png" });
+      const { root, loadImage, wait, settle } = await mount(() => (
+        <HeroBanner width={1920} height={1080} title="The Glass Orchard" logo={<HeroLogo src={images().logo} title="The Glass Orchard" height={160} />} />
+      ));
+      const nodes = (n: ProbeNode): ProbeNode[] => [n, ...n.children().flatMap(nodes)];
+      const logo = () => nodes(root).find((n) => n.image()?.src === "https://example.com/logo.png")!;
+      const title = () => nodes(root).some((n) => n.text() === "The Glass Orchard");
+      await loadImage(logo(), 800, 200);
+      await settle();
+      expect(logo().style("alpha")).toBe(1);
+      setImages({ logo: "https://example.com/logo.png" });
+      await settle();
+      await wait(HERO_LOGO_WAIT + 100);
+      await settle();
+      expect(title()).toBe(false);
+      expect(logo().style("alpha")).toBe(1);
     });
 
     spec("a hero's backdrop keeps its shape: it covers the banner, cut where it overflows, its top right kept in view", async () => {

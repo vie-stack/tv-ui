@@ -1319,7 +1319,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   art fitted in its box on its bottom left corner, shown once its size is known, the title again without
   images or `src`; a picture not in after `HERO_LOGO_WAIT` (800 ms), failed or of no size leaves the title in
   its box, on its bottom edge, so a TV that never loads a logo never shows an empty place (spec "hero logo: …"
-  in `test/features.tsx`); an SVG known by its address; `HeroChip`/`HeroChips`: facts in soft pills
+  in `test/features.tsx`); the same address handed again (its data asked for again: a pull to refresh, a language switch)
+  keeps the logo shown and waits for nothing, since the picture's node loads nothing again: the effects read `src` through a
+  memo, Solid 2 effects having no equality of their own (conformance spec "a hero's logo handed again…"); an SVG known by its address; `HeroChip`/`HeroChips`: facts in soft pills
   (`colors.secondary` at `HERO_CHIP_FILL`, 60%, no frame unless `color` highlights one; `roundRadius`, so
   square in a square theme; `heroChipPadding` in `shared/layout.ts`, which the skeleton reads too) with a
   kit icon or a picture; `HeroAside`: controls and the age rating past a divider) and
