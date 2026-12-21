@@ -5,7 +5,7 @@ import { createContext, onCleanup, runWithOwner, type Accessor, type Element } f
 import { Node, type Renderer } from "@js-stack/renderer";
 import type { Animator, SpringOptions } from "@js-stack/renderer/animation";
 import type { BoxProps, BoxStyle, HostAdapter, HostAdapterExtension, HostPointerEvent, HostPointerType, PointerOptions, TargetFilter } from "@tv-ui/base";
-import type { Orientation, OverscrollBounce, OverscrollDrag } from "@tv-ui/core";
+import type { Orientation } from "@tv-ui/core";
 import { globalScope } from "@tv-ui/core";
 
 /** What the adapter needs of a renderer: a {@link Renderer}, or a stand-in with these (tests run without WebGL). */
@@ -306,15 +306,6 @@ export interface VieStackInternal {
   zone?(list: Node, view: { at: number; end: number }): { at: number; end: number };
   /** Set by focus-entry: what the first key after a pointer scroll does first (./scroll). */
   keyEntry?(moved: Set<Node>, e: DomKey): boolean | void;
-  /**
-   * Set by overscroll: a drag's part in bouncing a list past its ends (`drag`, undefined when the list
-   * does not bounce for that pointer; `touch` for a finger or a pen), and the wheel's (`wheel`, see
-   * core's `Overscroll.wheel`). Read by drag-scroll and ./scroll.
-   */
-  overscroll?: {
-    drag(d: OverscrollDrag<Node>, touch: boolean): OverscrollBounce | undefined;
-    wheel(list: Node, o: Orientation, delta: number, notch: boolean, atEnd: boolean): boolean;
-  };
   /**
    * Gives `node` the focus (where `entry` lands). `reveal`: `keys` scrolls each list around it as
    * its arrows do; `show` moves a list only when it leaves the node out of view; `none` (a click)

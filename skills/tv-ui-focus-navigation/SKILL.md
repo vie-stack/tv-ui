@@ -386,11 +386,13 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   its last event; a notch never pulls. The keys never take a list past an end, and any key puts one that
   is back at once (`settle`). The state is core's `createOverscroll` (`packages/core/src/overscroll.ts`),
   moving the list through the adapter's own `scrollTo`, so its offset past an end is what `scroll.watch`,
-  a bar and the focus memory read until it springs back; drag-scroll calls one hook per drag
-  (`k.overscroll.drag` in adapter-viestack's kit, `overscrollHooks.drag` in adapter-solidtv's
-  `src/overscroll-hooks.ts`, set while the pointer is on) that returns core's `overscrollDrag` (a drag that
-  catches a list on its way back takes it over from where it shows: `grab`, the drag's `shift`), and the
-  wheel one (`wheel`): a latched gesture at its list's end pulls it, a new gesture goes on to the list
+  a bar and the focus memory read until it springs back. Drag-scroll and the wheel hold no hook: the
+  extension follows the same presses and wheels before them (adapter-solidtv: window listeners registered
+  first; adapter-viestack: pointer layers 18.9, 29.9 and 9.9), picks the list as they do, and feeds core's
+  `overscrollPointer` (the rubber band past the end, where drag-scroll's own `dragOffset` holds the list; a
+  press holds a list springing back where it shows and a drag takes it on from there; a release past an end
+  stops drag-scroll's glide; a glide that runs into an end, read from the list's offset each frame,
+  bounces); the wheel: a latched gesture at its list's end pulls it, a new gesture goes on to the list
   around it and pulls the innermost only when every list there is at its end. Only the dragged list
   bounces. `all: false` limits it to lists with `overscroll`; a List's `overscroll={false}` opts out;
   `input: "touch"` leaves a mouse and the wheel at the ends; reduced motion turns it off. Specs

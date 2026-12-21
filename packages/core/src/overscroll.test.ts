@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   createOverscroll,
+  overscrollPointer,
   overscrollPast,
   overscrollResist,
   overscrollSlope,
@@ -110,30 +111,45 @@ describe("overscroll state", () => {
     expect(list.offset).toBeGreaterThan(2000);
     expect(list.offset).toBeLessThan(2000 + 300);
     expect(o.active(node)).toBe(true);
-    expect(o.release(node, 0)).toBe(true);
+    expect(o.release(node, "vertical", 0)).toBe(true);
     tick(60);
     expect(list.offset).toBe(2000);
     expect(o.active(node)).toBe(false);
     expect(frames).toHaveLength(0);
-    expect(o.release(node, 1)).toBe(false);
+    expect(o.release(node, "vertical", 1)).toBe(false);
   });
 
-  test("a pull back to 0 puts the list at the end; a grab gives the pull that shows it where it is", () => {
+  test("a pull back to 0 puts the list where the drag puts it; a press holds a spring where it shows", () => {
     const o = createOverscroll(platform);
     o.pull(node, "vertical", 0, -200);
-    const shown = list.offset;
-    expect(shown).toBeLessThan(0);
-    o.release(node, 0);
+    expect(list.offset).toBeLessThan(0);
+    o.release(node, "vertical", 0);
     tick(5);
-    const g = o.grab(node)!;
-    expect(g.edge).toBe(0);
-    expect(overscrollResist(g.past, 1000)).toBeCloseTo(list.offset);
+    o.hold();
+    const held = list.offset;
+    expect(overscrollResist(o.held(node), 1000)).toBeCloseTo(held);
     tick(5);
     // Held: the spring stopped.
     expect(frames).toHaveLength(0);
-    o.pull(node, "vertical", 0, 0);
+    expect(list.offset).toBe(held);
+    // A press that took no list: it springs back.
+    o.free();
+    tick(60);
     expect(list.offset).toBe(0);
+    o.pull(node, "vertical", 0, -100);
+    o.pull(node, "vertical", 12, 0);
+    expect(list.offset).toBe(12);
     expect(o.active(node)).toBe(false);
+  });
+
+  test("a list a drag left past an end springs back from there on release", () => {
+    const o = createOverscroll(platform);
+    list.offset = -60;
+    expect(o.release(node, "vertical", 0)).toBe(true);
+    tick(60);
+    expect(list.offset).toBe(0);
+    list.offset = 30;
+    expect(o.release(node, "vertical", 0)).toBe(false);
   });
 
   test("a glide into the end bounces out a little, held to a share of the limit, and settles there", () => {
@@ -180,5 +196,82 @@ describe("overscroll state", () => {
     expect(small.wheel(node, "vertical", -10, false, true)).toBe(false);
     small.bounce(node, "vertical", -1);
     expect(small.active(node)).toBe(false);
+  });
+});
+
+describe("overscroll pointer", () => {
+  let frames: ((t: number) => void)[] = [];
+  let now = 0;
+  const list = { content: 3000, viewport: 1000, offset: 0 };
+  const frameClock = (fn: (t: number) => void) => {
+    frames.push(fn);
+    return () => void (frames = frames.filter((f) => f !== fn));
+  };
+  const platform = {
+    metrics: () => ({ ...list }),
+    scrollTo: (_n: object, _o: string, offset: number) => void (list.offset = offset),
+    frames: frameClock,
+  };
+  const tick = (n = 1) => {
+    for (let i = 0; i < n; i++) {
+      now += 16;
+      for (const f of [...frames]) f(now);
+    }
+  };
+  const node = {};
+  beforeEach(() => {
+    frames = [];
+    list.offset = 0;
+    now = 0;
+  });
+
+  test("a mouse's drag past the start pulls, back inside lets the drag move the list, and the release springs back", () => {
+    const os = createOverscroll(platform);
+    let stopped = 0;
+    const p = overscrollPointer(os, { metrics: platform.metrics, frames: frameClock, stopGlide: () => stopped++ });
+    p.press();
+    p.start(node, "vertical", false);
+    p.move(100, 10, 10);
+    expect(list.offset).toBeLessThan(0);
+    expect(list.offset).toBeGreaterThan(-100);
+    p.move(-20, 20, 20);
+    expect(list.offset).toBe(20);
+    expect(os.active(node)).toBe(false);
+    p.move(200, 30, 30);
+    p.end(1000);
+    expect(stopped).toBe(1);
+    tick(60);
+    expect(list.offset).toBe(0);
+    expect(frames).toHaveLength(0);
+  });
+
+  test("a finger's list follows once a frame; a glide that runs into the end bounces", () => {
+    const os = createOverscroll(platform);
+    const p = overscrollPointer(os, { metrics: platform.metrics, frames: frameClock, stopGlide: () => {} });
+    p.start(node, "vertical", true);
+    p.move(150, 0, 0);
+    expect(list.offset).toBe(0);
+    tick();
+    expect(list.offset).toBeLessThan(0);
+    p.end(16);
+    tick(60);
+    expect(list.offset).toBe(0);
+    // A fling that a glide (moved here by hand) takes into the end.
+    list.offset = 1900;
+    p.start(node, "vertical", false);
+    p.move(-10, 100, 100);
+    p.move(-60, 110, 110);
+    p.end(112);
+    for (const at of [1950, 1990, 2000, 2000]) {
+      list.offset = at;
+      tick();
+    }
+    let most = 0;
+    for (let i = 0; i < 60; i++) {
+      tick();
+      most = Math.max(most, list.offset - 2000);
+    }
+    expect(most).toBeGreaterThan(5);
+    expect(list.offset).toBe(2000);
   });
 });

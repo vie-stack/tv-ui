@@ -14,7 +14,6 @@ import { animationFrames, prefersReducedMotion } from "./motion";
 import { reveal, restingOffset, settleFocus } from "./reveal";
 import { absOf, axisOf, contentOf, listView, orientationOf, restOf, scrolled, type ListNode } from "./view";
 import { pressHooks } from "./press-hooks";
-import { overscrollHooks } from "./overscroll-hooks";
 
 /** Wheel events this close together (in milliseconds) are one gesture. */
 const GESTURE = 150;
@@ -325,13 +324,11 @@ function listen(ignoreTarget?: TargetFilter): () => void {
       const raw = wheelAlong(e, area.o);
       return raw === 0 ? 0 : wheelPixels(raw, e.deltaMode, scrollMetrics(area.node, area.o).viewport * ratio()) / ratio();
     };
-    // With `overscroll`, a list past an end takes the delta (`atEnd`: a list at its end begins to be pulled).
-    const bounced = (area: WheelArea, d: number, atEnd: boolean) => !ctrl && !!overscrollHooks.wheel?.(area.node, area.o, d, smooth, atEnd);
     if (!ctrl && gesture && areas.has(gesture)) {
       const area = gesture;
       latch(area);
       const d = delta(area);
-      if (d !== 0 && !bounced(area, d, false) && runWithOwner(null, () => area.onWheel(d, smooth, wheelEvent)) !== true) bounced(area, d, true);
+      if (d !== 0) runWithOwner(null, () => area.onWheel(d, smooth, wheelEvent));
       e.stopImmediatePropagation();
       return;
     }
@@ -341,25 +338,20 @@ function listen(ignoreTarget?: TargetFilter): () => void {
     const under = [...areas]
       .filter((a) => (!ctrl || a.ctrl) && a.node.parent && shown(a.node) && inside(a.node.parent, x, y) && inTopLayer(a.node, x, y))
       .sort((a, b) => (a.node.parent!.width || 0) * (a.node.parent!.height || 0) - (b.node.parent!.width || 0) * (b.node.parent!.height || 0));
-    const along: WheelArea[] = [];
+    let along = false;
     for (const area of under) {
       const d = delta(area);
       if (d === 0 && !ctrl) continue;
-      along.push(area);
-      if (bounced(area, d, false) || runWithOwner(null, () => area.onWheel(d, smooth, wheelEvent)) === true) {
+      along = true;
+      if (runWithOwner(null, () => area.onWheel(d, smooth, wheelEvent)) === true) {
         if (!ctrl) latch(area);
         e.stopImmediatePropagation();
         return;
       }
     }
     // Over lists that scroll this way but are all at their end: the wheel does nothing (it does not
-    // step their focus either), or pulls the innermost past its end (`overscroll`).
-    for (const area of along) {
-      if (!bounced(area, delta(area), true)) continue;
-      latch(area);
-      break;
-    }
-    if (!ctrl && along.length > 0) e.stopImmediatePropagation();
+    // step their focus either).
+    if (!ctrl && along) e.stopImmediatePropagation();
   };
   const onKey = (e: KeyboardEvent) => {
     if (ignoreTarget?.(e.target)) return;

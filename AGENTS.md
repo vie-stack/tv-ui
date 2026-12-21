@@ -907,10 +907,15 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   trackpad pull a list past its start or end as a rubber band, showing empty room, and springs it back on
   release; a glide that runs into an end bounces and settles. Its math and per-list state are core's
   (`packages/core/src/overscroll.ts`: `overscrollResist`, `overscrollSpring`, `createOverscroll`,
-  `overscrollDrag`), moving the list through the adapter's own `scrollTo` on its frames; drag-scroll and
-  the wheel call one hook (`k.overscroll` in adapter-viestack's kit, `overscrollHooks` in
-  adapter-solidtv's `src/overscroll-hooks.ts`, set while the pointer is on), about 130 B gzip in an app
-  that drags its lists. The keys never take a list past an end and a key puts one back at once; only the
+  `overscrollPointer`), moving the list through the adapter's own `scrollTo` on its frames. Drag-scroll and
+  the wheel know nothing of it and hold no hook (an app without it is byte for byte what it was): the
+  extension follows the same presses and wheels itself, adapter-solidtv with window listeners registered
+  before theirs, adapter-viestack with pointer layers just before theirs (18.9 and 29.9 for drags, 9.9 for
+  the wheel), picking the list as they do (it wraps `scroll.drag` and `scroll.wheel` to know the bars'
+  lists), and moves a list only past an end, where drag-scroll holds it still; a release past an end keeps
+  drag-scroll's glide from running (adapter-viestack: `k.reduced` reads true for that release;
+  adapter-solidtv: a wheel event of no delta, which stops a glide, after the release), and a glide that runs
+  into an end is read from where the list shows each frame and bounces. The keys never take a list past an end and a key puts one back at once; only the
   dragged list bounces (a sideways pull at a rail's end leaves the page still); a trackpad gesture bounces
   its own list, and a new one at a list's end goes on to the list around it as before. `all: false`
   limits it to lists with `overscroll` (`HostListProps.overscroll`); `overscroll={false}` opts a list out;

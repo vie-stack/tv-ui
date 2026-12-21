@@ -4,7 +4,7 @@
 // and the state each adapter's opt-in `overscroll` extension keeps per list. Pure: the adapter gives
 // it a list's metrics, a way to move a list and a frame clock.
 import type { Orientation } from "./list";
-import { canScroll, maxScroll, type ScrollMetrics } from "./scroll-bar";
+import { canScroll, dragOffset, maxScroll, releaseVelocity, resample, trackSample, type DragSample, type ScrollMetrics } from "./scroll-bar";
 
 /** The most a list goes past its end, as a share of its view: the rubber band's limit. */
 export const OVERSCROLL_LIMIT = 0.25;
@@ -88,24 +88,32 @@ export interface OverscrollPlatform<N> {
 /** The overscroll of every list the pointer pulled past an end. */
 export interface Overscroll<N> {
   /**
-   * A drag pulled the list `past` pixels beyond `edge` (signed, 0 when it is back inside): it shows past
-   * the end by the rubber band's share of that. Call it before moving the list inside, which then wins.
+   * A drag pulled the list `past` pixels beyond `edge` (signed, negative before the start): it shows past
+   * the end by the rubber band's share of that. With `past` 0 the list is back inside: it goes to `edge`
+   * (the place the drag puts it) and is no longer past an end.
    */
   pull(node: N, o: Orientation, edge: number, past: number): void;
-  /** The drag let go at `velocity` (pixels per millisecond, the offset's way): whether the list was past an end, and now springs back. */
-  release(node: N, velocity: number): boolean;
+  /**
+   * The pointer let go at `velocity` (pixels per millisecond, the offset's way): a list past an end
+   * springs back to it, whether this state put it there or the drag left it there. Returns whether it does.
+   */
+  release(node: N, o: Orientation, velocity: number): boolean;
   /** A glide ran into the list's end at `velocity` (the offset's way): it goes on past it a little and springs back. */
   bounce(node: N, o: Orientation, velocity: number): void;
-  /** A drag takes the list over while it is past an end: stops its spring, gives the end and the pull that shows it where it is. */
-  grab(node: N): { edge: number; past: number } | undefined;
+  /** A press: every list springing back holds still where it shows, until a drag or a release takes it on. */
+  hold(): void;
+  /** The pull (signed, as `past`) that shows the list where it is past an end; 0 when it is not. */
+  held(node: N): number;
   /**
    * A wheel's (a trackpad's) `delta` over the list, the offset's way: a list past an end takes it (back
    * towards the end first); `atEnd`, a list at its end that scrolls no further begins to be pulled. A
    * notch (`notch`) never pulls. Returns whether it took the delta.
    */
   wheel(node: N, o: Orientation, delta: number, notch: boolean, atEnd: boolean): boolean;
-  /** Whether the list is past an end (pulled or springing back). */
+  /** Whether the list is past an end (pulled, held or springing back). */
   active(node: N): boolean;
+  /** Every list past an end that is not pulled or springing back (held by a press that took none of them) springs back. */
+  free(): void;
   /** Puts every list past an end back at it at once (a key). */
   settle(): void;
 }
@@ -118,6 +126,7 @@ interface State {
   past: number;
   stop?: () => void;
   idle?: ReturnType<typeof setTimeout>;
+  pulled?: boolean;
 }
 
 /**
@@ -133,12 +142,12 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
     s.stop = undefined;
     clearTimeout(s.idle);
     s.idle = undefined;
+    s.pulled = false;
   };
-  const finish = (node: N, s: State) => {
+  const finish = (node: N, s: State, at = s.edge) => {
     halt(s);
     states.delete(node);
-    s.shown = 0;
-    place(node, s);
+    platform.scrollTo(node, s.o, at);
   };
   const show = (node: N, s: State, past: number) => {
     s.past = past;
@@ -172,12 +181,21 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
   return {
     pull(node, o, edge, past) {
       const s = states.get(node);
-      if (past === 0) return void (s && finish(node, s));
+      if (past === 0) return void (s && finish(node, s, edge));
       show(node, begin(node, o, edge, s?.viewport ?? platform.metrics(node, o).viewport), past);
+      states.get(node)!.pulled = true;
     },
-    release(node, velocity) {
-      const s = states.get(node);
-      if (!s) return false;
+    release(node, o, velocity) {
+      let s = states.get(node);
+      if (!s) {
+        // The drag left the list past an end (one it took over there): it springs back from where it shows.
+        const m = platform.metrics(node, o);
+        const edge = Math.min(maxScroll(m), Math.max(0, m.offset));
+        if (Math.abs(m.offset - edge) < 0.5) return false;
+        s = begin(node, o, edge, m.viewport);
+        s.shown = m.offset - edge;
+        s.past = overscrollPast(s.shown, s.viewport, limit);
+      }
       // Past the end each pixel of pull moves the content less: so does the release's speed.
       spring(node, s, velocity * overscrollSlope(s.past, s.viewport, limit));
       return true;
@@ -191,13 +209,13 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
       const most = m.viewport * limit * OVERSCROLL_BOUNCE * OVERSCROLL_SPRING * Math.E;
       spring(node, s, Math.sign(velocity) * Math.min(Math.abs(velocity), most));
     },
-    grab(node) {
-      const s = states.get(node);
-      if (!s) return undefined;
-      halt(s);
-      s.past = overscrollPast(s.shown, s.viewport, limit);
-      return { edge: s.edge, past: s.past };
+    hold() {
+      states.forEach((s) => {
+        halt(s);
+        s.past = overscrollPast(s.shown, s.viewport, limit);
+      });
     },
+    held: (node) => states.get(node)?.past ?? 0,
     wheel(node, o, delta, notch, atEnd) {
       let s = states.get(node);
       if (notch || delta === 0) {
@@ -224,6 +242,11 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
       return true;
     },
     active: (node) => states.has(node),
+    free() {
+      states.forEach((s, node) => {
+        if (!s.stop && !s.idle && !s.pulled) spring(node, s, 0);
+      });
+    },
     settle() {
       states.forEach((s, node) => {
         finish(node, s);
@@ -233,50 +256,126 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
   };
 }
 
-/** What a drag that may bounce shares with {@link overscrollDrag}: the list it drags and where it is. */
-export interface OverscrollDrag<N> {
-  area: { node: N; o: Orientation; onDrag(delta: number, smooth: boolean): boolean };
-  /** The list's metrics when the drag began (its `offset` at an end when it took over a list past one). */
-  start: ScrollMetrics;
-  /** The offset the drag last asked for. */
-  sent: number;
-  /** The pull, in pointer pixels, the list showed when the drag took it over past an end. */
-  shift: number;
-}
-
-/** A drag's overscroll: drag-scroll calls it as the pointer moves, lets go, and its glide runs into an end. */
-export interface OverscrollBounce {
-  /** The pointer puts the list at `next` (within its ends), `past` pixels beyond it (signed; 0 inside). */
-  move(next: number, past: number): void;
-  /** Let go at `velocity` (the offset's way): whether the list was past an end, and now springs back. */
-  release(velocity: number): boolean;
-  /** The glide after the release ran into an end at `velocity` (the offset's way). */
-  bounce(velocity: number): void;
+/** What {@link overscrollPointer} needs of the adapter beside the state. */
+export interface OverscrollPointerPlatform<N> {
+  /** The list's metrics now: `offset` where it shows. */
+  metrics(node: N, o: Orientation): ScrollMetrics;
+  /** Calls back once a frame with its time, until the returned function is called. */
+  frames(callback: (time: number) => void): () => void;
+  /** Keeps the drag's own glide from running after this release (the list springs back instead). */
+  stopGlide(): void;
 }
 
 /**
- * The overscroll of drag `d`: a drag that takes over a list still past an end goes on from where it
- * shows (its `start` at the end, its `shift` the pull), past an end the list shows the rubber band's
- * share of the pull, and back inside it goes on from where it shows. `metrics` reads the list now;
- * `call` runs the list's own `onDrag` (outside any reactive owner).
+ * A pointer's part in overscroll, fed by the adapter's own pointer listeners, which follow the same
+ * press as its drag scrolling and run before it: `press` as a press begins, `start` once it is a drag of
+ * a list that bounces, `move` with each sample, `end` at the release. The drag scrolling moves the list
+ * within its ends; past one, where it holds the list still, this pulls it on as a rubber band, so the two
+ * never move a list at once. After a release a glide that runs into an end bounces there.
  */
-export function overscrollDrag<N>(os: Overscroll<N>, d: OverscrollDrag<N>, metrics: () => ScrollMetrics, call: <T>(fn: () => T) => T): OverscrollBounce {
-  const { node, o } = d.area;
-  const held = os.grab(node);
-  if (held) {
-    d.start.offset = d.sent = held.edge;
-    d.shift = held.past;
-  }
-  return {
-    move(next, past) {
-      if (past !== 0) os.pull(node, o, next, past);
-      else if (os.active(node)) {
-        os.pull(node, o, next, 0);
-        call(() => d.area.onDrag(0, false));
-        d.sent = metrics().offset;
+export interface OverscrollPointer<N> {
+  /** A press began: a glide being watched is no longer, and every list springing back holds where it shows. */
+  press(): void;
+  /** The press became a drag of `node` along `o` (a finger's or a pen's: `touch`). */
+  start(node: N, o: Orientation, touch: boolean): void;
+  /** The pointer is `at` pixels along the list from where the drag began, at `time` (the event's; `now` the frames' clock now). */
+  move(at: number, time: number, now: number): void;
+  /** The press ended at `time` (the frames' clock), or was dropped (`time` undefined: no fling). */
+  end(time?: number): void;
+}
+
+/**
+ * The pointer side of {@link createOverscroll}: the rubber band while a drag pulls a list past an end (a
+ * finger's list moved once a frame, as the drag moves it), the spring back when it lets go, and the bounce
+ * of the glide after it, read from where the list shows each frame.
+ */
+export function overscrollPointer<N>(os: Overscroll<N>, platform: OverscrollPointerPlatform<N>): OverscrollPointer<N> {
+  let d: { node: N; o: Orientation; start: ScrollMetrics; base: number; touch: boolean; samples: DragSample[]; track: DragSample[]; follow?: () => void } | undefined;
+  let watching: (() => void) | undefined;
+  const unwatch = () => {
+    watching?.();
+    watching = undefined;
+  };
+  const place = (at: number) => {
+    if (!d) return;
+    const { node, o, start, base } = d;
+    // Where the drag puts the list (as it reckons), and how far beyond that the pointer went.
+    const next = dragOffset(start, at);
+    const past = start.offset - at - next;
+    if (past !== 0) os.pull(node, o, past < 0 ? 0 : maxScroll(start), base + past);
+    else if (os.active(node)) os.pull(node, o, next, 0);
+  };
+  /** Watches the glide after a release: one that runs into an end at speed bounces past it. */
+  const watch = (node: N, o: Orientation) => {
+    let prev: number | undefined;
+    let last = 0;
+    let speed = 0;
+    let still = 0;
+    watching = platform.frames((time) => {
+      const m = platform.metrics(node, o);
+      if (prev !== undefined) {
+        const step = m.offset - prev;
+        if (step !== 0) {
+          speed = step / Math.max(1, time - last);
+          still = 0;
+        } else {
+          const max = maxScroll(m);
+          if ((speed < 0 && m.offset <= 0.5) || (speed > 0 && m.offset >= max - 0.5)) {
+            unwatch();
+            return os.bounce(node, o, speed);
+          }
+          if (++still > 2) return unwatch();
+        }
       }
+      prev = m.offset;
+      last = time;
+    });
+  };
+  return {
+    press() {
+      unwatch();
+      os.hold();
     },
-    release: (velocity) => os.release(node, velocity),
-    bounce: (velocity) => os.bounce(node, o, velocity),
+    start(node, o, touch) {
+      const start = platform.metrics(node, o);
+      d = { node, o, start, base: os.held(node), touch, samples: [], track: [] };
+    },
+    move(at, time, now) {
+      const drag = d;
+      if (!drag) return;
+      drag.samples.push({ time, at });
+      if (drag.samples.length > 32) drag.samples.shift();
+      trackSample(drag.track, time, at, now);
+      if (!drag.touch) return place(at);
+      // A finger's list moves once a frame, to where the finger was a moment ago, as the drag moves it,
+      // until it is where the newest sample says.
+      drag.follow ??= platform.frames((t) => {
+        const to = resample(drag.track, t)!;
+        place(to);
+        if (to === drag.track[drag.track.length - 1]!.at) {
+          drag.follow?.();
+          drag.follow = undefined;
+        }
+      });
+    },
+    end(time) {
+      const drag = d;
+      d = undefined;
+      if (drag) {
+        drag.follow?.();
+        const lastAt = drag.samples[drag.samples.length - 1]?.at ?? 0;
+        if (time !== undefined) drag.samples.push({ time, at: lastAt });
+        const velocity = time === undefined ? 0 : -releaseVelocity(drag.samples);
+        if (drag.touch) {
+          d = drag;
+          place(lastAt);
+          d = undefined;
+        }
+        if (os.release(drag.node, drag.o, velocity)) platform.stopGlide();
+        else if (velocity !== 0) watch(drag.node, drag.o);
+      }
+      // A press that took no list held still springs back.
+      os.free();
+    },
   };
 }

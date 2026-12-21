@@ -25,7 +25,7 @@ import {
   type ScrollMetrics,
 } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll } from "@tv-ui/base";
-import type { Orientation, OverscrollBounce } from "@tv-ui/core";
+import type { Orientation } from "@tv-ui/core";
 import { call, internalOf, metas, shown, startOf } from "./kit";
 import { areasAt, layerAt, scrollMetrics } from "./scroll";
 
@@ -109,11 +109,7 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
   let begun: { cx: number; cy: number; x: number; y: number; touch: boolean } | undefined;
   // The drag: its area, the metrics at its start, the offset it last asked for, the pointer's samples,
   // the glide's time constant, and the frames that move it while the pointer moves.
-  // With the `overscroll` extension, its part in a drag that bounces past the list's ends (`bounce`), and
-  // the pull the list showed when the drag took it over past one (`shift`, in pointer pixels).
-  let drag:
-    | { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void; bounce?: OverscrollBounce; shift: number }
-    | undefined;
+  let drag: { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void } | undefined;
   let stopGlide: (() => void) | undefined;
   const glide = () => {
     stopGlide?.();
@@ -127,18 +123,10 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
    */
   const follow = (d: NonNullable<typeof drag>) => (time: number) => {
     const at = resample(d.track, time)!;
-    moveTo(d, at);
+    const next = dragOffset(d.start, at);
+    const delta = next - d.sent;
+    if (delta !== 0 && call(() => d.area.onDrag(delta, false)) === true) d.sent = next;
     if (at === d.track[d.track.length - 1]!.at) stopFollow(d);
-  };
-  /**
-   * Puts the list where a pointer `at` pixels from where the drag began puts it. Past an end, with the
-   * `overscroll` extension, the list goes on beyond it, held back as a rubber band; back inside, it goes
-   * on from where it shows.
-   */
-  const moveTo = (d: NonNullable<typeof drag>, at: number) => {
-    const next = dragOffset(d.start, at - d.shift);
-    d.bounce?.move(next, d.start.offset - at + d.shift - next);
-    if (next !== d.sent && call(() => d.area.onDrag(next - d.sent, false)) === true) d.sent = next;
   };
   const stopFollow = (d: NonNullable<typeof drag>) => {
     d.follow?.();
@@ -160,14 +148,9 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
     // The pointer moved one way, the content the other.
     const velocity = -releaseVelocity(d.samples);
     const { area, tau } = d;
-    // Let go past an end: the list springs back to it.
-    if (d.bounce) {
-      moveTo(d, lastAt);
-      if (d.bounce.release(velocity)) return true;
-    }
     // A finger that rested: the list goes where it let go (the frames follow it a moment behind).
     if (velocity === 0 && !area.snap) {
-      const rest = dragOffset(d.start, lastAt - d.shift);
+      const rest = dragOffset(d.start, lastAt);
       if (rest !== d.sent && call(() => area.onDrag(rest - d.sent, false)) === true) d.sent = rest;
     }
     if (area.snap) {
@@ -176,7 +159,7 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
     } else if (velocity !== 0 && !k.reduced()) {
       // It slows down and comes to rest on a whole pixel, its speed falling smoothly to 0.
       // A finger's list may still be a sample behind it: the glide makes that up as it goes.
-      const from = dragOffset(d.start, lastAt - d.shift);
+      const from = dragOffset(d.start, lastAt);
       const path = inertia(velocity, from, tau, from - d.sent);
       let start: number | undefined;
       let travelled = 0;
@@ -186,11 +169,8 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
         const at = path.at(elapsed);
         const delta = at - travelled;
         travelled = at;
-        // At an end, or at rest: it stops there (with `overscroll`, bouncing past the end at its speed, a frame's step).
-        if (delta !== 0 && call(() => area.onDrag(delta, false)) !== true) {
-          d.bounce?.bounce(delta / 16);
-          glide();
-        } else if (elapsed >= path.duration) glide();
+        // At an end, or at rest: it stops there.
+        if ((delta !== 0 && call(() => area.onDrag(delta, false)) !== true) || elapsed >= path.duration) glide();
       });
     }
     return true;
@@ -239,9 +219,7 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
         // Cancel any wheel ease or snap still in flight so the drag starts where the list shows now.
         call(() => area.onDrag(0, false));
         const start = metricsOf(area);
-        drag = { area, start, sent: start.offset, samples: [], track: [], tau: press.touch ? TOUCH_INERTIA_TIME : INERTIA_TIME, shift: 0 };
-        // With `overscroll`, the list bounces past its ends (and a drag takes over one past an end from where it shows).
-        drag.bounce = k.overscroll?.drag(drag, press.touch);
+        drag = { area, start, sent: start.offset, samples: [], track: [], tau: press.touch ? TOUCH_INERTIA_TIME : INERTIA_TIME };
         // The press is a drag now: its release clicks nothing.
         k.cancelClick();
         // A finger has no cursor: only a mouse or a pen shows `grabbing`.
@@ -257,7 +235,10 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
       // A finger's list moves on the frames, to where the finger was then; a mouse's at once (its
       // moves come on the frames' beat).
       if (press.touch) drag.follow ??= k.frames(follow(drag));
-      else moveTo(drag, along);
+      else {
+        const next = dragOffset(drag.start, along);
+        if (next !== drag.sent && call(() => drag!.area.onDrag(next - drag!.sent, false)) === true) drag.sent = next;
+      }
       return true;
     },
     up(p) {

@@ -67,4 +67,4 @@ A list's own `overscroll` prop overrides the app's:
 
 ## Size
 
-It is its own module. An app that does not import it ships none of it: drag scrolling and the wheel only call one more hook when a list reaches an end, about 130 B gzip for an app that drags its lists. With it, an app grows by about 1.2 kB gzip on either adapter.
+It is its own module. An app that does not import it ships none of it, not a byte: drag scrolling and the wheel do not know it exists. It follows the same drags and wheels itself and moves a list only past an end, where drag scrolling holds it still. With it, an app grows by about 2.3 kB gzip on either adapter.
