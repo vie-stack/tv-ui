@@ -290,7 +290,7 @@ Every [base Select](/base/select) prop except `style` is accepted (`items`, `val
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `label` | `string` | | Text above the field, also announced. One line, cut with `…` to the field's width when longer. A click or a tap on it opens or closes the menu, as on the field; the remote never stops on it. |
+| `label` | `string` | | Text above the field, also announced. One line, laid out at the field's width: a label the field holds shows whole on every screen (a phone's browser may draw a font a touch wider than it measures), and only one longer than the field is cut with `…` at its edge. A click or a tap on it opens or closes the menu, as on the field; the remote never stops on it. |
 | `description` | `string` | | Help text below the field. |
 | `error` | `string \| boolean` | | Marks the value invalid: a red frame, and a string message below in place of `description`. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Field height and type size, for the field and the menu. |
