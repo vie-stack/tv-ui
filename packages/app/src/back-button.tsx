@@ -153,10 +153,13 @@ export function BackButton(props: BackButtonProps): Element {
       if (!list) return;
       // A page that got shorter (a tab or a season with fewer rows) holds its end: the offset that moved up
       // with it is no scroll of the user's, and the button stays as it was.
-      const shrunk = max !== undefined && list.max < max && list.offset >= list.max - 1;
+      // A finger's fling pulls the page past its ends (overscroll's rubber band) and it springs back: read the
+      // offset within the page, so the spring back from past its end is no scroll up.
+      const at = Math.max(0, Math.min(list.offset, list.max));
+      const shrunk = max !== undefined && list.max < max && at >= list.max - 1;
       max = list.max;
-      if (shrunk) state = { hidden: state.hidden, from: Math.min(list.offset, list.max) };
-      else state = hideOnScroll(state, list.offset, inset() + side(), BACK_BUTTON_SCROLL / (ratio || 1));
+      if (shrunk) state = { hidden: state.hidden, from: at };
+      else state = hideOnScroll(state, at, inset() + side(), BACK_BUTTON_SCROLL / (ratio || 1));
       setHidden(state.hidden);
     };
     onCleanup(() => waiting?.());

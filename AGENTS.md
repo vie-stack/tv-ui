@@ -1543,7 +1543,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   each target: one key may send the page on and back again (the reveal, then the margins or `nearestVisible`),
   which is no scroll, and read target by target that showed the button over the page. A page that gets shorter
   and holds its end (a tab or a season with fewer rows) moves its offset up with it: no scroll of the user's
-  either, and the button stays as it was.
+  either, and the button stays as it was. A finger's fling that pulls the page past its end (overscroll's rubber
+  band) springs back to it: the button reads the offset within the page (`0` to its `max`), so that bounce is no
+  scroll up (the owner's report: on a phone the button came back over the episodes after a swipe).
   `hideOnScroll={false}` keeps it in place. Specs `back button:` in `test/features.tsx` (both
   adapters: a click and a tap go back, a deep link goes Home in place, hidden on a TV, out of the way
   as the page scrolls down by the wheel, the keys and a finger); unit tests
