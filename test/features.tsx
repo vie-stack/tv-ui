@@ -8042,6 +8042,59 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBe("Row 1");
       cleanup();
     });
+    spec("nav layout: with scrollBarFull the page's scroll bar runs from the stage's top edge, drawn over the fixed bar, and the mouse drags it there; without it the bar is drawn over its top", async () => {
+      for (const full of [true, false]) {
+        let first: HostNode | undefined;
+        let menu: HostNode | undefined;
+        let track: HostNode | undefined;
+        const ui = () => (
+          <NavLayout
+            navRef={(n) => (menu = n)}
+            items={[{ id: "home", label: "Home" }]}
+            active="home"
+            scrollBar={(slot) => <StyledScrollBar ref={(n: HostNode) => (track = n)} target={slot.target} drag x={1904} y={slot.y} height={slot.height} show="always" />}
+            scrollBarFull={full}
+          >
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <Button ref={(n) => i === 1 && (first = n)} autofocus={i === 1} label={`Row ${i}`} width={400} height={400} />
+            ))}
+          </NavLayout>
+        );
+        const a = await mount(ui, ["focusScope", "overlay", "scroll", "dragScroll"]);
+        await a.layout();
+        const host = a.host();
+        // The scroll bar spans the stage's whole height from its top edge.
+        expect(host.bounds!(track!)).toMatchObject({ y: 0, height: 1080 });
+        // Drawn after the fixed bar (above it) with scrollBarFull, before it (under it) without.
+        const path = (n: HostNode) => {
+          const up = [n];
+          for (let p = host.parentNode!(n); p; p = host.parentNode!(p)) up.unshift(p);
+          return up;
+        };
+        const barPath = path(track!);
+        const navPath = path(menu!);
+        let i = 0;
+        while (barPath[i] === navPath[i]) i++;
+        const siblings = host.childNodes!(barPath[i - 1]!);
+        expect(siblings.indexOf(barPath[i]!) > siblings.indexOf(navPath[i]!)).toBe(full);
+        if (full) {
+          // Its thumb starts at the stage's top, beside the bar's icons: a press there drags the page.
+          const bar = host.bounds!(menu!);
+          const start = host.bounds!(first!).y;
+          const y = bar.y + bar.height / 2;
+          // The first move puts the pointer in use; the bar takes the next.
+          await a.mouseMove(1912, y + 10);
+          await a.mouseMove(1912, y);
+          expect(a.cursor()).toBe("pointer");
+          await a.mouseDown(1912, y);
+          await a.mouseDrag(1912, y + 200);
+          await a.mouseUp(1912, y + 200);
+          await a.layout();
+          expect(host.bounds!(first!).y).toBeLessThan(start - 200);
+        }
+        cleanup();
+      }
+    });
     spec("nav layout: endAt edge puts the bar's end against its right edge, Right from the last tab reaches it", async () => {
       let gear: HostNode | undefined;
       const ui = () => (
