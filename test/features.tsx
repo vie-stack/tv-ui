@@ -27,7 +27,7 @@ import { SearchFilters } from "@tv-ui/block/search/filters";
 import { searchKeyboard } from "@tv-ui/block/search/keyboard";
 import { compactLayouts } from "@tv-ui/core/keyboard-layouts";
 import { CardPlace, GridSkeleton, HeroSkeleton, RailSkeleton, SearchSkeleton, TitleDetailSkeleton } from "@tv-ui/block/skeleton";
-import { TitleDetail } from "@tv-ui/block/title-detail";
+import { TitleDetail, detailLogoSize } from "@tv-ui/block/title-detail";
 import { Dialog } from "@tv-ui/base/dialog";
 import { PullToRefresh, type PullPhase } from "@tv-ui/base/pull-to-refresh";
 import { Link } from "@tv-ui/base/link";
@@ -6667,6 +6667,43 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           () => <TitleDetail width={1920} height={1080} top={180} poster="p.jpg" title="Title" meta={["2026"]} tags={["Action"]} description="One line" credits="Somebody" actions={button()} />,
           () => <TitleDetailSkeleton width={1920} height={1080} top={180} title="Title" meta={["2026"]} tags={["Action"]} description="One line" actions={[180]} />,
         ],
+        // The title's logo in its place: its box (`detailLogoSize`), the title known resting on its bottom edge.
+        "title logo": [
+          () => (
+            <TitleDetail
+              width={1920}
+              height={1080}
+              poster="p.jpg"
+              title="Title"
+              // No logo (yet): the title in the logo's box, where the skeleton puts it.
+              logo={<HeroLogo title="Title" keepBox {...detailLogoSize(darkTheme, 1920, true)} />}
+              meta={["2026"]}
+              tags={["Action"]}
+              description="One line"
+              credits="Somebody"
+              actions={button()}
+            />
+          ),
+          () => <TitleDetailSkeleton width={1920} height={1080} title="Title" logo meta={["2026"]} tags={["Action"]} description="One line" actions={[180]} />,
+        ],
+        "title logo narrow": [
+          () => (
+            <TitleDetail
+              width={960}
+              height={1080}
+              backdrop="b.jpg"
+              poster="p.jpg"
+              title="Title"
+              logo={<HeroLogo title="Title" keepBox {...detailLogoSize(darkTheme, 960, true, 64 /* the stage's inset: the page is 960 wide in a 1920 stage */)} />}
+              meta={["2026"]}
+              tags={["Action"]}
+              description="One line"
+              credits="Somebody"
+              actions={button()}
+            />
+          ),
+          () => <TitleDetailSkeleton width={960} height={1080} title="Title" logo meta={["2026"]} tags={["Action"]} description="One line" actions={[180]} />,
+        ],
         // A phone's page: the backdrop across the top, the poster beside the title, the rest across the page.
         "title narrow": [
           () => <TitleDetail width={960} height={1080} backdrop="b.jpg" poster="p.jpg" title="Title" meta={["2026"]} tags={["Action"]} description="One line" credits="Somebody" actions={button()} />,
@@ -6696,7 +6733,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
               <Box ref={(n: HostNode) => (places = n)}>{skeleton()}</Box>
             </Box>
           ),
-          ["focusScope", "reveal", "overlay", ...(name.startsWith("slides") ? (["image"] as const) : [])],
+          ["focusScope", "reveal", "overlay", ...(name.startsWith("slides") || name.startsWith("title logo") ? (["image"] as const) : [])],
         );
         await settle(a);
         // A string in a text is a child too, with no children and no place of its own.

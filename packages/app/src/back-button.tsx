@@ -141,15 +141,36 @@ export function BackButton(props: BackButtonProps): Element {
     if (untrack(() => props.hideOnScroll) === false || !host.onScroll || !host.listState || !host.parentNode) return;
     let page: HostNode | null = null;
     let state: HideOnScroll = { hidden: false, from: 0 };
+    // Read where the page is going once a frame, not at each target it is sent to: one key may send it on
+    // and back again (the reveal, then the margins or the nearest row in view), which is no scroll at all,
+    // and a step down then up again would show the button over the page.
+    let waiting: (() => void) | undefined;
+    let max: number | undefined;
+    const settle = () => {
+      waiting?.();
+      waiting = undefined;
+      const list = page ? host.listState!(page) : null;
+      if (!list) return;
+      // A page that got shorter (a tab or a season with fewer rows) holds its end: the offset that moved up
+      // with it is no scroll of the user's, and the button stays as it was.
+      const shrunk = max !== undefined && list.max < max && list.offset >= list.max - 1;
+      max = list.max;
+      if (shrunk) state = { hidden: state.hidden, from: Math.min(list.offset, list.max) };
+      else state = hideOnScroll(state, list.offset, inset() + side(), BACK_BUTTON_SCROLL / (ratio || 1));
+      setHidden(state.hidden);
+    };
+    onCleanup(() => waiting?.());
     onCleanup(
       host.onScroll((lists) => {
         const parent = box && host.parentNode!(box);
         if (!parent) return;
         for (const list of lists ?? []) page = pageOf(host, list, parent) ?? page;
-        const offset = page ? host.listState!(page)?.offset : undefined;
-        if (offset === undefined) return;
-        state = hideOnScroll(state, offset, inset() + side(), BACK_BUTTON_SCROLL / (ratio || 1));
-        setHidden(state.hidden);
+        if (waiting) return;
+        if (host.frames) waiting = host.frames(settle);
+        else {
+          const timer = setTimeout(settle, 16);
+          waiting = () => clearTimeout(timer);
+        }
       }),
     );
   };

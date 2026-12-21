@@ -41,10 +41,16 @@ export interface HeroLogoProps {
   src?: string;
   /** The title, drawn as the banner draws it while the adapter draws no images and while there is no `src`; in the logo's box while the picture has not come after `HERO_LOGO_WAIT`, when it fails and when it has no size. */
   title: string;
-  /** The box the logo is fitted in. Default 640 (less on a narrow stage). */
+  /** The box the logo is fitted in. Default 640 (less on a narrow stage). Given, the title that stands in for the logo wraps at it too. */
   width?: number;
   /** Default 200. */
   height?: number;
+  /**
+   * The title stands in the logo's box, on its bottom edge, also with no `src` and where the adapter draws no
+   * images, so the box keeps its size whatever comes: a title page (`TitleDetail`'s `logo`) laid out before it
+   * knew whether the title has a logo. Default `false`: the title alone, as the banner draws it.
+   */
+  keepBox?: boolean;
   /** The picture is an SVG whose address says otherwise (an SVG file or a `data:image/svg+xml` address are known as such). */
   svg?: boolean;
 }
@@ -65,6 +71,8 @@ export function HeroLogo(props: HeroLogoProps) {
   const images = useHasImages();
   const column = () => heroContentWidth(theme, viewport().width);
   const box = () => heroLogoSize(column(), props.width, props.height);
+  // The width the title wraps at in the logo's place: the box's when the app gives one.
+  const across = () => props.width ?? column();
   const [size, setSize] = createSignal<ImageSize | undefined>();
   const [failed, setFailed] = createSignal<string | undefined>();
   const [waited, setWaited] = createSignal(false);
@@ -101,23 +109,28 @@ export function HeroLogo(props: HeroLogoProps) {
   const display = textOf(theme, "display");
   // The title in the logo's box: as many lines as the box holds, resting on its bottom edge.
   const lines = () => Math.max(1, Math.floor(box().height / (display.lineHeight ?? box().height)));
+  const standIn = () => (
+    <Box width={across()} height={box().height} direction="column" justify="end">
+      <Text {...display} width={across()} maxLines={lines()}>
+        {props.title}
+      </Text>
+    </Box>
+  );
   return (
     <Show
       when={images && props.src && failed() !== props.src}
       fallback={
-        <Text {...textOf(theme, "display")} width={column()} maxLines={2}>
-          {props.title}
-        </Text>
+        props.keepBox ? (
+          standIn()
+        ) : (
+          <Text {...textOf(theme, "display")} width={across()} maxLines={2}>
+            {props.title}
+          </Text>
+        )
       }
     >
       <Box width={box().width} height={box().height}>
-        <Show when={waited() && !ready()}>
-          <Box width={column()} height={box().height} direction="column" justify="end">
-            <Text {...display} width={column()} maxLines={lines()}>
-              {props.title}
-            </Text>
-          </Box>
-        </Show>
+        <Show when={waited() && !ready()}>{standIn()}</Show>
         <HostImage
           src={props.src}
           svg={props.svg ?? /^data:image\/svg|\.svg(\?|#|$)/i.test(props.src!)}
