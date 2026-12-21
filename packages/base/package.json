@@ -30,6 +30,10 @@
       "types": "./dist/input/touch-menu/index.d.ts",
       "import": "./dist/input/touch-menu/index.js"
     },
+    "./pull-to-refresh": {
+      "types": "./dist/pull-to-refresh/index.d.ts",
+      "import": "./dist/pull-to-refresh/index.js"
+    },
     "./dialog/drag": {
       "types": "./dist/dialog/drag/index.d.ts",
       "import": "./dist/dialog/drag/index.js"

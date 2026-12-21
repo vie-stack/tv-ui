@@ -29,6 +29,7 @@ import { compactLayouts } from "@tv-ui/core/keyboard-layouts";
 import { CardPlace, GridSkeleton, HeroSkeleton, RailSkeleton, SearchSkeleton, TitleDetailSkeleton } from "@tv-ui/block/skeleton";
 import { TitleDetail } from "@tv-ui/block/title-detail";
 import { Dialog } from "@tv-ui/base/dialog";
+import { PullToRefresh, type PullPhase } from "@tv-ui/base/pull-to-refresh";
 import { Link } from "@tv-ui/base/link";
 import { linkMenu } from "@tv-ui/base/link/menu";
 import { LinkStatus } from "@tv-ui/base/link/status";
@@ -71,6 +72,8 @@ export const FEATURES = [
   "springScroll",
   "overscroll",
   "overscrollTouch",
+  "pullToRefresh",
+  "pullToRefreshTouch",
   "liveViewport",
   "desktop",
   "pointerTarget",
@@ -103,6 +106,8 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   springScroll: "spring-scroll",
   overscroll: "overscroll",
   overscrollTouch: "overscroll",
+  pullToRefresh: "pull-to-refresh",
+  pullToRefreshTouch: "pull-to-refresh",
   liveViewport: "live-viewport",
   desktop: "desktop",
   pointerTarget: "pointer-target",
@@ -2374,6 +2379,161 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await t.release();
       await t.a.wait(600);
       expect(t.m.get().offset).toBeLessThanOrEqual(920 + 1e-3);
+      cleanup();
+    });
+
+    /**
+     * The overscroll page (./bouncePage) in a pull to refresh 1080 tall whose indicator is 120 (its
+     * threshold), with `onRefresh` resolved by the spec, for the pull to refresh specs.
+     */
+    const refreshPage = () => {
+      const { refs, ui: page } = bouncePage();
+      const done: (() => void)[] = [];
+      const phases: PullPhase[] = [];
+      const onRefresh = vi.fn(() => new Promise<void>((resolve) => done.push(resolve)));
+      const ui = () => (
+        <PullToRefresh width={1920} height={1080} indicatorHeight={120} onRefresh={onRefresh} onPhaseChange={(p) => phases.push(p)} dot={{ color: "#ffffffff" }}>
+          {page()}
+        </PullToRefresh>
+      );
+      return { refs, ui, done, phases, onRefresh };
+    };
+    /** Where row 0 draws on the stage: the page's top, which the pull moves down. */
+    const pageTop = (a: FeatureApp, refs: { rows: HostNode[] }) => a.drawn(refs.rows[0]!).y;
+
+    spec("pull to refresh: a finger pulls a page at its top down, the page following it less and less; let go past the threshold it refreshes, held at the indicator's height until onRefresh settles, then springs back; nothing is pressed and the page does not scroll", async () => {
+      const r = refreshPage();
+      const a = await mount(r.ui, ["overlay", "scroll", "dragScroll", "touch", "pullToRefresh", "motion"]);
+      await a.focus(r.refs.rows[0]!);
+      const m = metricsOf(a, r.refs.page!);
+      expect(pageTop(a, r.refs)).toBe(0);
+      await a.touchStart(960, 200);
+      const tops: number[] = [];
+      for (let i = 1; i <= 15; i++) {
+        await a.touchMove(960, 200 + i * 20, 32);
+        tops.push(pageTop(a, r.refs));
+      }
+      await a.wait(64);
+      const top = pageTop(a, r.refs);
+      // 300 down: past the threshold (120), short of 2.5 times it, less than the finger.
+      expect(top).toBeGreaterThan(120);
+      expect(top).toBeLessThan(300);
+      for (let i = 1; i < tops.length; i++) expect(tops[i]!).toBeGreaterThanOrEqual(tops[i - 1]!);
+      expect(r.phases).toContain("armed");
+      // The page list never scrolled: the pull moved it.
+      expect(m.history.every((o) => Math.abs(o) < 1e-6)).toBe(true);
+      await a.touchEnd(960, 500);
+      expect(r.onRefresh).toHaveBeenCalledTimes(1);
+      await a.wait(900);
+      expect(pageTop(a, r.refs)).toBeCloseTo(120, 3);
+      expect(a.focused()).toBe("Row 0");
+      // Done: it springs back, every frame closer to the top.
+      for (const resolve of r.done) resolve();
+      await a.wait(0);
+      const back: number[] = [];
+      for (let i = 0; i < 50; i++) {
+        await a.wait(16);
+        back.push(pageTop(a, r.refs));
+      }
+      for (let i = 1; i < back.length; i++) expect(back[i]!).toBeLessThanOrEqual(back[i - 1]! + 1e-6);
+      expect(back[back.length - 1]).toBeCloseTo(0, 3);
+      expect(r.phases.slice(-3)).toEqual(["refreshing", "settle", "idle"]);
+      cleanup();
+    });
+
+    spec("pull to refresh: a pull let go short of the threshold springs back and refreshes nothing; a mouse's drag pulls too", async () => {
+      const r = refreshPage();
+      const a = await mount(r.ui, ["overlay", "scroll", "dragScroll", "pullToRefresh", "motion"]);
+      await a.mouseDown(960, 200);
+      for (let i = 1; i <= 6; i++) await a.mouseDrag(960, 200 + i * 10);
+      await a.wait(32);
+      const top = pageTop(a, r.refs);
+      expect(top).toBeGreaterThan(30);
+      expect(top).toBeLessThan(120);
+      await a.mouseUp(960, 260);
+      await a.wait(900);
+      expect(pageTop(a, r.refs)).toBeCloseTo(0, 3);
+      expect(r.onRefresh).not.toHaveBeenCalled();
+      cleanup();
+    });
+
+    spec("pull to refresh: no pull from a page scrolled down, from a drag up or sideways (a rail drags), without the extension, or for a mouse with input touch", async () => {
+      const drag = async (extensions: FeatureName[], from: [number, number], to: [number, number], scrolled = false, touch = true) => {
+        const r = refreshPage();
+        const a = await mount(r.ui, extensions);
+        const m = metricsOf(a, r.refs.page!);
+        if (scrolled) await a.focus(r.refs.rows[2]!);
+        await a.wait(32);
+        const before = m.get().offset;
+        const steps = 10;
+        if (touch) await a.touchStart(...from);
+        else await a.mouseDown(...from);
+        for (let i = 1; i <= steps; i++) {
+          const x = from[0] + ((to[0] - from[0]) * i) / steps;
+          const y = from[1] + ((to[1] - from[1]) * i) / steps;
+          await (touch ? a.touchMove(x, y, 32) : a.mouseDrag(x, y));
+        }
+        // At rest before the release: no glide runs on into the next mount.
+        await a.wait(200);
+        const shown = pageTop(a, r.refs) + m.get().offset;
+        if (touch) await a.touchEnd(...to);
+        else await a.mouseUp(...to);
+        return { r, a, before, m, shown };
+      };
+      const all: FeatureName[] = ["overlay", "scroll", "dragScroll", "touch", "pullToRefresh", "motion"];
+      // Scrolled down: the drag scrolls the page back up, no pull.
+      const down = await drag(all, [960, 300], [960, 600], true);
+      expect(down.before).toBeGreaterThan(0);
+      expect(down.m.get().offset).toBeLessThan(down.before);
+      expect(down.r.phases).toEqual([]);
+      // Up: the page scrolls.
+      const up = await drag(all, [960, 900], [960, 500]);
+      expect(up.m.get().offset).toBeGreaterThan(0);
+      expect(up.r.phases).toEqual([]);
+      // Sideways over the rail: the rail drags, nothing pulls.
+      const side = await drag(all, [600, 600], [200, 640]);
+      expect(side.r.phases).toEqual([]);
+      expect(side.shown).toBe(0);
+      // Without the extension, and a mouse with input touch.
+      for (const [extensions, touch] of [
+        [["overlay", "scroll", "dragScroll", "touch", "motion"], true],
+        [["overlay", "scroll", "dragScroll", "pullToRefreshTouch", "motion"], false],
+      ] as const) {
+        const p = await drag([...extensions], [960, 200], [960, 500], false, touch);
+        expect(p.r.phases, extensions.join()).toEqual([]);
+        expect(pageTop(p.a, p.r.refs)).toBe(0);
+      }
+      const t = await drag(["overlay", "scroll", "dragScroll", "touch", "pullToRefreshTouch", "motion"], [960, 200], [960, 500]);
+      expect(t.r.phases).toContain("armed");
+      cleanup();
+    });
+
+    spec("pull to refresh: with overscroll on, the pull takes the page's top (the list never goes past its start) and overscroll keeps its end", async () => {
+      for (const order of [
+        ["overlay", "scroll", "dragScroll", "touch", "overscroll", "pullToRefresh", "motion"],
+        ["overlay", "scroll", "dragScroll", "touch", "pullToRefresh", "overscroll", "motion"],
+      ] as FeatureName[][]) {
+        const r = refreshPage();
+        const a = await mount(r.ui, order);
+        const m = metricsOf(a, r.refs.page!);
+        await a.touchStart(960, 200);
+        for (let i = 1; i <= 15; i++) await a.touchMove(960, 200 + i * 20, 32);
+        await a.wait(64);
+        expect(pageTop(a, r.refs), order.join()).toBeGreaterThan(120);
+        expect(m.history.every((o) => o >= -1e-6), order.join()).toBe(true);
+        await a.touchEnd(960, 500);
+        for (const resolve of r.done) resolve();
+        await a.wait(1200);
+        expect(pageTop(a, r.refs)).toBeCloseTo(0, 3);
+        // The end still bounces: 920 to the end, then on.
+        await a.touchStart(960, 1000);
+        for (let i = 1; i <= 33; i++) await a.touchMove(960, 1000 - i * 40, 32);
+        await a.wait(64);
+        expect(m.get().offset, order.join()).toBeGreaterThan(925);
+        await a.touchEnd(960, 1000 - 33 * 40);
+        await a.wait(900);
+        expect(m.get().offset).toBeCloseTo(920, 3);
+      }
       cleanup();
     });
 

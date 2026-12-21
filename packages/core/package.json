@@ -47,6 +47,10 @@
       "types": "./dist/overscroll/index.d.ts",
       "import": "./dist/overscroll/index.js"
     },
+    "./pull-to-refresh": {
+      "types": "./dist/pull-to-refresh/index.d.ts",
+      "import": "./dist/pull-to-refresh/index.js"
+    },
     "./scroll-bar": {
       "types": "./dist/scroll-bar/index.d.ts",
       "import": "./dist/scroll-bar/index.js"
