@@ -112,6 +112,13 @@ export interface PictureViewerProps extends OmitProps<BoxProps, "children" | "wi
   inset?: number;
   /** The most a picture zooms. Default 4 (`ZOOM_MAX`). */
   maxZoom?: number;
+  /**
+   * A plain wheel zooms the picture about the pointer, eased, as Ctrl and the wheel (a trackpad's pinch)
+   * always do: for a desktop's mouse, whose wheel has no other use here. It never turns to another
+   * picture, and every wheel over the viewer stays in it. Default false: a plain wheel pans a zoomed
+   * picture and, at rest, goes on to the keys it stands for.
+   */
+  wheelZoom?: boolean;
   /** Takes the focus when it shows. */
   autofocus?: boolean;
 }
@@ -149,6 +156,10 @@ const TAP_TIME = 400;
 const REST_TIME = 50;
 /** Ms of a picture's turn and its spring back. */
 const TURN_TIME = 280;
+/** Pixels of a plain wheel (`wheelZoom`) for each e-fold of zoom: a mouse's notch (100 px) zooms about 1.3 times. */
+const WHEEL_ZOOM_PIXELS = 400;
+/** Ms a plain wheel's zoom eases to where it goes; the next notch goes on from there. */
+const WHEEL_ZOOM_TIME = 160;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -158,7 +169,7 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
  * under it. Left and Right turn to the picture before and after (OK and the other keys do nothing
  * here, so a layer around it takes Back). With the adapter's `gestures` extension, a finger swipes,
  * pinches, pans and double-taps, and the mouse drags, double-clicks and zooms with Ctrl and the wheel
- * (a trackpad's pinch); a close button shows for them. The pictures beside the shown one are drawn
+ * (a trackpad's pinch), or with the wheel alone (`wheelZoom`); a close button shows for them. The pictures beside the shown one are drawn
  * just off the stage, so the renderer has them when a swipe brings them in. A picture zoomed in loads
  * its `zoomSrc`, once.
  */
@@ -470,8 +481,23 @@ export function PictureViewer(props: PictureViewerProps): Element {
     lastTap = undefined;
     settle(p!);
   };
+  // Where a plain wheel's eased zoom goes, while it moves: the next notch zooms on from there.
+  let wheelTo: Pose | undefined;
+  let wheelMotion: (() => void) | undefined;
   const onWheel = (e: HostWheelEvent) => {
     const p = pose();
+    if (props.wheelZoom && !e.ctrl) {
+      setInput("mouse");
+      // A turn or a swipe under way keeps going: the wheel never moves to another picture.
+      if (p.dx !== 0 || pointers.length) return true;
+      const from = wheelTo && stopMotion && stopMotion === wheelMotion ? wheelTo : p;
+      const scale = Math.min(maxZoom(), Math.max(ZOOM_MIN, from.scale * Math.exp(-e.deltaY / WHEEL_ZOOM_PIXELS)));
+      const to = scale <= ZOOM_MIN ? atRest() : clampPose(from, scale, { x: e.x, y: e.y });
+      wheelTo = to;
+      goTo(p, to, WHEEL_ZOOM_TIME);
+      wheelMotion = stopMotion;
+      return true;
+    }
     if (e.ctrl) {
       stop();
       setInput("mouse");
@@ -531,7 +557,7 @@ export function PictureViewer(props: PictureViewerProps): Element {
     const own = props.pictures[index()]?.label;
     return own ? `${counterText()}, ${own}` : counterText();
   };
-  const rest$ = omit(props, "pictures", "index", "defaultIndex", "onIndexChange", "onZoomChange", "onClose", "closeLabel", "counter", "hints", "defaultInput", "width", "height", "inset", "maxZoom", "autofocus");
+  const rest$ = omit(props, "pictures", "index", "defaultIndex", "onIndexChange", "onZoomChange", "onClose", "closeLabel", "counter", "hints", "defaultInput", "width", "height", "inset", "maxZoom", "wheelZoom", "autofocus");
   const iconSize = () => Math.round(theme.typography.sm.fontSize * 1.1);
   const closeSize = () => actionsHeight(theme);
   const close = useRowFocus(theme);

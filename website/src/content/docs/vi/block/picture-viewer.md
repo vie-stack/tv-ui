@@ -63,6 +63,7 @@ const [index, setIndex] = createSignal(0);
 | `hints` | `ViewerHints` | | Các chữ của dòng gợi ý: `keys` (`"previous / next"`, sau icon hai mũi tên), `close` (`"Back close"`), `touch`, `mouse`. Gợi ý cho ngón tay và chuột, sau bộ đếm, xuống dòng ở bề ngang của stage trừ hai lề, mỗi dòng canh giữa, và ảnh chừa chỗ cho mọi dòng: một câu dài bằng ngôn ngữ khác vẫn nằm trong màn hình một điện thoại cầm dọc. |
 | `defaultInput` | `"keys" \| "touch" \| "mouse"` | `"keys"` khi viền focus đang hiện, không thì `"mouse"` | Dòng gợi ý và nút đóng bắt đầu cho kiểu nhập nào; một cú nhấn hay một phím đổi nó. |
 | `maxZoom` | `number` | `4` | Mức phóng lớn nhất. |
+| `wheelZoom` | `boolean` | `false` | Con lăn thường cũng phóng quanh con trỏ, mượt, như trình xem ảnh trên máy tính; nó không bao giờ chuyển sang ảnh khác. Dành cho chuột trên máy tính: tắt trên TV và màn hình cảm ứng. |
 | `inset` | `number` | lề hai bên | Khoảng trống quanh một ảnh khi đứng yên (`sideInset`: 64 trên stage 1920, ít hơn trên điện thoại). |
 | `width` | `number` | chiều rộng stage | `useViewport()`. |
 | `height` | `number` | chiều cao stage | |
@@ -77,6 +78,7 @@ const [index, setIndex] = createSignal(0);
 | Chạm hai lần, nhấp đúp | 2.5× tại điểm đó, hoặc về lại 1×. |
 | Một ngón hoặc chuột trên ảnh đã phóng | Kéo ảnh, mép ảnh không bao giờ lọt vào trong stage. Chỉ chuyển ảnh khi đã kéo tới mép ảnh, và một cú hất làm ảnh trôi tiếp. |
 | Ctrl và con lăn (cú chụm trên trackpad) | Phóng quanh con trỏ, và trang không phóng to. Con lăn thường kéo một ảnh đã phóng. |
+| Con lăn, với `wheelZoom` | Lăn lên phóng to, lăn xuống thu nhỏ quanh con trỏ, từ 1× đến `maxZoom`, mượt; điểm dưới con trỏ đứng yên dưới nó. Không bao giờ chuyển sang ảnh khác. |
 
 Các lần chạm của ngón tay được đọc mỗi khung hình một lần, trễ một mẫu (`resample` của core, như khi kéo một danh sách), nên ảnh chuyển động đều dù trình duyệt của điện thoại gửi chúng thưa hay dày. Chuyển sang ảnh khác thì mức phóng trở về 1.
 
@@ -100,7 +102,7 @@ Các lần chạm của ngón tay được đọc mỗi khung hình một lần,
 
 ## Chuột và con trỏ
 
-Với extension `gestures` của adapter, chuột kéo giữa các ảnh, nhấp đúp để phóng, kéo một ảnh đã phóng và phóng bằng Ctrl với con lăn; khi đó dòng gợi ý nói như vậy, và nút đóng hiện ra. Không có extension, các ảnh không nhận cú nhấn nào, và các phím vẫn chạy như trên TV.
+Với extension `gestures` của adapter, chuột kéo giữa các ảnh, nhấp đúp để phóng, kéo một ảnh đã phóng và phóng bằng Ctrl với con lăn, hoặc chỉ con lăn khi có `wheelZoom` (ứng dụng trên máy tính bật nó cho con trỏ chính xác); khi đó dòng gợi ý nói như vậy, và nút đóng hiện ra. Không có extension, các ảnh không nhận cú nhấn nào, và các phím vẫn chạy như trên TV.
 
 ## Khả năng tiếp cận
 
