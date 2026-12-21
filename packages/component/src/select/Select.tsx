@@ -64,7 +64,9 @@ export function Select<V = string>(props: SelectProps<V>): Element {
   );
   const rest = omit(props, "description", "error", "size", "look", "width", "x", "y", "labelPress");
   const measure = useMeasureText();
-  // The label's own width: what it needs, at most the field's (it is cut there).
+  // The label's press area: what its text needs, at most the field's width. Its text is laid out at the
+  // field's width, so it is cut only where the field ends: a measure a little under what the screen
+  // draws (a phone's browser may draw the same font a touch wider) never cuts a label that fits.
   const labelWidth = () => Math.min(width(), Math.ceil(measure(props.label ?? "", { fontFamily: theme.typography.fontFamily, fontSize: small().fontSize })));
   const height = () => type().lineHeight + 2 * theme.spacing.xs;
   // The label's line above the field, and the space between them.
@@ -104,8 +106,8 @@ export function Select<V = string>(props: SelectProps<V>): Element {
             onPointerDown={() => pressLabel?.onPointerDown()}
             onPress={() => pressLabel?.onPress()}
           >
-            {/* A label longer than the field is cut to its width on one line, never drawn over what is beside it. */}
-            <Text fontFamily={theme.typography.fontFamily} fontSize={small().fontSize} lineHeight={small().lineHeight} color={c.foreground} width={labelWidth()} maxLines={1}>
+            {/* A label longer than the field is cut at the field's width on one line, never drawn over what is beside it. */}
+            <Text fontFamily={theme.typography.fontFamily} fontSize={small().fontSize} lineHeight={small().lineHeight} color={c.foreground} width={width()} maxLines={1}>
               {props.label}
             </Text>
           </Focusable>

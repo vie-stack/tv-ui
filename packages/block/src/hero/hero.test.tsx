@@ -6,7 +6,7 @@ import { heart, info, play, star, volumeX } from "@tv-ui/core/icons";
 import { HeroBanner, metaLine } from ".";
 import { HERO_PORTRAIT_SHARE, heroPortrait, heroPortraitHeight } from "./portrait";
 import { HeroButton } from "./button";
-import { HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "./parts";
+import { HERO_LOGO_WAIT, HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "./parts";
 import { heroSlides } from "./slides";
 
 test("metaLine joins the facts it is given", () => {
@@ -40,6 +40,36 @@ test("draws eyebrow, title, facts and description; the actions are a focusable r
   expect(play).toHaveBeenCalledOnce();
   host.key("right");
   expect(host.focused()!.label).toBe("More info");
+});
+
+test("a logo that has not come after HERO_LOGO_WAIT, or that has no size, leaves its title in its box", async () => {
+  vi.useFakeTimers();
+  try {
+    const [src, setSrc] = createSignal("slow.png");
+    const { root, host } = await mount(() => <HeroBanner title="The Glass Orchard" logo={<HeroLogo src={src()} title="The Glass Orchard" height={160} />} />);
+    const title = () => [...root.walk()].find((n) => n.kind === "text" && n.text === "The Glass Orchard");
+    await Promise.resolve();
+    // A logo that comes at once shows no title first.
+    expect(title()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(HERO_LOGO_WAIT);
+    // It never came (a TV that never loaded it): the title stands in the logo's box, on its bottom edge.
+    expect(title()).toBeTruthy();
+    expect(title()!.props.maxLines).toBe(Math.max(1, Math.floor(160 / (title()!.props.lineHeight as number))));
+    host.images.find((n) => n.props.src === "slow.png")!.load(800, 200);
+    await Promise.resolve();
+    // It came late: the logo takes the title's place.
+    expect(title()).toBeUndefined();
+    expect(host.images.find((n) => n.props.src === "slow.png")!.props.alpha).toBe(1);
+    // A picture with no size (an SVG without one) counts as not in.
+    setSrc("empty.svg");
+    await vi.advanceTimersByTimeAsync(HERO_LOGO_WAIT);
+    host.images.find((n) => n.props.src === "empty.svg")!.load(0, 0);
+    await Promise.resolve();
+    expect(title()).toBeTruthy();
+    expect(host.images.find((n) => n.props.src === "empty.svg")!.props.alpha).toBeLessThan(0.01);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("the billboard's parts: rank, logo, chips, aside; Right goes on to the aside's controls", async () => {

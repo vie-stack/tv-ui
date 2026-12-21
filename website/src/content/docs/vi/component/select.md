@@ -290,7 +290,7 @@ Nhận mọi prop của [Select của base](/base/select) trừ `style` (`items`
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `label` | `string` | | Chữ phía trên ô, cũng được đọc lên. Một dòng, cắt bằng `…` theo bề rộng của ô khi dài hơn. Click hay chạm vào nó mở hoặc đóng menu, như trên ô; remote không bao giờ dừng ở nó. |
+| `label` | `string` | | Chữ phía trên ô, cũng được đọc lên. Một dòng, dàn theo bề rộng của ô: nhãn vừa trong ô luôn hiện đủ trên mọi màn hình (trình duyệt của điện thoại có thể vẽ font rộng hơn một chút so với khi đo), và chỉ nhãn dài hơn ô mới bị cắt bằng `…` ở mép ô. Click hay chạm vào nó mở hoặc đóng menu, như trên ô; remote không bao giờ dừng ở nó. |
 | `description` | `string` | | Dòng gợi ý dưới ô. |
 | `error` | `string \| boolean` | | Đánh dấu giá trị không hợp lệ: khung đỏ, và một chuỗi hiện bên dưới thay cho `description`. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Chiều cao và cỡ chữ, cho ô và menu. |

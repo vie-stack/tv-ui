@@ -18,7 +18,7 @@ import { NavLayout } from "@tv-ui/block/nav-layout";
 import { NAV_RAIL_OPEN_WIDTH, navRail } from "@tv-ui/block/nav-layout/rail";
 import { navDrawer } from "@tv-ui/block/nav-layout/drawer";
 import { SIDE_NAV_WIDTH } from "@tv-ui/block/side-nav";
-import { HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "@tv-ui/block/hero/parts";
+import { HERO_LOGO_WAIT, HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "@tv-ui/block/hero/parts";
 import { heroSlides } from "@tv-ui/block/hero/slides";
 import { PictureViewer } from "@tv-ui/block/picture-viewer";
 import { ContentRail } from "@tv-ui/block/rail";
@@ -6710,6 +6710,49 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.labels().some((l) => l.endsWith(value))).toBe(true);
     });
 
+    spec("truncate: a Select's label shows whole when the field holds it, and is cut only at the field's width", async () => {
+      const width = 240;
+      const short = "Length";
+      const long = "Frames per second of the whole exported video file";
+      const type = darkTheme.typography.sm;
+      let measure: (s: string) => number = () => 0;
+      const fields: HostNode[] = [];
+      function Measure() {
+        const m = useMeasureText();
+        measure = (s) => m(s, { fontFamily: darkTheme.typography.fontFamily, fontSize: type.fontSize });
+        return null;
+      }
+      const a = await mount(
+        () => (
+          <ThemeProvider theme={darkTheme}>
+            <Box width={800} height={400}>
+              <Measure />
+              <List orientation="vertical" gap={40}>
+                <StyledSelect ref={(n: HostNode) => fields.push(n)} width={width} label={short} items={["30 s", "60 s"]} value="30 s" />
+                <StyledSelect ref={(n: HostNode) => fields.push(n)} width={width} label={long} items={["30", "60"]} value="30" />
+              </List>
+            </Box>
+          </ThemeProvider>
+        ),
+        ["focusScope", "overlay", "truncate"],
+      );
+      await a.layout();
+      const labelText = (field: HostNode) => {
+        const [, label] = a.host().childNodes!(a.host().parentNode!(field)!);
+        return a.host().childNodes!(label!)[0]!;
+      };
+      // The short label is laid out at the field's width, not at its own measure: a screen that draws the
+      // font a touch wider than it measures (a phone's browser) still shows it whole.
+      const shortText = labelText(fields[0]!);
+      expect(a.text(shortText)).toBe(short);
+      expect(a.host().bounds!(shortText).width).toBe(width);
+      // The long one is cut on one line at the field's width, tight before the ellipsis.
+      const longText = labelText(fields[1]!);
+      const shown = a.text(longText);
+      expect(shown).not.toContain("\n");
+      expectTightCut(long, shown, width, measure);
+    });
+
     spec("truncate: a marquee at rest is cut tight before the ellipsis; while it moves its line shows the whole title", async () => {
       const title = "The Hunger Games: Sunrise on the Reaping";
       const width = 300;
@@ -7003,6 +7046,31 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBe("Details");
       await a.key("ArrowLeft");
       expect(a.focused()).toBe("Watch now");
+      cleanup();
+    });
+
+    spec("hero logo: a logo that has not come after HERO_LOGO_WAIT leaves the title in the banner, inside the text column", async () => {
+      let banner: HostNode | undefined;
+      const a = await mount(
+        () => (
+          <Box ref={(n: HostNode) => (banner = n)} width={1920} height={1080}>
+            <HeroBanner width={1920} height={1080} title="The Glass Orchard" logo={<HeroLogo src="never-comes.png" title="The Glass Orchard" height={160} />} meta={["2026"]} />
+          </Box>
+        ),
+        ["image", "focusScope", "overlay"],
+      );
+      await a.layout();
+      await a.wait(HERO_LOGO_WAIT + 100);
+      await a.layout();
+      const walk = (n: HostNode): HostNode[] => [n, ...(a.host().childNodes!(n) ?? []).flatMap(walk)];
+      const title = walk(banner!).find((n) => a.text(n) === "The Glass Orchard");
+      expect(title).toBeTruthy();
+      const meta = walk(banner!).find((n) => a.text(n) === "2026")!;
+      // Above the facts line, in the banner's text column.
+      const at = a.drawn(title!);
+      expect(at.y).toBeLessThan(a.drawn(meta).y);
+      expect(at.x).toBeGreaterThanOrEqual(0);
+      expect(at.y).toBeGreaterThanOrEqual(0);
       cleanup();
     });
 

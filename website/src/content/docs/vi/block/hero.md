@@ -221,7 +221,7 @@ Một huy hiệu nhỏ màu `color` (mặc định `colors.ring`) và một dòn
 
 ### HeroLogo
 
-Ảnh tiêu đề, một ảnh nền trong suốt, được đặt vừa trong `width` x `height` (mặc định 640, hoặc bằng cột chữ khi hẹp hơn, x 200) và tựa vào góc dưới bên trái của khung. Khung giữ nguyên kích thước nên không gì xê dịch khi ảnh tới; ảnh hiện khi đã biết kích thước. Khi adapter không vẽ ảnh, khi không có `src` và khi ảnh lỗi, nó vẽ `title` như banner vẽ. Ảnh SVG được nhận ra qua địa chỉ (`.svg`, `data:image/svg+xml`); với địa chỉ khác thì đặt `svg`.
+Ảnh tiêu đề, một ảnh nền trong suốt, được đặt vừa trong `width` x `height` (mặc định 640, hoặc bằng cột chữ khi hẹp hơn, x 200) và tựa vào góc dưới bên trái của khung. Khung giữ nguyên kích thước nên không gì xê dịch khi ảnh tới; ảnh hiện khi đã biết kích thước. Khi adapter không vẽ ảnh và khi không có `src`, nó vẽ `title` như banner vẽ. Ảnh chưa tới sau `HERO_LOGO_WAIT` (800 ms: mạng chậm, hoặc TV không bao giờ tải được), ảnh lỗi hay ảnh không có kích thước thì để `title` trong khung của nó, tựa vào cạnh dưới khung, với số dòng vừa khung; logo tới muộn sẽ thế chỗ. Logo tới ngay thì không hiện tiêu đề trước. Ảnh SVG được nhận ra qua địa chỉ (`.svg`, `data:image/svg+xml`); với địa chỉ khác thì đặt `svg`.
 
 ### HeroChip và HeroChips
 

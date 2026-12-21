@@ -271,7 +271,7 @@ does not cover it.
   fit and wraps none of them again. The host's Text checks one hook (`textHooks.cut` in
   `packages/adapter-solidtv/src/text-hooks.ts`, `k.cut` in `packages/adapter-viestack/src/kit.ts`), so a
   plain app carries none of it; the headless test adapter cuts the same way built in. `truncate="word"`
-  on a `Text` keeps the renderer's cut. Label cuts its last line the same way (`headBefore`), and Select keeps its value (before the chevron) and its options (before the selected mark) to one line the same way. A title
+  on a `Text` keeps the renderer's cut. Label cuts its last line the same way (`headBefore`), and Select keeps its value (before the chevron) and its options (before the selected mark) to one line the same way, and its label at the field's width (its `Text` as wide as the field, never as its own measure, which a phone's browser may draw a touch wider: the label would lose its last letters; spec "truncate: a Select's label shows whole…"). A title
   that scrolls while focused (a marquee) shows its whole text; the cut is for the text at rest. Specs
   `truncate:` in `test/features.tsx`; size apps `truncate` and `viestack-truncate` (`TRUNCATE` in
   `scripts/size-check.mjs`).
@@ -1267,7 +1267,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   banner carries none of their code (the slots and the slides' hooks cost the hero block about 200 B
   gzip): `@tv-ui/block/hero/parts` (`HeroRank`: a badge in the accent and a line; `HeroLogo`: the title's
   art fitted in its box on its bottom left corner, shown once its size is known, the title again without
-  images or when it fails, an SVG known by its address; `HeroChip`/`HeroChips`: facts in soft pills
+  images or `src`; a picture not in after `HERO_LOGO_WAIT` (800 ms), failed or of no size leaves the title in
+  its box, on its bottom edge, so a TV that never loads a logo never shows an empty place (spec "hero logo: …"
+  in `test/features.tsx`); an SVG known by its address; `HeroChip`/`HeroChips`: facts in soft pills
   (`colors.secondary` at `HERO_CHIP_FILL`, 60%, no frame unless `color` highlights one; `roundRadius`, so
   square in a square theme; `heroChipPadding` in `shared/layout.ts`, which the skeleton reads too) with a
   kit icon or a picture; `HeroAside`: controls and the age rating past a divider) and
