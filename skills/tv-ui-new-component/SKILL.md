@@ -121,6 +121,9 @@ Rules (see `packages/component/src/tag/Tag.tsx`):
   yourself (`slice`, a character count). With the adapter's `truncate` extension (on in `@tv-ui/app`)
   the last line keeps every character that fits before `…`; `truncate="word"` on the `Text` keeps the
   renderer's cut after a whole word.
+- Give such a text the width of the room it has (the field, the row), never its own measured width:
+  a phone's browser may draw a font a touch wider than `measureText` says, and a text cut at its own
+  measure then loses its last letters ("Leng…"). A press area may still follow the measure.
 - Pass `label` down (the text, unless the user set one) so the control is announced.
 
 ## 5. Opt-in parts and adapter needs
