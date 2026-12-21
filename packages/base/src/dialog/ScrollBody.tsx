@@ -73,6 +73,8 @@ export function ScrollBody(props: ScrollBodyProps): Element {
   return (
     <Focusable
       clip
+      // Text to read and scroll, nothing a click presses: the page's own cursor, not the hand.
+      cursor="default"
       {...rest}
       width={props.width}
       height={props.height}

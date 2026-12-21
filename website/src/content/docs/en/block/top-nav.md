@@ -53,7 +53,7 @@ Put it in a vertical `List` with the screen's content so Down leaves the bar and
 | `start` | `Element` | | Drawn before the tabs, not focusable: a wordmark. |
 | `end` | `Element` | | Drawn after the tabs, in the same row: focusables here join the tabs. |
 | `endAt` | `"tabs" \| "edge"` | `"tabs"` | Where `end` sits: right after the tabs, or against the bar's right edge (less its side inset), in a list of its own that Right from the last tab reaches. |
-| `onStartPress` | `() => void` | | A click or a tap on `start` (a logo that leads home). `start` sits outside the bar's lists, so the remote never stops on it; the mouse shows the hand over it. Read once. |
+| `onStartPress` | `() => void` | | A click or a tap on `start` (a logo that leads home). `start` sits outside the bar's lists, so the remote never stops on it; the mouse shows the hand over it and the picture's hover look (it fades a step, or with `hoverOutline` takes the thin ring). Read once. |
 | `startLabel` | `string` | `"Home"` | What a screen reader says for `start` when `onStartPress` is set. |
 | `barRef` | `(node: HostNode) => void` | | With `endAt="edge"`: the bar's own list (the tabs' and the end's). Focusing it lands on the current tab, or on the end when no tab is current; Left from the end then lands on the last tab. |
 | `width` | `number` | the stage's width | `useViewport()`: 1920 on a TV, the window's on a desktop app that grows its stage. |

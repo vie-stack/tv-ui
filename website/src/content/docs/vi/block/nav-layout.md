@@ -60,7 +60,7 @@ const width = navPageWidth(position(), stage.width);
 | `fixed` | `boolean` | `true` | Ở trên: thanh menu đứng yên ở đỉnh màn hình khi trang cuộn bên dưới. `false`: nó là hàng đầu của trang và cuộn đi. Xem [Thanh cố định](#thanh-cố-định). |
 | `backdrop` | `(props: NavBarBackdropProps) => Element` | | Nền của thanh cố định khi trang đã rời đỉnh: `Backdrop` cho thanh kính mờ. Mặc định là nền `colors.background`. |
 | `endAt` | `"tabs" \| "edge"` | `"tabs"` | Ở trên, chỗ của `end`: ngay sau các tab, hoặc sát mép phải của thanh. |
-| `onStartPress` | `() => void` | | Click hoặc chạm vào `start` ở trên (logo dẫn về trang chủ), và vào `header` của ngăn kéo, cú chạm đó cũng đóng ngăn kéo. Remote không bao giờ dừng ở đó; chuột hiện con trỏ dạng tay. Chỉ đọc một lần. |
+| `onStartPress` | `() => void` | | Click hoặc chạm vào `start` ở trên (logo dẫn về trang chủ), và vào `header` của ngăn kéo, cú chạm đó cũng đóng ngăn kéo. Remote không bao giờ dừng ở đó; chuột hiện con trỏ dạng tay và giao diện hover của ảnh (mờ đi một bậc, hoặc với `hoverOutline` là viền mảnh). Chỉ đọc một lần. |
 | `startLabel` | `string` | `"Home"` | Điều trình đọc màn hình nói cho `start` khi có `onStartPress`. |
 | `drawer` | `NavDrawerFeature` | | Ở trên trên một stage hẹp (điện thoại cầm dọc): `navDrawer()`, các mục nằm trong một ngăn kéo trượt từ bên trái sau một nút menu. Xem [Ngăn kéo trên điện thoại](#ngăn-kéo-trên-điện-thoại). |
 | `children` | `Element` | | Các hàng của trang. |

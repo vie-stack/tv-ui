@@ -845,8 +845,9 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
       () => {
         const style = (props.style ?? {}) as Record<string, any>;
         const on: Record<StateName, boolean> = {
-          // The node that holds the focus shows its focus look alone, even while the pointer hides it.
-          $hover: (m.hovered() && !m.focused()) || !!forwarded?.hovered(),
+          // The node that holds the focus shows its focus look alone while that look shows; while the
+          // pointer hides it (focus-visible) it looks like any control, so it takes the hover look too.
+          $hover: (m.hovered() && !(m.focused() && focusLook())) || !!forwarded?.hovered(),
           // The focus look hides while the pointer is in use (the focus-visible extension).
           $focus: (m.focused() || !!forwarded?.focused()) && focusLook(),
           $pressed: !!props.states?.$pressed,
@@ -950,7 +951,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         if (props.smooth) node.layer = true;
         styleBox(node, m, props);
         // A focusable's states reach the boxes inside it only with @solidtv/solid's `forwardStates`.
-        const forward = kind === "focusable" ? (props.forwardStates ? { focused: () => m.focused() && focusLook(), hovered: () => m.hovered() && !m.focused(), active: () => !!m.pressedOn?.() } : null) : useContext(Forward);
+        const forward = kind === "focusable" ? (props.forwardStates ? { focused: () => m.focused() && focusLook(), hovered: () => m.hovered() && !(m.focused() && focusLook()), active: () => !!m.pressedOn?.() } : null) : useContext(Forward);
         insert(node, () =>
           createComponent(Forward, {
             value: forward,

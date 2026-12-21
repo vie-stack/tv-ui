@@ -122,7 +122,7 @@ const [name, setName] = createSignal("Living room");
 
 ### Scrolling content
 
-Long text (terms, release notes) needs a body that scrolls. With `bodyHeight`, the body is a focus stop of that height: **Down** and **Up** scroll it, then move on to the footer at the end; the mouse wheel and a drag scroll it too, and a thumb shows how far you are:
+Long text (terms, release notes) needs a body that scrolls. With `bodyHeight`, the body is a focus stop of that height: **Down** and **Up** scroll it, then move on to the footer at the end; the mouse wheel and a drag scroll it too, and a thumb shows how far you are. It is text to read, not a control: the mouse over it shows the page's own cursor and no hover look, even while it holds the focus:
 
 <tv-preview name="component/dialog/scrolling"></tv-preview>
 

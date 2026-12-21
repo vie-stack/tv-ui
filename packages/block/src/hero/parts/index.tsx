@@ -39,7 +39,7 @@ export function HeroRank(props: HeroRankProps) {
 export interface HeroLogoProps {
   /** The title's art: a picture with a transparent background (a PNG or an SVG). */
   src?: string;
-  /** The title, drawn as the banner draws it while the adapter draws no images, while there is no `src`, and when it fails. */
+  /** The title, drawn as the banner draws it while the adapter draws no images and while there is no `src`; in the logo's box while the picture has not come after `HERO_LOGO_WAIT`, when it fails and when it has no size. */
   title: string;
   /** The box the logo is fitted in. Default 640 (less on a narrow stage). */
   width?: number;
@@ -49,10 +49,15 @@ export interface HeroLogoProps {
   svg?: boolean;
 }
 
+/** How long a logo may take before its title shows in its place, in ms. */
+export const HERO_LOGO_WAIT = 800;
+
 /**
  * A hero's title as its logo: fitted in its box and resting on the box's bottom left corner. The box
  * keeps its size, so nothing around it moves when the picture comes; the picture shows once its size
- * is known. Put it in the banner's `logo`.
+ * is known. Until then the title stands in the box (from `HERO_LOGO_WAIT` on, so a logo that comes at
+ * once shows no title first), and it stays there when the picture fails, never loads or has no size:
+ * the banner never shows an empty place where its title goes. Put it in the banner's `logo`.
  */
 export function HeroLogo(props: HeroLogoProps) {
   const theme = useTheme();
@@ -62,11 +67,26 @@ export function HeroLogo(props: HeroLogoProps) {
   const box = () => heroLogoSize(column(), props.width, props.height);
   const [size, setSize] = createSignal<ImageSize | undefined>();
   const [failed, setFailed] = createSignal<string | undefined>();
+  const [waited, setWaited] = createSignal(false);
   createEffect(
     () => props.src,
     () => setSize(undefined),
     { defer: true },
   );
+  // A new picture gets `HERO_LOGO_WAIT` to come before the title shows in its place.
+  createEffect(
+    () => props.src,
+    () => {
+      setWaited(false);
+      const timer = setTimeout(() => setWaited(true), HERO_LOGO_WAIT);
+      return () => clearTimeout(timer);
+    },
+  );
+  // The picture is in, with a size to fit (an SVG with none counts as not in).
+  const ready = () => {
+    const s = size();
+    return !!s && s.width > 0 && s.height > 0;
+  };
   const fitted = () => {
     const s = size();
     const b = box();
@@ -74,6 +94,9 @@ export function HeroLogo(props: HeroLogoProps) {
     const k = Math.min(b.width / s.width, b.height / s.height);
     return { width: Math.round(s.width * k), height: Math.round(s.height * k) };
   };
+  const display = textOf(theme, "display");
+  // The title in the logo's box: as many lines as the box holds, resting on its bottom edge.
+  const lines = () => Math.max(1, Math.floor(box().height / (display.lineHeight ?? box().height)));
   return (
     <Show
       when={images && props.src && failed() !== props.src}
@@ -84,6 +107,13 @@ export function HeroLogo(props: HeroLogoProps) {
       }
     >
       <Box width={box().width} height={box().height}>
+        <Show when={waited() && !ready()}>
+          <Box width={column()} height={box().height} direction="column" justify="end">
+            <Text {...display} width={column()} maxLines={lines()}>
+              {props.title}
+            </Text>
+          </Box>
+        </Show>
         <HostImage
           src={props.src}
           svg={props.svg ?? /^data:image\/svg|\.svg(\?|#|$)/i.test(props.src!)}
@@ -92,7 +122,7 @@ export function HeroLogo(props: HeroLogoProps) {
           width={fitted().width}
           height={fitted().height}
           // A renderer loads only what it could draw: all but transparent until the size is known.
-          alpha={size() ? 1 : 0.001}
+          alpha={ready() ? 1 : 0.001}
           onLoad={setSize}
           onError={() => setFailed(props.src)}
         />

@@ -165,10 +165,10 @@ runFeatures("viestack", {
         return f ? metaOf(f)?.props.label : undefined;
       },
       focusLook: (node) => !!metaOf(node as Node)?.focused() && k.focusLook(),
-      // The $hover state as the style sheet takes it: never on the node that holds the focus.
+      // The $hover state as the style sheet takes it: never on the node that shows its focus look.
       hovered: (node) => {
         const m = metaOf(node as Node);
-        return !!m?.hovered() && !m.focused();
+        return !!m?.hovered() && !(m.focused() && k.focusLook());
       },
       active: (node) => !!metaOf(node as Node)?.pressedOn?.(),
       // The app's and the overlays' (a menu draws above the app).
@@ -198,6 +198,7 @@ runFeatures("viestack", {
       },
       radius: (node) => (node as KitNode).radius,
       fill: (node) => numberToColor((node as KitNode)._color).toLowerCase(),
+      alpha: (node) => (node as KitNode)._alpha,
       // The renderer's nodes hold the eased values: their bounds are where they draw.
       drawn: (node) => adapter.bounds!(node),
       // The stage's frames run on the fake clock: the renderer's tweens move with it.
