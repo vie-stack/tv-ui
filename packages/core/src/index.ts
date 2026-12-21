@@ -40,6 +40,7 @@ export * from "./progress";
 export * from "./loop";
 export * from "./marquee";
 export * from "./steady-clock";
+export * from "./overscroll";
 export * from "./scroll-margin";
 export * from "./scroll-lag";
 export * from "./spring-scroll";

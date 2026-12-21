@@ -131,6 +131,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | `scrollPastEnd` (focus cố định đến mục cuối) | `@tv-ui/adapter-solidtv/scroll-past-end` | `@tv-ui/adapter-viestack/scroll-past-end` |
 | `scrollMargin` (khoảng chừa quanh hàng có focus) | `@tv-ui/adapter-solidtv/scroll-margin` | `@tv-ui/adapter-viestack/scroll-margin` |
 | `springScroll` (phím giữ lướt đều bằng lò xo) | `@tv-ui/adapter-solidtv/spring-scroll` | `@tv-ui/adapter-viestack/spring-scroll` |
+| `overscroll` (danh sách kéo quá mép rồi bật về) | `@tv-ui/adapter-solidtv/overscroll` | `@tv-ui/adapter-viestack/overscroll` |
 | `LiveTexture` (canvas, bitmap hay video trực tiếp) | `@tv-ui/adapter-solidtv/live-texture` | `@tv-ui/adapter-viestack/live-texture` |
 | `Backdrop` (một box vẽ thành bản làm mờ của những gì phía sau nó) | `@tv-ui/adapter-solidtv/backdrop`: phần canvas dưới box được sao chép ngay chỗ box được vẽ, rồi giảm một nửa và làm mờ; chỉ sao chép và làm mờ khi các op và đỉnh trước box thay đổi | `@tv-ui/adapter-viestack/backdrop`, dựa trên `@js-stack/renderer/backdrop`: các quad phía sau box được vẽ lại vào một texture nhỏ, chỉ khi một trong số chúng, một layer bên dưới hoặc chính box thay đổi |
 | `setViewport` (đổi kích thước stage không tải lại), `useViewport()` reactive | `@tv-ui/adapter-solidtv/live-viewport`: các chương trình của renderer được dựng lại một lần, cho stage có kích thước thay đổi được | `@tv-ui/adapter-viestack/live-viewport`, dựa trên `@js-stack/renderer/resize` |

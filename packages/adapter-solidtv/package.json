@@ -102,6 +102,10 @@
       "types": "./dist/spring-scroll.d.ts",
       "import": "./dist/spring-scroll.js"
     },
+    "./overscroll": {
+      "types": "./dist/overscroll.d.ts",
+      "import": "./dist/overscroll.js"
+    },
     "./truncate": {
       "types": "./dist/truncate.d.ts",
       "import": "./dist/truncate.js"

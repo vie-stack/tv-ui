@@ -282,7 +282,7 @@ a page with margins; `align: "center"`: `centreMoves`, each key's exact target t
 Left and Right, turns and both ends, with and without `springScroll`, the end read from the same page
 without centring (`lastRest`), and a grid whose rows grow after the key; a list that scrolls in its own clip box, `clippedPage` and
 `clippedMoves`: the page's and the list's target per key, 1 s and 300 ms apart and held, centred and between
-margins, with and without fixed focus and `springScroll`, in either order of the extensions), `springScroll` (a held key at 100 and 50 ms moves the page every frame with no
+margins, with and without fixed focus and `springScroll`, in either order of the extensions), `overscroll` (a finger past a page's end as a rubber band and back with every frame closer, a mouse past a rail's start that leaves the page still, a fling that bounces, a trackpad that springs back once its events stop and a notch that never pulls, off without the extension, with `overscroll={false}` and for a mouse with `input: "touch"`, a key that puts it back; the probes' extensions `overscroll` and `overscrollTouch`), `springScroll` (a held key at 100 and 50 ms moves the page every frame with no
 throw, and once let go it rests on the focused row without passing it; a long frame moves it no
 further than two frames would; a list's own `springScroll` overrides the app's and the wheel keeps the
 ease; rails, then a grid whose rows fit the view, then rails (`gridPage`): every key down moves the page

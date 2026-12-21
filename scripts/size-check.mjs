@@ -43,7 +43,7 @@ const write = process.argv.includes("--write");
 // app that does not use one must not ship any of them. So do the navigation components (a folder in
 // base and component, a file in core), and @tv-ui/app (the app setup), which only the app-* apps import.
 const FEATURE =
-  /\/(input\/(context-menu|touch-menu|edit-menu|tokens)|select\/search|number-input\/scrub|number-scrub|scroll-bar|keyboard\/layouts|keyboard-layouts|edit-commands|text-tokens|image|icon|icons|avatar|badge|tag|label|highlight|carousel|grid-layout|grid-edit|progress|spinner|skeleton|shimmer|motion|alert|empty|overlay|dialog|alert-dialog|sheet|popover|tooltip|notification|toast|focus-mask|marquee|link|split-pane|collapsible|color-picker|tree-view|live-texture)\/|\/dist\/(icon|avatar|badge|highlight|highlight-mark|image|carousel|grid)\.js$|\/(progress|loop|motion|marquee|feedback|scroll|drag-scroll|touch|focus-entry|focus-visible|fixed-focus|mask-slide|scroll-past-end|scroll-margin|spring-scroll|truncate|live-viewport|live-texture|desktop|pointer-target|gestures|zoom-pan)\.js$|\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/adapter-viestack\/dist\/(overlay|focus-scope|clipboard|paste-files|hover|right-click|reveal)\.js$|\/adapter-(solidtv|viestack)\/dist\/links\.js$|\/dist\/(tabs|pagination|stepper|menu|sidebar|navigation)\/|\/core\/dist\/(tabs|pagination|stepper|menu|popup|tree|focus-group|split-pane|collapsible|color-picker)\.js|\/(packages|@tv-ui)\/app\/dist\//;
+  /\/(input\/(context-menu|touch-menu|edit-menu|tokens)|select\/search|number-input\/scrub|number-scrub|scroll-bar|keyboard\/layouts|keyboard-layouts|edit-commands|text-tokens|image|icon|icons|avatar|badge|tag|label|highlight|carousel|grid-layout|grid-edit|progress|spinner|skeleton|shimmer|motion|alert|empty|overlay|dialog|alert-dialog|sheet|popover|tooltip|notification|toast|focus-mask|marquee|link|split-pane|collapsible|color-picker|tree-view|live-texture)\/|\/dist\/(icon|avatar|badge|highlight|highlight-mark|image|carousel|grid)\.js$|\/(progress|loop|motion|marquee|feedback|scroll|drag-scroll|touch|focus-entry|focus-visible|fixed-focus|mask-slide|scroll-past-end|scroll-margin|spring-scroll|overscroll|truncate|live-viewport|live-texture|desktop|pointer-target|gestures|zoom-pan)\.js$|\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/adapter-viestack\/dist\/(overlay|focus-scope|clipboard|paste-files|hover|right-click|reveal)\.js$|\/adapter-(solidtv|viestack)\/dist\/links\.js$|\/dist\/(tabs|pagination|stepper|menu|sidebar|navigation)\/|\/core\/dist\/(tabs|pagination|stepper|menu|popup|tree|focus-group|split-pane|collapsible|color-picker)\.js|\/(packages|@tv-ui)\/app\/dist\//;
 // Paths of components a plain app does not use: their modules must be shaken out.
 const UNUSED = /\/(radio|slider|rating|select|number-input|otp-input|keyboard)\/|\/core\/dist\/(range|slider|choice|select|number|otp|keyboard)\.js$|\/component\/dist\/theme\/desktop\.js$/;
 // The opt-in keyboard layouts: only an app named keyboard-<something> may hold them (keyboard.tsx,
@@ -75,6 +75,8 @@ const SCROLL_MARGIN = /\/adapter-(solidtv|viestack)\/dist\/scroll-margin\.js$|\/
 const SCROLL_MARGIN_MATH = /\/core\/dist\/scroll-margin\.js$/;
 // The adapter's spring scroll and its math: only the apps named for it (spring-scroll, viestack-spring-scroll) may hold them.
 const SPRING_SCROLL = /\/adapter-(solidtv|viestack)\/dist\/spring-scroll\.js$|\/core\/dist\/spring-scroll\.js$/;
+// Overscroll (the rubber band past a list's ends) and its math: only the apps named for it (overscroll, viestack-overscroll) may hold them.
+const OVERSCROLL = /\/adapter-(solidtv|viestack)\/dist\/overscroll\.js$|\/core\/dist\/overscroll\.js$/;
 // The adapter's truncate extension (text cut after every character that fits before the ellipsis):
 // only the apps named for it (truncate, viestack-truncate) and the app-* defaults may hold it.
 const TRUNCATE = /\/adapter-(solidtv|viestack)\/dist\/truncate\.js$/;
@@ -268,7 +270,7 @@ for (const file of apps) {
     const leaked = paths.filter((m) => FEATURE.test(m) && !(places && m.includes("/block/dist/skeleton/")) && !(bar && SCROLL_BAR_CODE.test(m)) && !(layouts && KEYBOARD_LAYOUTS.test(m)) && !(tabs && TABS_CODE.test(m)) && !(shimmer && SHIMMER_CODE.test(m)) && !(marquee && MARQUEE_CODE.test(m)) && !(heroIcons && ICON_CODE_ANY.test(m)) && !(viewer && (ICON_CODE_ANY.test(m) || /\/core\/dist\/(scroll-bar\/|zoom-pan\.js$|truncate\.js$)|\/base\/dist\/motion\//.test(m))) && !(rail && /\/base\/dist\/motion\//.test(m)) && !(navDrawer && SHEET_CODE.test(m)) && !(mask && (FIXED_FOCUS.test(m) || /\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/base\/dist\/motion\//.test(m))));
     if (leaked.length) errors.push(`${name} contains opt-in Input modules:\n    ${leaked.join("\n    ")}`);
   }
-  if (!feature.startsWith("drag-scroll") && !DEFAULTS.test(name)) {
+  if (!feature.startsWith("drag-scroll") && feature !== "overscroll" && !DEFAULTS.test(name)) {
     const drag = r.modules.filter((m) => DRAG_SCROLL.test(m.replaceAll("\\", "/")));
     if (drag.length) errors.push(`${name} contains drag scrolling it does not import:\n    ${drag.join("\n    ")}`);
   }
@@ -299,6 +301,10 @@ for (const file of apps) {
   if (!name.endsWith("spring-scroll")) {
     const held = r.modules.filter((m) => SPRING_SCROLL.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains the spring scroll it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (!name.endsWith("overscroll")) {
+    const held = r.modules.filter((m) => OVERSCROLL.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains overscroll it does not import:\n    ${held.join("\n    ")}`);
   }
   if (feature !== "truncate" && !DEFAULTS.test(name)) {
     const held = r.modules.filter((m) => TRUNCATE.test(m.replaceAll("\\", "/")));

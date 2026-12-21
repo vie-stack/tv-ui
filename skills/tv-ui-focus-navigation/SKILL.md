@@ -377,6 +377,24 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   on the core's own animator) and `hooks.geometry`; adapter-solidtv's `listHooks.scrolling` (called
   by `trailAtMost` before its catch-up). Specs `springScroll:` in `test/features.tsx`, and
   `packages/adapter-solidtv/test/spring-scroll.test.ts` for the frames under adapter-solidtv.
+- Overscroll is opt-in and the pointer's alone: the adapter's `overscroll({ all, input, limit })`
+  (`@tv-ui/adapter-<name>/overscroll`, applying `scroll`) lets a finger's or a mouse's drag, its fling and a
+  trackpad pull a list past its start or end as a rubber band (`overscrollResist`: about half of the first
+  pixels, never past `limit`, 0.25, of the view) and springs it back on release on a critically damped
+  spring (`overscrollSpring`, `OVERSCROLL_SPRING`, about 500 ms, never past the end); a glide that runs into
+  an end bounces (`bounce`, at most half the limit); a trackpad springs back `OVERSCROLL_WHEEL_IDLE` after
+  its last event; a notch never pulls. The keys never take a list past an end, and any key puts one that
+  is back at once (`settle`). The state is core's `createOverscroll` (`packages/core/src/overscroll.ts`),
+  moving the list through the adapter's own `scrollTo`, so its offset past an end is what `scroll.watch`,
+  a bar and the focus memory read until it springs back; drag-scroll calls one hook per drag
+  (`k.overscroll.drag` in adapter-viestack's kit, `overscrollHooks.drag` in adapter-solidtv's
+  `src/overscroll-hooks.ts`, set while the pointer is on) that returns core's `overscrollDrag` (a drag that
+  catches a list on its way back takes it over from where it shows: `grab`, the drag's `shift`), and the
+  wheel one (`wheel`): a latched gesture at its list's end pulls it, a new gesture goes on to the list
+  around it and pulls the innermost only when every list there is at its end. Only the dragged list
+  bounces. `all: false` limits it to lists with `overscroll`; a List's `overscroll={false}` opts out;
+  `input: "touch"` leaves a mouse and the wheel at the ends; reduced motion turns it off. Specs
+  `overscroll:` in `test/features.tsx`; math and state in `packages/core/src/overscroll.test.ts`.
 - The hover look: under a theme and once `usePointer` runs (it sets the look, so an app without a
   pointer carries none of its code), base `Focusable` adds to a style sheet without its own `$hover` the
   theme's `focus.hover`, else core's `hoverFill`: the background changes alone, the fill (`color`) tinted

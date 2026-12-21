@@ -297,28 +297,35 @@ export const scroll: HostAdapterExtension = (base) => {
         const raw = wheelAlong(input, area.o);
         return raw === 0 ? 0 : wheelPixels(raw, input.deltaMode, scrollMetrics(k, area.node).viewport / ratio) * ratio;
       };
+      // With `overscroll`, a list past an end takes the delta (`atEnd`: a list at its end begins to be pulled).
+      const bounced = (area: WheelArea, d: number, atEnd: boolean) => !ctrl && !!k.overscroll?.wheel(area.node, area.o, d, smooth, atEnd);
       if (!ctrl && gesture && areas.has(gesture)) {
         const area = gesture;
         latch(area);
         const d = delta(area);
-        if (d !== 0) call(() => area.onWheel(d, smooth, wheelEvent));
+        if (d !== 0 && !bounced(area, d, false) && call(() => area.onWheel(d, smooth, wheelEvent)) !== true) bounced(area, d, true);
         return true;
       }
       latch(undefined);
-      let alongAny = false;
+      const along: WheelArea[] = [];
       for (const area of areasAt(k, areas, p.x, p.y)) {
         if (ctrl && !area.ctrl) continue;
         const d = delta(area);
         if (d === 0 && !ctrl) continue;
-        alongAny = true;
-        if (call(() => area.onWheel(d, smooth, wheelEvent)) === true) {
+        along.push(area);
+        if (bounced(area, d, false) || call(() => area.onWheel(d, smooth, wheelEvent)) === true) {
           if (!ctrl) latch(area);
           return true;
         }
       }
       // Over lists that scroll this way but are all at their end: the wheel does nothing (it does not
-      // step their focus either).
-      return !ctrl && alongAny;
+      // step their focus either), or pulls the innermost past its end (`overscroll`).
+      for (const area of along) {
+        if (!bounced(area, delta(area), true)) continue;
+        latch(area);
+        return true;
+      }
+      return !ctrl && along.length > 0;
     },
   });
 

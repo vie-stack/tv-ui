@@ -1,0 +1,70 @@
+---
+title: Overscroll
+description: An opt-in rubber band at a list's ends - a finger, a mouse's drag or a trackpad pulls a list past its start or end, empty room shows there, and it springs back when let go; a fling into an end bounces and settles.
+group: Guide
+order: 1.75
+---
+
+By default a list stops dead at its start and its end: a drag, a fling or a trackpad that reaches an end goes no further. The opt-in `overscroll` extension lets the pointer pull a list past its ends instead. The further it pulls, the less the list moves, up to a quarter of the list's view, and the room past the end shows empty. When the pointer lets go, the list springs back to its end, smoothly and without swinging past it. A fling that runs into an end bounces out a little and settles there.
+
+<tv-preview name="app/overscroll/usage"></tv-preview>
+
+## Usage
+
+Add the extension once, beside the other extensions of the app's start. It rides on drag scrolling and the wheel, which `@tv-ui/app`'s starts turn on:
+
+```tsx
+import { overscroll } from "@tv-ui/adapter-viestack/overscroll";
+
+const { render } = await startVieStack({
+  add: [overscroll()],
+});
+```
+
+Under `@tv-ui/adapter-solidtv`, import it from `@tv-ui/adapter-solidtv/overscroll` and add it to `startSolidTV`'s `add` the same way. Both adapters bounce the same way and pass the same shared specs.
+
+To bounce lists only where a finger scrolls them, as a phone's own lists do, give `input: "touch"`; to add it only on a device with a touch screen, add it only there:
+
+```tsx
+import { hasTouch } from "@tv-ui/app";
+import { overscroll } from "@tv-ui/adapter-viestack/overscroll";
+
+const { render } = await startVieStack({
+  add: hasTouch() ? [overscroll({ input: "touch" })] : [],
+});
+```
+
+## Options
+
+| Option  | Type                 | Default | What it does |
+| ------- | -------------------- | ------- | ------------ |
+| `all`   | `boolean`            | `true`  | Every list bounces unless it says `overscroll={false}`. With `false`, only the lists that say `overscroll` bounce. |
+| `input` | `"any" \| "touch"` | `"any"` | The pointers that pull a list past its ends: `"any"` is a finger, a pen, a mouse's drag and a trackpad; `"touch"` is a finger or a pen only, and a mouse and the wheel stop at the ends. |
+| `limit` | `number`             | `0.25`  | The most a list goes past its end, as a share of its view. |
+
+## Per list
+
+A list's own `overscroll` prop overrides the app's:
+
+```tsx
+<List orientation="vertical" overscroll={false}>
+  …
+</List>;
+```
+
+`overscroll={false}` keeps a list at its ends; `overscroll` lets it bounce when the app's `all` is `false`. Without the extension, the prop does nothing.
+
+<tv-preview name="app/overscroll/perList"></tv-preview>
+
+## What it changes
+
+- **Only the pointer.** A finger's or a mouse's drag (with drag scrolling on), its fling, and a trackpad pull a list past its ends. The remote's keys never do: on a TV a list scrolled by the focus stops at its ends as before, and a key puts a list that is past an end back at it at once. A mouse wheel's notches never pull either.
+- **A rubber band.** Past an end each pixel of the pull moves the list less: about half at first, then less and less, never past `limit` of the view. Let go, the list springs back on a critically damped spring in about half a second, on the adapter's frames, closer to its end every frame and never past it.
+- **A fling.** A glide that runs into an end goes on past it at the speed it had, held to half the limit, and springs back.
+- **A trackpad.** Scrolled past an end, the list follows the trackpad as a rubber band and springs back once its events stop.
+- **Nested lists.** Only the list the pointer drags bounces. A drag goes to the innermost list along its axis, so a sideways pull at a rail's end bounces the rail and leaves the page where it is, and an upward drag over the rail bounces the page. A trackpad gesture stays with the list it began on; a new gesture over a list at its end goes on to the list around it, as without overscroll, and bounces the innermost one only when every list there is at its end.
+- **The rest stays.** A list's scroll position as the focus memory, a scroll bar and the keys read it is at its end again as soon as it springs back; a drag that catches a list on its way back takes it over from where it shows. A dialog's or a sheet's drag to close, the navigation drawer's pull, a hero's swipe and a picture viewer's gestures are their own presses and do not bounce a list. Reduced motion turns it off.
+
+## Size
+
+It is its own module. An app that does not import it ships none of it: drag scrolling and the wheel only call one more hook when a list reaches an end, about 130 B gzip for an app that drags its lists. With it, an app grows by about 1.2 kB gzip on either adapter.

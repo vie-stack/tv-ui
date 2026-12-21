@@ -405,6 +405,15 @@ export interface ListProps extends OmitProps<BoxProps, "direction"> {
    */
   springScroll?: boolean | SpringScrollSettle;
   /**
+   * Whether the pointer may pull the list past its start or end (a finger's or a mouse's drag, a
+   * trackpad), showing empty room there and springing back when let go, as a rubber band does, when the
+   * app turns on the adapter's `overscroll` extension (`@tv-ui/adapter-<name>/overscroll`): `false`
+   * keeps this list at its ends, `true` lets it bounce when the extension's `all` is off. The remote's
+   * keys never take a list past an end. Without the extension it is ignored. Default: on when the
+   * extension's `all` is on (its default), else off.
+   */
+  overscroll?: boolean;
+  /**
    * Keeps the focus at one place on screen while the list scrolls under it: `true` at the list's
    * first place, a number at the place of the child with that index when the list rests at its start
    * (`1`: the second place). The arrows then move the row, not the focus, except near the start and
