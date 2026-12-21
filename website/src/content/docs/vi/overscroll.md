@@ -67,4 +67,4 @@ Prop `overscroll` của một danh sách đặt lại thiết lập của ứng 
 
 ## Kích thước
 
-Nó là một module riêng. Ứng dụng không import nó thì không mang theo gì, không một byte: kéo để cuộn và con lăn không hề biết đến nó. Nó tự theo dõi cùng những lần kéo và lăn đó, và chỉ di chuyển danh sách khi đã quá mép, nơi kéo để cuộn giữ danh sách đứng yên. Khi dùng, ứng dụng tăng khoảng 2,3 kB gzip trên cả hai adapter.
+Nó là một module riêng. Ứng dụng không import nó thì không mang theo gì, không một byte: kéo để cuộn và con lăn không hề biết đến nó. Nó tự theo dõi cùng những lần kéo và lăn đó, và chỉ di chuyển danh sách khi đã quá mép, nơi kéo để cuộn giữ danh sách đứng yên. Khi dùng, ứng dụng tăng khoảng 2,1 đến 2,3 kB gzip, tùy adapter.
