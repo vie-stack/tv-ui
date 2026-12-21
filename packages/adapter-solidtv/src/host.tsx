@@ -249,7 +249,9 @@ function holdWhileFits(node: ElementNode, vertical: boolean, scroll: ListProps["
   const content = last ? (last[axis] ?? 0) + (last[size] ?? 0) : 0;
   const next = at + content <= end + 0.5 ? "none" : scroll;
   if (node.scroll !== next) node.scroll = next;
-  (node as { endOffset?: number }).endOffset = stage - end + (parent?.clipping ? 0 : Math.max(0, at)) + Math.max(0, content - (node[size] ?? 0));
+  // At its end it leaves its inset from where its view starts: the stage's start, or for a row its
+  // clipping parent's (a row of tabs in a page that clips ends as far in as it starts).
+  (node as { endOffset?: number }).endOffset = stage - end + Math.max(0, at - (parent?.clipping ? (vertical ? at : from) : 0)) + Math.max(0, content - (node[size] ?? 0));
 }
 
 /** A kit list as @solidtv/solid's `Row` (horizontal) or `Column` (vertical). */

@@ -92,12 +92,12 @@ Với `@tv-ui/adapter-solidtv`, các props còn lại của `Row` và `Column` t
 Khi cuộn tới cuối, danh sách chừa sau mục cuối đúng khoảng nó chừa trước mục đầu lúc ở đầu, nên cả hai đầu thẳng hàng với vùng an toàn của màn hình:
 
 - **So với màn hình** (không có cha cắt nội dung), khoảng sau mục cuối bằng khoảng từ mép đầu màn hình tới chỗ danh sách nằm. Một hàng đặt cách mép trái 64 điểm ảnh sẽ dừng với thẻ cuối cách mép phải 64 điểm ảnh, trên TV 1920x1080 và trên mọi stage lớn hơn. Một danh sách sát mép màn hình dừng sát mép bên kia: thêm `padding` ở cuối để có khoảng trống sau mục cuối.
-- **Trong một cha cắt nội dung** (`clip`), cha là vùng nhìn: danh sách dừng ở cuối cha, với `padding` cuối của chính nó sau mục cuối.
+- **Trong một cha cắt nội dung** (`clip`), cha là vùng nhìn: một cột dừng ở cuối cha, với `padding` cuối của chính nó sau mục cuối. Một hàng dừng cách cuối cha đúng khoảng nó nằm cách đầu cha: một hàng tab cách mép trang cắt nội dung 16 điểm ảnh, chạy tới mép phải của trang, dừng với tab cuối cách mép đó 16 điểm ảnh.
 - `padding` của chính danh sách được tính ở cả hai đầu: khoảng sau mục cuối là khoảng lề cộng `padding` cuối.
 
 Remote, con lăn, trackpad, kéo, cú vuốt cùng đoạn trôi sau nó, và [Scroll Bar](/base/scroll-bar) đều dừng ở điểm cuối này, không bao giờ xa hơn. Với `@tv-ui/adapter-solidtv`, điểm cuối được đặt khi danh sách được dàn trang và mỗi lần chọn mục (`endOffset` của Row hoặc Column), không tốn thêm việc gì mỗi khung hình.
 
-Một hàng được con trỏ cuộn tới cuối (con lăn, trackpad, kéo, cú vuốt cùng đoạn trôi, thanh cuộn) còn chừa sau mục cuối ít nhất đúng khoảng nó chừa trước mục đầu: `padding` của hàng được tính ở cả hai bên. Một hàng được trang cho khoảng lề, cách 64 điểm ảnh từ mép đầu màn hình hoặc từ hộp cắt nội dung mà trang cuộn bên trong, hay bằng `padding` đầu của chính nó trên một hàng rộng bằng màn hình, sẽ dừng với mục cuối cách điểm cuối 64 điểm ảnh, không bao giờ sát vào. Hàng vừa đủ chỗ thì không cuộn, còn các phím vẫn dừng ở chỗ như trước.
+Một hàng được con trỏ cuộn tới cuối (con lăn, trackpad, kéo, cú vuốt cùng đoạn trôi, thanh cuộn) còn chừa sau mục cuối ít nhất đúng khoảng nó chừa trước mục đầu: `padding` của hàng được tính ở cả hai bên. Một hàng được trang cho khoảng lề, cách 64 điểm ảnh từ mép đầu màn hình hoặc từ hộp cắt nội dung mà trang cuộn bên trong, hay bằng `padding` đầu của chính nó trên một hàng rộng bằng màn hình, sẽ dừng với mục cuối cách điểm cuối 64 điểm ảnh, không bao giờ sát vào. Hàng vừa đủ chỗ thì không cuộn. Remote dừng một hàng ở cùng điểm cuối đó, và một cú click hay chạm vào tab bị hàng che mất một phần, trong hàng mà app đặt `selected`, cũng vậy: với `scroll="edge"`, tab được chọn nằm cách mép đúng khoảng hàng bắt đầu, ở cả hai đầu, không bao giờ sát mép.
 
 ### Focus đến từ nơi khác
 

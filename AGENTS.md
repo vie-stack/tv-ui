@@ -629,7 +629,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `null` for none.
 - Scrolled to its end, a list leaves after its last item the space it leaves before its first: its
   inset from the stage's start (a rail at `x={64}` ends 64 before the right edge, at any stage size),
-  or its clipping parent's end, plus its own end `padding`. Keys, the wheel, a trackpad, a drag, a
+  or in a clipping parent its clipping parent's end (a column) or its inset from that parent's start
+  before it (a row: a phone's movie page's tabs, 16 CSS pixels in from the page that clips, end as far
+  in from the edge), plus its own end `padding`. Keys, the wheel, a trackpad, a drag, a
   swipe and their glide, and the bar stop there alike, never further (spec "scroll: the wheel, a drag,
   its glide and a swipe's glide stop with a row's last item as far from the stage's end…"; with
   `scrollPastEnd` only the keys go past it, below): `holdWhileFits` in `packages/adapter-solidtv/src/host.tsx` sets the list's `endOffset`
@@ -641,9 +643,14 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   page's rails, 64 in from the box the page scrolls in) or one as wide as the stage with the gutter as
   its `padding` never stops flush against the end (`rowView` in `packages/adapter-solidtv/src/scroll.ts`,
   `reach` in adapter-viestack's `geometry`, read by each `scrollMetrics`; spec "scroll: scrolled to its
-  end by a drag, its glide, a swipe or the wheel, a row leaves after its last item the gap…"). The keys
-  keep their end (`holdWhileFits`, `max`): in a clipping parent with no end padding they still stop
-  the last child at the parent's end. Columns keep the end above.
+  end by a drag, its glide, a swipe or the wheel, a row leaves after its last item the gap…"). The keys,
+  and a click or a tap that brings a chosen tab into view (`revealChosen`), stop a row in a clipping
+  ancestor the same way: its inset from that ancestor's start is its `trail` (adapter-viestack's
+  `geometry`, which also shortens the `view` an `edge` scroll rests a tab against; adapter-solidtv's
+  `holdWhileFits` `endOffset`, `listView`'s `trail`, and `restingOffset` in `src/reveal.ts`, which
+  rests an `edge` row's item before it), so a tab scrolled into view at either end rests as far in from
+  the edge as the row starts (spec "reveal: a row of tabs in a page that clips…" in `test/features.tsx`).
+  Columns keep the end above.
   A list at the stage's edge that needs room after its last row gets end `padding`. A screen's page
   list (at the top of the stage) gets the screen's side inset (`sideInset(theme, width)`, `packages/core/src/narrow.ts`:
   the widest spacing step at most a thirtieth of the stage's width, `spacing.xl` (64) at 1920, `lg` on a tablet,

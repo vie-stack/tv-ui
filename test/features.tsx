@@ -1768,6 +1768,66 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("reveal: a row of tabs in a page that clips, run to the stage's edge, rests a tab the keys, a click or a tap scroll to as far in from the edge as the row starts", async () => {
+      const refs = { list: undefined as HostNode | undefined, tabs: [] as HostNode[] };
+      const [chosen, choose] = createSignal(0);
+      // A phone's movie page: the page clips at the stage, the tabs start at its 32 inset and run to its right edge.
+      const ui = () => (
+        <Box width={1920} height={1080} clip>
+          <List ref={(n) => (refs.list = n)} x={32} width={1888} height={80} gap={24} scroll="edge" selected={chosen()}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <Button ref={(n) => (refs.tabs[i] = n)} label={`Tab ${i}`} width={200} height={80} autofocus={i === 0} onPress={() => choose(i)} />
+            ))}
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["scroll", "dragScroll", "touch", "overlay"]);
+      await a.layout();
+      await a.focus(refs.tabs[0]!);
+      const left = (i: number) => a.drawn(refs.tabs[i]!).x;
+      const gap = (i: number) => 1920 - (left(i) + 200);
+      expect(left(0)).toBe(32);
+      // The keys to the last tab: it ends 32 before the edge, not flush against it.
+      for (let i = 0; i < 11; i++) await a.key("ArrowRight");
+      await a.wait(1000);
+      expect(a.focused()).toBe("Tab 11");
+      expect(gap(11)).toBeCloseTo(32, 0);
+      // Back to the first: it rests at its 32 again.
+      for (let i = 0; i < 11; i++) await a.key("ArrowLeft");
+      await a.wait(1000);
+      expect(left(0)).toBeCloseTo(32, 0);
+      // Tab 8 (1824 to 2024 on the stage) is cut at the right: a click chooses it and it rests at least 32 in.
+      await a.mouseMove(1880, 40);
+      await a.mouseDown(1880, 40);
+      await a.mouseUp(1880, 40);
+      expect(chosen()).toBe(8);
+      await a.wait(1000);
+      expect(gap(8)).toBeGreaterThanOrEqual(32 - 0.5);
+      expect(gap(8)).toBeLessThanOrEqual(32 + 24 + 0.5);
+      // A tap on the last tab, cut at the edge, rests it 32 in.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 600);
+      await a.wait(1500);
+      await a.layout();
+      const at = left(11) + 20;
+      expect(at).toBeLessThan(1920);
+      await a.touchStart(at, 40);
+      await a.touchEnd(at, 40);
+      expect(chosen()).toBe(11);
+      await a.wait(1000);
+      expect(gap(11)).toBeCloseTo(32, 0);
+      // A tap on the first tab, cut at the left, rests it at 32.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 60);
+      await a.wait(1500);
+      await a.layout();
+      expect(left(0)).toBeLessThan(0);
+      await a.touchStart(10, 40);
+      await a.touchEnd(10, 40);
+      expect(chosen()).toBe(0);
+      await a.wait(1000);
+      expect(left(0)).toBeCloseTo(32, 0);
+      cleanup();
+    });
+
     spec("reveal: a row whose selected the app sets, made with that chip focused (a page loaded or reloaded on it), shows the chip on its first frame, with no scroll animation", async () => {
       const { refs, ui, show } = choices(10, false);
       const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
