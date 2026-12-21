@@ -63,6 +63,7 @@ Put it in a full-screen `Layer` (from `@tv-ui/base`) with a `trap` and an `onBac
 | `hints` | `ViewerHints` | | The hint's texts: `keys` (`"previous / next"`, after the arrows' icons), `close` (`"Back close"`), `touch`, `mouse`. A finger's or the mouse's hint, after the counter, wraps at the stage's width less its insets, each line centred, and the picture leaves room for every line: a long text in another language stays on a phone held upright. |
 | `defaultInput` | `"keys" \| "touch" \| "mouse"` | `"keys"` while the focus look shows, else `"mouse"` | What the hint and the close button start for; a press or a key changes it. |
 | `maxZoom` | `number` | `4` | The most a picture zooms. |
+| `wheelZoom` | `boolean` | `false` | A plain wheel zooms about the pointer too, eased, as on a desktop's photo viewer; it never turns to another picture. For a desktop's mouse: leave it off on a TV and a touch screen. |
 | `inset` | `number` | the side inset | Room on every side of a picture at rest (`sideInset`: 64 on a 1920 stage, less on a phone). |
 | `width` | `number` | the stage's width | `useViewport()`. |
 | `height` | `number` | the stage's height | |
@@ -77,6 +78,7 @@ Put it in a full-screen `Layer` (from `@tv-ui/base`) with a `trap` and an `onBac
 | A double tap, a double click | 2.5× at the point, or back to 1×. |
 | One finger or the mouse on a zoomed picture | Pans it, its edges never inside the stage. A swipe turns only once the pan reaches the picture's edge, and a fling glides on. |
 | Ctrl and the wheel (a trackpad's pinch) | Zooms about the pointer, and the page does not zoom. The plain wheel pans a zoomed picture. |
+| The wheel, with `wheelZoom` | Up zooms in and down out about the pointer, from 1× to `maxZoom`, eased; what is under the pointer stays under it. It never turns to another picture. |
 
 A finger's touches are read once a frame, a sample behind (core's `resample`, as a list's drag), so the picture moves evenly however a phone's browser spaces them. Turning to another picture resets the zoom.
 
@@ -100,7 +102,7 @@ The pictures before and after the shown one are drawn just past the stage's edge
 
 ## Mouse and pointer
 
-With the adapter's `gestures` extension, the mouse drags between pictures, double-clicks to zoom, pans a zoomed picture and zooms with Ctrl and the wheel; the hint then says so, and the close button shows. Without the extension the pictures take no press, and the keys work as on a TV.
+With the adapter's `gestures` extension, the mouse drags between pictures, double-clicks to zoom, pans a zoomed picture and zooms with Ctrl and the wheel, or with the wheel alone where `wheelZoom` is set (a desktop app passes it for a fine pointer); the hint then says so, and the close button shows. Without the extension the pictures take no press, and the keys work as on a TV.
 
 ## Accessibility
 

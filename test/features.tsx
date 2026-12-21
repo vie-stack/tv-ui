@@ -3778,6 +3778,33 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("gestures: with wheelZoom a Picture Viewer's plain wheel zooms about the pointer, eased, and never turns the picture", async () => {
+      const [index, setIndex] = createSignal(1);
+      let zoom = 1;
+      const pictures = [0, 1, 2].map((i) => ({ src: `p${i}.jpg`, width: 1280, height: 720 }));
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <PictureViewer pictures={pictures} width={1920} height={1080} index={index()} onIndexChange={setIndex} onZoomChange={(z) => (zoom = z)} defaultInput="mouse" wheelZoom maxZoom={3} autofocus />
+        </Box>
+      );
+      const a = await mount(ui, ["gestures", "motion"]);
+      await a.layout();
+      for (let i = 0; i < 3; i++) await a.wheel(1300, 400, 0, -100);
+      await a.wait(400);
+      expect(zoom).toBeCloseTo(Math.exp(0.75), 1);
+      for (let i = 0; i < 20; i++) await a.wheel(1300, 400, 0, -100);
+      await a.wait(400);
+      expect(zoom).toBeCloseTo(3, 2);
+      for (let i = 0; i < 30; i++) await a.wheel(1300, 400, 0, 100);
+      await a.wait(400);
+      expect(zoom).toBe(1);
+      // A sideways wheel at rest turns nothing either.
+      await a.wheel(960, 500, 300, 0);
+      await a.wait(400);
+      expect(index()).toBe(1);
+      cleanup();
+    });
+
     spec("a menu's item under the mouse shows its hover look and the pointer cursor; the focus stays put", async () => {
       // An item's content by its label: the last drawn (the menu draws its items again as it opens).
       const inner = new Map<string, HostNode>();

@@ -187,6 +187,56 @@ test("Ctrl and the wheel zoom about the pointer; a turn resets the zoom", async 
   expect(wheel(40, false)).toBe(false);
 });
 
+test("with wheelZoom a plain wheel zooms about the pointer, eased, within 1 and the most, and never turns", async () => {
+  const changes: number[] = [];
+  const { root } = await mount(() => <PictureViewer pictures={pictures} width={1920} height={1080} defaultInput="mouse" wheelZoom maxZoom={3} onIndexChange={(i) => changes.push(i)} />, host);
+  const start = box(root, "a.jpg")!;
+  // The picture's point under the pointer (1100, 450), as a share of its box: near enough the middle that
+  // no edge comes inside the stage, which would hold the picture back.
+  const share = { x: (1100 - start.x) / start.width, y: (450 - start.y) / start.height };
+  const spin = (deltaY: number, x = 1100, y = 450) => {
+    const taken = target!.onWheel!({ x, y, deltaX: 0, deltaY, ctrl: false, alt: false, meta: false, shift: false });
+    flush();
+    return taken;
+  };
+  expect(spin(-100)).toBe(true);
+  expect(spin(-100)).toBe(true);
+  host.advance(400);
+  const zoomed = box(root, "a.jpg")!;
+  expect(zoomed.width / start.width).toBeCloseTo(Math.exp(0.5), 2);
+  // What was under the pointer is still under it.
+  expect(zoomed.x + share.x * zoomed.width).toBeCloseTo(1100, 0);
+  expect(zoomed.y + share.y * zoomed.height).toBeCloseTo(450, 0);
+  // Held to the most.
+  for (let i = 0; i < 20; i++) spin(-100);
+  host.advance(400);
+  expect(box(root, "a.jpg")!.width / start.width).toBeCloseTo(3, 3);
+  // Back down to the whole picture, at its rest, and no further.
+  for (let i = 0; i < 30; i++) spin(100, 10, 10);
+  host.advance(400);
+  expect(box(root, "a.jpg")).toEqual(start);
+  // A sideways wheel and one at rest turn nothing, and stay the viewer's.
+  expect(target!.onWheel!({ x: 960, y: 500, deltaX: 300, deltaY: 0, ctrl: false, alt: false, meta: false, shift: false })).toBe(true);
+  expect(spin(200)).toBe(true);
+  host.advance(400);
+  expect(changes).toEqual([]);
+  // Ctrl and the wheel still zoom.
+  expect(wheel(-60, true)).toBe(true);
+  expect(box(root, "a.jpg")!.width).toBeGreaterThan(start.width);
+});
+
+test("with wheelZoom the wheel waits while a turn is under way", async () => {
+  const changes: number[] = [];
+  const { root } = await mount(() => <PictureViewer pictures={pictures} width={1920} height={1080} autofocus wheelZoom onIndexChange={(i) => changes.push(i)} />, host);
+  const start = box(root, "b.jpg")!;
+  host.key("right");
+  host.advance(100);
+  expect(wheel(-200, false)).toBe(true);
+  host.advance(400);
+  expect(changes).toEqual([1]);
+  expect(box(root, "b.jpg")!.width).toBeCloseTo(start.width, 0);
+});
+
 test("a zoom is a scale: the picture keeps its node and its laid-out size in every frame, so the renderer keeps drawing it", async () => {
   const { root } = await mount(() => <PictureViewer pictures={pictures} width={1920} height={1080} />, host);
   const first = laidOut(root, "a.jpg");
