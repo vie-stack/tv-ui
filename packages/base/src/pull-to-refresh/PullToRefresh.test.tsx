@@ -18,7 +18,7 @@ beforeEach(() => {
 
 /** The page's box (the one the pull moves) and the indicator's, by the test ids the page carries. */
 const parts = (root: TestNode) => {
-  const page = root.find((n) => n.props.label === "page")!.parent!;
+  const page = root.find((n) => n.props.width === 1001)!.parent!;
   const indicator = page.parent!.children[0]!;
   return { page, indicator };
 };
@@ -31,7 +31,7 @@ const pull = (to: number, steps = 10) => {
 
 const ui = (props: Partial<Parameters<typeof PullToRefresh>[0]> = {}) => () => (
   <PullToRefresh width={1000} height={800} indicatorHeight={100} dot={{ color: "#ffffffff" }} {...props}>
-    <Box label="page" width={1000} height={2000} />
+    <Box width={1001} height={2000} />
   </PullToRefresh>
 );
 
@@ -111,7 +111,7 @@ test("disabled takes no pull; refreshing and control's refresh() show it held wi
           return <Box width={10} height={10} />;
         }}
       >
-        <Box label="page" width={1000} height={2000} />
+        <Box width={1001} height={2000} />
       </PullToRefresh>
     ),
     host,
