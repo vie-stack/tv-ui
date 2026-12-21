@@ -172,9 +172,12 @@ test("the button slides up out of the stage and fades while the page beside it s
   const box = b.parent!;
   const { page, rail, other } = lists;
   const side = backButtonSide(darkTheme, 1);
+  // The button reads where the page is going once a frame.
   const scrollTo = async (list: TestNode, offset: number) => {
     list.scrollOffset = offset;
     host.notifyScroll(list);
+    await settle();
+    host.advance(16);
     await settle();
   };
   expect(box.props.transition.y.duration).toBe(BACK_BUTTON_SLIDE);
@@ -201,6 +204,18 @@ test("the button slides up out of the stage and fades while the page beside it s
   expect(b.props.disabled).toBe(false);
   // Down again, then to the top: it shows.
   await scrollTo(page, 600);
+  // One key sends the page on and back again before a frame (the reveal, then the margins or the nearest
+  // row in view): no scroll, and the button stays hidden.
+  page.scrollOffset = 662;
+  host.notifyScroll(page);
+  await settle();
+  page.scrollOffset = 600;
+  host.notifyScroll(page);
+  await settle();
+  host.advance(16);
+  await settle();
+  expect(box.props.alpha).toBe(0);
+
   expect(box.props.alpha).toBe(0);
   await scrollTo(page, 0);
   expect(box.props.alpha).toBe(1);
@@ -208,6 +223,40 @@ test("the button slides up out of the stage and fades while the page beside it s
   host.setReducedMotion(true);
   await settle();
   expect(box.props.transition.y.duration).toBe(0);
+});
+
+test("a page that gets shorter and holds its end keeps the button hidden: its offset moved up with it, the user did not scroll", async () => {
+  const lists = newLists();
+  const [rows, setRows] = createSignal(3000);
+  const { root, host } = await mount(() => (
+    <Box width={1920} height={1080}>
+      <List orientation="vertical" width={1920} height={1080} ref={(n: HostNode) => (lists.page = n as TestNode)}>
+        <Focusable label="Play" width={200} height={rows()} autofocus />
+      </List>
+      <BackButton onPress={() => {}} show ratio={1} />
+    </Box>
+  ));
+  await settle();
+  const box = button(root)!.parent!;
+  const page = lists.page;
+  const scrollTo = async (offset: number) => {
+    page.scrollOffset = offset;
+    host.notifyScroll(page);
+    await settle();
+    host.advance(16);
+    await settle();
+  };
+  await scrollTo(1900);
+  expect(box.props.alpha).toBe(0);
+  // Fewer rows (another tab): the page's end moves up to 420 and it holds it there.
+  setRows(1500);
+  await settle();
+  expect(page.scrollMax).toBe(420);
+  await scrollTo(420);
+  expect(box.props.alpha).toBe(0);
+  // A real step up from there shows it.
+  await scrollTo(400);
+  expect(box.props.alpha).toBe(1);
 });
 
 test("hideOnScroll false keeps it in place", async () => {
