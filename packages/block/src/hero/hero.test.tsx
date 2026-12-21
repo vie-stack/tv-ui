@@ -72,6 +72,38 @@ test("a logo that has not come after HERO_LOGO_WAIT, or that has no size, leaves
   }
 });
 
+test("the same logo handed again (its data asked for again) stays shown; a new one waits for its picture", async () => {
+  vi.useFakeTimers();
+  try {
+    // Each answer is a new object; its logo's address may be the same as before.
+    const [images, setImages] = createSignal({ logo: "logo.png" });
+    const { root, host } = await mount(() => <HeroBanner title="The Glass Orchard" logo={<HeroLogo src={images().logo} title="The Glass Orchard" height={160} />} />);
+    const title = () => [...root.walk()].find((n) => n.kind === "text" && n.text === "The Glass Orchard");
+    const logo = (src: string) => host.images.find((n) => n.props.src === src);
+    await Promise.resolve();
+    logo("logo.png")!.load(800, 200);
+    await Promise.resolve();
+    expect(logo("logo.png")!.props.alpha).toBe(1);
+    // A refresh: the same address in a new answer. The picture loads nothing again and stays.
+    setImages({ logo: "logo.png" });
+    await vi.advanceTimersByTimeAsync(HERO_LOGO_WAIT * 2);
+    expect(title()).toBeUndefined();
+    expect(logo("logo.png")!.props.alpha).toBe(1);
+    // Another logo: hidden until its picture is in, the title after HERO_LOGO_WAIT, then the new logo.
+    setImages({ logo: "other.png" });
+    await Promise.resolve();
+    expect(logo("other.png")!.props.alpha).toBeLessThan(0.01);
+    await vi.advanceTimersByTimeAsync(HERO_LOGO_WAIT);
+    expect(title()).toBeTruthy();
+    logo("other.png")!.load(600, 200);
+    await Promise.resolve();
+    expect(title()).toBeUndefined();
+    expect(logo("other.png")!.props.alpha).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("the billboard's parts: rank, logo, chips, aside; Right goes on to the aside's controls", async () => {
   const { root, host } = await mount(() => (
     <HeroBanner
