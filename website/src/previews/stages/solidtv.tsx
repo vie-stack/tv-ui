@@ -54,7 +54,12 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
 
   // The Input pages show the opt-in menus and file paste, the overlay pages dialogs, popovers and
   // notifications, the Link pages links (new tabs, OK held for the menu, the link chip), the media pages images and icons, the Scroll Bar pages scrolling, the List and rail pages a fixed focus and scrolling past the end, the Live Texture pages a canvas, the Tooltip and Split Pane pages the desktop extension, the Picture Viewer page the gestures: the extensions they need from the adapter.
-  const { render, renderer } = createRendererWith([overlay, focusScope, rightClick, links, hover, clipboard, pasteFiles, image, scroll, fixedFocus, scrollPastEnd, scrollMargin, liveTexture, backdrop, desktop, liveViewport, gestures], undefined, target);
+  // The Overscroll page's previews alone drag their lists (the mouse and a finger) and bounce them past
+  // their ends, loaded for them only, so every other preview scrolls as before.
+  const bounce = new URLSearchParams(location.search).get("id")?.startsWith("app/overscroll/")
+    ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/overscroll")]).then(([d, t, o]) => [d.dragScroll, t.touch, o.overscroll()])
+    : [];
+  const { render, renderer } = createRendererWith([overlay, focusScope, rightClick, links, hover, clipboard, pasteFiles, image, scroll, fixedFocus, scrollPastEnd, scrollMargin, liveTexture, backdrop, desktop, liveViewport, gestures, ...bounce], undefined, target);
   // borderRadius, border and shadow draw through these shader types, as an app registers them at startup.
   registerDefaultShaders(renderer as Parameters<typeof registerDefaultShaders>[0]);
 

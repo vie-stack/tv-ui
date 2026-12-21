@@ -69,6 +69,8 @@ export const FEATURES = [
   "scrollMargin",
   "truncate",
   "springScroll",
+  "overscroll",
+  "overscrollTouch",
   "liveViewport",
   "desktop",
   "pointerTarget",
@@ -99,6 +101,8 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   scrollMargin: "scroll-margin",
   truncate: "truncate",
   springScroll: "spring-scroll",
+  overscroll: "overscroll",
+  overscrollTouch: "overscroll",
   liveViewport: "live-viewport",
   desktop: "desktop",
   pointerTarget: "pointer-target",
@@ -2198,6 +2202,178 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       }
       await a.touchEnd(1200 - 1.2 * (made(j - 1) - t0), 200, 1, made(j - 1));
       m.stop();
+      cleanup();
+    });
+
+    /**
+     * A 1080-tall page of five 400-tall rows (2000: 920 to scroll) with no bar, and in it a rail of eight
+     * cards (400 wide, 500 apart: 3900 long, 1980 to scroll on a 1920 stage), for the overscroll specs.
+     */
+    const bouncePage = (own?: boolean) => {
+      const refs = { page: undefined as HostNode | undefined, rail: undefined as HostNode | undefined, rows: [] as HostNode[] };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (refs.page = n)} orientation="vertical" gap={0} width={1920} height={2000} scroll="edge" overscroll={own}>
+            {[0, 1, 2, 3, 4].map((i) =>
+              i === 1 ? (
+                <Box y={400} width={1920} height={400}>
+                  <List ref={(n) => (refs.rail = n)} gap={100} width={3900} height={400} scroll="auto">
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((c) => (
+                      <Button label={`Card ${c}`} x={c * 500} width={400} height={400} />
+                    ))}
+                  </List>
+                </Box>
+              ) : (
+                <Button ref={(n) => (refs.rows[i] = n)} label={`Row ${i}`} y={i * 400} width={1920} height={400} />
+              ),
+            )}
+          </List>
+        </Box>
+      );
+      return { refs, ui };
+    };
+    /** Every offset after the largest is closer to `end` than the one before: a spring back with no swing and no jump. */
+    const springsBack = (offsets: number[], end: number) => {
+      const out = offsets.reduce((best, o, i) => (Math.abs(o - end) > Math.abs(offsets[best]! - end) ? i : best), 0);
+      const back = offsets.slice(out);
+      for (let i = 1; i < back.length; i++) {
+        expect(Math.abs(back[i]! - end), `frame ${i}`).toBeLessThanOrEqual(Math.abs(back[i - 1]! - end) + 1e-6);
+        // Never past the end on the way back.
+        expect(Math.sign(back[i]! - end) * Math.sign(back[0]! - end)).toBeGreaterThanOrEqual(0);
+      }
+      expect(back[back.length - 1]).toBeCloseTo(end, 3);
+      return Math.abs(offsets[out]! - end);
+    };
+
+    spec("overscroll: a finger pulls a page past its end as a rubber band, showing empty room, and on release it springs back to the end, every frame closer, with no jump", async () => {
+      const { refs, ui } = bouncePage();
+      const a = await mount(ui, ["scroll", "dragScroll", "touch", "overscroll", "motion"]);
+      await a.focus(refs.rows[0]!);
+      const m = metricsOf(a, refs.page!);
+      await a.touchStart(960, 1000);
+      // 920 to the end, then 400 further: the content goes on past the end by less than the finger.
+      const pulls: number[] = [];
+      for (let i = 1; i <= 33; i++) {
+        await a.touchMove(960, 1000 - i * 40, 32);
+        if (i * 40 > 960) pulls.push(m.get().offset - 920);
+      }
+      await a.wait(64);
+      const over = m.get().offset - 920;
+      expect(over).toBeGreaterThan(60);
+      expect(over).toBeLessThan(400);
+      // The OVERSCROLL_LIMIT share of the view at most.
+      expect(over).toBeLessThan(1080 * 0.25);
+      // The further it pulls, the less each step moves it.
+      for (let i = 2; i < pulls.length; i++) expect(pulls[i]! - pulls[i - 1]!).toBeLessThanOrEqual(pulls[i - 1]! - pulls[Math.max(0, i - 2)]! + 1);
+      m.history.length = 0;
+      await a.touchEnd(960, 1000 - 33 * 40);
+      await a.wait(900);
+      expect(m.get().offset).toBeCloseTo(920, 3);
+      springsBack([920 + over, ...m.history], 920);
+      expect(a.focused()).toBe("Row 0");
+      cleanup();
+    });
+
+    spec("overscroll: a mouse drags a rail past its start and it springs back; only the rail bounces, the page does not move", async () => {
+      const { refs, ui } = bouncePage();
+      const a = await mount(ui, ["scroll", "dragScroll", "overscroll", "motion"]);
+      await a.focus(refs.rows[0]!);
+      const page = metricsOf(a, refs.page!);
+      const rail = metricsOf(a, refs.rail!, "horizontal");
+      await a.mouseDown(600, 600);
+      for (let i = 1; i <= 10; i++) await a.mouseDrag(600 + i * 40, 600 + i * 4);
+      await a.wait(32);
+      expect(rail.get().offset).toBeLessThan(-40);
+      expect(page.get().offset).toBe(0);
+      rail.history.length = 0;
+      await a.mouseUp(1000, 640);
+      await a.wait(900);
+      expect(rail.get().offset).toBeCloseTo(0, 3);
+      springsBack(rail.history, 0);
+      expect(page.history.every((o) => o === 0)).toBe(true);
+      cleanup();
+    });
+
+    spec("overscroll: a fling that runs into the end bounces past it a little and settles at the end", async () => {
+      const { refs, ui } = bouncePage();
+      const a = await mount(ui, ["scroll", "dragScroll", "touch", "overscroll", "motion"]);
+      await a.focus(refs.rows[0]!);
+      const m = metricsOf(a, refs.page!);
+      // A quick flick up from near the end: the glide carries the page into its end.
+      await a.touchStart(960, 900);
+      for (let i = 1; i <= 8; i++) await a.touchMove(960, 900 - i * 100, 16);
+      m.history.length = 0;
+      await a.touchEnd(960, 100);
+      await a.wait(2500);
+      const most = Math.max(...m.history);
+      expect(most).toBeGreaterThan(925);
+      expect(most - 920).toBeLessThanOrEqual(1080 * 0.25 * 0.5 + 1);
+      expect(m.get().offset).toBeCloseTo(920, 3);
+      springsBack(m.history.slice(m.history.indexOf(most)), 920);
+      cleanup();
+    });
+
+    spec("overscroll: a trackpad pulls a page past its end and it springs back once its events stop; a wheel's notch never does", async () => {
+      const { refs, ui } = bouncePage();
+      // The page takes the wheel through its (hidden) bar.
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            {ui()}
+            <ScrollBar target={() => refs.page} x={1904} y={0} height={1080} show="never" />
+          </Box>
+        ),
+        ["scroll", "dragScroll", "overscroll", "motion"],
+      );
+      await a.focus(refs.rows[0]!);
+      const m = metricsOf(a, refs.page!);
+      // A trackpad (pixel deltas, not whole notches) to the end and on: past it, then back once the events stop.
+      for (let i = 0; i < 30; i++) await a.wheel(960, 200, 0, 37);
+      const most = Math.max(...m.history);
+      expect(most).toBeGreaterThan(925);
+      expect(most).toBeLessThan(920 + 1080 * 0.25);
+      springsBack(m.history.slice(m.history.lastIndexOf(Math.max(...m.history.slice(-40)))), 920);
+      await a.wait(1000);
+      expect(m.get().offset).toBeCloseTo(920, 3);
+      // A notch (120) at the end does nothing.
+      m.history.length = 0;
+      await a.wheel(960, 200, 0, 120);
+      await a.wait(32);
+      expect(m.history.every((o) => Math.abs(o - 920) < 1e-3)).toBe(true);
+      cleanup();
+    });
+
+    spec("overscroll: off without the extension, on a list with overscroll={false}, and for a mouse with input touch; a key puts a list past its end back at once", async () => {
+      const pull = async (extensions: FeatureName[], own?: boolean, touch = true) => {
+        const { refs, ui } = bouncePage(own);
+        const a = await mount(ui, extensions);
+        await a.focus(refs.rows[0]!);
+        const m = metricsOf(a, refs.page!);
+        if (touch) await a.touchStart(960, 1000);
+        else await a.mouseDown(960, 1000);
+        for (let i = 1; i <= 30; i++) await (touch ? a.touchMove(960, 1000 - i * 40, 32) : a.mouseDrag(960, 1000 - i * 40));
+        await a.wait(32);
+        const release = () => (touch ? a.touchEnd(960, 1000 - 30 * 40) : a.mouseUp(960, 1000 - 30 * 40));
+        return { a, m, release };
+      };
+      for (const [extensions, own, touch] of [
+        [["scroll", "dragScroll", "touch"], undefined, true],
+        [["scroll", "dragScroll", "touch", "overscroll"], false, true],
+        [["scroll", "dragScroll", "overscrollTouch"], undefined, false],
+      ] as const) {
+        const p = await pull([...extensions], own, touch);
+        expect(p.m.get().offset, extensions.join()).toBeCloseTo(920, 3);
+        await p.release();
+      }
+      const t = await pull(["scroll", "dragScroll", "touch", "overscrollTouch"]);
+      expect(t.m.get().offset).toBeGreaterThan(940);
+      // A remote key while the finger holds it past the end: back at the end at once.
+      await t.a.key("ArrowDown");
+      await t.a.wait(16);
+      expect(t.m.get().offset).toBeLessThanOrEqual(920 + 1e-3);
+      await t.release();
+      await t.a.wait(600);
+      expect(t.m.get().offset).toBeLessThanOrEqual(920 + 1e-3);
       cleanup();
     });
 

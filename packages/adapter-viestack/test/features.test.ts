@@ -29,13 +29,14 @@ import { scrollPastEnd } from "../src/scroll-past-end";
 import { scrollMargin } from "../src/scroll-margin";
 import { truncate } from "../src/truncate";
 import { springScroll } from "../src/spring-scroll";
+import { overscroll } from "../src/overscroll";
 import { desktop } from "../src/desktop";
 import { pointerTarget } from "../src/pointer-target";
 import { gestures } from "../src/gestures";
 import { liveViewport } from "../src/live-viewport";
 import { headlessStage } from "./harness";
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, springScroll: springScroll({ settle: 700 }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }) };
 
 /** A wheel event as a browser makes it: its fields are getters on the prototype, not own fields. */
 class FakeWheel extends Event {

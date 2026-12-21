@@ -43,6 +43,10 @@
       "types": "./dist/keyboard-layouts/index.d.ts",
       "import": "./dist/keyboard-layouts/index.js"
     },
+    "./overscroll": {
+      "types": "./dist/overscroll/index.d.ts",
+      "import": "./dist/overscroll/index.js"
+    },
     "./scroll-bar": {
       "types": "./dist/scroll-bar/index.d.ts",
       "import": "./dist/scroll-bar/index.js"

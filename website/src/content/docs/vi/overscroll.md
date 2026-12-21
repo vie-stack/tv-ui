@@ -1,0 +1,70 @@
+---
+title: Kéo quá mép
+description: Hiệu ứng dây thun tự chọn ở hai đầu danh sách - ngón tay, chuột kéo hay trackpad kéo danh sách quá điểm đầu hoặc cuối, để lộ khoảng trống ở đó, rồi bật về khi thả tay; một cú vuốt mạnh chạm tới cuối thì nảy ra một chút rồi dừng.
+group: Guide
+order: 1.75
+---
+
+Mặc định, danh sách dừng hẳn ở điểm đầu và điểm cuối: kéo, vuốt mạnh hay cuộn trackpad tới một đầu thì không đi thêm được nữa. Extension tự chọn `overscroll` cho con trỏ kéo danh sách quá hai đầu của nó. Kéo càng xa, danh sách càng đi ít, tối đa một phần tư khung nhìn của danh sách, và phần quá mép để trống. Khi thả tay, danh sách bật về đúng mép của nó, mượt mà và không vọt qua. Một cú vuốt mạnh chạm tới một đầu thì nảy ra một chút rồi dừng ở đó.
+
+<tv-preview name="app/overscroll/usage"></tv-preview>
+
+## Cách dùng
+
+Thêm extension một lần, cạnh các extension khác trong phần khởi động của ứng dụng. Nó dựa trên kéo để cuộn và con lăn, mà các hàm khởi động của `@tv-ui/app` đã bật sẵn:
+
+```tsx
+import { overscroll } from "@tv-ui/adapter-viestack/overscroll";
+
+const { render } = await startVieStack({
+  add: [overscroll()],
+});
+```
+
+Với `@tv-ui/adapter-solidtv`, import nó từ `@tv-ui/adapter-solidtv/overscroll` và thêm vào `add` của `startSolidTV` theo cùng cách. Cả hai adapter nảy giống nhau và qua cùng bộ spec chung.
+
+Để danh sách chỉ nảy khi ngón tay cuộn nó, như danh sách của chính điện thoại, dùng `input: "touch"`; để chỉ thêm trên thiết bị có màn hình cảm ứng, chỉ thêm nó ở đó:
+
+```tsx
+import { hasTouch } from "@tv-ui/app";
+import { overscroll } from "@tv-ui/adapter-viestack/overscroll";
+
+const { render } = await startVieStack({
+  add: hasTouch() ? [overscroll({ input: "touch" })] : [],
+});
+```
+
+## Tùy chọn
+
+| Tùy chọn | Kiểu                 | Mặc định | Tác dụng |
+| -------- | -------------------- | -------- | -------- |
+| `all`    | `boolean`            | `true`   | Mọi danh sách đều nảy trừ khi nó đặt `overscroll={false}`. Với `false`, chỉ những danh sách đặt `overscroll` mới nảy. |
+| `input`  | `"any" \| "touch"` | `"any"`  | Những con trỏ kéo được danh sách quá mép: `"any"` là ngón tay, bút, chuột kéo và trackpad; `"touch"` chỉ là ngón tay hoặc bút, còn chuột và con lăn dừng ở mép. |
+| `limit`  | `number`             | `0.25`   | Quãng xa nhất danh sách đi quá mép, tính theo phần của khung nhìn. |
+
+## Từng danh sách
+
+Prop `overscroll` của một danh sách đặt lại thiết lập của ứng dụng:
+
+```tsx
+<List orientation="vertical" overscroll={false}>
+  …
+</List>;
+```
+
+`overscroll={false}` giữ danh sách ở mép; `overscroll` cho nó nảy khi `all` của ứng dụng là `false`. Không có extension thì prop không làm gì.
+
+<tv-preview name="app/overscroll/perList"></tv-preview>
+
+## Những gì thay đổi
+
+- **Chỉ con trỏ.** Ngón tay hay chuột kéo (khi bật kéo để cuộn), cú vuốt mạnh sau đó, và trackpad kéo được danh sách quá mép. Phím remote thì không bao giờ: trên TV, danh sách cuộn theo focus vẫn dừng ở mép như trước, và một phím đưa ngay danh sách đang quá mép về lại mép. Từng nấc của con lăn chuột cũng không kéo quá mép.
+- **Dây thun.** Quá mép, mỗi pixel kéo làm danh sách đi ít hơn: lúc đầu khoảng một nửa, rồi ngày càng ít, không bao giờ quá `limit` của khung nhìn. Thả tay, danh sách bật về bằng một lò xo tắt dần tới hạn trong khoảng nửa giây, theo khung hình của adapter, mỗi khung gần mép hơn và không bao giờ vọt qua.
+- **Vuốt mạnh.** Một cú lướt chạm tới một đầu đi tiếp quá mép với tốc độ nó đang có, tối đa nửa giới hạn, rồi bật về.
+- **Trackpad.** Cuộn quá mép, danh sách theo trackpad như dây thun và bật về khi trackpad ngừng gửi sự kiện.
+- **Danh sách lồng nhau.** Chỉ danh sách đang được kéo mới nảy. Một lần kéo thuộc về danh sách trong cùng theo trục của nó, nên kéo ngang ở cuối một hàng thẻ thì hàng đó nảy còn trang đứng yên, và kéo dọc trên hàng thẻ thì trang nảy. Một cử chỉ trackpad ở lại với danh sách nó bắt đầu; cử chỉ mới trên một danh sách đã ở mép thì chuyển sang danh sách bao quanh, như khi không có overscroll, và chỉ nảy danh sách trong cùng khi mọi danh sách ở đó đều đã tới mép.
+- **Phần còn lại giữ nguyên.** Vị trí cuộn mà bộ nhớ focus, thanh cuộn và các phím đọc trở về mép ngay khi danh sách bật về; một lần kéo bắt được danh sách đang bật về thì tiếp quản nó từ chỗ nó đang hiện. Kéo để đóng dialog hay sheet, kéo ngăn điều hướng, vuốt hero và các cử chỉ của trình xem ảnh là những lần nhấn riêng và không làm danh sách nảy. Giảm chuyển động (reduced motion) sẽ tắt nó.
+
+## Kích thước
+
+Nó là một module riêng. Ứng dụng không import nó thì không mang theo gì, không một byte: kéo để cuộn và con lăn không hề biết đến nó. Nó tự theo dõi cùng những lần kéo và lăn đó, và chỉ di chuyển danh sách khi đã quá mép, nơi kéo để cuộn giữ danh sách đứng yên. Khi dùng, ứng dụng tăng khoảng 2,1 đến 2,3 kB gzip, tùy adapter.
