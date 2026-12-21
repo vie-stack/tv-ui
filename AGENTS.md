@@ -1538,7 +1538,12 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   button's own bottom edge, and shows once it went as far up from its lowest place or within that edge of
   the top, so a jitter never flips it. The page is the outermost list beside the button (under the node it
   was rendered in, so a dialog's list is not it), followed through the adapter's `onScroll`, `listState`
-  and `parentNode` and only while the button shows (nothing on a TV); without them it stays.
+  and `parentNode` and only while the button shows (nothing on a TV); without them it stays. It reads where
+  the page is going once a frame (the host's `frames`, one-shot, so nothing runs while the page rests), never at
+  each target: one key may send the page on and back again (the reveal, then the margins or `nearestVisible`),
+  which is no scroll, and read target by target that showed the button over the page. A page that gets shorter
+  and holds its end (a tab or a season with fewer rows) moves its offset up with it: no scroll of the user's
+  either, and the button stays as it was.
   `hideOnScroll={false}` keeps it in place. Specs `back button:` in `test/features.tsx` (both
   adapters: a click and a tap go back, a deep link goes Home in place, hidden on a TV, out of the way
   as the page scrolls down by the wheel, the keys and a finger); unit tests
