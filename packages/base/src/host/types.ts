@@ -305,6 +305,27 @@ export interface HostGestureTarget {
   readonly cursor?: string;
 }
 
+/**
+ * What a box made a pull target gets ({@link HostAdapter.pullTarget}): a drag that pulls the page down
+ * from its top. A press that lands anywhere in the box (on a card, a button, between them) and moves
+ * down, mostly up and down, while every vertical list under it inside the box is at its start, is
+ * offered to it; once taken it presses nothing, no list scrolls with it and no overscroll pulls it.
+ */
+export interface HostPullTarget {
+  /**
+   * A pull begins: the pointer moved down past the drag's slop (`pointerType` says which pointer). Return
+   * `true` to take it: its moves and its release then come here, even outside the box.
+   */
+  onPullStart(pointerType: HostPointerType): boolean | void;
+  /**
+   * The pointer is `pull` pixels (the box's own) below where the pull began: a finger's once a frame,
+   * to where it was a moment ago, as a drag's list moves; less than 0 above it.
+   */
+  onPullMove(pull: number): void;
+  /** The pull ended: the pointer let go, or the platform took it away (`canceled`). */
+  onPullEnd(canceled: boolean): void;
+}
+
 /** A box that takes focus and is pressed with Enter or a pointer click. */
 export interface FocusableProps extends BoxProps {
   /** Called on Enter while it has focus, and on a pointer click. */
@@ -1045,6 +1066,15 @@ export interface HostAdapter {
    * extension; without it the box takes no press (a picture viewer then answers only its keys).
    */
   gestureTarget?(node: HostNode, target: HostGestureTarget): () => void;
+  /**
+   * Makes `node`, a box around a page, a pull target: a finger's (or a mouse's) drag down that starts in
+   * it while every vertical list under the press inside it is at its start goes to `target` instead of
+   * scrolling (pull to refresh). A drag up, sideways (a rail), from a list scrolled down, or one the
+   * target refuses scrolls as before. Returns the function that ends it. Optional, from the adapter's
+   * `pullToRefresh` extension; without it no pull begins (a remote has no pull: an app refreshes from
+   * a key of its own).
+   */
+  pullTarget?(node: HostNode, target: HostPullTarget): () => void;
   /**
    * Whether a platform text input (or an external DOM text control) is currently active for text
    * editing, so global keyboard shortcuts can avoid hijacking typing. Optional.

@@ -106,6 +106,10 @@
       "types": "./dist/overscroll.d.ts",
       "import": "./dist/overscroll.js"
     },
+    "./pull-to-refresh": {
+      "types": "./dist/pull-to-refresh.d.ts",
+      "import": "./dist/pull-to-refresh.js"
+    },
     "./truncate": {
       "types": "./dist/truncate.d.ts",
       "import": "./dist/truncate.js"

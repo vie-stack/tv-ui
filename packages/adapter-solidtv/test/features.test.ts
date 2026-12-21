@@ -29,13 +29,14 @@ import { scrollMargin } from "../src/scroll-margin";
 import { truncate } from "../src/truncate";
 import { springScroll } from "../src/spring-scroll";
 import { overscroll } from "../src/overscroll";
+import { pullToRefresh } from "../src/pull-to-refresh";
 import { desktop } from "../src/desktop";
 import { pointerTarget } from "../src/pointer-target";
 import { gestures } from "../src/gestures";
 import { liveViewport } from "../src/live-viewport";
 import { scrolled } from "../src/view";
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 const CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93 };
 

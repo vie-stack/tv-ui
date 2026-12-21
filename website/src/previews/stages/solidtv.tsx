@@ -56,9 +56,13 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
   // notifications, the Link pages links (new tabs, OK held for the menu, the link chip), the media pages images and icons, the Scroll Bar pages scrolling, the List and rail pages a fixed focus and scrolling past the end, the Live Texture pages a canvas, the Tooltip and Split Pane pages the desktop extension, the Picture Viewer page the gestures: the extensions they need from the adapter.
   // The Overscroll page's previews alone drag their lists (the mouse and a finger) and bounce them past
   // their ends, loaded for them only, so every other preview scrolls as before.
-  const bounce = new URLSearchParams(location.search).get("id")?.startsWith("app/overscroll/")
+  // The Pull to Refresh pages' previews alone drag their lists and pull them to refresh, the same way.
+  const id = new URLSearchParams(location.search).get("id") ?? "";
+  const bounce = id.startsWith("app/overscroll/")
     ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/overscroll")]).then(([d, t, o]) => [d.dragScroll, t.touch, o.overscroll()])
-    : [];
+    : /^(base|component)\/pull-to-refresh\//.test(id)
+      ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/pull-to-refresh")]).then(([d, t, p]) => [d.dragScroll, t.touch, p.pullToRefresh()])
+      : [];
   const { render, renderer } = createRendererWith([overlay, focusScope, rightClick, links, hover, clipboard, pasteFiles, image, scroll, fixedFocus, scrollPastEnd, scrollMargin, liveTexture, backdrop, desktop, liveViewport, gestures, ...bounce], undefined, target);
   // borderRadius, border and shadow draw through these shader types, as an app registers them at startup.
   registerDefaultShaders(renderer as Parameters<typeof registerDefaultShaders>[0]);

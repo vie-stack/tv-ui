@@ -52,7 +52,8 @@ const KEYBOARD_LAYOUTS = /\/(keyboard\/layouts|keyboard-layouts)\//;
 // Icon code (the Icon component, the icon set, the keyboard's icon plug-in): a keyboard app holds it
 // only when it imports a layout with icons or the plug-in (keyboard-grid, keyboard-all-layouts).
 const ICON_CODE = /\/base\/dist\/icon\/|\/core\/dist\/icons\/|\/keyboard\/icons\//;
-// The adapter's drag scrolling: only an app named after it (drag-scroll) may hold it; a scroll bar
+// The adapter's drag scrolling: only an app named after it (drag-scroll), and those that ride beside it
+// (overscroll, pull-to-refresh), may hold it; a scroll bar
 // without `drag` must not.
 const DRAG_SCROLL = /\/adapter-(solidtv|viestack)\/dist\/drag-scroll\.js$/;
 // The adapter's touch extension: only an app named for it (ending in -touch) may hold it.
@@ -77,6 +78,11 @@ const SCROLL_MARGIN_MATH = /\/core\/dist\/scroll-margin\.js$/;
 const SPRING_SCROLL = /\/adapter-(solidtv|viestack)\/dist\/spring-scroll\.js$|\/core\/dist\/spring-scroll\.js$/;
 // Overscroll (the rubber band past a list's ends) and its math: only the apps named for it (overscroll, viestack-overscroll) may hold them.
 const OVERSCROLL = /\/adapter-(solidtv|viestack)\/dist\/overscroll\.js$|\/core\/dist\/overscroll\/index\.js$/;
+const OVERSCROLL_MATH = /\/core\/dist\/overscroll\/index\.js$/;
+// Pull to refresh (the component, the adapter's extension and their math): only the apps named for it
+// (pull-to-refresh, viestack-pull-to-refresh) may hold it; they may hold overscroll's math in core (its
+// rubber band and spring), never the overscroll extension.
+const PULL_TO_REFRESH = /\/adapter-(solidtv|viestack)\/dist\/pull-to-refresh\.js$|\/(core|base|component)\/dist\/pull-to-refresh\//;
 // The adapter's truncate extension (text cut after every character that fits before the ellipsis):
 // only the apps named for it (truncate, viestack-truncate) and the app-* defaults may hold it.
 const TRUNCATE = /\/adapter-(solidtv|viestack)\/dist\/truncate\.js$/;
@@ -270,7 +276,7 @@ for (const file of apps) {
     const leaked = paths.filter((m) => FEATURE.test(m) && !(places && m.includes("/block/dist/skeleton/")) && !(bar && SCROLL_BAR_CODE.test(m)) && !(layouts && KEYBOARD_LAYOUTS.test(m)) && !(tabs && TABS_CODE.test(m)) && !(shimmer && SHIMMER_CODE.test(m)) && !(marquee && MARQUEE_CODE.test(m)) && !(heroIcons && ICON_CODE_ANY.test(m)) && !(viewer && (ICON_CODE_ANY.test(m) || /\/core\/dist\/(scroll-bar\/|zoom-pan\.js$|truncate\.js$)|\/base\/dist\/motion\//.test(m))) && !(rail && /\/base\/dist\/motion\//.test(m)) && !(navDrawer && SHEET_CODE.test(m)) && !(mask && (FIXED_FOCUS.test(m) || /\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/base\/dist\/motion\//.test(m))));
     if (leaked.length) errors.push(`${name} contains opt-in Input modules:\n    ${leaked.join("\n    ")}`);
   }
-  if (!feature.startsWith("drag-scroll") && feature !== "overscroll" && !DEFAULTS.test(name)) {
+  if (!feature.startsWith("drag-scroll") && feature !== "overscroll" && feature !== "pull-to-refresh" && !DEFAULTS.test(name)) {
     const drag = r.modules.filter((m) => DRAG_SCROLL.test(m.replaceAll("\\", "/")));
     if (drag.length) errors.push(`${name} contains drag scrolling it does not import:\n    ${drag.join("\n    ")}`);
   }
@@ -303,8 +309,12 @@ for (const file of apps) {
     if (held.length) errors.push(`${name} contains the spring scroll it does not import:\n    ${held.join("\n    ")}`);
   }
   if (!name.endsWith("overscroll")) {
-    const held = r.modules.filter((m) => OVERSCROLL.test(m.replaceAll("\\", "/")));
+    const held = r.modules.filter((m) => OVERSCROLL.test(m.replaceAll("\\", "/")) && !(name.endsWith("pull-to-refresh") && OVERSCROLL_MATH.test(m.replaceAll("\\", "/"))));
     if (held.length) errors.push(`${name} contains overscroll it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (!name.endsWith("pull-to-refresh")) {
+    const held = r.modules.filter((m) => PULL_TO_REFRESH.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains pull to refresh it does not import:\n    ${held.join("\n    ")}`);
   }
   if (feature !== "truncate" && !DEFAULTS.test(name)) {
     const held = r.modules.filter((m) => TRUNCATE.test(m.replaceAll("\\", "/")));

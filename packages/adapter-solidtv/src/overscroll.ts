@@ -15,6 +15,7 @@ import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
 import { canScroll, dragAxis, eventTime, isDrag, maxScroll, TOUCH_SLOP, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll, PointerOptions, TargetFilter } from "@tv-ui/base";
 import { inTopLayer } from "./layer";
+import { pullHooks } from "./pull-hooks";
 import { animationFrames, prefersReducedMotion } from "./motion";
 import { barAt, inside, ratio, scroll, scrollListTo, scrollMetrics, shown } from "./scroll";
 import { isList, orientationOf } from "./view";
@@ -166,6 +167,8 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
         down(e.clientX, e.clientY);
       };
       const onMouseMove = (e: MouseEvent) => {
+        // A pull to refresh has the top of the page (./pull-to-refresh).
+        if (pullHooks.take?.(e)) return;
         if (press?.touch === undefined) move(e.clientX, e.clientY, e.timeStamp);
       };
       const onMouseUp = (e: MouseEvent) => {
@@ -184,6 +187,7 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       };
       const onTouchMove = (e: TouchEvent) => {
         lastTouch = Date.now();
+        if (pullHooks.take?.(e)) return;
         const t = press?.touch !== undefined ? touchOf(e, press.touch) : undefined;
         if (t) move(t.clientX, t.clientY, e.timeStamp);
       };
