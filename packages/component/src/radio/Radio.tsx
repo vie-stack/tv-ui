@@ -1,5 +1,5 @@
-import { roundRadius, focusRing, hoverTint, noRing, type Color } from "@tv-ui/core";
-import { For, createContext, createRenderEffect, createSignal, omit, onCleanup, untrack, useContext, type Element } from "solid-js";
+import { controlHeight, roundRadius, focusRing, hoverTint, noRing, type Color } from "@tv-ui/core";
+import { For, createContext, createMemo, createRenderEffect, createSignal, omit, onCleanup, untrack, useContext, type Element } from "solid-js";
 import {
   Box,
   HOVER_TINT,
@@ -64,9 +64,12 @@ export function Radio<V>(props: RadioProps<V>) {
     );
   const textHeight = () => text().lineHeight + (props.description ? 4 + small.lineHeight : 0) + (props.children != null ? 4 + extra().height : 0);
   const padX = theme.spacing.sm;
-  const padY = theme.spacing.xs;
+  const inner = createMemo(() => Math.max(text().lineHeight, textHeight()));
+  // A row a finger presses: at least a finger's size on a phone held upright (`controlHeight`), the
+  // room above and below its content growing alike, so the circle and the label stay centered.
+  const padY = () => Math.round((controlHeight(theme, inner() + 2 * theme.spacing.xs) - inner()) / 2);
   const width = () => props.width ?? 2 * padX + circle() + theme.spacing.sm + textWidth();
-  const height = () => props.height ?? 2 * padY + Math.max(text().lineHeight, textHeight());
+  const height = () => props.height ?? 2 * padY() + inner();
   const report = useContext(SizeContext);
   if (report) {
     const key = {};
@@ -82,7 +85,7 @@ export function Radio<V>(props: RadioProps<V>) {
         direction: "row",
         align: "start",
         gap: theme.spacing.sm,
-        padding: [theme.spacing.xs, theme.spacing.sm],
+        padding: [padY(), theme.spacing.sm],
         // Base values for every key a state sets: leaving a state restores them from here.
         color: TRANSPARENT,
         border: noRing(theme),

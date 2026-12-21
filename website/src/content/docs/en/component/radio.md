@@ -273,6 +273,7 @@ With [`usePointer`](/base/pointer) running:
 
 - **Tap** focuses a radio and checks it.
 - A swipe that starts on a radio scrolls the page.
+- On a phone held upright (a theme from `narrowTheme`) a radio's row is at least 36 CSS pixels tall (`controlHeight`), the room above and below its content growing alike.
 
 ## Accessibility
 

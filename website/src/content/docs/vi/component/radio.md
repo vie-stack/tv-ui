@@ -273,6 +273,7 @@ Khi [`usePointer`](/base/pointer) đang chạy:
 
 - **Chạm** vào một radio sẽ focus và chọn nó.
 - Một cú vuốt bắt đầu trên radio sẽ cuộn trang.
+- Trên điện thoại cầm dọc (theme từ `narrowTheme`), hàng của một radio cao ít nhất 36 pixel CSS (`controlHeight`), khoảng trống trên và dưới nội dung tăng đều.
 
 ## Trợ năng
 

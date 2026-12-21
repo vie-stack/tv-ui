@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { INSET_SHARE, NARROW_INSET, NARROW_TYPE, isNarrow, narrowTheme, sideInset } from "./narrow";
+import { INSET_SHARE, NARROW_CONTROL_HEIGHT, NARROW_INSET, controlHeight, NARROW_TYPE, isNarrow, narrowTheme, sideInset } from "./narrow";
 import type { ThemeTokens } from "./tokens";
 
 const spacing = { xs: 8, sm: 16, md: 24, lg: 40, xl: 64 };
@@ -60,4 +60,22 @@ test("a phone held upright keeps NARROW_INSET CSS pixels at its sides, whatever 
   expect(sideInset(narrowTheme(theme, 1920, 1), 1920)).toBe(64);
   // A theme not made narrow keeps spacing.md.
   expect(sideInset(theme, 960)).toBe(24);
+});
+
+test("a control is at least NARROW_CONTROL_HEIGHT CSS pixels tall on a phone held upright, and keeps its height elsewhere", () => {
+  const theme = { spacing, typography: { fontFamily: "Geist", sm: { fontSize: 24, lineHeight: 32 }, md: { fontSize: 30, lineHeight: 40 }, lg: { fontSize: 40, lineHeight: 52 } } } as unknown as ThemeTokens;
+  expect(NARROW_CONTROL_HEIGHT).toBe(36);
+  for (const css of [360, 390, 430]) {
+    const ratio = css / 960;
+    const phone = narrowTheme(theme, 960, ratio);
+    const h = controlHeight(phone, 40);
+    expect(h % 2).toBe(0);
+    expect(Math.abs(h * ratio - NARROW_CONTROL_HEIGHT)).toBeLessThan(1);
+    // Taller already: kept.
+    expect(controlHeight(phone, 200)).toBe(200);
+  }
+  // A tablet, a TV, a desktop and a theme not made narrow keep the height they are given.
+  expect(controlHeight(narrowTheme(theme, 1536, 0.5), 40)).toBe(40);
+  expect(controlHeight(narrowTheme(theme, 1920, 1), 40)).toBe(40);
+  expect(controlHeight(theme, 40)).toBe(40);
 });

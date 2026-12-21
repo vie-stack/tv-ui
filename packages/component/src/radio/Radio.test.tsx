@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { flush } from "solid-js";
-import { hoverTint } from "@tv-ui/core";
+import { NARROW_CONTROL_HEIGHT, hoverTint, narrowTheme } from "@tv-ui/core";
 import { HOVER_TINT, usePointer } from "@tv-ui/base";
 import { mount } from "@tv-ui/adapter-test";
 import { Text } from "../host";
@@ -100,4 +100,23 @@ test("hover keeps the outer row transparent and tints only the radio circle", as
   expect(circle(checkedRadio).get("color")).toBe("#00000000");
   expect(circle(checkedRadio).get("border")).toEqual({ width: 3, color: c.primary });
   expect(circle(checkedRadio).children[0]!.get("color")).toBe(c.primary);
+});
+
+test("on a phone held upright a radio's row is a finger's size, its content centered; a TV keeps its row", async () => {
+  const ratio = 390 / 960;
+  const phone = narrowTheme(darkTheme, 960, ratio);
+  const { root } = await mount(() => (
+    <ThemeProvider theme={phone}>
+      <Radio value="vi" label="Tiếng Việt" />
+    </ThemeProvider>
+  ));
+  const row = root.find((n) => n.kind === "focusable")!;
+  const h = row.get("height") as number;
+  expect(Math.abs(h * ratio - NARROW_CONTROL_HEIGHT)).toBeLessThan(1);
+  const [top, , bottom] = row.get("padding") as unknown as number[];
+  expect(top).toBe(Math.round((h - phone.typography.md.lineHeight) / 2));
+  expect(bottom ?? top).toBe(top);
+  const { root: tv } = await mount(() => <Radio value="vi" label="Tiếng Việt" />);
+  const tvRow = tv.find((n) => n.kind === "focusable")!;
+  expect(tvRow.get("height")).toBe(darkTheme.typography.md.lineHeight + 2 * darkTheme.spacing.xs);
 });

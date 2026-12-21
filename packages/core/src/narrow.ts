@@ -28,6 +28,24 @@ export function sideInset(theme: Pick<ThemeTokens, "spacing">, width: number): n
   return width >= INSET_SHARE * xl ? xl : width >= INSET_SHARE * lg ? lg : (narrow ?? md);
 }
 
+/**
+ * How tall a control the finger presses (a button, a dialog's answer, a radio's row) is at least on a
+ * phone held upright, in CSS pixels on its screen: a finger's size, taller than the text's line with
+ * `spacing.xs` above and below it (28 at a phone's type).
+ */
+export const NARROW_CONTROL_HEIGHT = 36;
+
+/**
+ * A control's `height` (stage pixels) on `theme`: on a phone held upright (a theme from {@link narrowTheme},
+ * with `spacing.narrow` set) at least {@link NARROW_CONTROL_HEIGHT} CSS pixels, in even stage pixels from
+ * `spacing.narrow` ({@link NARROW_INSET} CSS pixels); on any other stage `height` itself, so a TV, a desktop
+ * and a tablet keep their sizes.
+ */
+export const controlHeight = (theme: Pick<ThemeTokens, "spacing">, height: number): number => {
+  const narrow = theme.spacing.narrow;
+  return narrow ? Math.max(height, 2 * Math.round((narrow * NARROW_CONTROL_HEIGHT) / NARROW_INSET / 2)) : height;
+};
+
 /** Whether a stage `width` wide is narrow (a phone held upright): its {@link sideInset} is `spacing.narrow` (else `spacing.md`). */
 export const isNarrow = (theme: Pick<ThemeTokens, "spacing">, width: number): boolean => width < INSET_SHARE * theme.spacing.lg;
 

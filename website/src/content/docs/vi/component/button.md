@@ -61,6 +61,8 @@ import { Button } from "@tv-ui/component";
 
 Các số trong ngoặc là giá trị với các theme mặc định.
 
+Trên điện thoại cầm dọc (theme từ `narrowTheme`), nút `md` hoặc `lg` cao ít nhất 36 pixel CSS, vừa một đầu ngón tay (`controlHeight` và `NARROW_CONTROL_HEIGHT` trong `@tv-ui/core`), chữ vẫn căn giữa; nút `sm` vẫn gọn, dành cho chip và tag. TV, máy tính và máy tính bảng giữ chiều cao như trên.
+
 ## Props
 
 Nhận mọi prop của [Button của base](/base/button) (`onPress`, `disabled`, `label` và mọi prop của [Box](/base/host#box)), cùng với:
