@@ -132,6 +132,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | `scrollMargin` (room around the focused row) | `@tv-ui/adapter-solidtv/scroll-margin` | `@tv-ui/adapter-viestack/scroll-margin` |
 | `springScroll` (a held key glides on a spring) | `@tv-ui/adapter-solidtv/spring-scroll` | `@tv-ui/adapter-viestack/spring-scroll` |
 | `overscroll` (a list pulled past its ends springs back) | `@tv-ui/adapter-solidtv/overscroll` | `@tv-ui/adapter-viestack/overscroll` |
+| `pullToRefresh` (a page pulled down from its top refreshes) | `@tv-ui/adapter-solidtv/pull-to-refresh` | `@tv-ui/adapter-viestack/pull-to-refresh` |
 | `LiveTexture` (a live canvas, bitmap or video) | `@tv-ui/adapter-solidtv/live-texture` | `@tv-ui/adapter-viestack/live-texture` |
 | `Backdrop` (a box drawn as a blur of what is behind it) | `@tv-ui/adapter-solidtv/backdrop`: the canvas under the box copied where it is drawn, then halved and blurred; the copy and the blur only when the ops and vertices before the box changed | `@tv-ui/adapter-viestack/backdrop`, over `@js-stack/renderer/backdrop`: the quads behind the box drawn again into a small texture, only when one of them, a layer under it or the box changed |
 | `setViewport` (the stage resized with no reload), reactive `useViewport()` | `@tv-ui/adapter-solidtv/live-viewport`: the renderer's programs are built once more, for a stage whose size can change | `@tv-ui/adapter-viestack/live-viewport`, over `@js-stack/renderer/resize` |

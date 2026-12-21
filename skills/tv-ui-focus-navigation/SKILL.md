@@ -397,6 +397,15 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   bounces. `all: false` limits it to lists with `overscroll`; a List's `overscroll={false}` opts out;
   `input: "touch"` leaves a mouse and the wheel at the ends; reduced motion turns it off. Specs
   `overscroll:` in `test/features.tsx`; math and state in `packages/core/src/overscroll/overscroll.test.ts`.
+- Pull to refresh (`PullToRefresh`, `@tv-ui/base/pull-to-refresh`, styled `@tv-ui/component/pull-to-refresh`)
+  is the pointer's alone too: with the adapter's `pullToRefresh({ input })` extension
+  (`@tv-ui/adapter-<name>/pull-to-refresh`, `HostAdapter.pullTarget`) a finger or a mouse drag down past
+  `TOUCH_SLOP`, mostly vertical, while every vertical list under it is at its top, pulls the content under
+  an indicator; release past `threshold` refreshes (`onRefresh`), short of it springs back. The keys never
+  pull and the focus never moves; an app starts it from a key with `control`'s `refresh()`. With
+  `overscroll` on, the pull takes a page's top first (`pullHooks.take` under adapter-solidtv, an earlier
+  pointer layer under adapter-viestack) and overscroll keeps its end. Specs `pull to refresh:` in
+  `test/features.tsx`; state machine in `packages/core/src/pull-to-refresh/pull-to-refresh.test.ts`.
 - The hover look: under a theme and once `usePointer` runs (it sets the look, so an app without a
   pointer carries none of its code), base `Focusable` adds to a style sheet without its own `$hover` the
   theme's `focus.hover`, else core's `hoverFill`: the background changes alone, the fill (`color`) tinted
