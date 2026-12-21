@@ -161,7 +161,11 @@ export interface LayerProps extends OmitProps<FocusScopeProps, "x" | "y" | "widt
    * node it returns. Not when a node inside already took it. Default `true`.
    */
   autofocus?: boolean | (() => HostNode | null | undefined);
-  /** Gives focus back to the node that had it when the layer opened, once it closes. Default `true`. */
+  /**
+   * Gives focus back to the node that had it when the layer opened, once it closes, where it shows: no
+   * list moves (`focus(node, { scroll: false })`), so a page the wheel or a finger scrolled before the
+   * layer opened stays where it was. Default `true`.
+   */
   restoreFocus?: boolean;
   /**
    * Where focus goes back to when nothing had focus as the layer opened: one opened with the screen
@@ -217,7 +221,11 @@ export function Layer(props: LayerProps): Element {
     const target = opener ?? props.returnFocusTo?.();
     if (!target) return;
     restored = true;
-    microtask(() => focus(target));
+    // The opener goes back to where it shows, and no list moves: the page stays where the user left it
+    // (scrolled by the wheel or a finger while the opener stayed focused), as nothing behind a layer
+    // scrolls while it is open. A `returnFocusTo` node (nothing had focus) is brought into view.
+    const still = target === opener;
+    microtask(() => focus(target, still ? { scroll: false } : undefined));
   };
   createEffect(active, (on, previous) => {
     if (on) notifyLayerOpen();

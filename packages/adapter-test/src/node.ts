@@ -378,14 +378,15 @@ export class TestNode {
   /**
    * A list with `fixedFocus` that holds the focus (in its child `index`, on `focused`): scrolls so that
    * child sits at its slot, as far as its ends allow, and reports where the focused node shows
-   * (`onFocusPlace`), in the list's box as it rests. A focused node of no size reports nothing.
+   * (`onFocusPlace`), in the list's box as it rests. A focused node of no size reports nothing. `still`
+   * (focus given with `scroll: false`) leaves the list where it is and reports where the node shows.
    */
-  holdFocus(index: number, instant: boolean, focused: TestNode): void {
+  holdFocus(index: number, instant: boolean, focused: TestNode, still = false): void {
     const slot = this.fixedSlot();
     const kids = this.children;
     if (slot === null || !kids[index]) return;
     const start = this.#startOf(index);
-    const offset = Math.min(this.scrollMax, Math.max(0, start - this.#startOf(Math.min(slot, kids.length - 1))));
+    const offset = still ? this.scrollOffset : Math.min(this.scrollMax, Math.max(0, start - this.#startOf(Math.min(slot, kids.length - 1))));
     if (offset !== this.scrollOffset) {
       this.scrollOffset = offset;
       this.host.notifyScroll(this);

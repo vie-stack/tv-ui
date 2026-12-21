@@ -117,11 +117,13 @@ export function createTestHost(): TestHost {
     };
     const held = lists(node);
     for (const [list] of lists(previous)) if (!held.some(([l]) => l === list)) list.props.onFocusPlace?.(null);
-    for (const [list, index] of held) list.holdFocus(index, instantFocus, node!);
+    for (const [list, index] of held) list.holdFocus(index, instantFocus, node!, stillFocus);
     flush();
   };
   // Set while `focus(node, { instant: true })` gives the focus.
   let instantFocus = false;
+  // Set while `focus(node, { scroll: false })` gives the focus: no list moves.
+  let stillFocus = false;
 
   const [reducedMotion, setReducedMotion] = createSignal(false);
   const [viewportSignal, setViewportSignal] = createSignal({ width: 1920, height: 1080 });
@@ -292,10 +294,12 @@ export function createTestHost(): TestHost {
     // No animations here: an instant focus is the same move, reported as instant to a focus mask.
     focus(target, options) {
       instantFocus = !!options?.instant;
+      stillFocus = options?.scroll === false;
       try {
         (target as TestNode).focus();
       } finally {
         instantFocus = false;
+        stillFocus = false;
       }
     },
     measureText: testMeasureText,

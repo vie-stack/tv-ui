@@ -22,6 +22,7 @@ import {
   toHostKey,
   type BoxProps,
   type BoxStyle,
+  type FocusOptions,
   type HostAdapter,
   type HostKeyEvent,
   type HostLayout,
@@ -98,8 +99,11 @@ export interface VieStackAdapter extends HostAdapter {
     /** A right click. Returns whether a component took it. */
     contextMenu(x: number, y: number): boolean;
   };
-  /** Moves focus to `node`; with `instant`, each list around it is placed at once, without a scroll animation. */
-  focus(node: HostNode, options?: { instant?: boolean }): void;
+  /**
+   * Moves focus to `node`; with `instant`, each list around it is placed at once, without a scroll
+   * animation; with `scroll: false`, no list moves (as a click's focus).
+   */
+  focus(node: HostNode, options?: FocusOptions): void;
   /** The kit node a node is in: a list's item's is the list. Null at the top. */
   parentNode(node: HostNode): HostNode | null;
   /** The kit nodes inside a node: a list's are its items. */
@@ -1221,11 +1225,13 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
       if (options.announcer) speak(message, !!opts?.interrupt);
     },
     focus(node, opts) {
-      if (!opts?.instant) return void focusNode(node as Node, "show");
+      // `scroll: false` gives the focus as a click does: every list around it stays where it is.
+      const reveal: Reveal = opts?.scroll === false ? "none" : "show";
+      if (!opts?.instant) return void focusNode(node as Node, reveal);
       // The style effects the focus change sets off run in this flush, without their transitions.
       instant = true;
       try {
-        focusNode(node as Node, "show", true);
+        focusNode(node as Node, reveal, true);
         flush();
       } finally {
         instant = false;

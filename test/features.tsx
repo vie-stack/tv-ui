@@ -6,7 +6,7 @@
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
 import { createSignal, Show, type Element } from "solid-js";
-import { Box, Button, Focusable, FocusScope, HOVER_TINT, List, Marquee, Tabs, Text, Tooltip, createMarqueeTrigger, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
+import { Box, Button, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Tooltip, createMarqueeTrigger, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
 import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
@@ -4222,6 +4222,46 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("fixedFocus: a layer that closes gives the focus back where it shows: a row the wheel scrolled stays, and the next key brings it back to its place", async () => {
+      const { refs, ui, last } = fixedRow();
+      const [open, setOpen] = createSignal(false);
+      const app = () => (
+        <Box width={1920} height={1080}>
+          {ui()}
+          <Show when={open()}>
+            <Layer x={0} y={0} width={1920} height={1080} trap onBack={() => setOpen(false)}>
+              <Button label="Close" width={200} height={100} />
+            </Layer>
+          </Show>
+        </Box>
+      );
+      const a = await mount(app, ["fixedFocus", "scroll", "focusScope", "overlay"]);
+      await a.layout();
+      await a.focus(refs.items[0]!);
+      for (let i = 0; i < 3; i++) await a.key("ArrowRight");
+      const m = metricsOf(a, refs.list!, "horizontal");
+      await a.mouseMove(500, 100);
+      await a.wheel(500, 100, 300, 0);
+      await a.wait(20);
+      expect(a.focused()).toBe("Item 3");
+      expect(m.get().offset).toBeCloseTo(740, 0);
+      // A layer opens over the row (Item 3 holds the focus) and Back closes it.
+      setOpen(true);
+      await a.wait(20);
+      expect(a.focused()).toBe("Close");
+      await a.key("Escape");
+      await a.wait(400);
+      // Item 3 has the focus where it shows: the row is not brought back to its place, and the place reported is the item's.
+      expect(a.focused()).toBe("Item 3");
+      expect(m.get().offset).toBeCloseTo(740, 0);
+      expect(last()).toMatchObject({ x: 660 - 740 });
+      // The next key goes on from it, back at the place.
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Item 4");
+      expect(m.get().offset).toBeCloseTo(660, 0);
+      cleanup();
+    });
+
     spec("fixedFocus: a click or a tap focuses an item where it shows: the row stays and the mask goes to it; the next key brings the focus back to the place", async () => {
       const { refs, ui, last } = fixedRow();
       const a = await mount(ui, ["fixedFocus", "scroll", "dragScroll", "touch"]);
@@ -5213,6 +5253,59 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       for (let i = 1; i <= 9; i++) await a.key("ArrowDown");
       expect(a.focused()).toBe("Row 9");
       expect(m.get().offset).toBeCloseTo(1920, 0);
+      cleanup();
+    });
+
+    spec("overlay: a layer that closes gives the focus back where it shows: a page the wheel scrolled stays where it was", async () => {
+      // A page as a title page lays out: a header with its button, then rows, with margins.
+      const refs = { page: undefined as HostNode | undefined, button: undefined as HostNode | undefined };
+      const [open, setOpen] = createSignal(false);
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (refs.page = n)} orientation="vertical" gap={0} width={1800} height={2400} scroll="auto" scrollMargin={{ start: 96, end: 160 }}>
+            <Box width={1800} height={600}>
+              <Button ref={(n) => (refs.button = n)} label="Trailer" y={450} width={300} height={100} onPress={() => setOpen(true)} />
+            </Box>
+            {[1, 2, 3].map((i) => (
+              <Button label={`Row ${i}`} width={1800} height={600} />
+            ))}
+          </List>
+          <ScrollBar target={() => refs.page} x={1904} y={0} height={1080} show="always" />
+          <Show when={open()}>
+            <Layer x={0} y={0} width={1920} height={1080} trap onBack={() => setOpen(false)}>
+              <Button label="Close" width={200} height={100} onPress={() => setOpen(false)} />
+            </Layer>
+          </Show>
+        </Box>
+      );
+      const a = await mount(ui, ["scrollMargin", "nearestVisible", "scroll", "reveal", "focusScope", "overlay"]);
+      await a.layout();
+      await a.focus(refs.button!);
+      const page = metricsOf(a, refs.page!);
+      expect(page.get().offset).toBe(0);
+      // The wheel scrolls the page 300 down: the button still focused, 150 from the top, inside the margin.
+      await a.wheel(960, 700, 0, 300);
+      await a.wait(400);
+      const scrolled = page.get().offset;
+      expect(scrolled).toBeGreaterThan(200);
+      expect(a.focused()).toBe("Trailer");
+      // The layer opens over it (the button's press, a click on it); Escape closes it: the focus is back on the button and the page has not moved.
+      const open_ = async () => {
+        setOpen(true);
+        await a.wait(20);
+      };
+      await open_();
+      expect(a.focused()).toBe("Close");
+      await a.key("Escape");
+      await a.wait(400);
+      expect(a.focused()).toBe("Trailer");
+      expect(page.get().offset).toBe(scrolled);
+      // Its own close button the same.
+      await open_();
+      await a.key("Enter");
+      await a.wait(400);
+      expect(a.focused()).toBe("Trailer");
+      expect(page.get().offset).toBe(scrolled);
       cleanup();
     });
 

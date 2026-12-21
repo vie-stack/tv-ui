@@ -156,7 +156,11 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   - Back, Escape or Backspace left over inside it calls `onBack`, which closes it;
   - it gives focus back to the node that opened it when it closes (`restoreFocus`, default `true`),
     as its exit starts (`active` false): a layer that is animating out holds no focus and takes no
-    key or press.
+    key or press. It gives it with `focus(node, { scroll: false })`, as a click focuses: no list moves,
+    so a page or a rail the wheel or a finger scrolled before it opened stays where it was (only a
+    `returnFocusTo` node, when nothing had focus, is brought into view). Spec "overlay: a layer that
+    closes gives the focus back where it shows…" and "fixedFocus: a layer that closes…" in
+    `test/features.tsx`.
 - Drag to close (`@tv-ui/base/dialog/drag`, opt-in) adds a strip `Focusable` (the pill's row,
   `2.5 × spacing.xs` plus the pill's height, the pill `spacing.xs / 2` above the header so the title sits
   right under it; the panel's width) at the top of a Dialog or Sheet on a touch screen (docked) or with a

@@ -71,10 +71,13 @@ export const childNodes = (node: unknown) => (node as ElementNode).children as r
 
 /**
  * Moves the focus; with `instant`, at once: no transition runs, and the reveal (when the app has it)
- * places the lists around the node at once too, now and when they lay out.
+ * places the lists around the node at once too, now and when they lay out. With `scroll: false`, as a
+ * click's focus: no list around it moves.
  */
 export function focus(node: unknown, options?: FocusOptions): void {
   const n = node as ElementNode;
+  // `scroll: false` gives the focus as a click does: the lists around it stay where they are.
+  if (options?.scroll === false) listHooks.pointerFocus?.(n);
   if (!options?.instant) return n.setFocus();
   instantly(() => {
     listHooks.instant?.(n);

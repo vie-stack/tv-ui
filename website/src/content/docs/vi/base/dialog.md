@@ -126,7 +126,7 @@ const [open, setOpen] = createSignal(false);
 
 ### Overlay của riêng bạn trên `Layer`
 
-`Layer` là một bảng overlay ở tọa độ stage: một lớp phủ tùy chọn, rồi một focus scope chứa nội dung. Nó nhận focus khi mount (`autofocus`), giữ các phím mũi tên bên trong (`trap`), gọi `onBack` cho Back hoặc Escape còn lại bên trong, `onPressOutside` cho một lần nhấn ở chỗ khác, và trả focus lại khi nó đi (`restoreFocus`). Nó không có trạng thái mở: mount nó là mở nó.
+`Layer` là một bảng overlay ở tọa độ stage: một lớp phủ tùy chọn, rồi một focus scope chứa nội dung. Nó nhận focus khi mount (`autofocus`), giữ các phím mũi tên bên trong (`trap`), gọi `onBack` cho Back hoặc Escape còn lại bên trong, `onPressOutside` cho một lần nhấn ở chỗ khác, và trả focus lại khi nó đi (`restoreFocus`), ngay chỗ node đang hiện: không danh sách nào cuộn, nên một trang đã được cuộn bằng con lăn chuột hay ngón tay trước khi nó mở vẫn nằm nguyên chỗ cũ. Nó không có trạng thái mở: mount nó là mở nó.
 
 ```tsx
 <Show when={open()}>
@@ -171,7 +171,7 @@ const [open, setOpen] = createSignal(false);
 | `scrim` | `Color \| false` | `"#000000b3"` | Lớp tô phủ ứng dụng; `false` để không có (ứng dụng vẫn không nhận con trỏ). |
 | `trap` | `boolean` | `true` | Phím mũi tên không ra khỏi nó được. |
 | `autofocus` | `boolean \| () => HostNode` | `true` | Focus vào phần nhận focus đầu tiên của nó, hoặc node được trả về. Một node bên trong có `autofocus` được ưu tiên. |
-| `restoreFocus` | `boolean` | `true` | Trả focus lại khi nó đóng. |
+| `restoreFocus` | `boolean` | `true` | Trả focus lại khi nó đóng, ngay chỗ node đang hiện: không danh sách nào cuộn. |
 | `layer` | `number` | `0` | Thứ tự xếp chồng giữa các overlay; cái mở sau ở cùng lớp nằm trên. |
 | `motion` | `Motion` | không có | Hiệu ứng vào và ra. |
 | `resize` | `DialogResize` | | Đổi dần chiều cao khi đang mở (nội dung lớn lên hay nhỏ đi) thay vì nhảy: `resize={dialogResize()}` từ `@tv-ui/base/dialog/resize` (`dialogResize({ motion })`, mặc định là `motion` của dialog). Dialog ở giữa từ tâm, dialog neo ở đáy từ cạnh dưới của stage, bảng cắt nội dung trong lúc đó; chỉ khi không có `height`, đổi ngay khi giảm chuyển động. Nội dung được dàn trong một box riêng mà dialog đo, và mỗi khung hình chỉ chiều cao và vị trí của bảng thay đổi. Tùy chọn: dialog không dùng nó thì không mang theo nó. Chỉ đọc một lần. |
