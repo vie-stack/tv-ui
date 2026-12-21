@@ -131,6 +131,8 @@ export interface FeatureApp {
   radius(node: HostNode): number;
   /** The color the renderer fills a node with (`#rrggbbaa`, lower case). */
   fill(node: HostNode): string;
+  /** A node's own alpha, as the renderer draws it (1 opaque): a picture's hover fades it a step. */
+  alpha(node: HostNode): number;
   /** Where `node` draws on the stage now, an eased scroll's step included (`bounds` may read where it is going). */
   drawn(node: HostNode): { x: number; y: number };
   /**
@@ -666,6 +668,93 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.hovered(refs[0]!)).toBe(false);
       expect(a.fill(refs[0]!)).toBe("#ffffffff");
       expect(a.ring(refs[0]!)).toBeNull();
+      cleanup();
+    });
+
+    spec("hover: a focused control whose focus look the pointer hides (focusVisible) takes the hover look as any other; a click's focus keeps it under the mouse; a key shows the focus look alone again", async () => {
+      const theme = desktopDarkTheme;
+      const c = theme.colors;
+      const refs: HostNode[] = [];
+      const Pointer = () => {
+        usePointer();
+        return null;
+      };
+      const sheet = { color: c.secondary, $focus: { color: "#ffffffff" } } as const;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <ThemeProvider theme={theme}>
+            <Pointer />
+            <List x={100} y={100} gap={40}>
+              <Focusable ref={(n) => (refs[0] = n)} label="A" width={200} height={80} style={sheet} />
+              <Focusable ref={(n) => (refs[1] = n)} label="B" width={200} height={80} style={sheet} />
+            </List>
+          </ThemeProvider>
+        </Box>
+      );
+      const a = await mount(ui, ["overlay", "focusVisible"]);
+      await a.layout();
+      await a.focus(refs[0]!);
+      const tinted = hoverTint(c.secondary, c.foreground, c.background, HOVER_TINT).toLowerCase();
+      expect(a.fill(refs[0]!)).toBe("#ffffffff");
+      // The mouse moves: A keeps the focus without its look, and over it A takes the hover tint (the More button the page gave the focus).
+      await a.mouseMove(1500, 900);
+      expect(a.focused()).toBe("A");
+      expect(a.focusLook(refs[0]!)).toBe(false);
+      expect(a.fill(refs[0]!)).toBe(c.secondary.toLowerCase());
+      await a.mouseMove(200, 140);
+      expect(a.hovered(refs[0]!)).toBe(true);
+      expect(a.fill(refs[0]!)).toBe(tinted);
+      expect(a.cursor()).toBe("pointer");
+      // Off it, its own fill again; the focus stays.
+      await a.mouseMove(1500, 900);
+      expect(a.hovered(refs[0]!)).toBe(false);
+      expect(a.fill(refs[0]!)).toBe(c.secondary.toLowerCase());
+      // A click on B focuses it without the look: under the mouse it keeps the hover tint.
+      await a.mouseMove(440, 140);
+      await a.mouseDown(440, 140);
+      await a.mouseUp(440, 140);
+      expect(a.focused()).toBe("B");
+      await a.mouseMove(442, 141);
+      expect(a.hovered(refs[1]!)).toBe(true);
+      expect(a.fill(refs[1]!)).toBe(tinted);
+      // A real key: the focus look alone, no hover tint.
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("A");
+      expect(a.focusLook(refs[0]!)).toBe(true);
+      expect(a.hovered(refs[0]!)).toBe(false);
+      expect(a.hovered(refs[1]!)).toBe(false);
+      expect(a.fill(refs[0]!)).toBe("#ffffffff");
+      expect(a.fill(refs[1]!)).toBe(c.secondary.toLowerCase());
+      cleanup();
+    });
+
+    spec("hover: a dialog's scrolling body, which holds the focus with its look hidden, takes no hover fill and shows the default cursor", async () => {
+      const Pointer = () => {
+        usePointer();
+        return null;
+      };
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <Pointer />
+            <StyledDialog defaultOpen animated={false} title="Biography" width={800} bodyHeight={400} bodyLabel="Body">
+              <Box width={700} height={1000} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "focusVisible"]);
+      await a.wait(50);
+      await a.layout();
+      expect(a.focused()).toBe("Body");
+      const body = a.host().activeNode!()!;
+      const b = a.host().bounds!(body);
+      const rest = a.fill(body);
+      await a.mouseMove(b.x + 100, b.y + 100);
+      await a.mouseMove(b.x + 120, b.y + 120);
+      expect(a.focusLook(body)).toBe(false);
+      expect(a.fill(body)).toBe(rest);
+      expect(a.cursor()).toBe("default");
       cleanup();
     });
 
@@ -7408,7 +7497,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await edge(1920, 1080);
       cleanup();
     });
-    spec("nav layout: a click or a tap on the bar's wordmark (onStartPress) presses it, the mouse shows the hand over it, and the remote never stops on it", async () => {
+    spec("nav layout: a click or a tap on the bar's wordmark (onStartPress) presses it, the mouse shows the hand and the hover look over it, and the remote never stops on it", async () => {
       const pressed: string[] = [];
       let logo: HostNode | undefined;
       const ui = () => (
@@ -7436,6 +7525,10 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBe("Home");
       await a.mouseMove(box.x + 100, box.y + 25);
       expect(a.cursor()).toBe("pointer");
+      // The wordmark's own focusable, around the app's logo, takes the hover look as every control does.
+      const mark = host.parentNode!(logo!)!;
+      expect(a.hovered(mark)).toBe(true);
+      expect(a.alpha(mark)).toBeCloseTo(1 - HOVER_TINT, 3);
       await a.click(box.x + 100, box.y + 25);
       expect(pressed).toEqual(["home"]);
       await a.touchStart(box.x + 50, box.y + 25);

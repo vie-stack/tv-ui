@@ -122,7 +122,7 @@ const [name, setName] = createSignal("Living room");
 
 ### Nội dung cuộn
 
-Văn bản dài (điều khoản, ghi chú phát hành) cần một phần thân cuộn được. Với `bodyHeight`, phần thân là một điểm dừng focus có chiều cao đó: **Down** và **Up** cuộn nó, rồi đi tiếp xuống phần chân khi tới cuối; con lăn chuột và thao tác kéo cũng cuộn nó, và một thanh cuộn cho biết bạn đang ở đâu:
+Văn bản dài (điều khoản, ghi chú phát hành) cần một phần thân cuộn được. Với `bodyHeight`, phần thân là một điểm dừng focus có chiều cao đó: **Down** và **Up** cuộn nó, rồi đi tiếp xuống phần chân khi tới cuối; con lăn chuột và thao tác kéo cũng cuộn nó, và một thanh cuộn cho biết bạn đang ở đâu. Đó là văn bản để đọc, không phải một control: chuột trên nó hiện con trỏ mặc định của trang và không có giao diện hover, kể cả khi nó đang giữ focus:
 
 <tv-preview name="component/dialog/scrolling"></tv-preview>
 

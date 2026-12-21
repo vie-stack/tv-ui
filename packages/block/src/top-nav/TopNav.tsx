@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal, omit, untrack, type Element } from "solid-js";
 import { isNarrow, sideInset } from "@tv-ui/core";
 import { Box, Focusable, List, Text, useTheme, useViewport, type HostLayout, type HostNode, type ListProps, type OmitProps, type ThemeTokens } from "@tv-ui/component";
-import { CLEAR_PRESS, lineOf, rowStyle, textOf, useRowFocus } from "../shared/style";
+import { lineOf, rowStyle, startStyle, textOf, useRowFocus } from "../shared/style";
 import { navButtonGap, navButtonSide, navIcon, navIconSize, navIconStroke, type NavItem } from "../shared/nav";
 
 export type { NavIcon, NavItem } from "../shared/nav";
@@ -115,7 +115,7 @@ export function TopNav(props: TopNavProps) {
   const startPart = () => (
     <Box direction="row" align="center" height={tabHeight} onLayout={(l: HostLayout) => setStartWidth(l.width)}>
       {onStart ? (
-        <Focusable direction="row" align="center" height={tabHeight} label={props.startLabel ?? "Home"} onPress={() => onStart()} style={CLEAR_PRESS} {...skip}>
+        <Focusable direction="row" align="center" height={tabHeight} label={props.startLabel ?? "Home"} onPress={() => onStart()} style={startStyle(theme)} {...skip}>
           {start()}
         </Focusable>
       ) : (

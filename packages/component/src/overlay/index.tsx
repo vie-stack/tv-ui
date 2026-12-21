@@ -201,7 +201,8 @@ export function Panel(props: PanelProps) {
               label={props.bodyLabel ?? props.title}
               thumbColor={theme.colors.border}
               radius={theme.radius.sm}
-              style={{ border: noRing(theme), $focus: { border: focusRing(theme) } }}
+              // A body of text to read, never a control: no hover fill, even while it holds the focus with its look hidden.
+              style={{ border: noRing(theme), $hover: {}, $focus: { border: focusRing(theme) } }}
             >
               {props.children}
             </ScrollBody>

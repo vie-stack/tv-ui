@@ -60,7 +60,7 @@ const width = navPageWidth(position(), stage.width);
 | `fixed` | `boolean` | `true` | At the top: the bar stays at the top of the screen while the page scrolls under it. `false`: it is the page's first row and scrolls away. See [Fixed bar](#fixed-bar). |
 | `backdrop` | `(props: NavBarBackdropProps) => Element` | | The fixed bar's fill once the page has left its top: `Backdrop` for a frosted bar. Default a `colors.background` fill. |
 | `endAt` | `"tabs" \| "edge"` | `"tabs"` | At the top, where `end` sits: right after the tabs, or against the bar's right edge. |
-| `onStartPress` | `() => void` | | A click or a tap on `start` at the top (a logo that leads home), and on the drawer's `header`, which also closes the drawer. The remote never stops on it; the mouse shows the hand over it. Read once. |
+| `onStartPress` | `() => void` | | A click or a tap on `start` at the top (a logo that leads home), and on the drawer's `header`, which also closes the drawer. The remote never stops on it; the mouse shows the hand over it and the picture's hover look (it fades a step, or with `hoverOutline` takes the thin ring). Read once. |
 | `startLabel` | `string` | `"Home"` | What a screen reader says for `start` when `onStartPress` is set. |
 | `drawer` | `NavDrawerFeature` | | At the top on a narrow stage (a phone held upright): `navDrawer()`, the items in a drawer from the left behind a menu button. See [Drawer on a phone](#drawer-on-a-phone). |
 | `children` | `Element` | | The page's rows. |
