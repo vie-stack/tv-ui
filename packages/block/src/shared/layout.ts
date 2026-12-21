@@ -114,6 +114,15 @@ export const detailPosterWidth = (width: number, narrow = false): number => (nar
 /** The width of a title page's text column, beside the poster when it has one, inside the page's side insets (`inset` each). */
 export const detailTextWidth = (theme: ThemeTokens, width: number, poster: boolean, inset = sideInset(theme, width), narrow = false): number =>
   width - 2 * inset - (poster ? detailPosterWidth(width, narrow) + (narrow ? detailNarrowGap(theme) : theme.spacing.xl) : 0);
+/**
+ * The box of a title page's logo (`TitleDetail`'s `logo`, a `HeroLogo` given this `width` and `height`): as wide
+ * as the text column, at most 640, and as tall as the two lines of the title it stands for, so a page laid out
+ * with its title (the skeleton) keeps its places when the logo comes.
+ */
+export const detailLogoSize = (theme: ThemeTokens, width: number, poster: boolean, inset = sideInset(theme, width)): { width: number; height: number } => ({
+  width: Math.min(640, detailTextWidth(theme, width, poster, inset, detailNarrow(theme, width))),
+  height: 2 * lineOf(theme, "display"),
+});
 /** The lines a narrow title page's description shows at most, across the page. */
 export const DETAIL_NARROW_LINES = 8;
 /** The widest a title page's description and credits run. */

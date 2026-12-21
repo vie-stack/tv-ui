@@ -15,6 +15,7 @@ import {
   SEARCH_KEY,
   actionsHeight,
   detailHeroHeight,
+  detailLogoSize,
   detailNarrow,
   detailNarrowGap,
   detailPosterWidth,
@@ -321,6 +322,11 @@ export interface TitleDetailSkeletonProps {
   height?: number;
   /** What the app already knows of the title (the card it was opened from), drawn as the page draws it; bars stand for the rest. */
   title?: string;
+  /**
+   * The page draws a `logo` (`TitleDetail`'s): the title's place is the logo's box (`detailLogoSize`), the
+   * title known resting on its bottom edge as a `HeroLogo` with `keepBox` puts it. Default `false`.
+   */
+  logo?: boolean;
   /** Whether the page has a poster beside its text. Default `true`. */
   poster?: boolean;
   /** Whether the page has a backdrop: on a narrow page, its place across the top. Default `true`. */
@@ -370,8 +376,19 @@ export function TitleDetailSkeleton(props: TitleDetailSkeletonProps): Element {
         {props.renderPoster?.(posterWidth, posterWidth * 1.5) ?? <Box width={posterWidth} height={posterWidth * 1.5} radius={theme.radius.md} color={skeletonColor(theme)} />}
       </Show>
     );
+    const logo = detailLogoSize(theme, width, poster, inset);
     const title = (lines: number) =>
-      props.title ? (
+      props.logo ? (
+        <Box width={textWidth} height={logo.height} direction="column" justify="end">
+          {props.title ? (
+            <Text {...textOf(theme, "display")} width={logo.width} maxLines={2}>
+              {props.title}
+            </Text>
+          ) : (
+            bar("display", Math.round(logo.width * 0.6))
+          )}
+        </Box>
+      ) : props.title ? (
         <Text {...textOf(theme, "display")} width={textWidth} maxLines={lines}>
           {props.title}
         </Text>

@@ -6,7 +6,14 @@ import { textOf } from "../shared/style";
 import { actionsHeight, detailDescriptionLines, detailDescriptionWidth, detailHeroHeight, detailNarrow, detailNarrowGap, detailPosterWidth, detailTextWidth } from "../shared/layout";
 
 export interface TitleDetailProps {
+  /** The title: drawn under the poster's top, and the poster's label. With `logo`, what the logo stands for. */
   title: string;
+  /**
+   * The title's art, drawn in the title's place: a `HeroLogo` (`@tv-ui/block/hero/parts`) of the title's
+   * logo, given the box `detailLogoSize` says and `keepBox`, so the title stands in that box while the picture
+   * is on its way, when it fails and when there is none. Default none: the title as text.
+   */
+  logo?: Element;
   /**
    * Backdrop image URL (16:9), drawn dimmed behind the whole screen. On a narrow page (a phone held
    * upright) it is a picture across the page's top instead, at the page's width, fading into the
@@ -101,9 +108,16 @@ export function TitleDetail(props: TitleDetailProps) {
   const [page, setPage] = createSignal<HostNode | undefined>(undefined, { ownedWrite: true });
   const muted = () => theme.colors.mutedForeground;
   const title = (lines: number) => (
-    <Text {...textOf(theme, "display")} width={textWidth()} maxLines={lines}>
-      {props.title}
-    </Text>
+    <Show
+      when={props.logo}
+      fallback={
+        <Text {...textOf(theme, "display")} width={textWidth()} maxLines={lines}>
+          {props.title}
+        </Text>
+      }
+    >
+      {props.logo}
+    </Show>
   );
   const meta = () => (
     <Show when={props.meta?.length}>

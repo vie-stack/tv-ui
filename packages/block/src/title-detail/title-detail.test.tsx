@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { createTestHost, mount } from "@tv-ui/adapter-test";
 import { Box, Button, darkTheme, type ScrollBarFeature, type ScrollBarSlot } from "@tv-ui/component";
 import { ScrollBarProvider } from "@tv-ui/component/scroll-bar";
-import { TitleDetail, detailDescriptionLines, detailDescriptionWidth } from ".";
+import { TitleDetail, detailDescriptionLines, detailDescriptionWidth, detailLogoSize } from ".";
 import { EpisodeList } from "../episodes";
 
 const seasons = [
@@ -185,4 +185,16 @@ test("top: the page's first row starts there (room for a Back button over its to
   host.viewport = () => ({ width: 960, height: 1800 });
   const narrow = await mount(() => <TitleDetail title="Narrow" poster="p.jpg" backdrop="b.jpg" top={180} />, host);
   expect(page(narrow.root).props.y).toBe(0);
+});
+
+test("logo: drawn in the title's place, wide and narrow; detailLogoSize is the text column's width, at most 640, and two title lines tall", async () => {
+  for (const width of [1920, 960]) {
+    const { root } = await mount(() => <TitleDetail width={width} title="Northern Line" poster="p.jpg" logo={<Button label="logo">Logo</Button>} />);
+    expect([...root.walk()].some((n) => n.props.label === "logo")).toBe(true);
+    expect([...root.walk()].some((n) => n.kind === "text" && n.text === "Northern Line")).toBe(false);
+  }
+  const plain = await mount(() => <TitleDetail title="Northern Line" />);
+  const line = [...plain.root.walk()].find((n) => n.kind === "text" && n.text === "Northern Line")!.props.lineHeight as number;
+  expect(detailLogoSize(darkTheme, 1920, true)).toEqual({ width: 640, height: 2 * line });
+  expect(detailLogoSize(darkTheme, 960, true).width).toBeLessThan(640);
 });

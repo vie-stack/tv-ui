@@ -43,6 +43,7 @@ import { TitleDetail } from "@tv-ui/block/title-detail";
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `title` | `string` | required | Up to two lines. |
+| `logo` | `Element` | | The title's art, drawn in the title's place: a [`HeroLogo`](/blocks/hero) given the box `detailLogoSize(theme, width, poster)` says and `keepBox`. See [A title logo](#a-title-logo). |
 | `backdrop` | `string` | | Backdrop URL, drawn dimmed behind the page. On a narrow page: a 16:9 picture across the page's top, its lower 60% fading into `colors.background`, scrolling with the page. |
 | `poster` | `string` | | Poster URL (2:3), beside the text: 320 wide, or a quarter of the width on a narrower stage; on a narrow page 28% of its width, beside the title. Without it the text takes the full width. |
 | `meta` | `readonly (string \| Element)[]` | | Facts, joined by " · ". A fact may be an element (a rating with a star icon): the line is then a row, the facts apart by "·". On a narrow page a line of text facts wraps beside the poster, at most two lines. |
@@ -58,6 +59,28 @@ import { TitleDetail } from "@tv-ui/block/title-detail";
 | `scrollMargin` | `number \| { start?: number; end?: number }` | | The room the page keeps above (`start`) and below (`end`) the focused section as the remote scrolls it. Needs the adapter's `scrollMargin` extension. See Scroll margins on the [List](/base/list) page. |
 | `top` | `number` | the side inset | Where the page's first row starts, from the screen's top, where no backdrop runs across the top (every page but a narrow one with a `backdrop`): room for a Back button over the page's top left corner (`backButtonRoom` of `@tv-ui/app/back-button`, see "A Back button on a screen with no menu bar" on the [Back](/docs/back) page). The page scrolls up past it. `TitleDetailSkeleton` takes the same `top`. |
 | `scrollBar` | `ScrollBarFeature` | the app's default bar | A scroll bar over the screen's right edge, for the pointer and the finger: `scrollBar()` from [`@tv-ui/component/scroll-bar`](/components/scroll-bar). Without it, the default bar of the nearest [`ScrollBarProvider`](/components/scroll-bar) (`bar`); without that, none. |
+
+## A title logo
+
+`logo` draws the title's art in the title's place, on a wide page and a narrow one alike. Give it a `HeroLogo` (`@tv-ui/block/hero/parts`) in the box `detailLogoSize(theme, width, poster)` gives: as wide as the text column, at most 640, and as tall as the title's two lines. With `keepBox` the title stands in that box, on its bottom edge, while the picture is on its way, when it fails and when the title has none, so the header keeps its places whatever comes. `TitleDetailSkeleton` takes `logo` to lay out the same box.
+
+```tsx
+import { TitleDetail, detailLogoSize } from "@tv-ui/block/title-detail";
+import { HeroLogo } from "@tv-ui/block/hero/parts";
+
+<TitleDetail
+  title={show.name}
+  poster={show.poster}
+  logo={
+    <HeroLogo
+      src={show.logo}
+      title={show.name}
+      keepBox
+      {...detailLogoSize(theme, stage.width, true)}
+    />
+  }
+/>;
+```
 
 ## A description that expands
 

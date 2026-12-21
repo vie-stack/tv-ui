@@ -306,3 +306,16 @@ test("a hero button is 36 CSS pixels tall on a phone held upright, its icon spac
   const button = [...root.walk()].find((n) => n.props.label === "Trailer")!;
   expect(button.props.style).toMatchObject({ height: actionsHeight(phone), gap: phone.spacing.sm });
 });
+
+test("keepBox: with no logo the title stands in the logo's box, on its bottom edge, at the box's width", async () => {
+  const { root } = await mount(() => <HeroLogo title="The Glass Orchard" keepBox width={500} height={160} />);
+  // The test adapter cuts the text at the box's width.
+  const title = [...root.walk()].find((n) => n.kind === "text" && n.text.startsWith("The Glass"))!;
+  const box = [...root.walk()].find((n) => n.kind === "box" && n.props.height === 160)!;
+  expect(title.props.width).toBe(500);
+  expect(box.props.justify).toBe("end");
+  // Without keepBox the title is the banner's line, wrapping at the width given.
+  const plain = await mount(() => <HeroLogo title="The Glass Orchard" width={500} height={160} />);
+  expect([...plain.root.walk()].some((n) => n.kind === "box" && n.props.height === 160)).toBe(false);
+  expect([...plain.root.walk()].find((n) => n.kind === "text")!.props.width).toBe(500);
+});
