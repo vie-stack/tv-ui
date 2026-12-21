@@ -43,6 +43,15 @@ export interface NavLayoutProps {
    */
   scrollBar?: ScrollBarFeature;
   /**
+   * With the bar fixed at the top (`fixed`), the page's scroll bar is drawn over the bar, so its track
+   * runs the stage's whole height from its top edge, as a web page's bar runs beside its fixed header;
+   * its thumb still maps the whole page. Without it the bar at the top covers the scroll bar's top. Give
+   * it on a desktop (`isDesktop()` from `@tv-ui/app`); a phone's bar, shown only while the page
+   * scrolls, can stay under the bar. No effect on the left or with `fixed={false}`, where the scroll bar
+   * already runs the page's whole height. Default `false`.
+   */
+  scrollBarFull?: boolean;
+  /**
    * The room the page keeps between the focused row and the screen's top and bottom as the remote
    * moves the focus: a number for both, or `{ start, end }` (`start` above the row, clear of a header
    * over the page; `end` below it, a peek of the next row). Needs the adapter's `scrollMargin`
@@ -204,13 +213,16 @@ export function NavLayout(props: NavLayoutProps) {
     return { ...m, start: (m.start ?? 0) + barHeight() };
   };
   // Beside a menu on the left the page clips, so a scrolled row never draws over the open menu.
+  const pageBar = () => bar()?.({ target: page, orientation: "vertical", x: 0, y: 0, width: width(), height: height() });
+  // Over the fixed bar, the scroll bar is drawn after it (`fixedTop`), not with the page.
+  const full = () => fixed() && !!props.scrollBarFull;
   const pageList = (first: Element, clip?: boolean) => (
     <Box width={width()} height={height()} clip={clip}>
       <List ref={setPage} orientation="vertical" width={width()} gap={props.gap ?? theme.spacing.md} padding={[0, 0, sideInset(theme, viewport().width), 0]} scroll="edge" scrollMargin={margin()}>
         {props.first ? props.first(first) : first}
         {props.children}
       </List>
-      {bar()?.({ target: page, orientation: "vertical", x: 0, y: 0, width: width(), height: height() })}
+      <Show when={!full()}>{pageBar()}</Show>
     </Box>
   );
   // Only the answer is tracked: a live theme's switch reads every token anew and must not make the bar again.
@@ -286,6 +298,7 @@ export function NavLayout(props: NavLayoutProps) {
         )}
         {topBar()}
       </FocusScope>
+      <Show when={full()}>{pageBar()}</Show>
     </Box>
   );
   const rail = () =>

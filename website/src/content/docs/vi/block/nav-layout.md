@@ -55,6 +55,7 @@ const width = navPageWidth(position(), stage.width);
 | `navRef` | `(node: HostNode) => void` | | List của menu, để biết focus có ở trong menu không. |
 | `gap` | `number` | `spacing.md` | Khoảng cách giữa các hàng của trang. |
 | `scrollBar` | `ScrollBarFeature` | thanh cuộn mặc định của app | Thanh cuộn của trang, cho con trỏ. |
+| `scrollBarFull` | `boolean` | `false` | Với thanh cố định: thanh cuộn của trang được vẽ trên thanh menu, từ mép trên của stage. Xem [Thanh cố định](#thanh-cố-định). |
 | `scrollMargin` | `number \| { start?: number; end?: number }` | | Khoảng trang chừa phía trên (`start`) và phía dưới (`end`) hàng có focus khi remote cuộn nó: thấy một phần hàng kế tiếp, chỗ cho tiêu đề của một rail. Cần extension `scrollMargin` của adapter. Xem [Khoảng chừa khi cuộn](/base/list#khoảng-chừa-khi-cuộn). |
 | `rail` | `NavRailFeature` | | Bên trái, một rail mở ra phủ lên trang: `navRail()`. Xem [Rail phủ lên trang](#rail-phủ-lên-trang). |
 | `fixed` | `boolean` | `true` | Ở trên: thanh menu đứng yên ở đỉnh màn hình khi trang cuộn bên dưới. `false`: nó là hàng đầu của trang và cuộn đi. Xem [Thanh cố định](#thanh-cố-định). |
@@ -148,6 +149,7 @@ import { NavIconButton } from "@tv-ui/block/top-nav";
 - `backdrop={Backdrop}` (từ `@tv-ui/component/backdrop`, với extension `backdrop` của adapter) biến nền đó thành bản làm mờ của trang phía sau thanh với màu phủ của theme; khi GPU không làm mờ được thì là `surface`. Đừng dùng trên TV.
 - Chiều cao của thanh được cộng vào `start` của `scrollMargin` (với extension `scrollMargin` của adapter), để hàng có focus dừng ở dưới thanh.
 - `endAt="edge"` đặt `end` sát mép phải của thanh (trừ lề hai bên) trong một list riêng: các nút icon tách khỏi các tab. Right từ tab cuối đi tiếp tới chúng. Khi không tab nào là mục hiện tại (mục mà nút đầu tiên của `end` mở, như tìm kiếm), Up từ trang vào nút đầu tiên của `end`, và Left từ đó vào tab cuối.
+- Thanh cuộn của trang chạy hết chiều cao stage, và thanh menu cố định được vẽ đè lên phần trên của nó. `scrollBarFull` vẽ thanh cuộn đè lên thanh menu, nên rãnh của nó bắt đầu từ mép trên của stage, cạnh các icon của thanh menu, như thanh cuộn của một trang web cạnh header cố định; con trượt vẫn ứng với cả trang, và chuột kéo được nó từ trên cùng. Dùng trên desktop (`scrollBarFull={isDesktop()}`, từ `@tv-ui/app`); thanh cuộn của điện thoại, chỉ hiện khi trang cuộn, có thể nằm dưới thanh menu, còn TV không có thanh cuộn.
 - `fixed={false}` cho thanh như trước: hàng đầu của trang, cuộn đi cùng trang.
 
 ## Ngăn kéo trên điện thoại

@@ -55,6 +55,7 @@ const width = navPageWidth(position(), stage.width);
 | `navRef` | `(node: HostNode) => void` | | The menu's list, to tell whether the focus is in the menu. |
 | `gap` | `number` | `spacing.md` | Space between the page's rows. |
 | `scrollBar` | `ScrollBarFeature` | the app's default bar | The page's scroll bar, for the pointer. |
+| `scrollBarFull` | `boolean` | `false` | With the fixed bar: the page's scroll bar is drawn over the bar, from the stage's top edge. See [Fixed bar](#fixed-bar). |
 | `scrollMargin` | `number \| { start?: number; end?: number }` | | The room the page keeps above (`start`) and below (`end`) the focused row as the remote scrolls it: a peek of the next row, room for a rail's title. Needs the adapter's `scrollMargin` extension. See [Scroll margins](/base/list#scroll-margins). |
 | `rail` | `NavRailFeature` | | On the left, a rail that opens over the page: `navRail()`. See [Rail over the page](#rail-over-the-page). |
 | `fixed` | `boolean` | `true` | At the top: the bar stays at the top of the screen while the page scrolls under it. `false`: it is the page's first row and scrolls away. See [Fixed bar](#fixed-bar). |
@@ -152,6 +153,7 @@ import { NavIconButton } from "@tv-ui/block/top-nav";
 - `backdrop={Backdrop}` (from `@tv-ui/component/backdrop`, with the adapter's `backdrop` extension) makes that fill a blur of the page behind the bar with the theme's tint; where the GPU cannot blur it is `surface`. Leave it out on a TV.
 - The bar's height is added to the start of `scrollMargin` (with the adapter's `scrollMargin` extension), so the focused row rests clear of the bar.
 - `endAt="edge"` puts `end` against the bar's right edge (less the side inset) in a list of its own: icon buttons apart from the tabs. Right from the last tab goes on to them. When no tab is current (the section the end's first button opens, a search), Up from the page lands on the end's first button, and Left from it on the last tab.
+- The page's scroll bar runs the stage's whole height, and the fixed bar is drawn over its top. `scrollBarFull` draws the scroll bar over the bar instead, so its track starts at the stage's top edge beside the bar's icons, as a web page's scroll bar beside its fixed header; its thumb maps the whole page either way, and the mouse drags it from the top. Give it on a desktop (`scrollBarFull={isDesktop()}`, from `@tv-ui/app`); a phone's bar, shown only while the page scrolls, can stay under the bar, and a TV has none.
 - `fixed={false}` gives the bar of before: the page's first row, scrolled away with it.
 
 ## Drawer on a phone
