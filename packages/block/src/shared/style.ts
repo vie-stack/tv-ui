@@ -1,6 +1,6 @@
 // Looks every block shares, from theme tokens only. Internal: not a subpath of the package.
 import { createSignal } from "solid-js";
-import { focusFill, focusFills, focusRing, imageRing, noImageRing, noRing, useFocusVisible } from "@tv-ui/component";
+import { focusFill, focusFills, focusRing, imageRing, noImageRing, noRing, pictureHover, useFocusVisible } from "@tv-ui/component";
 import type { BoxProps, BoxStyleSheet, Color, Motion, TextProps, ThemeTokens } from "@tv-ui/component";
 
 /** The theme's default transition. */
@@ -110,5 +110,16 @@ export function imageProps(src: () => string | undefined, onLoaded?: (src: strin
 /** True for a remote's Back key or a keyboard's Escape. */
 export const isBack = (key: string): boolean => key === "Back" || key === "Escape";
 
-/** No look of its own under the pointer: a wordmark that presses (a nav bar's `onStartPress`) stays as it is. */
+/** No look of its own under the pointer or a finger: a drag surface (a drawer's panel or scrim) stays as it is. */
 export const CLEAR_PRESS = { color: "#00000000", $hover: { color: "#00000000" }, $active: { color: "#00000000" } } as const;
+
+/**
+ * A wordmark that presses (a nav bar's `onStartPress`, the drawer's header): no fill of its own, and under
+ * the mouse the picture's hover look (`pictureHover`: it fades a step, or with an outline hover theme the
+ * ring tight around it), so the mouse shows it leads somewhere as over every other control. A finger's press
+ * shows nothing, as before. Read where it draws (a getter), so a live theme reaches it.
+ */
+export function startStyle(theme: ThemeTokens): BoxStyleSheet {
+  const look = pictureHover(theme);
+  return { color: "#00000000", alpha: 1, ...(look.border ? { border: noImageRing(theme) } : {}), $hover: { color: "#00000000", ...look }, $active: { color: "#00000000" } };
+}

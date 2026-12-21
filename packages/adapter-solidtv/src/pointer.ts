@@ -58,8 +58,8 @@ const ratio = () => Config.rendererOptions?.deviceLogicalPixelRatio || 1;
 const pressableAt = (root: ElementNode, clientX: number, clientY: number, respectClipping: boolean) => clickableAt(root, clientX / ratio(), clientY / ratio(), respectClipping);
 
 /**
- * Hover and click. The node under the mouse takes the `$hover` state while it does not hold the
- * focus (with its focus look shown or hidden by the pointer: a focused node never shows a hover look), at most once per `throttle` ms; it never takes the focus, and a real key clears it. The
+ * Hover and click. The node under the mouse takes the `$hover` state unless it shows its focus
+ * look (a focused node whose look the pointer hides, `focusVisible`, looks like any control and takes it), at most once per `throttle` ms; it never takes the focus, and a real key clears it. The
  * same tick sets the canvas's cursor (./cursor): `pointer` over that node, an extension's (`grab`)
  * or the page's own elsewhere; a real key gives the page's own back. A click focuses the node under it and presses it: its `onMouseClick` (a kit Focusable's presses at
  * once), else a synthetic Enter.
@@ -75,14 +75,22 @@ function useHoverAndClick(root: ElementNode, throttle: number, respectClipping: 
   const set = (node: ElementNode | undefined) => {
     if (hovered && hovered !== node) hovered.states.remove(HOVER);
     hovered = node;
-    // The node that holds the focus shows its focus look alone, even while the pointer hides it.
+    // The node that holds the focus shows its focus look alone while that look shows.
     if (node && !holds(node) && !node.states.has(HOVER)) node.states.add(HOVER);
   };
-  const holds = (node: ElementNode) => isFocused(node) || node === activeElement();
-  // Focus that comes to the hovered node (a click, a key, useFocus) takes its hover look off; the next
-  // move over it once the focus has gone gives it back.
+  // Whether a node shows its focus look: it holds the focus and the focus-visible extension has not
+  // taken the look off while the pointer is in use. A focused node without it looks like any control,
+  // so the pointer over it gives it the hover look as any other.
+  const holds = (node: ElementNode) => (isFocused(node) || node === activeElement()) && node.states.has(Config.focusStateKey);
+  // Focus that comes to the hovered node (a click, a key, useFocus) takes its hover look off while its
+  // focus look shows; the next move over it once the focus has gone gives it back. Read once the
+  // focus-visible extension has had its turn (it hides the look of focus the pointer gives).
   createEffect(activeElement, (node) => {
-    if (node && node === hovered && hovered.states.has(HOVER)) hovered.states.remove(HOVER);
+    if (node && node === hovered)
+      void Promise.resolve().then(() => {
+        if (node === hovered) set(node);
+        if (node === hovered && holds(node) && node.states.has(HOVER)) node.states.remove(HOVER);
+      });
   });
   const leave = () => {
     set(undefined);

@@ -6,7 +6,7 @@ import { Box, Focusable, List, Sheet, Text, useHost, useTheme, useViewport, type
 import { menu } from "@tv-ui/core/icons";
 import { navButtonGap, navButtonSide, navIcon, navIconSize, navIconStroke, type NavItem } from "../../shared/nav";
 import { NavIconButton } from "../../top-nav/NavIconButton";
-import { CLEAR_PRESS, lineOf, rowStyle, textOf, useRowFocus } from "../../shared/style";
+import { CLEAR_PRESS, lineOf, rowStyle, startStyle, textOf, useRowFocus } from "../../shared/style";
 import type { NavDrawerFeature, NavDrawerSlot } from "../NavLayout";
 
 export type { NavDrawerFeature, NavDrawerSlot } from "../NavLayout";
@@ -192,7 +192,7 @@ function NavDrawer(props: { slot: NavDrawerSlot; options: NavDrawerOptions }) {
       <Box direction="row" align="center" width={slot.width} height={slot.height} padding={[0, sideInset(theme, slot.width)]}>
         <Show when={start()}>
           {onStart ? (
-            <Focusable direction="row" align="center" height={tab} label={slot.startLabel ?? "Home"} onPress={() => onStart()} style={CLEAR_PRESS} {...skip}>
+            <Focusable direction="row" align="center" height={tab} label={slot.startLabel ?? "Home"} onPress={() => onStart()} style={startStyle(theme)} {...skip}>
               {start()}
             </Focusable>
           ) : (
@@ -234,7 +234,7 @@ function NavDrawer(props: { slot: NavDrawerSlot; options: NavDrawerOptions }) {
               <Show when={props.options.header}>
                 {onStart ? (
                   // Pressed (the logo, home), it also closes the drawer; a drag from it pulls the drawer.
-                  <Focusable direction="row" padding={[0, theme.spacing.sm]} label={slot.startLabel ?? "Home"} onPress={home} style={CLEAR_PRESS} {...skip} {...dragOf(home)}>
+                  <Focusable direction="row" padding={[0, theme.spacing.sm]} label={slot.startLabel ?? "Home"} onPress={home} style={startStyle(theme)} {...skip} {...dragOf(home)}>
                     {props.options.header!()}
                   </Focusable>
                 ) : (

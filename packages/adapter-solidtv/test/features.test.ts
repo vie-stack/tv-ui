@@ -156,6 +156,7 @@ runFeatures("solidtv", {
       },
       radius: (node) => Number((node as ElementNode).borderRadius ?? 0),
       fill: (node) => String(numberToColor(((node as ElementNode).color ?? 0) as number)).toLowerCase(),
+      alpha: (node) => ((node as ElementNode).alpha as number | undefined) ?? 1,
       drawn(node) {
         // The renderer's own values, which its eases step: summed up the tree.
         let [x, y] = [0, 0];

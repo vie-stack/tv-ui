@@ -240,7 +240,7 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
 - Opt-in `focusVisible` (`@tv-ui/adapter-solidtv/focus-visible`, runs with `usePointer`) hides the
   focus look while the pointer is in use (mouse move, button, wheel, touch) by taking `$focus` off
   the focused node, and gives it back at the next real key (not a lone modifier) before the key acts.
-  Focus and `selected` never change for it; the focused node takes no hover look meanwhile either. The adapter's
+  Focus and `selected` never change for it; meanwhile the focused node looks like any control and takes the hover look under the mouse (only a node showing its focus look never does). The adapter's
   `focusVisible()` turns `false` meanwhile; a component that draws a focus look from its own focus
   signal gates it with `useFocusVisible()` from base (always `true` without the extension), so every
   focus look hides alike. Test it through `node.states.has("$focus")`
@@ -604,7 +604,7 @@ NavLayout's `backdrop`) shows once the page's `listState` offset is above 0, hea
 (its width the bar's less the wordmark's, measured by `onLayout`) that holds the tabs' List, a `grow` box
 (`skipFocus`) and the end's List; a List's own `grow` and `justify` are not honored by every adapter, a Box's
 `grow` is. The wordmark is outside every List, so with `onStartPress` it is a pointer-only press (a clear
-`Focusable`, `CLEAR_PRESS`) the remote never reaches. `drawer={navDrawer()}`
+`Focusable`, `startStyle(theme)`: no fill, a fade a step under the mouse like any picture) the remote never reaches. `drawer={navDrawer()}`
 (`@tv-ui/block/nav-layout/drawer`) swaps the bar on a narrow stage (`isNarrow`) for `start`, `end` and a menu
 button, and puts the items in the styled `Sheet` from the left. The Sheet spans the stage: the drawer on its
 left, a clear `Focusable` over the scrim's place (a tap closes); its rows, its empty space and that place take

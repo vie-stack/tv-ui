@@ -62,14 +62,19 @@ test("the wheel hides the focus look too, and a key that moves nothing shows it 
   expect(shows(first!)).toBe(true);
 });
 
-test("under the mouse, the focused item takes no hover look while its focus look is hidden; another does", async () => {
+test("under the mouse, the focused item whose focus look is hidden takes the hover look as another does; a key shows its focus look alone", async () => {
   const [first, second] = await row(extendAdapter(solidtv, focusVisible));
   await pointer.move(150, 100);
   await pointer.move(160, 100);
   expect(shows(first!)).toBe(false);
-  expect(first!.states.has("$hover")).toBe(false);
+  expect(first!.states.has("$hover")).toBe(true);
   await pointer.move(550, 100);
+  expect(first!.states.has("$hover")).toBe(false);
   expect(second!.states.has("$hover")).toBe(true);
+  await press("ArrowLeft", 37);
+  expect(shows(first!)).toBe(true);
+  expect(first!.states.has("$hover")).toBe(false);
+  expect(second!.states.has("$hover")).toBe(false);
 });
 
 test("a click focuses what it hits without the focus look, and Shift alone keeps it hidden", async () => {

@@ -421,10 +421,16 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   under the pointer (`packages/adapter-solidtv/src/pointer.ts`); it never moves, steals or clears
   the focus or a list's `selected`, and a real key clears it. A click or a tap focuses what it hits
   (each list around it selects it, `focusNode` in `packages/adapter-solidtv/src/press.ts`) and
-  presses it. The node that holds the focus never takes `$hover`, whether its focus look shows or
-  the pointer hides it (`focusVisible`): a focused control looks the same hovered or not (solidtv:
-  `holds` and an effect on `activeElement` in `src/pointer.ts`, which also takes the look off a hovered
-  node the focus comes to; viestack: `$hover` and a forwarded hover are off while `m.focused()`). The
+  presses it. The node that shows its focus look never takes `$hover`: a focused control looks the
+  same hovered or not. While the pointer hides that look (`focusVisible`) the focused node looks like
+  any control and takes `$hover` like any other (the owner's report: the More button a page gave the
+  focus showed no hover), and the next real key shows its focus look alone again (solidtv: `holds`, the
+  focus and the `$focus` state, and an effect on `activeElement` in `src/pointer.ts` that, once
+  focus-visible has had its turn, takes the look off a hovered node the focus comes to with its look;
+  viestack: `$hover` and a forwarded hover are off while `m.focused() && focusLook()`). Spec "hover: a
+  focused control whose focus look the pointer hides…" in `test/features.tsx`. A focusable that is not a
+  control but holds the focus (a dialog's scrolling body, `ScrollBody`: `cursor="default"`, and the styled
+  Panel's `$hover: {}`) takes no hover look and shows the page's cursor. The
   hover look is shared and changes the background alone: under a theme and once `usePointer` runs (it
   sets the look, so an app without a pointer carries none of its code), base `Focusable`
   (`packages/base/src/host/components.ts`) gives a style sheet without its own `$hover` the theme's
@@ -494,8 +500,10 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `pressTint` while pressed (a box over the picture, since adapter-viestack draws a picture box's `color` as
   no tint of a raster picture); it is made only where `useHost().pressLook` is set, so a TV and a desktop
   make no node for it. Their focusables take `$active: {}` (no fill on the card's box) and forward their
-  states to it. A control opts out with `$active: {}` in its sheet (`CLEAR_PRESS` for a wordmark or a drag
-  surface). States order on both adapters: hover, active, focus, pressed, disabled (adapter-viestack's
+  states to it. A control opts out with `$active: {}` in its sheet (`CLEAR_PRESS` for a drag surface; a
+  wordmark that presses, `TopNav`'s `start` with `onStartPress` and the drawer's header, takes
+  `startStyle(theme)`: no press look, and under the mouse `pictureHover`, a fade a step, so the logo shows
+  it leads somewhere like every control). States order on both adapters: hover, active, focus, pressed, disabled (adapter-viestack's
   `STATES`, adapter-solidtv's `STATE_ORDER` as the Focusable's `stateOrder`): a focused control keeps its
   focus fill, never scales, and `$disabled` wins over it. Specs `press:` in `test/features.tsx` (the probes'
   `active(node)`, `touchCancel` and `wait`; a card's shade in a dark and a light theme), the fade in
@@ -507,8 +515,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   takes the `$focus` state off the focused node while the mouse moves, a button goes down, the wheel
   turns or a finger touches, and puts it back at the next real key other than Shift, Control, Alt or
   Meta, before the key acts (an arrow moves on in the same press). The focus itself and every list's
-  `selected` stay; the focused node still takes no hover look, and focus a click gives lands without the
-  look. The adapter's optional `focusVisible()` turns `false` meanwhile (`HostAdapter.focusVisible`),
+  `selected` stay; the focused node then takes the hover look like any other (above), and focus a click
+  gives lands without the look. The adapter's optional `focusVisible()` turns `false` meanwhile (`HostAdapter.focusVisible`),
   and every component that draws a focus look from its own focus state reads it through
   `useFocusVisible()` (`packages/base/src/host/components.ts`; always `true` without the extension):
   Tabs, Pagination, Sidebar, Rating, Stepper, Menu, Select, the edit menu, OTP Input, Slider, Keyboard,
