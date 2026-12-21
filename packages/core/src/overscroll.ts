@@ -54,7 +54,7 @@ export function overscrollSlope(past: number, viewport: number, limit = OVERSCRO
 /** Where a spring back is over time, and when it is at rest. */
 export interface OverscrollSpring {
   /** How far past the end (signed) the content is `elapsed` ms after the spring began. */
-  at(elapsed: number): number;
+  past(elapsed: number): number;
   /** Whether it is at rest `elapsed` ms after it began: within half a pixel of the end, and all but still. */
   done(elapsed: number): boolean;
 }
@@ -66,9 +66,9 @@ export interface OverscrollSpring {
  */
 export function overscrollSpring(from: number, velocity = 0, omega = OVERSCROLL_SPRING): OverscrollSpring {
   const b = velocity + omega * from;
-  const at = (t: number) => (from + b * t) * Math.exp(-omega * t);
+  const past = (t: number) => (from + b * t) * Math.exp(-omega * t);
   const speed = (t: number) => (velocity - omega * b * t) * Math.exp(-omega * t);
-  return { at, done: (t) => Math.abs(at(t)) < 0.5 && Math.abs(speed(t)) < 0.05 };
+  return { past, done: (t) => Math.abs(past(t)) < 0.5 && Math.abs(speed(t)) < 0.05 };
 }
 
 /** What an adapter gives the {@link createOverscroll} state. */
@@ -154,7 +154,7 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
     s.stop = platform.frames((time) => {
       start ??= time - 16;
       const t = time - start;
-      const x = path.at(t);
+      const x = path.past(t);
       if (path.done(t) || Math.sign(x) !== way) return finish(node, s);
       s.shown = x;
       s.past = overscrollPast(x, s.viewport, limit);

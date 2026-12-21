@@ -42,7 +42,7 @@ describe("overscroll arithmetic", () => {
     let t = 0;
     let last = 120;
     while (!s.done(t)) {
-      const x = s.at(t);
+      const x = s.past(t);
       expect(x).toBeGreaterThanOrEqual(0);
       expect(x).toBeLessThanOrEqual(last + 1e-9);
       last = x;
@@ -59,7 +59,7 @@ describe("overscroll arithmetic", () => {
     let prev = 0;
     let step = 0;
     while (!s.done(t)) {
-      const x = s.at(t);
+      const x = s.past(t);
       peak = Math.max(peak, x);
       expect(x).toBeGreaterThan(0);
       // Each frame's step differs from the one before by less than the spring's pull at the start (no jump): smooth, no frame that jumps.
