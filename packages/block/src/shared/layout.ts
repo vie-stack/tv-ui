@@ -1,7 +1,7 @@
 // Where the rails, the grids, the hero, a title's page and the search screen put their parts. The
 // blocks and their skeletons (`@tv-ui/block/skeleton`) both read it from here, so a placeholder sits
 // exactly where the content comes. Internal: not a subpath of the package.
-import { isNarrow, sideInset } from "@tv-ui/core";
+import { NARROW_INSET, isNarrow, sideInset } from "@tv-ui/core";
 import type { TextProps, ThemeTokens } from "@tv-ui/component";
 import { cardHeight, cardSize, type CardVariant } from "../card";
 import { lineOf } from "./style";
@@ -76,8 +76,25 @@ export const heroChipHeight = (theme: ThemeTokens): number => theme.typography.s
 /** The room on each side of a hero chip's text, inside its pill: half again the theme's `spacing.xs`. */
 export const heroChipPadding = (theme: ThemeTokens): number => Math.round(theme.spacing.xs * 1.5);
 
-/** The height of a hero's or a title page's row of buttons. */
-export const actionsHeight = (theme: ThemeTokens): number => lineOf(theme, "md") + 2 * theme.spacing.xs;
+/**
+ * How tall a hero's or a title page's button is on a phone held upright, in CSS pixels on its screen:
+ * a finger's size, taller than the text's line and `spacing.xs` above and below it (28 at a phone's type).
+ */
+export const NARROW_ACTION_HEIGHT = 36;
+
+/**
+ * The height of a hero's or a title page's row of buttons: a medium text's line with `spacing.xs` above
+ * and below it; on a phone held upright (a theme from `narrowTheme`, with `spacing.narrow` set) at least
+ * {@link NARROW_ACTION_HEIGHT} CSS pixels, in stage pixels from `spacing.narrow` ({@link NARROW_INSET} CSS pixels).
+ */
+export const actionsHeight = (theme: ThemeTokens): number => {
+  const line = lineOf(theme, "md") + 2 * theme.spacing.xs;
+  const narrow = theme.spacing.narrow;
+  return narrow ? Math.max(line, 2 * Math.round((narrow * NARROW_ACTION_HEIGHT) / NARROW_INSET / 2)) : line;
+};
+
+/** The room between a hero button's icon and its text: `spacing.xs`, `spacing.sm` in a phone's taller button. */
+export const actionsGap = (theme: ThemeTokens): number => (theme.spacing.narrow ? theme.spacing.sm : theme.spacing.xs);
 
 /**
  * Whether a title page `width` wide is laid out for a phone held upright ({@link isNarrow}): its backdrop

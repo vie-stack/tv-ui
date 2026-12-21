@@ -2,7 +2,7 @@ import { Show, omit } from "solid-js";
 import { withAlpha } from "@tv-ui/core";
 import { Focusable, Icon, Text, useTheme, type FocusableProps, type IconData, type OmitProps } from "@tv-ui/component";
 import { rowStyle, textOf, useRowFocus } from "../../shared/style";
-import { actionsHeight } from "../../shared/layout";
+import { actionsGap, actionsHeight } from "../../shared/layout";
 
 export interface HeroButtonProps extends OmitProps<FocusableProps, "children"> {
   /** The button's text, also announced unless `label` is set. Without it the button is a round icon. */
@@ -41,7 +41,7 @@ export function HeroButton(props: HeroButtonProps) {
           align: "center",
           // Without a width the button fits its content (the padding centers it); a round one centers its icon.
           justify: round() ? "center" : "start",
-          gap: theme.spacing.xs,
+          gap: actionsGap(theme),
           height,
           ...(round() ? { width: height } : {}),
           padding: round() ? 0 : [0, theme.spacing.md],

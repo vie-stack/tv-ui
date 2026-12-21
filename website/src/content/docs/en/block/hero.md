@@ -196,6 +196,8 @@ const phone = () => isNarrow(theme, stage().width);
 
 On a narrow banner the backdrop is `portraitImage`, else `image` (a slide without a poster shows its still, cut to cover the banner). A narrow banner at least as tall as it is wide keeps its picture's top quarter clear and rests its text, buttons, thumbnails and dots at its bottom, over a scrim that rises from the background at alpha 0 to the background at 90% by 60% of its height and stays there; the bottom fade then takes it into `colors.background`, in dark and light alike. The picture keeps its top middle in view there (`imagePosition` still wins). Two quads take the place of the wide banner's two: nothing more to draw. On a TV, a desktop or a tablet the banner draws `image` as before. With `slides` the poster crossfades between slides as the still does. A banner without `portrait` ships none of its code.
 
+On a phone held upright (any theme from `narrowTheme`, with or without `portrait`) a `HeroButton` is 36 CSS pixels tall, a finger's size, with `spacing.sm` between its icon and its text; so is a title page's row of actions (`TitleDetail`) and its skeleton. A TV, a desktop and a tablet keep a medium text's line with `spacing.xs` above and below it.
+
 ## Under the menu bar
 
 On a home screen the billboard starts at the top of the screen and the menu bar lies over its picture, with no band of plain background above it. [NavLayout](/blocks/nav-layout)'s `first` hands its bar to the page's first row, and the banner draws it as its `header`, after the picture, under a short scrim that keeps the menu readable:
