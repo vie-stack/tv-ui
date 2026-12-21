@@ -1259,7 +1259,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   banner carries none of their code (the slots and the slides' hooks cost the hero block about 200 B
   gzip): `@tv-ui/block/hero/parts` (`HeroRank`: a badge in the accent and a line; `HeroLogo`: the title's
   art fitted in its box on its bottom left corner, shown once its size is known, the title again without
-  images or when it fails, an SVG known by its address; `HeroChip`/`HeroChips`: facts in soft pills
+  images or `src`; a picture not in after `HERO_LOGO_WAIT` (800 ms), failed or of no size leaves the title in
+  its box, on its bottom edge, so a TV that never loads a logo never shows an empty place (spec "hero logo: …"
+  in `test/features.tsx`); an SVG known by its address; `HeroChip`/`HeroChips`: facts in soft pills
   (`colors.secondary` at `HERO_CHIP_FILL`, 60%, no frame unless `color` highlights one; `roundRadius`, so
   square in a square theme; `heroChipPadding` in `shared/layout.ts`, which the skeleton reads too) with a
   kit icon or a picture; `HeroAside`: controls and the age rating past a divider) and
