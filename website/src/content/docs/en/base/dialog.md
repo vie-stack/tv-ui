@@ -125,7 +125,7 @@ const [open, setOpen] = createSignal(false);
 
 ### Your own overlay on `Layer`
 
-`Layer` is one overlay panel at stage coordinates: an optional scrim, then a focus scope holding the content. It takes the focus when it mounts (`autofocus`), keeps the arrows inside (`trap`), calls `onBack` for Back or Escape left over inside, `onPressOutside` for a press elsewhere, and gives the focus back when it goes (`restoreFocus`). It has no open state: mount it to open it.
+`Layer` is one overlay panel at stage coordinates: an optional scrim, then a focus scope holding the content. It takes the focus when it mounts (`autofocus`), keeps the arrows inside (`trap`), calls `onBack` for Back or Escape left over inside, `onPressOutside` for a press elsewhere, and gives the focus back when it goes (`restoreFocus`), where the node shows: no list moves, so a page the wheel or a finger scrolled before it opened stays where it was. It has no open state: mount it to open it.
 
 ```tsx
 <Show when={open()}>
@@ -170,7 +170,7 @@ const [open, setOpen] = createSignal(false);
 | `scrim` | `Color \| false` | `"#000000b3"` | The fill over the app; `false` for none (the app still takes no pointer). |
 | `trap` | `boolean` | `true` | The arrows cannot leave it. |
 | `autofocus` | `boolean \| () => HostNode` | `true` | Focus its first focusable, or the node returned. A node inside with `autofocus` wins. |
-| `restoreFocus` | `boolean` | `true` | Gives focus back when it closes. |
+| `restoreFocus` | `boolean` | `true` | Gives focus back when it closes, where the node shows: no list scrolls. |
 | `layer` | `number` | `0` | Stacking among overlays; a later one at the same layer is above. |
 | `motion` | `Motion` | none | Its enter and exit. |
 | `resize` | `DialogResize` | | Eases a change of its height while it is open (its content grew or shrank) instead of a jump: `resize={dialogResize()}` from `@tv-ui/base/dialog/resize` (`dialogResize({ motion })`, default the dialog's `motion`). A centered dialog from its middle, a docked one from the stage's bottom, the panel clipping its content meanwhile; only with no `height`, at once under reduced motion. The content lays out in a box of its own that the dialog measures, and only the panel's height and place step each frame. Opt-in: a dialog without it ships none of it. Read once. |

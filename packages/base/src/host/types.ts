@@ -500,6 +500,13 @@ export interface FocusOptions {
    * animate as usual.
    */
   instant?: boolean;
+  /**
+   * `false` moves no list: the focus lands where its node shows, as a click's does, and every list
+   * around it stays where it is (a list with fixed focus reports the node's place without scrolling to
+   * its slot). For focus given back to where it was (a closing layer's opener), which the user may
+   * have scrolled away from with the wheel or a finger. Default `true`: the lists bring it into view.
+   */
+  scroll?: boolean;
 }
 
 export interface PointerOptions {

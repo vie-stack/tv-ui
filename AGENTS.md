@@ -315,7 +315,14 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   jump to the first or last enabled item in a group (`edgeKey`, `packages/core/src/focus-group.ts`).
 - Overlays hold focus in a `FocusScope` (with `trap` for dialogs), and give it back when they
   close: as the exit animation starts (`Layer`'s `active` turns false), so nothing that is leaving
-  keeps the focus or takes a key or a press. When any `Layer` becomes active (`onLayerOpen` in
+  keeps the focus or takes a key or a press. The opener gets it where it shows, as a click gives it:
+  `focus(node, { scroll: false })` (`FocusOptions.scroll`; adapter-viestack's reveal `"none"`,
+  adapter-solidtv's `listHooks.pointerFocus`, the test adapter's `still`), so no list moves and a page
+  the wheel or a finger scrolled before the layer opened stays where it was (a trailer or a picture
+  opened from a scrolled page; a fixed-focus rail keeps its scroll and its mask goes to the item); a
+  `returnFocusTo` node (nothing had focus) is brought into view as before. Specs "overlay: a layer that
+  closes gives the focus back where it shows…" and "fixedFocus: a layer that closes…" in
+  `test/features.tsx`. When any `Layer` becomes active (`onLayerOpen` in
   `packages/base/src/overlay/index.tsx`), or when an interactive `Tooltip` trigger (`onPress`) is
   activated, `Tooltip` cancels any pending delay, hides immediately (no `closeDelay`, fade linger,
   or `skipDelay` carry-over), and stays suppressed while the same focus/hover persists until a fresh

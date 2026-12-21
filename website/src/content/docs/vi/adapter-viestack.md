@@ -105,7 +105,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | Gradient của một box (`colorEnd`, `gradient`) | các màu góc của renderer (`colorTop`/`colorBottom`, `colorLeft`/`colorRight`) trên quad duy nhất của node | `colorEnd` và `gradient` của renderer trên quad duy nhất của node |
 | Transition | `x`, `y`, `width`, `height`, `color`, `alpha`, `scale`, `rotation` | `x`, `y`, `width`, `height`, `color`, `alpha`, `scale`; `rotation` bị bỏ qua (xem phần thiếu sót) |
 | Box `smooth` (những gì nó mang theo được vẽ tới phần lẻ của pixel) | mọi thứ đều được vẽ như vậy | một translate layer của renderer, tối đa 63; chữ khác nằm trên pixel nguyên |
-| `focus(node, { instant })` | có sẵn | có sẵn |
+| `focus(node, { instant, scroll })` | có sẵn | có sẵn |
 | `parentNode`, `childNodes` | có sẵn | có sẵn |
 | `onLayout` | có sẵn | có sẵn, kiểm tra sau mỗi khung hình |
 | Con trỏ: hover, click, chạm, `onPointerDown`, hình con trỏ chuột | có sẵn (`usePointer`) | có sẵn (`usePointer`) |
