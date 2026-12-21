@@ -92,12 +92,12 @@ With `@tv-ui/adapter-solidtv`, the rest of @solidtv/solid's `Row` and `Column` p
 Scrolled to its end, a list leaves after its last item the space it leaves before its first item at its start, so both ends line up with the screen's safe area:
 
 - **Against the screen** (no clipping parent), the space after the last item is how far in from the screen's start the list rests. A rail placed 64 pixels in from the left stops with its last card 64 pixels before the right edge, on a 1920x1080 TV and on any larger stage. A list at the screen's edge stops at the other edge: give it end `padding` for room after its last item.
-- **In a clipping parent** (`clip`), the parent is the viewport: the list stops at the parent's end, with its own end `padding` after its last item.
+- **In a clipping parent** (`clip`), the parent is the viewport: a column stops at the parent's end, with its own end `padding` after its last item. A row stops as far in from the parent's end as it rests from the parent's start: a row of tabs 16 pixels in from a page that clips, running to the page's right edge, stops with its last tab 16 pixels before that edge.
 - The list's own `padding` counts at both ends: the space after the last item is the inset plus the end padding.
 
 The remote, the wheel, a trackpad, a drag, a swipe and the glide after it, and a [Scroll Bar](/base/scroll-bar) all stop at this end, never further. Under `@tv-ui/adapter-solidtv` the end is set when the list is laid out and on each selection (the Row's or Column's `endOffset`), with no work per frame.
 
-A row scrolled to its end by the pointer (the wheel, a trackpad, a drag, a swipe and their glide, the bar) also keeps after its last item at least the gap it shows before its first: the row's padding counts on both sides. A row whose page gives it its gutter, 64 pixels in from the screen's start or from the clipping box its page scrolls in, or as its own start `padding` on a row as wide as the screen, stops with its last item 64 pixels before the end, never flush against it. A row that fits does not scroll, and the keys stop where they always did.
+A row scrolled to its end by the pointer (the wheel, a trackpad, a drag, a swipe and their glide, the bar) also keeps after its last item at least the gap it shows before its first: the row's padding counts on both sides. A row whose page gives it its gutter, 64 pixels in from the screen's start or from the clipping box its page scrolls in, or as its own start `padding` on a row as wide as the screen, stops with its last item 64 pixels before the end, never flush against it. A row that fits does not scroll. The remote stops a row at the same end, and so does a click or a tap on a tab the row cuts, in a row whose `selected` the app sets: with `scroll="edge"` the chosen tab rests as far in from the edge as the row starts, at either end, never flush against it.
 
 ### Focus that arrives from elsewhere
 

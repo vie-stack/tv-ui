@@ -1,7 +1,7 @@
 // The parts of the reference billboard a HeroBanner takes in its slots: the rank line, the title's
 // logo, the chips and the aside at the end of the actions' row. Opt-in: a banner without them ships
 // none of this.
-import { Show, createEffect, createSignal, untrack, type Element } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, untrack, type Element } from "solid-js";
 import { borderWidth, isNarrow, roundRadius, withAlpha } from "@tv-ui/core";
 import { Box, Focusable, HostImage, Icon, List, Text, useHasImages, useTheme, useViewport, type Color, type IconData, type ImageSize } from "@tv-ui/component";
 import { textOf } from "../../shared/style";
@@ -68,14 +68,18 @@ export function HeroLogo(props: HeroLogoProps) {
   const [size, setSize] = createSignal<ImageSize | undefined>();
   const [failed, setFailed] = createSignal<string | undefined>();
   const [waited, setWaited] = createSignal(false);
+  // The address alone: an effect runs again whenever what it reads runs again, even to the same value, and
+  // the picture's node, its address unchanged, sends no new `onLoad`. The same logo handed again (its data
+  // asked for again: a refresh, a language switch) keeps its size and shows on; only a new address waits.
+  const src = createMemo(() => props.src);
   createEffect(
-    () => props.src,
+    src,
     () => setSize(undefined),
     { defer: true },
   );
   // A new picture gets `HERO_LOGO_WAIT` to come before the title shows in its place.
   createEffect(
-    () => props.src,
+    src,
     () => {
       setWaited(false);
       const timer = setTimeout(() => setWaited(true), HERO_LOGO_WAIT);

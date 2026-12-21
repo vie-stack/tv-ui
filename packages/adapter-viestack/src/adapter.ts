@@ -361,14 +361,16 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const start = first ? startOf(first, v) : 0;
     const length = last ? startOf(last, v) + sizeOf(last, v) + content._padding[v ? 2 : 1] : 0;
     // The part that shows: the list's own box. Only when its children reach past the end that cuts
-    // it (its nearest clipping ancestor's, else the stage's) is the view cut there, and at the stage's
-    // end it leaves the list's inset from the stage's start, as adapter-solidtv does.
+    // it (its nearest clipping ancestor's, else the stage's) is the view cut there, and it leaves
+    // there the list's inset from where that view starts (the stage's start; for a row, also its
+    // clipping ancestor's: a row of tabs in a page that clips ends as far in as it starts), as
+    // adapter-solidtv does.
     const origin = placeOf(list, o);
     let clipper = list.parent;
     while (clipper && !clipper._clip) clipper = clipper.parent;
     const clip = clipper && clipper !== stage.root ? clipper : null;
     const end = clip ? placeOf(clip, o) + sizeOf(clip, v) : v ? stage.height : stage.width;
-    const trail = clip ? 0 : Math.max(0, origin);
+    const trail = Math.max(0, clip ? (v ? 0 : origin - end + sizeOf(clip, v)) : origin);
     const own = sizeOf(list, v);
     const fits = origin + length <= end + 0.5;
     const cutAt = end - origin - trail;

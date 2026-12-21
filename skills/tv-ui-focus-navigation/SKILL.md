@@ -515,7 +515,7 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   `wheelScroll` in core). The wheel, a drag and a bar stop where the remote stops, and that end
   mirrors the start: against the stage, the space after the last child is the list's inset from the
   stage's start (a rail at `x={64}` ends 64 before the right edge, at any stage size); in a clipping
-  parent, the parent's end. `holdWhileFits` in `packages/adapter-solidtv/src/host.tsx` sets the
+  parent, the parent's end for a column, and for a row its inset from the parent's start before it. `holdWhileFits` in `packages/adapter-solidtv/src/host.tsx` sets the
   Row's or Column's `endOffset` (which `@solidtv/solid`'s focus scrolling reads) on layout and on
   each selection, so nothing runs per frame on a TV; `listView` in `scroll.ts` gives `scrollMetrics`
   the same end (`trail`) and lives in the opt-in module so plain apps do not pay for it. Change the
@@ -528,8 +528,13 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   its start padding count on both sides (`rowView` in adapter-solidtv's `scroll.ts`, `reach` in
   adapter-viestack's `geometry`). A title page's rails (64 in from the clipping box the page scrolls
   in) and a row as wide as the stage with the gutter as its `padding` stop 64 before the end, never
-  flush. The keys keep their own end; spec "scroll: scrolled to its end by a drag, its glide, a swipe
-  or the wheel, a row leaves after its last item the gap…" in `test/features.tsx`.
+  flush; spec "scroll: scrolled to its end by a drag, its glide, a swipe or the wheel, a row leaves
+  after its last item the gap…" in `test/features.tsx`. The keys and a click or a tap on a tab of a
+  row whose `selected` the app sets do the same for a row in a clipping ancestor: its inset from that
+  ancestor's start is the row's `trail` (adapter-viestack's `geometry`; adapter-solidtv's
+  `holdWhileFits`, `listView`, `restingOffset`), and an `edge` row rests the tab it scrolls to that far
+  in from the view's end, never flush with the edge (a phone's movie page's tabs, 16 CSS pixels in);
+  spec "reveal: a row of tabs in a page that clips…".
 - Press and drag scrolling is opt-in: the adapter's `dragScroll` extension (after `scroll`). It drags
   every list whose items reach past where it shows, with a bar or without one (a row of chips, a
   tab row): a list with no bar moves through `scroll.scrollTo` (`ownArea` in each adapter's

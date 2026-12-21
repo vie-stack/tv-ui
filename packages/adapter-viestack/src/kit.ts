@@ -405,7 +405,8 @@ export type Reveal = "keys" | "show" | "none";
  * (where the last ends, with the end padding), `view` (how much of it the keys scroll within) and
  * `max` (the furthest it scrolls). `origin` is where the list's box starts on the stage, `end` where
  * the part that shows ends (its clipping parent's end, else the stage's), `trail` the space it keeps
- * after its last child at its end against the stage (its inset from the stage's start).
+ * after its last child at its end (its inset from where its view starts: the stage's start, or for a
+ * row its clipping ancestor's start).
  */
 export interface ListGeometry {
   start: number;
