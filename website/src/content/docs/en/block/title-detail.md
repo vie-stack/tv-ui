@@ -113,6 +113,10 @@ const [open, setOpen] = createSignal(false);
 />;
 ```
 
+## The gap between rows
+
+`detailRowGap(theme, width)` gives the gap the page leaves between its rows: `spacing.xl`, or `spacing.lg` on a narrow page. A row that belongs to the one above it (an episode list under its season chips) can sit closer by moving up by that gap less the one it wants.
+
 ## Focus and remote keys
 
 - The page starts on the first action.

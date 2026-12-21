@@ -3,7 +3,7 @@ import { sideInset, withAlpha, type ScrollMargin } from "@tv-ui/core";
 import { Box, List, Text, useScrollBar, useTheme, useViewport, type HostNode, type ScrollBarFeature } from "@tv-ui/component";
 import { Artwork } from "../card";
 import { textOf } from "../shared/style";
-import { actionsHeight, detailDescriptionLines, detailDescriptionWidth, detailHeroHeight, detailNarrow, detailNarrowGap, detailPosterWidth, detailTextWidth } from "../shared/layout";
+import { actionsHeight, detailDescriptionLines, detailDescriptionWidth, detailHeroHeight, detailNarrow, detailNarrowGap, detailPosterWidth, detailRowGap, detailTextWidth } from "../shared/layout";
 
 export interface TitleDetailProps {
   /** The title: drawn under the poster's top, and the poster's label. With `logo`, what the logo stands for. */
@@ -196,7 +196,7 @@ export function TitleDetail(props: TitleDetailProps) {
         x={inset()}
         y={hero() ? 0 : (props.top ?? inset())}
         width={full()}
-        gap={narrow() ? theme.spacing.lg : theme.spacing.xl}
+        gap={detailRowGap(theme, width())}
         padding={[0, 0, inset(), 0]}
         scroll="auto"
         scrollMargin={props.scrollMargin}

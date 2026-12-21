@@ -155,7 +155,7 @@ export function BackButton(props: BackButtonProps): Element {
       // with it is no scroll of the user's, and the button stays as it was.
       const shrunk = max !== undefined && list.max < max && list.offset >= list.max - 1;
       max = list.max;
-      if (shrunk) state = { hidden: state.hidden, from: list.offset };
+      if (shrunk) state = { hidden: state.hidden, from: Math.min(list.offset, list.max) };
       else state = hideOnScroll(state, list.offset, inset() + side(), BACK_BUTTON_SCROLL / (ratio || 1));
       setHidden(state.hidden);
     };

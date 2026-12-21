@@ -104,6 +104,12 @@ export const actionsGap = (theme: ThemeTokens): number => (theme.spacing.narrow 
 export const detailNarrow = (theme: ThemeTokens, width: number): boolean => isNarrow(theme, width);
 /** The height of a narrow title page's backdrop across its top: the still's 16:9 at the page's width. */
 export const detailHeroHeight = (width: number): number => Math.round((width * 9) / 16);
+/**
+ * The space between a title page's rows (the header, a tab bar, each row of its content): `spacing.xl`, `lg`
+ * on a narrow page. A row that belongs with the one above it (a tab's chips and their list) may sit closer
+ * by taking part of it back.
+ */
+export const detailRowGap = (theme: ThemeTokens, width: number): number => (detailNarrow(theme, width) ? theme.spacing.lg : theme.spacing.xl);
 /** The space between a narrow title page's rows and beside its poster. */
 export const detailNarrowGap = (theme: ThemeTokens): number => theme.spacing.md;
 /**

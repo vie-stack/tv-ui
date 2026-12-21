@@ -1,2 +1,2 @@
 export { TitleDetail, type TitleDetailProps } from "./TitleDetail";
-export { detailDescriptionLines, detailDescriptionWidth, detailLogoSize } from "../shared/layout";
+export { detailDescriptionLines, detailDescriptionWidth, detailLogoSize, detailRowGap } from "../shared/layout";
