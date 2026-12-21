@@ -160,6 +160,8 @@ test("the button slides up out of the stage and fades while the page beside it s
           <List width={1920} height={200} ref={(n: HostNode) => (lists.rail = n as TestNode)}>
             <Focusable label="Play" width={200} height={100} autofocus />
           </List>
+          {/* Rows below, so the page scrolls as far as the steps go. */}
+          <Box width={1920} height={2000} />
         </List>
         <BackButton nav={nav} show ratio={1} />
       </Box>
@@ -256,6 +258,37 @@ test("a page that gets shorter and holds its end keeps the button hidden: its of
   expect(box.props.alpha).toBe(0);
   // A real step up from there shows it.
   await scrollTo(400);
+  expect(box.props.alpha).toBe(1);
+});
+
+test("a page pulled past its end that springs back keeps the button hidden: overscroll's bounce is no scroll up", async () => {
+  const lists = newLists();
+  const { root, host } = await mount(() => (
+    <Box width={1920} height={1080}>
+      <List orientation="vertical" width={1920} height={1080} ref={(n: HostNode) => (lists.page = n as TestNode)}>
+        <Focusable label="Play" width={200} height={3000} autofocus />
+      </List>
+      <BackButton onPress={() => {}} show ratio={1} />
+    </Box>
+  ));
+  await settle();
+  const box = button(root)!.parent!;
+  const page = lists.page;
+  const scrollTo = async (offset: number) => {
+    page.scrollOffset = offset;
+    host.notifyScroll(page);
+    await settle();
+    host.advance(16);
+    await settle();
+  };
+  const end = page.scrollMax;
+  await scrollTo(end);
+  expect(box.props.alpha).toBe(0);
+  // The fling's rubber band past the end and its spring back to it.
+  for (const offset of [end + 120, end + 210, end + 150, end + 60, end]) await scrollTo(offset);
+  expect(box.props.alpha).toBe(0);
+  // A real step up from the end shows it.
+  await scrollTo(end - 60);
   expect(box.props.alpha).toBe(1);
 });
 
