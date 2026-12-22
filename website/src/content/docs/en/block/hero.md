@@ -139,7 +139,7 @@ The icons are the kit's own, from `@tv-ui/core/icons` (they draw with the adapte
 | `aside` | `Element` | | At the right end of the actions' row, which then spans the banner: a `HeroAside`. On a narrow stage (a phone held upright, `isNarrow`) it follows the actions instead, a `spacing.lg` gap after them. |
 | `accent` | `Color` | `colors.ring` | The current dot and the current thumbnail's ring. |
 | `slides` | `HeroSlidesFeature` | | `heroSlides()`: dots, thumbnails, swipes and the timer. Read once. |
-| `video` | `HeroVideoFeature` | | `heroVideo()`: a trailer in the backdrop's place, the picture faded out while it shows (see [heroVideo](#herovideo)). Read once. |
+| `video` | `HeroVideoFeature` | | `heroVideo()`: a trailer in the backdrop's place, the picture faded out while it shows, the text folded with `compact` (see [heroVideo](#herovideo)). Read once. |
 | `index` | `number` | | The slide shown (controlled). |
 | `defaultIndex` | `number` | `0` | The slide shown first when `index` is not set. |
 | `onIndexChange` | `(index: number) => void` | | Called with the slide a thumbnail, a swipe or the timer turns to. |
@@ -253,6 +253,28 @@ The backdrop holds at most two pictures. The next slide's picture waits at alpha
 - A player that cannot be drawn into the stage (an embedded `<iframe>`, a TV's video plane) plays behind a see-through stage: start the renderer with `seeThrough: true` (`startVieStack`; `@solidtv/renderer` clears to transparent already), give `AppFrame` (or `nav.Frame`) `seeThrough`, put the theme's background on the page's `html` element, and put the player in a fixed box at `z-index: -1` at `control`'s `place()` (stage pixels, from the adapter's `bounds`, times the stage's scale). It does not move with the page: `control`'s `offset()` is how far the lists around the banner scrolled it (0 at rest); read it from the adapter's `onScroll` and stop the video once it is not 0.
 
 When to start it (after the slide rested a while), muting it, and stopping it (the slide turns, the page scrolls, the app goes to the background) are the app's. `HeroMuteButton`, from the same subpath, is the round mute button that goes with it: a `secondary` `HeroButton` with the sound's icon, crossed out while `muted`, and a `label` ("Sound on" while muted); put it at the start of the banner's `aside` while the video plays, and give the focus back to the first action when it goes.
+
+#### Compact text while it plays
+
+`compact: true` (or `{ scale, delay, scrim }`) folds the banner's text while the video shows, so the video is seen: the lines above the title (the eyebrow, the rank) and under it (the facts, the chips, the description) fade and fold to no height, the title or its logo shrinks to `scale` (default `HERO_COMPACT_SCALE`, 0.6) from its bottom left corner, and the text's scrims keep only `scrim` of their strength (default `HERO_COMPACT_SCRIM`, 0.35). The actions and the aside stay where they are. It unfolds when:
+
+- the focus moves onto the actions (Left or Right between them, or onto them from the aside or a row): the focus resting on them when the video starts does not hold it open;
+- the pointer is over the text's column (with `slides`, over its swipe surface there; over the video alone it is not);
+- the app reports the pointer over one of its own controls with `control.hover(true)` and `false` (give it from the actions' `onHover`).
+
+It folds again `delay` milliseconds (default `HERO_COMPACT_DELAY`, 1500) after the focus or the pointer left, and unfolds at once when the video stops (`shown()` false: the end, another slide). Under reduced motion it changes at once. `control.folded()` says whether it is folded now.
+
+```tsx
+<HeroBanner
+  {...slide}
+  video={heroVideo({ shown, control: (c) => (control = c), compact: true })}
+  actions={
+    <HeroButton icon={play} onHover={(e) => control?.hover(!!e)} onPress={play}>
+      Play
+    </HeroButton>
+  }
+/>;
+```
 
 ## Focus and remote keys
 

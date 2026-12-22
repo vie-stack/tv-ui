@@ -1391,8 +1391,19 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   box, `host.bounds`) and stopped once `control.offset()` (the scroll of every list around the banner, from
   `listState`) is not 0, since it does not move with the page. When it starts, mutes and stops is the app's.
   `HeroMuteButton` (same subpath) is its round mute button: a `secondary` `HeroButton` with `volume2`, `volumeX`
-  while `muted`, for the aside. The wiring costs the plain hero block a few bytes; size app `block-hero-video`
-  (`BLOCK_OPT_IN`, which may hold `hero/button`). Unit tests in `hero.test.tsx`; docs `block/hero.md#herovideo`.
+  while `muted`, for the aside. `compact` (`true` or `{ scale, delay, scrim }`) folds the text while the video
+  shows: the banner hands the feature its text in three parts (`HeroVideoParts.text`: the lines above the title,
+  the title, the lines under it), the scrims' share (`scrim`), its actions' list (`actions`) and the pointer over
+  the text's column (`hover`, from the slides' swipe surface through `HeroSlidesContext.hover`); the feature folds
+  the lines to no height (`Fold`, clipped, alpha 0), scales the title to `HERO_COMPACT_SCALE` from its bottom left
+  (`Shrink`: its box the scaled height, its content moved by half of what it loses, x/y/scale on one ease), and
+  keeps `HERO_COMPACT_SCRIM` of the scrims; it unfolds while the focus has moved onto the actions (never for the
+  focus resting there when the video starts), the pointer is over the text column or the app reports one of its
+  controls (`control.hover`), and folds again `HERO_COMPACT_DELAY` after; at once under reduced motion. The banner
+  makes its text parts again only when one comes or goes (`hasUpper`, `hasLower` memos). The wiring costs the
+  plain hero block a few bytes; size app `block-hero-video` (`BLOCK_OPT_IN`, which may hold `hero/button`). Unit
+  tests in `hero.test.tsx`; spec "hero video compact: …" in `test/features.tsx` (both adapters); docs
+  `block/hero.md#herovideo`.
 - Slides are the feature `slides={heroSlides()}` (`packages/block/src/hero/slides/index.tsx`), with the
   banner's `thumbnails` (or `count`), `index` / `defaultIndex` / `onIndexChange` and `interval`; the app
   draws the other props for the slide shown. It adds the dots (the current one a pill in `accent`,

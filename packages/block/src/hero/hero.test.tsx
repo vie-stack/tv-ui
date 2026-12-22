@@ -10,7 +10,7 @@ import { HERO_PORTRAIT_SHARE, heroPortrait, heroPortraitHeight } from "./portrai
 import { HeroButton } from "./button";
 import { HERO_LOGO_WAIT, HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "./parts";
 import { heroSlides } from "./slides";
-import { HeroMuteButton, heroVideo, type HeroVideoControl } from "./video";
+import { HERO_COMPACT_DELAY, HERO_COMPACT_SCALE, HeroMuteButton, heroVideo, type HeroVideoControl } from "./video";
 
 test("metaLine joins the facts it is given", () => {
   expect(metaLine(["2024", undefined, "PG", false, "", "1h 52m"])).toBe("2024 · PG · 1h 52m");
@@ -354,6 +354,102 @@ test("heroVideo: the backdrop fades out while the video shows and back when it s
   await Promise.resolve();
   expect(faded()).toBe(false);
   expect(root.find((n) => n.kind === "text" && n.text === "live video")).toBeFalsy();
+});
+
+test("heroVideo compact: the text folds while the video shows, the title smaller and the actions kept; the focus moving onto the actions or the pointer unfolds it", async () => {
+  vi.useFakeTimers();
+  try {
+    const [shown, setShown] = createSignal(false);
+    let control: HeroVideoControl | undefined;
+    const { root, host } = await mount(() => (
+      <HeroBanner
+        title="The Glass Orchard"
+        image="backdrop.jpg"
+        rank={<Text>TOP 10</Text>}
+        meta={["2024", "PG"]}
+        description="Two sisters inherit an orchard."
+        video={heroVideo({ shown, compact: true, control: (c) => (control = c) })}
+        actions={
+          <>
+            <Button autofocus>Play</Button>
+            <Button>Details</Button>
+          </>
+        }
+        aside={<Button>Mute</Button>}
+      />
+    ));
+    await vi.advanceTimersByTimeAsync(0);
+    const text = (t: string) => root.find((n) => n.kind === "text" && n.text === t)!;
+    // Whether a box around the node folds it away (alpha 0, no height).
+    const hidden = (t: string) => {
+      for (let n: TestNode | null = text(t); n; n = n.parent) if (n.props.alpha === 0 && n.props.height === 0) return true;
+      return false;
+    };
+    const scaleOf = (t: string) => {
+      for (let n: TestNode | null = text(t); n; n = n.parent) if (typeof n.props.scale === "number") return n.props.scale;
+      return 1;
+    };
+    const scrim = () => [...root.walk()].find((n) => n.kind === "box" && n.props.width === 960 + 2 * 64 && n.props.color !== undefined)!.props.alpha;
+    expect(control!.folded()).toBe(false);
+    expect(hidden("TOP 10") || hidden("2024 · PG") || hidden("Two sisters inherit an orchard.")).toBe(false);
+    expect(scaleOf("The Glass Orchard")).toBe(1);
+
+    // The video starts with the focus resting on Play: the text folds at once.
+    setShown(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(control!.folded()).toBe(true);
+    expect(hidden("TOP 10") && hidden("2024 · PG") && hidden("Two sisters inherit an orchard.")).toBe(true);
+    expect(scaleOf("The Glass Orchard")).toBe(HERO_COMPACT_SCALE);
+    expect(scrim()).toBeLessThan(1);
+    expect(hidden("Play") || hidden("Details")).toBe(false);
+
+    // Right onto Details: the focus moved onto the actions, the text comes back.
+    host.key("right");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(host.focused()!.label).toBe("Details");
+    expect(control!.folded()).toBe(false);
+    expect(scaleOf("The Glass Orchard")).toBe(1);
+    expect(scrim()).toBe(1);
+
+    // Right onto the aside: it folds again after the delay.
+    host.key("right");
+    await vi.advanceTimersByTimeAsync(HERO_COMPACT_DELAY - 100);
+    expect(control!.folded()).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(control!.folded()).toBe(true);
+
+    // The pointer over one of the app's controls holds it open.
+    control!.hover(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(control!.folded()).toBe(false);
+    control!.hover(false);
+    await vi.advanceTimersByTimeAsync(HERO_COMPACT_DELAY + 100);
+    expect(control!.folded()).toBe(true);
+
+    // The video stops: everything back.
+    setShown(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(control!.folded()).toBe(false);
+    expect(hidden("TOP 10") || hidden("Two sisters inherit an orchard.")).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("heroVideo compact: under reduced motion the text folds at once, with no transition", async () => {
+  const [shown, setShown] = createSignal(false);
+  const reduced = { ...darkTheme, motion: { ...darkTheme.motion, reduced: true } };
+  const { root } = await mount(() => (
+    <ThemeProvider theme={reduced}>
+      <HeroBanner title="The Glass Orchard" description="Two sisters inherit an orchard." video={heroVideo({ shown, compact: { scale: 0.5 } })} actions={<Button autofocus>Play</Button>} />
+    </ThemeProvider>
+  ));
+  await Promise.resolve();
+  setShown(true);
+  await Promise.resolve();
+  const boxes = [...root.walk()].filter((n) => n.kind === "box" && (n.props.scale === 0.5 || n.props.height === 0));
+  expect(boxes.length).toBeGreaterThan(0);
+  for (const b of boxes) expect(b.props.transition).toBeUndefined();
 });
 
 test("HeroMuteButton: a round button whose icon and label follow muted; OK calls onPress", async () => {
