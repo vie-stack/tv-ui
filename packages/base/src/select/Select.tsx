@@ -1,4 +1,4 @@
-import { createMemo, createRenderEffect, createSignal, flush, omit, untrack, type Element } from "solid-js";
+import { createEffect, createMemo, createRenderEffect, createSignal, flush, omit, untrack, type Element } from "solid-js";
 import { filterSelect, flattenSelect, selectLabel, selectOptionLabel, typeahead, type Color, type SelectEntry, type SelectItem, type SelectOption, microtask } from "@tv-ui/core";
 import {
   Box,
@@ -13,6 +13,7 @@ import {
   useHasImages,
   type BoxStyleSheet,
   type FocusableProps,
+  type FocusOptions,
   type HostKeyEvent,
   type HostPointerEvent,
   type HostNode,
@@ -21,6 +22,7 @@ import {
 } from "../host";
 import { chevronDown } from "@tv-ui/core/icons";
 import { Icon } from "../icon";
+import { useScrollBar, type ScrollBarFeature } from "../list";
 import { useRound } from "../theme";
 
 export type { SelectEntry, SelectGroup, SelectItem, SelectOption } from "@tv-ui/core";
@@ -108,8 +110,20 @@ export interface SelectProps<V = string> extends OmitProps<FocusableProps, "chil
   emptyText?: string;
   /** The menu's width. Default: the field's. */
   menuWidth?: number;
-  /** Options shown at once; more scroll. Default 6. */
+  /**
+   * Options shown at once; more scroll, as a web page's select list does: the wheel and the trackpad
+   * by pixels, the scroll bar beside them (`scrollBar`), a drag or a finger's swipe with its glide (the
+   * adapter's `dragScroll`), and the arrows keep the focused option in view. The menu opens with the
+   * chosen option in view. Default 6.
+   */
   maxVisible?: number;
+  /**
+   * The scroll bar the menu draws beside its options while they are more than it shows, in its padding,
+   * never over an option: `scrollBar()` from `@tv-ui/component/scroll-bar`. Default the app's (the `bar`
+   * of the nearest `ScrollBarProvider`; none on a TV). Without one the wheel and the trackpad still
+   * scroll the options, with the adapter's `scroll` extension.
+   */
+  scrollBar?: ScrollBarFeature;
   /** Where the menu opens. `"auto"` (default) opens below, or above when there is no room below. */
   placement?: "auto" | "below" | "above";
   /** The stage's height, for `placement: "auto"`. Default 1080. */
@@ -172,6 +186,7 @@ export function Select<V = string>(props: SelectProps<V>) {
   const focus = useFocus();
   const bounds = useBounds();
   const announce = useAnnounce();
+  const bar = useScrollBar(() => props.scrollBar);
   const look = () => props.look ?? {};
   const fontSize = () => look().fontSize ?? 26;
   const small = () => Math.round(fontSize() * 0.8);
@@ -312,6 +327,7 @@ export function Select<V = string>(props: SelectProps<V>) {
     "style",
     "chevron",
     "labelPress",
+    "scrollBar",
     "onPointerDown",
     "ref",
     "width",
@@ -383,7 +399,7 @@ export function Select<V = string>(props: SelectProps<V>) {
       if (!open() || props.disabled) return null;
       return untrack(() =>
         Menu<V>(
-          { props, rows, query, setQuery, choose, close, pressOutside, isSelected, anchor: () => trigger, bounds, typeQuery },
+          { props, rows, query, setQuery, choose, close, pressOutside, isSelected, anchor: () => trigger, bounds, typeQuery, bar },
           { fontSize, small, textColor, muted, pad, itemPad, itemHeight, headingHeight, descHeight, look, focus, announce },
         ),
       );
@@ -407,6 +423,8 @@ interface MenuProps<V> {
   anchor: () => HostNode | undefined;
   bounds: (node: HostNode) => { x: number; y: number; width: number; height: number } | null;
   typeQuery: (key: string) => string;
+  /** The scroll bar beside the options: the Select's own, else the app's, else none. */
+  bar: () => ScrollBarFeature | undefined;
 }
 
 interface Metrics {
@@ -420,12 +438,13 @@ interface Metrics {
   headingHeight: () => number;
   descHeight: () => number;
   look: () => SelectLook;
-  focus: (node: HostNode) => void;
+  focus: (node: HostNode, options?: FocusOptions) => void;
   announce: (message: string, options?: { interrupt?: boolean }) => void;
 }
 
 function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
   const round = useRound();
+  const host = useHost();
   const props = m.props;
   // The focused row, by identity: a search makes new rows, and the old one's blur must not clear the new one's focus.
   const [focused, setFocused] = createSignal<object | null>(null);
@@ -440,7 +459,6 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
   const width = () => props.menuWidth ?? at?.width ?? props.width ?? 400;
   const searchHeight = () => (props.search ? k.itemHeight() + k.pad() : 0);
   const inner = () => width() - 2 * k.pad();
-  const contentHeight = () => m.rows().reduce((sum, e) => sum + rowHeight(e), 0);
   // Whole rows: the first `maxVisible` of them.
   const viewport = () =>
     Math.max(
@@ -471,11 +489,38 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
       m.rows().findIndex((e) => m.isSelected(e.option) && !e.option.disabled),
     );
 
-  // Focus goes to the selected option (the first, when none) once the menu is on.
+  // Focus goes to the selected option (the first, when none) once the menu is on, in the options' view
+  // at once: the menu opens on it, as a web page's select list does, with no scroll to it.
   microtask(() => {
     const node = nodes[untrack(selectedRow)] ?? nodes[untrack(firstEnabled)];
-    if (node) k.focus(node);
+    if (node) k.focus(node, { instant: true });
   });
+
+  // The options' List, as tall as the menu shows: its keys keep the focused option in view
+  // (`scroll="edge"`), and the adapter's `scroll` moves it for the wheel, the bar and a drag.
+  const [options, setOptions] = createSignal<HostNode | undefined>(undefined, { ownedWrite: true });
+  const scroll = host.scroll;
+  const bar = untrack(m.bar);
+  // With no scroll bar to take them, the wheel and the trackpad still scroll the options by pixels:
+  // never a step of the focus, never the page behind the menu.
+  if (scroll && !bar) {
+    createEffect(options, (node) => {
+      if (!node) return;
+      let at = { content: 0, viewport: 0, offset: 0 };
+      const stopWatch = scroll.watch(node, "vertical", (next) => (at = next));
+      const stopWheel = scroll.wheel(node, "vertical", (delta, smooth) => {
+        const next = Math.max(0, Math.min(at.content - at.viewport, at.offset + delta));
+        if (Math.abs(next - at.offset) < 0.5) return false;
+        at = { ...at, offset: next };
+        scroll.scrollTo(node, "vertical", next, smooth);
+        return true;
+      });
+      return () => {
+        stopWatch();
+        stopWheel();
+      };
+    });
+  }
 
   /** The keys every row (and the search field) handles first. */
   const menuKey = (e: HostKeyEvent, index: number) => {
@@ -610,6 +655,7 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
     return m.rows().map(row);
   };
 
+  const border = () => k.look().border?.width ?? 0;
   return (
     <Overlay x={x()} y={y()} width={width()} height={height()} anchor={anchor} onPressOutside={m.pressOutside}>
       <Box
@@ -627,9 +673,9 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
               {searchField}
             </Box>
           ) : null}
-          {/* Only the options scroll: the list is as tall as all of them, in a box that shows a viewport of them. */}
+          {/* Only the options scroll: their List shows `maxVisible` of them, in a box that clips the rest. */}
           <Box clip width={inner()} height={viewport()}>
-            <HostList orientation="vertical" width={inner()} height={contentHeight()} gap={0} selected={selectedRow()} scroll="edge">
+            <HostList ref={setOptions} orientation="vertical" width={inner()} height={viewport()} gap={0} selected={selectedRow()} scroll="edge">
               {rowsView()}
             </HostList>
             {m.rows().length === 0 ? (
@@ -642,6 +688,16 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
           </Box>
         </HostList>
       </Box>
+      {/* The bar beside the options, drawn in the menu's padding at its right edge, inside the border:
+          it shows only while there are more options than the menu shows, and never covers one. */}
+      {bar?.({
+        target: options,
+        orientation: "vertical",
+        x: k.pad(),
+        y: k.pad() + searchHeight(),
+        width: width() - k.pad() - border(),
+        height: viewport(),
+      })}
     </Overlay>
   );
 }

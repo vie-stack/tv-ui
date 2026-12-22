@@ -341,6 +341,16 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   Select's label is a `Focusable` placed after the field (so focus given to the Select lands on the
   field and the remote never stops on it) that presses like it through base `labelPress`. Specs
   `select:` in `test/features.tsx` (a click and a tap, both orders, the cursor).
+- A Select's menu with more options than `maxVisible` scrolls as a web page's select list does: its
+  options are a List as tall as the menu shows (`scroll="edge"`, in a clipping box), so the keys keep the
+  focused option in view, the adapter's `scroll` moves it for the wheel and the trackpad by pixels (only in
+  the menu's layer: never the page behind it, also at its ends) and `dragScroll` drags it with a mouse or a
+  finger and glides on, choosing nothing. Its scroll bar is the Select's `scrollBar`, else the app's default
+  (`useScrollBar`), drawn in the menu's padding at its right edge inside the border, never over an option;
+  with no bar the menu takes the wheel itself (`scroll.wheel`). It opens with the chosen option in view at
+  once (`focus(node, { instant: true })`). Before, the options' List was as tall as all of them and took no
+  wheel: the wheel only stepped the focus as arrows, and a long list never scrolled with it. Specs
+  "select: a long menu opens on the chosen option and scrolls…" in `test/features.tsx`.
 - A layer with a scrim is modal: the scrim (never inert, from mount to the end of the exit, while the
   panel goes inert as it leaves) takes every press, hover, cursor, right click, drag, wheel and touch
   over the app; a `Dialog` with `scrim={false}` keeps a transparent one. A press lands in the layer it

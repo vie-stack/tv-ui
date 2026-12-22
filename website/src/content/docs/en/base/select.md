@@ -147,7 +147,8 @@ Every [Focusable](/base/host#focusable) prop except `children`, `onPress`, `onKe
 | `match` | `(option, query) => boolean` | | Whether an option matches a search. Default: its label or description contains the query, case and accents ignored. |
 | `emptyText` | `string` | `"No results"` | Shown when a search finds nothing. |
 | `menuWidth` | `number` | the field's | The menu's width. |
-| `maxVisible` | `number` | `6` | Options shown at once; the rest scroll. |
+| `maxVisible` | `number` | `6` | Options shown at once; the rest scroll (keys, wheel, scroll bar, drag, swipe: see below). |
+| `scrollBar` | `ScrollBarFeature` | the app's | The scroll bar beside the options while there are more than `maxVisible`: `scrollBar()` from `@tv-ui/component/scroll-bar`. Default the `bar` of the nearest `ScrollBarProvider` (none on a TV). It is drawn in the menu's padding at its right edge, inside the border, never over an option. |
 | `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Where the menu opens: `auto` opens below, or above when there is no room below. |
 | `stageHeight` | `number` | `1080` | The stage's height, for `placement: "auto"`. |
 | `equals` | `(a: V, b: V) => boolean` | `Object.is` | Compares values. |
@@ -174,7 +175,7 @@ A value or an option too long for its box keeps to one line, cut with an ellipsi
 
 ## Focus and remote keys
 
-- **Enter** / OK on the field opens the menu, with focus on the selected option (the first enabled one, when none is).
+- **Enter** / OK on the field opens the menu, with focus on the selected option (the first enabled one, when none is), shown in the list at once: a long menu opens scrolled to it, with no scroll animation.
 - A letter typed with a keyboard on the field chooses the next option that starts with it, without opening the menu; letters typed close together (within 0.8 s) make one prefix, and one letter repeated steps through the options that start with it.
 - In the menu, **Up** and **Down** move between options, skipping disabled ones; the list scrolls to keep focus in view. At the ends, and on **Left** and **Right**, the keys stay in the menu.
 - **Enter** / OK chooses the focused option. Letters jump the same way as on the field, or with `search`, type into the search.
@@ -184,7 +185,9 @@ While the pointer is in use under an adapter that hides the focus look (`focusVi
 
 ## Mouse and pointer
 
-With [`usePointer`](/base/pointer) running, a click or a tap on the field opens the menu, and another closes it again, as a web page's select does (the press outside the menu that comes with it never opens it again); focus goes back to the field. Hovering an option marks it, a click or a tap chooses it, the wheel moves through the options, and a press anywhere else outside the menu closes it.
+With [`usePointer`](/base/pointer) running, a click or a tap on the field opens the menu, and another closes it again, as a web page's select does (the press outside the menu that comes with it never opens it again); focus goes back to the field. Hovering an option marks it, a click or a tap chooses it, and a press anywhere else outside the menu closes it.
+
+A menu with more options than `maxVisible` scrolls as a web page's select list does. With the adapter's `scroll` extension the wheel and the trackpad scroll the options by pixels while the pointer is over them (never the page behind the menu, even at their ends, and the focus stays where it is), and the scroll bar (`scrollBar`, else the app's) drags them; with no bar the wheel still scrolls them. With `dragScroll` a mouse's drag or a finger's swipe moves them and glides on, choosing nothing. The next arrow goes on from the focused option and brings it back into view.
 
 ## Accessibility
 

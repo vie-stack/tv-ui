@@ -147,7 +147,8 @@ Nhận mọi prop của [Focusable](/base/host#focusable) trừ `children`, `onP
 | `match` | `(option, query) => boolean` | | Lựa chọn có khớp chuỗi tìm hay không. Mặc định: nhãn hoặc mô tả chứa chuỗi tìm, không phân biệt hoa thường và dấu. |
 | `emptyText` | `string` | `"No results"` | Hiện khi tìm không thấy gì. |
 | `menuWidth` | `number` | của ô | Chiều rộng của menu. |
-| `maxVisible` | `number` | `6` | Số lựa chọn hiện cùng lúc; phần còn lại cuộn. |
+| `maxVisible` | `number` | `6` | Số lựa chọn hiện cùng lúc; phần còn lại cuộn (phím, con lăn, thanh cuộn, kéo, vuốt: xem bên dưới). |
+| `scrollBar` | `ScrollBarFeature` | của ứng dụng | Thanh cuộn bên cạnh các lựa chọn khi có nhiều hơn `maxVisible`: `scrollBar()` từ `@tv-ui/component/scroll-bar`. Mặc định là `bar` của `ScrollBarProvider` gần nhất (không có trên TV). Nó được vẽ trong phần đệm ở mép phải của menu, bên trong viền, không bao giờ đè lên một lựa chọn. |
 | `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Nơi menu mở ra: `auto` mở bên dưới, hoặc bên trên khi bên dưới không đủ chỗ. |
 | `stageHeight` | `number` | `1080` | Chiều cao của stage, cho `placement: "auto"`. |
 | `equals` | `(a: V, b: V) => boolean` | `Object.is` | So sánh các giá trị. |
@@ -174,7 +175,7 @@ Một giá trị hay một lựa chọn quá dài so với hộp của nó giữ
 
 ## Focus và phím remote
 
-- **Enter** / OK trên ô mở menu, focus ở lựa chọn đang chọn (hoặc lựa chọn đầu tiên không bị vô hiệu hóa, khi chưa chọn gì).
+- **Enter** / OK trên ô mở menu, focus ở lựa chọn đang chọn (hoặc lựa chọn đầu tiên không bị vô hiệu hóa, khi chưa chọn gì), hiện ngay trong danh sách: một menu dài mở ra đã cuộn tới nó, không có hiệu ứng cuộn.
 - Một chữ cái gõ từ bàn phím trên ô chọn lựa chọn kế tiếp bắt đầu bằng chữ đó, không mở menu; các chữ gõ liền nhau (trong 0,8 giây) tạo thành một tiền tố, và gõ lặp một chữ sẽ đi lần lượt qua các lựa chọn bắt đầu bằng chữ đó.
 - Trong menu, **Up** và **Down** di chuyển giữa các lựa chọn, bỏ qua lựa chọn bị vô hiệu hóa; danh sách cuộn để focus luôn trong tầm nhìn. Ở hai đầu, và với **Left** và **Right**, các phím vẫn ở trong menu.
 - **Enter** / OK chọn lựa chọn đang có focus. Các chữ cái nhảy giống như trên ô, hoặc với `search`, gõ vào ô tìm kiếm.
@@ -184,7 +185,9 @@ Khi con trỏ đang được dùng với một adapter ẩn dáng focus (`focusV
 
 ## Chuột và con trỏ
 
-Khi [`usePointer`](/base/pointer) đang chạy, click hay chạm vào ô mở menu, và lần nữa thì đóng nó lại, như select của một trang web (cú bấm bên ngoài menu đi kèm không bao giờ mở lại nó); focus quay về ô. Rê chuột lên một lựa chọn sẽ đánh dấu nó, click hay chạm sẽ chọn nó, con lăn di chuyển qua các lựa chọn, và một cú bấm ở chỗ khác bên ngoài menu sẽ đóng nó.
+Khi [`usePointer`](/base/pointer) đang chạy, click hay chạm vào ô mở menu, và lần nữa thì đóng nó lại, như select của một trang web (cú bấm bên ngoài menu đi kèm không bao giờ mở lại nó); focus quay về ô. Rê chuột lên một lựa chọn sẽ đánh dấu nó, click hay chạm sẽ chọn nó, và một cú bấm ở chỗ khác bên ngoài menu sẽ đóng nó.
+
+Một menu có nhiều lựa chọn hơn `maxVisible` cuộn như danh sách select của một trang web. Với extension `scroll` của adapter, con lăn và trackpad cuộn các lựa chọn theo từng pixel khi con trỏ ở trên chúng (không bao giờ cuộn trang phía sau menu, kể cả khi đã tới hai đầu, và focus vẫn ở nguyên chỗ), và thanh cuộn (`scrollBar`, hoặc của ứng dụng) kéo được chúng; không có thanh cuộn thì con lăn vẫn cuộn chúng. Với `dragScroll`, kéo chuột hay vuốt ngón tay sẽ di chuyển chúng và trôi tiếp, không chọn gì. Phím mũi tên kế tiếp đi tiếp từ lựa chọn có focus và đưa nó trở lại tầm nhìn.
 
 ## Trợ năng
 

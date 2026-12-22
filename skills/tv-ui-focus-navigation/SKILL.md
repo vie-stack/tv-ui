@@ -188,6 +188,11 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   `onPointerDown` by adapter, must not leave the click to open it again (see `pressedOpen` in
   `packages/base/src/select/Select.tsx`). A label that presses like its control is a `Focusable` placed
   after the control in the tree, so focus given to the pair lands on the control.
+- A menu's list longer than it shows (a Select's options past `maxVisible`) is a List as tall as the
+  part that shows, in a clipping box: the keys keep the focused item in view (`scroll="edge"`), the
+  adapter's `scroll` and `dragScroll` move it for the wheel, a bar, a drag and a swipe, and it opens on the
+  chosen item with `focus(node, { instant: true })`. Never a List as tall as all its items in a clip box:
+  nothing then scrolls it but the keys, and the wheel only steps the focus.
 - Overlay components need the adapter's `overlay` and `focus-scope` extensions. See the
   `tv-ui-opt-in-features` skill.
 

@@ -60,7 +60,7 @@ const [quality, setQuality] = createSignal<string | null>("Auto");
 
 ### Placeholder và xóa lựa chọn
 
-`placeholder` hiện khi chưa chọn gì. `clearable` thêm một lựa chọn ở đầu menu, mang nhãn của placeholder, để đặt giá trị về `null`. `maxVisible` đặt số lựa chọn hiện cùng lúc; phần còn lại cuộn:
+`placeholder` hiện khi chưa chọn gì. `clearable` thêm một lựa chọn ở đầu menu, mang nhãn của placeholder, để đặt giá trị về `null`. `maxVisible` đặt số lựa chọn hiện cùng lúc; phần còn lại cuộn như danh sách select của một trang web (phím, con lăn, thanh cuộn của ứng dụng bên cạnh chúng, kéo, vuốt), và menu mở ra đã cuộn tới lựa chọn đang chọn:
 
 <tv-preview name="component/select/placeholder"></tv-preview>
 
@@ -313,7 +313,7 @@ Nhận mọi prop của [Select của base](/base/select) trừ `style` (`items`
 
 | Phím | Hành động |
 | --- | --- |
-| **Enter** / OK trên ô | Mở menu, focus ở lựa chọn đang chọn (hoặc lựa chọn đầu tiên khi chưa chọn gì). |
+| **Enter** / OK trên ô | Mở menu, focus ở lựa chọn đang chọn (hoặc lựa chọn đầu tiên khi chưa chọn gì), đã nằm trong tầm nhìn. |
 | Một chữ cái (bàn phím) trên ô | Chọn lựa chọn kế tiếp bắt đầu bằng chữ đó, không mở menu. |
 | **Up** / **Down** trong menu | Di chuyển giữa các lựa chọn, bỏ qua lựa chọn bị vô hiệu hóa; danh sách cuộn để focus luôn trong tầm nhìn. Ở hai đầu, focus vẫn ở trong menu. |
 | **Left** / **Right** trong menu | Không làm gì: menu giữ lại chúng. |
@@ -332,12 +332,13 @@ Khi [`usePointer`](/base/pointer) đang chạy:
 - **Click** vào ô hay vào nhãn của nó mở menu, và click lần nữa vào một trong hai sẽ đóng nó lại, như select của một trang web; focus quay về ô. **Click** vào một lựa chọn sẽ chọn nó.
 - Con trỏ là bàn tay khi ở trên ô và trên chữ của nhãn.
 - **Rê chuột** lên ô đổi viền của nó sang `colors.mutedForeground` cùng độ rộng (không có vòng); lên một lựa chọn sẽ đánh dấu nó, và click sẽ chọn nó.
-- **Con lăn** di chuyển qua các lựa chọn.
+- **Con lăn** và **trackpad** trên một menu dài cuộn các lựa chọn theo từng pixel (không bao giờ cuộn trang phía sau); thanh cuộn của ứng dụng hiện bên cạnh chúng, trong phần đệm của menu, và kéo được chúng. **Kéo** chuột cũng di chuyển chúng, không chọn gì.
 - Một cú **click** bên ngoài menu sẽ đóng nó.
 
 ## Cảm ứng
 
 - **Chạm** vào ô hay nhãn của nó để mở menu, và chạm lần nữa để đóng; chạm vào một lựa chọn để chọn nó.
+- **Vuốt** một menu dài để cuộn các lựa chọn; nó trôi tiếp sau khi nhấc ngón tay và không chọn gì.
 - Chạm bên ngoài menu sẽ đóng nó.
 
 ## Trợ năng
