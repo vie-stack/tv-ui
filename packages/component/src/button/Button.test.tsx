@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { mount } from "@tv-ui/adapter-test";
+import { NARROW_CONTROL_HEIGHT, narrowTheme } from "@tv-ui/core";
 import { ThemeProvider, darkTheme } from "../theme";
 import { Button } from "./Button";
 
@@ -82,4 +83,22 @@ test("disabled: 40% opacity and no press", async () => {
   expect(root.get("alpha")).toBe(0.4);
   root.press();
   expect(onPress).not.toHaveBeenCalled();
+});
+
+test("on a phone held upright a medium or large button is a finger's size, a small one stays compact", async () => {
+  const ratio = 390 / 960;
+  const phone = narrowTheme(darkTheme, 960, ratio);
+  const height = async (size: "sm" | "md" | "lg") => {
+    const { root } = await mount(() => (
+      <ThemeProvider theme={phone}>
+        <Button size={size}>More</Button>
+      </ThemeProvider>
+    ));
+    return root.find((n) => n.kind === "focusable")!.get("height") as number;
+  };
+  for (const size of ["md", "lg"] as const) expect(Math.abs((await height(size)) * ratio - NARROW_CONTROL_HEIGHT)).toBeLessThan(1);
+  expect(await height("sm")).toBe(phone.typography.sm.lineHeight + 2 * phone.spacing.xs);
+  // A TV keeps its line with spacing.xs above and below.
+  const { root } = await mount(() => <Button size="lg">More</Button>);
+  expect(root.get("height")).toBe(darkTheme.typography.lg.lineHeight + 2 * darkTheme.spacing.xs);
 });

@@ -61,6 +61,8 @@ import { Button } from "@tv-ui/component";
 
 Numbers in brackets are for the default themes.
 
+On a phone held upright (a theme from `narrowTheme`) an `md` or `lg` button is at least 36 CSS pixels tall, a finger's size (`controlHeight` and `NARROW_CONTROL_HEIGHT` in `@tv-ui/core`), its text still centered; an `sm` button stays compact, for chips and tags. A TV, a desktop and a tablet keep the heights above.
+
 ## Props
 
 Every [base Button](/base/button) prop (`onPress`, `disabled`, `label` and every [Box](/base/host#box) prop) is accepted, plus:

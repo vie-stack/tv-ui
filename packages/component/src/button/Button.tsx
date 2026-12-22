@@ -1,4 +1,4 @@
-import { focusFill, focusFills, focusRing, noRing } from "@tv-ui/core";
+import { controlHeight, focusFill, focusFills, focusRing, noRing } from "@tv-ui/core";
 import { createSignal, omit } from "solid-js";
 import { Button as BaseButton, Text, useFocusVisible, type ButtonProps as BaseButtonProps, type OmitProps } from "@tv-ui/base";
 import { useTheme } from "../theme";
@@ -53,7 +53,9 @@ export function Button(props: ButtonProps) {
         // Without a width the button fits its text (the padding centers it); with one, the text is centered.
         justify: props.width === undefined ? "start" : "center",
         align: "center",
-        height: text().lineHeight + 2 * theme.spacing.xs,
+        // A phone held upright makes a medium or large button a finger's size (`controlHeight`); a small
+        // one stays compact (a chip, a tag).
+        height: size() === "sm" ? text().lineHeight + 2 * theme.spacing.xs : controlHeight(theme, text().lineHeight + 2 * theme.spacing.xs),
         padding: [0, paddingX()],
         color: colors()[0],
         // Base values for every key a state sets: leaving a state restores them from here.

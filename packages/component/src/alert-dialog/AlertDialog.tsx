@@ -1,5 +1,5 @@
 import { createSignal, omit, untrack, type Accessor, type Element, type Setter } from "solid-js";
-import { borderWidth } from "@tv-ui/core";
+import { borderWidth, controlHeight } from "@tv-ui/core";
 import { type OmitProps, useViewport, AlertDialog as BaseAlertDialog, useOverlay, type AlertDialogProps as BaseAlertDialogProps, type CloseReason, type HostNode, type Padding } from "@tv-ui/base";
 import { ThemeProvider, useTheme } from "../theme";
 import { Button } from "../button";
@@ -56,7 +56,8 @@ function Actions(props: {
   // fill would hide which is Cancel and which the action).
   const count = () => (props.cancelLabel === false ? 1 : 2);
   const width = () => Math.floor((props.width - (count() - 1) * theme.spacing.sm) / count());
-  const height = () => theme.typography.md.lineHeight + 2 * theme.spacing.sm;
+  // A finger's size on a phone held upright (`controlHeight`), as a button.
+  const height = () => controlHeight(theme, theme.typography.md.lineHeight + 2 * theme.spacing.sm);
   const confirm = () => {
     const result = props.onConfirm?.();
     if (result instanceof Promise) {
