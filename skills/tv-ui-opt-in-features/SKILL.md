@@ -176,6 +176,7 @@ passed in through a prop such as `timelineExtensions`; `@tv-ui/block/search/keyb
 `Artwork`'s `loading`; `@tv-ui/block/card/marquee`, whose `titleMarquee()` goes in their
 `titleMarquee`; `@tv-ui/block/hero/slides`, whose `heroSlides()` goes in a `HeroBanner`'s `slides`;
 `@tv-ui/block/hero/portrait`, whose `heroPortrait()` goes in its `portrait` (a phone's poster backdrop);
+`@tv-ui/block/hero/video`, whose `heroVideo()` goes in its `video` (a trailer in the picture's place, its `compact` folding the text meanwhile through the feature's `text()`, so the plain hero holds none of it: `block-hero` is held to the size baseline, at most 16 bytes of minified growth) with `HeroMuteButton`;
 `@tv-ui/block/hero/parts` and `@tv-ui/block/hero/button`, components an app puts in the banner's slots
 `rank`, `logo`, `chips`, `aside` and `actions`). A block's richer parts are slots that take elements
 (or a feature function), never string props drawn by the block itself: a banner without them carries

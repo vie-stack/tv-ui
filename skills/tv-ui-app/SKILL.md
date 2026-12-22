@@ -215,7 +215,12 @@ on a phone held upright `spacing.narrow`, 16 CSS pixels, which `narrowTheme(them
 request them at the stage's size, not the largest one. On a phone held upright a hero takes a poster with
 `portrait={heroPortrait()}` and `portraitImage`, and a portrait height, `heroPortraitHeight(stage.width,
 stageHeight)`, both from `@tv-ui/block/hero/portrait`, its text resting at its bottom over a scrim rising from
-the page's background. Rails run to the right edge; grids keep the
+the page's background. A trailer in a hero's picture is `video={heroVideo()}` from `@tv-ui/block/hero/video`: a
+`LiveTexture` layer, or an embedded player behind a see-through stage (`startVieStack({ seeThrough })` and
+`AppFrame`'s `seeThrough`), stopped once the page scrolls the banner (`control.offset()`); with `compact` its text
+folds while the video plays (the logo smaller, the rest away, the buttons kept) and unfolds when the focus moves onto
+the actions or the pointer is over the text (`control.hover` from the buttons' `onHover`); the text then goes
+through the feature: `const text = video.text({ title, rank, logo, meta, chips, description })` once, `<HeroBanner {...text} video={video} />`. Rails run to the right edge; grids keep the
 card size and add columns (`apps/ott/src/screens/Browse.tsx`); give a grid the width between the
 insets (`stage.width - 2 * inset`) and its cards grow so the columns fill it, with the same space on
 the left and the right. A screen scrolls as one page: a

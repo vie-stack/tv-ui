@@ -20,6 +20,7 @@ import { navDrawer } from "@tv-ui/block/nav-layout/drawer";
 import { SIDE_NAV_WIDTH } from "@tv-ui/block/side-nav";
 import { HERO_LOGO_WAIT, HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "@tv-ui/block/hero/parts";
 import { heroSlides } from "@tv-ui/block/hero/slides";
+import { HERO_COMPACT_DELAY, heroVideo, type HeroVideoControl } from "@tv-ui/block/hero/video";
 import { PictureViewer } from "@tv-ui/block/picture-viewer";
 import { ContentRail } from "@tv-ui/block/rail";
 import { SearchPanel } from "@tv-ui/block/search";
@@ -7894,6 +7895,67 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(index()).toBe(1);
       expect(m.get().offset).toBeGreaterThanOrEqual(200);
       m.stop();
+      cleanup();
+    });
+
+    spec("hero video compact: the text folds while the video shows and the actions keep their place; the focus moving onto them, the mouse over the text or over a button unfolds it, and it folds again after the delay", async () => {
+      const [shown, setShown] = createSignal(false);
+      let control: HeroVideoControl | undefined;
+      const hover = (e: unknown) => control?.hover(!!e);
+      const video = heroVideo({ shown, compact: true, control: (c) => (control = c) });
+      const ui = () => {
+        const text = video.text({ title: "Title", rank: <Text>TOP 10</Text>, meta: ["2024", "PG"], description: "One line of overview" });
+        return (
+        <Box width={1920} height={1080}>
+          <HeroBanner
+            {...text}
+            width={1920}
+            height={860}
+            slides={heroSlides()}
+            thumbnails={["t0.jpg", "t1.jpg"]}
+            video={video}
+            autofocus
+            actions={
+              <>
+                <HeroButton label="Watch now" onHover={hover}>Watch now</HeroButton>
+                <HeroButton label="Details" variant="secondary" onHover={hover}>Details</HeroButton>
+              </>
+            }
+            aside={<HeroButton label="Mute">Mute</HeroButton>}
+          />
+        </Box>
+        );
+      };
+      const a = await mount(ui, ["focusScope", "overlay", "hover"]);
+      await a.layout();
+      expect(a.focused()).toBe("Watch now");
+      const watch = a.host().activeNode!()!;
+      const before = a.host().bounds!(watch);
+      setShown(true);
+      await a.wait(1000);
+      expect(control!.folded()).toBe(true);
+      // The buttons stay where they were.
+      expect(a.host().bounds!(watch)).toEqual(before);
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Details");
+      expect(control!.folded()).toBe(false);
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Mute");
+      await a.wait(HERO_COMPACT_DELAY + 500);
+      expect(control!.folded()).toBe(true);
+      // The mouse over the text's column unfolds it; over the video alone it folds again.
+      await a.mouseMove(300, 500);
+      expect(control!.folded()).toBe(false);
+      await a.mouseMove(1500, 300);
+      await a.wait(HERO_COMPACT_DELAY + 500);
+      expect(control!.folded()).toBe(true);
+      // Over a button the app reports.
+      const box = a.host().bounds!(watch);
+      await a.mouseMove(box.x + box.width / 2, box.y + box.height / 2);
+      expect(control!.folded()).toBe(false);
+      setShown(false);
+      await a.wait(1000);
+      expect(control!.folded()).toBe(false);
       cleanup();
     });
 

@@ -1,6 +1,6 @@
 import { Show, createSignal, untrack, type Element } from "solid-js";
 import { isNarrow, sideInset, withAlpha } from "@tv-ui/core";
-import { Box, List, Text, useTheme, useViewport, type Color, type HostLayout, type HostNode } from "@tv-ui/component";
+import { Box, List, Text, useTheme, useViewport, type Color, type HostLayout, type HostNode, type HostPointerEvent } from "@tv-ui/component";
 import { HeroPicture, type HeroImagePosition } from "./picture";
 import { textOf } from "../shared/style";
 import { HERO_HEIGHT, actionsHeight, heroContentWidth } from "../shared/layout";
@@ -30,6 +30,11 @@ export interface HeroSlidesContext {
   backdropHeight: () => number;
   /** Tells the banner the shown picture's own size, so `imageFit="width"` reaches as far down as it. */
   onBackdropSize: (width: number, height: number) => void;
+  /**
+   * The pointer over the swipe surface (the whole banner), `null` when it leaves: set by the banner's `video`
+   * feature on the context the banner gives it and the slides alike (`compact` unfolds the text under it).
+   */
+  hover?: (event: HostPointerEvent | null) => void;
 }
 
 /** What a {@link HeroPortraitFeature} is given: the banner's props and its size. */
@@ -52,6 +57,18 @@ export interface HeroPortraitParts {
   /** The scrim of a tall banner, behind its text at its bottom. */
   scrim: () => Element;
 }
+
+/** What a {@link HeroVideoFeature} is given: the context the banner gives its slides too (it may set `hover`). */
+export type HeroVideoContext = HeroSlidesContext;
+
+/** What a {@link HeroVideoFeature} gives the banner. */
+export interface HeroVideoParts {
+  /** Draws the backdrop (the picture, or the slides' pictures) with what plays in its place, and the text's scrims over it. */
+  wrap: (backdrop: [picture: Element, scrims: Element]) => Element;
+}
+
+/** A trailer in the backdrop's place: `heroVideo()` from `@tv-ui/block/hero/video`. */
+export type HeroVideoFeature = (context: HeroVideoContext) => HeroVideoParts;
 
 /** A portrait backdrop for a phone held upright: `heroPortrait()` from `@tv-ui/block/hero/portrait`. */
 export type HeroPortraitFeature = (context: HeroPortraitContext) => HeroPortraitParts;
@@ -112,6 +129,12 @@ export interface HeroBannerProps {
   header?: Element;
   /** Drawn in place of `image`, under the scrims: a muted trailer (a `LiveTexture` of a video). */
   backdrop?: Element;
+  /**
+   * A trailer in the backdrop's place: `heroVideo()` from `@tv-ui/block/hero/video`. The backdrop
+   * fades out while the video shows and back when it stops; the scrims, the text and the buttons stay
+   * over it. Read once.
+   */
+  video?: HeroVideoFeature;
   /** A short line above the title: "New season", "Featured". */
   eyebrow?: string;
   /** A line above the title: a `HeroRank` from `@tv-ui/block/hero/parts` (a "TOP 10" badge and "#1 in Action today"). */
@@ -193,14 +216,21 @@ export function HeroBanner(props: HeroBannerProps) {
     if (w > 0 && h > 0 && w * shape()[1] !== h * shape()[0]) setShape([w, h]);
   };
   let slides: HeroSlidesParts | undefined;
-  // A phone held upright (`portrait`, opt-in): its picture, and on a tall banner its scrim.
-  const portrait = untrack(() => props.portrait?.({ props, width, height, backdropHeight: () => reach() }));
+  let portrait: HeroPortraitParts | undefined;
+  let video: HeroVideoParts | undefined;
+  let header: HostNode | undefined;
   const image = () => (portrait ? portrait.image() : props.image);
   const position = () => (portrait ? portrait.position() : props.imagePosition);
   const reach = () => (props.imageFit === "width" && (slides || !props.backdrop) ? Math.max(height(), Math.ceil((width() * shape()[1]) / shape()[0])) : height());
   const fade = () => Math.round(reach() * Math.max(0, Math.min(1, props.bottomFade ?? HERO_BOTTOM_FADE)));
-  let header: HostNode | undefined;
-  slides = untrack(() => props.slides?.({ props, width, height, rowWidth, accent: () => props.accent ?? theme.colors.ring, image, position, header: () => header, backdropHeight: reach, onBackdropSize }));
+  // One context for the opt-in features, read once: a phone's portrait (its picture, and on a tall banner its
+  // scrim), a trailer in the picture's place (`video`, which may set the context's `hover`) and the slides.
+  const c: HeroSlidesContext = { props, width, height, rowWidth, accent: () => props.accent ?? theme.colors.ring, image, position, header: () => header, backdropHeight: reach, onBackdropSize };
+  untrack(() => {
+    portrait = props.portrait?.(c);
+    video = props.video?.(c);
+    slides = props.slides?.(c);
+  });
   // The actions' row spans the banner when something sits at its end or under it.
   const wide = () => !!(slides || props.aside);
   const actions = () => (
@@ -263,42 +293,42 @@ export function HeroBanner(props: HeroBannerProps) {
       </Box>
     </List>
   );
+  // The picture, then the scrims that keep the text readable on any backdrop, each one gradient quad drawn by the
+  // renderer (no bands): the background behind the text, fading out to the right, as far down as the backdrop
+  // reaches. A `video` takes both: the picture fades out while it plays, the scrims stay over it.
+  const backdrop = (): [Element, Element] => [
+    <Show
+      when={slides?.backdrop ?? props.backdrop}
+      fallback={
+        <Box width={width()} height={reach()} color={theme.colors.surface}>
+          <HeroPicture src={image()} width={width()} height={reach()} position={position()} onSize={onBackdropSize} />
+        </Box>
+      }
+    >
+      {slides?.backdrop ?? props.backdrop}
+    </Show>,
+    <Show
+      when={portrait?.tall()}
+      fallback={
+        <>
+          <Box width={contentWidth() + 2 * inset()} height={reach()} color={withAlpha(theme.colors.background, TEXT_SCRIM)} />
+          <Box
+            x={contentWidth() + 2 * inset()}
+            width={11 * theme.spacing.xl}
+            height={reach()}
+            gradient="horizontal"
+            color={withAlpha(theme.colors.background, TEXT_SCRIM)}
+            colorEnd={withAlpha(theme.colors.background, 0)}
+          />
+        </>
+      }
+    >
+      {portrait!.scrim()}
+    </Show>,
+  ];
   return (
     <Box width={width()} height={height()}>
-      <Show
-        when={slides?.backdrop ?? props.backdrop}
-        fallback={
-          <Box width={width()} height={reach()} color={theme.colors.surface}>
-            <HeroPicture src={image()} width={width()} height={reach()} position={position()} onSize={onBackdropSize} />
-          </Box>
-        }
-      >
-        {slides?.backdrop ?? props.backdrop}
-      </Show>
-      {/*
-        Scrims keep the text readable on any backdrop, each one gradient quad drawn by the renderer (no
-        bands): the background behind the text, fading out to the right, and the backdrop fading into
-        the background at the bottom edge, so the row below it meets no edge. They reach as far down as
-        the backdrop does.
-      */}
-      <Show
-        when={portrait?.tall()}
-        fallback={
-          <>
-            <Box width={contentWidth() + 2 * inset()} height={reach()} color={withAlpha(theme.colors.background, TEXT_SCRIM)} />
-            <Box
-              x={contentWidth() + 2 * inset()}
-              width={11 * theme.spacing.xl}
-              height={reach()}
-              gradient="horizontal"
-              color={withAlpha(theme.colors.background, TEXT_SCRIM)}
-              colorEnd={withAlpha(theme.colors.background, 0)}
-            />
-          </>
-        }
-      >
-        {portrait!.scrim()}
-      </Show>
+      {video ? video.wrap(backdrop()) : backdrop()}
       <Show when={fade() > 0}>
         <Box y={reach() - fade()} width={width()} height={fade()} color={withAlpha(theme.colors.background, 0)} colorEnd={theme.colors.background} />
       </Show>

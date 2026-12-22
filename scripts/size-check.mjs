@@ -7,15 +7,19 @@
 // - The plain apps (plain-*.tsx: an Input and nothing else) must not contain any module of an
 //   opt-in feature or of a component they do not use. They and block-search (the search block
 //   with its default keyboard) must not grow past scripts/size-baseline.json by more than noise.
+//   block-hero (the plain hero, with none of its opt-in parts) is held to it too, and its minified size
+//   may grow by at most HERO_MIN_NOISE bytes: what the opt-in parts need from it are a few hooks, their code
+//   lives in their own modules.
 // - Every other app shows what one feature (or one more component) costs on top of the plain
 //   styled Input.
 // - Each block app (block-<name>.tsx) imports one block of @tv-ui/block: it may contain only that
 //   block's modules and those of the blocks it is built from (BLOCK_DEPS), and no opt-in Input
 //   module. block-root-hero imports the hero from the package root, to show the root tree-shakes the same.
 //   An opt-in module of a block (pointer-seek, search/keyboard, search/filters, card/shimmer, card/marquee, hero/button,
-//   hero/parts, hero/portrait, hero/slides) may appear only in the app named after it (block-player-controls-pointer-seek,
+//   hero/parts, hero/portrait, hero/slides, hero/video) may appear only in the app named after it (block-player-controls-pointer-seek,
 //   block-search-keyboard, block-search-filters, block-card-shimmer, block-card-marquee, block-hero-button,
-//   block-hero-parts, block-hero-portrait, block-hero-slides), and a
+//   block-hero-parts, block-hero-portrait, block-hero-slides, block-hero-video, which may also hold hero/button
+//   for its mute button), and a
 //   block's scroll bar only in a block app named <block>-scroll-bar.
 // - plain-viestack is the plain styled Input on @tv-ui/adapter-viestack: it holds none of that adapter's
 //   extensions (one opt-in subpath each) and is held to the baseline too. Each viestack-<name> app adds
@@ -25,7 +29,7 @@
 // - The app-* apps measure @tv-ui/app: its shared start, its frame, its router and the whole default
 //   setup on each adapter (app-solidtv, app-viestack). They are held to the baseline too; no other app may hold its code.
 //
-// Run `pnpm build` first. `--write` records the current sizes of the plain apps, block-search and the app-* apps as the baseline.
+// Run `pnpm build` first. `--write` records the current sizes of the plain apps, block-search, block-hero and the app-* apps as the baseline.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -143,7 +147,10 @@ const APP_BACK_BUTTON = /\/app\/dist\/back-button\.js$/;
 const NOISE = 0.01;
 // The apps held to scripts/size-baseline.json: the plain apps, the search block with its default
 // keyboard (another keyboard is the opt-in search/keyboard module), and @tv-ui/app's setups (app-*).
-const BUDGETED = /^(plain-|block-search$|app-)/;
+const BUDGETED = /^(plain-|block-search$|block-hero$|app-)/;
+// How many bytes the plain hero's minified code may grow past its baseline: the hooks its opt-in parts
+// (slides, portrait, video) use. The minified size is the same on every machine, unlike gzip's.
+const HERO_MIN_NOISE = 16;
 // The apps whose defaults are the adapter's pointer extensions (drag, touch, focus entry, focus visible):
 // they may hold them without being named after each.
 const DEFAULTS = /^app-(solidtv|viestack)$/;
@@ -183,12 +190,13 @@ const BLOCK_DEPS = {
   "hero-parts": ["hero", "card"],
   "hero-portrait": ["hero", "card"],
   "hero-slides": ["hero", "card"],
+  "hero-video": ["hero", "card"],
   "picture-viewer": ["picture-viewer"],
 };
 // What the opt-in search filters bring: the Tabs (base, styled, core), allowed only in block-search-filters.
 const TABS_CODE = /\/dist\/(tabs|navigation)\/|\/core\/dist\/(tabs|focus-group)\.js$/;
 // Opt-in modules inside a block: absent from every block app but the one named after it.
-const BLOCK_OPT_IN = /\/block\/dist\/(?:player-controls\/(pointer-seek)|search\/(keyboard|filters)|card\/(shimmer|marquee)|hero\/(button|parts|portrait|slides)|nav-layout\/(rail|drawer))\//;
+const BLOCK_OPT_IN = /\/block\/dist\/(?:player-controls\/(pointer-seek)|search\/(keyboard|filters)|card\/(shimmer|marquee)|hero\/(button|parts|portrait|slides|video)|nav-layout\/(rail|drawer))\//;
 // What a block's scroll bar brings (the bar, the adapter's scroll module, the reduced-motion check):
 // allowed only in a block app named <block>-scroll-bar.
 const SCROLL_BAR_CODE = /\/scroll-bar\/|\/adapter-solidtv\/dist\/(scroll|motion|reveal|view)\.js$|\/base\/dist\/motion\//;
@@ -252,6 +260,8 @@ for (const file of apps) {
     if (extra.length) errors.push(`${name} contains other blocks' modules:\n    ${extra.join("\n    ")}`);
     const optIn = paths.filter((m) => {
       const hit = BLOCK_OPT_IN.exec(m);
+      // The hero's video brings its mute button: a round hero button.
+      if (block === "hero-video" && hit?.[4] === "button") return false;
       return hit && !block.endsWith(`-${hit[1] ?? hit[2] ?? hit[3] ?? hit[4] ?? hit[5]}`);
     });
     if (optIn.length) errors.push(`${name} contains an opt-in block module it does not import:\n    ${optIn.join("\n    ")}`);
@@ -264,8 +274,8 @@ for (const file of apps) {
     const mask = block.endsWith("-focus-mask");
     const shimmer = name === "block-card-shimmer";
     const marquee = name === "block-card-marquee";
-    // The hero's button and chips (in its parts) draw the kit's icons, and so does the nav rail's toggle.
-    const heroIcons = name === "block-hero-button" || name === "block-hero-parts" || name === "block-nav-layout-rail" || name === "block-nav-layout-drawer";
+    // The hero's button and chips (in its parts) draw the kit's icons, and so do the video's mute button and the nav rail's toggle.
+    const heroIcons = name === "block-hero-button" || name === "block-hero-video" || name === "block-hero-parts" || name === "block-nav-layout-rail" || name === "block-nav-layout-drawer";
     // The Picture Viewer draws the kit's icons (the arrows, its close button), reads a finger's touches
     // with the drag's arithmetic (core's scroll-bar) and follows reduced motion.
     const viewer = name === "block-picture-viewer";
@@ -417,6 +427,8 @@ for (const file of apps) {
     const base = baseline[name];
     const budget = base && Math.round(base.gzip * NOISE);
     if (base && !write && r.gzip > base.gzip + budget) errors.push(`${name} grew from ${base.gzip} to ${r.gzip} bytes gzipped (noise is ${budget})`);
+    if (base && !write && name === "block-hero" && r.min > base.min + HERO_MIN_NOISE)
+      errors.push(`${name} grew from ${base.min} to ${r.min} bytes minified (at most ${HERO_MIN_NOISE}): put the code of an opt-in part in its own module`);
   }
   if (name.startsWith("plain-")) {
     const leaked = r.modules.filter((m) => FEATURE.test(m.replaceAll("\\", "/")) || UNUSED.test(m.replaceAll("\\", "/")));

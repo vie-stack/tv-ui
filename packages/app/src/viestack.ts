@@ -78,6 +78,14 @@ export interface VieStackStartOptions {
    * set them.
    */
   renderer?: Omit<RendererOptions, "width" | "height" | "ratio">;
+  /**
+   * A see-through stage: the canvas clears to transparent (a WebGL context with alpha), so a DOM element
+   * behind it (a video at `z-index: -1`) shows wherever nothing is drawn. Give `AppFrame` (or `nav.Frame`)
+   * `seeThrough` too, and the page's `html` element the theme's background. Costs the browser one blend
+   * of the canvas over the page per frame; leave it off where no video plays behind the app (an old TV).
+   * Default `false`: the canvas clears to the theme's background and is opaque.
+   */
+  seeThrough?: boolean;
   /** The browser setup (`setupBrowser`); `false` leaves the browser alone. */
   browser?: BrowserOptions | false;
   /**
@@ -105,7 +113,8 @@ export async function startVieStack(options: VieStackStartOptions = {}) {
 
   const target = typeof options.target === "string" ? document.getElementById(options.target) : (options.target ?? document.getElementById("app"));
   const renderer: Renderer = createRenderer({
-    clearColor: theme.colors.background,
+    clearColor: options.seeThrough ? "#00000000" : theme.colors.background,
+    ...(options.seeThrough ? { contextAttributes: { alpha: true } } : undefined),
     ...touchRendererOptions(),
     ...options.renderer,
     target: target ?? document.body,

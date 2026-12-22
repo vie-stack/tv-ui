@@ -253,6 +253,7 @@ function slidesOf(c: HeroSlidesContext, options: HeroSlidesOptions): HeroSlidesP
       onFocusChange={(on) => {
         if (on) queueFocus();
       }}
+      onHover={c.hover}
       onPointerDown={(e: HostPointerEvent) => {
         if (options.swipe === false) return false;
         press = { x: e.x, y: e.y, moved: false };

@@ -22,6 +22,7 @@ import {
 import { HeroButton } from "@tv-ui/block/hero/button";
 import { heroSlides } from "@tv-ui/block/hero/slides";
 import { heroPortrait, heroPortraitHeight } from "@tv-ui/block/hero/portrait";
+import { HeroMuteButton, heroVideo } from "@tv-ui/block/hero/video";
 ```
 
 ## Cách dùng
@@ -138,6 +139,7 @@ Các icon là của chính kit, từ `@tv-ui/core/icons` (vẽ bằng ảnh củ
 | `aside` | `Element` | | Ở đầu phải của hàng nút, khi đó hàng nút trải hết banner: một `HeroAside`. Trên stage hẹp (điện thoại cầm dọc, `isNarrow`) nó đi ngay sau các nút, cách một khoảng `spacing.lg`. |
 | `accent` | `Color` | `colors.ring` | Chấm hiện tại và vòng của ảnh thu nhỏ hiện tại. |
 | `slides` | `HeroSlidesFeature` | | `heroSlides()`: chấm, ảnh thu nhỏ, vuốt và hẹn giờ. Chỉ đọc một lần. |
+| `video` | `HeroVideoFeature` | | `heroVideo()`: một trailer ở chỗ của ảnh nền, ảnh mờ đi khi nó hiện, chữ thu gọn với `compact` (xem [heroVideo](#herovideo)). Chỉ đọc một lần. |
 | `index` | `number` | | Slide đang hiện (controlled). |
 | `defaultIndex` | `number` | `0` | Slide hiện đầu tiên khi không có `index`. |
 | `onIndexChange` | `(index: number) => void` | | Được gọi với slide mà ảnh thu nhỏ, cú vuốt hoặc hẹn giờ chuyển tới. |
@@ -242,6 +244,52 @@ Phần cuối của hàng nút: các phần tử con (control, như nút tắt t
 `heroSlides({ swipe, dots, label, crossfade })`: `swipe` (mặc định `true`) chuyển slide khi vuốt hoặc kéo sang ngang; `dots` (mặc định `true`) vẽ mỗi slide một chấm, chấm hiện tại là một viên thuốc dài màu `accent`, cao `spacing.xs`, ở lề trái của banner; khi có ảnh thu nhỏ, trên TV, desktop hay máy tính bảng các chấm chung dòng dưới hàng nút với hàng ảnh thu nhỏ, hàng này nằm ở đầu bên phải của dòng, tựa vào lề dưới của banner, còn trên điện thoại cầm dọc (banner hẹp) hàng ảnh thu nhỏ bắt đầu từ lề trái dưới hàng nút và các chấm xuống một dòng riêng dưới nó (không có ảnh thu nhỏ thì các chấm nằm trên một dòng riêng dưới hàng nút ở mọi kích thước); `label(index, count)` là điều một ảnh thu nhỏ đọc lên (mặc định "Slide 2 of 5"). `crossfade` là thời gian ảnh nền chuyển mờ sang ảnh của slide kế, tính bằng mili giây (mặc định gấp đôi `motion.duration` của theme, 400 ms, theo `motion.easing`; `0` thì đổi ngay).
 
 Ảnh nền giữ nhiều nhất hai ảnh. Ảnh của slide kế chờ ở alpha 0 trên ảnh đang hiện cho tới khi tải xong, rồi hiện dần lên trên nó, và ảnh bên dưới được bỏ đi: ảnh đang hiện vẫn nguyên vẹn tới lúc đó, nên không có khung trống hay chớp giữa các slide. Một slide được chọn khi đang chuyển mờ sẽ chờ lần chuyển đó xong; một slide được chọn khi ảnh kế còn đang tải sẽ thế chỗ ảnh đó. Khi giảm chuyển động, ảnh đổi ngay khi tải xong. Ảnh đầu tiên, và ảnh khi màn hình quay lại, hiện ngay.
+
+### heroVideo
+
+`heroVideo({ shown, layer, fade, control })`, từ `@tv-ui/block/hero/video`, truyền vào `video` của banner: một trailer ở chỗ của ảnh nền. Banner vẫn vẽ ảnh của nó (hoặc ảnh của các slide) như trước; khi `shown()` là true, ảnh mờ dần trong `fade` mili giây (mặc định gấp đôi `motion.duration` của theme; đổi ngay khi giảm chuyển động) và thứ nằm dưới nó hiện ra, dưới các lớp phủ, chữ và các nút; khi nó thành false, ảnh hiện lại dần. Thứ đang phát là của app:
+
+- `layer`: vẽ ở chỗ của ảnh khi video hiện, một [LiveTexture](/components/live-texture) của một `<video>` app phát. Chạy như nhau trên mọi adapter.
+- Một trình phát không vẽ được vào stage (một `<iframe>` nhúng, lớp video của TV) phát phía sau một stage trong suốt: khởi động renderer với `seeThrough: true` (`startVieStack`; `@solidtv/renderer` vốn đã xoá về trong suốt), truyền `seeThrough` cho `AppFrame` (hoặc `nav.Frame`), đặt màu nền của theme lên phần tử `html` của trang, và đặt trình phát trong một hộp cố định `z-index: -1` tại `place()` của `control` (pixel stage, từ `bounds` của adapter, nhân với tỉ lệ của stage). Nó không cuộn theo trang: `offset()` của `control` là quãng các list quanh banner đã cuộn nó đi (0 khi đứng yên); đọc lại nó từ `onScroll` của adapter và dừng video khi nó khác 0.
+
+Khi nào bắt đầu (sau khi slide đứng yên một lúc), tắt tiếng, và khi nào dừng (slide chuyển, trang cuộn, app xuống nền) là việc của app. `HeroMuteButton`, cùng subpath, là nút tắt tiếng tròn đi kèm: một `HeroButton` `secondary` với biểu tượng âm thanh, bị gạch khi `muted`, và một `label` ("Sound on" khi đang tắt tiếng); đặt nó ở đầu `aside` của banner khi video đang phát, và trả focus về nút đầu tiên khi nó đi mất.
+
+#### Thu gọn chữ khi video phát
+
+`compact: true` (hoặc `{ scale, delay, scrim }`) thu gọn chữ của banner khi video hiện, để thấy được video. Khi đó chữ đi qua feature: tạo feature một lần, đưa cho `text()` của nó phần chữ của banner (`title`, `eyebrow`, `rank`, `logo`, `meta`, `chips`, `description` và `descriptionLines` mà bạn vẫn đưa cho banner; giá trị thay đổi, như thông tin của một slide, thì đưa dạng hàm) và spread kết quả lên banner. Nó đặt các dòng vào đúng chỗ của banner trong các hộp gập được; banner thường không chứa chút code nào của phần này. Khi video phát các dòng trên tiêu đề (eyebrow, hạng) và dưới nó (thông tin, chip, mô tả) mờ đi và gập lại về chiều cao 0, tiêu đề hoặc logo của nó thu nhỏ còn `scale` (mặc định `HERO_COMPACT_SCALE`, 0.6) từ góc dưới bên trái, và các lớp phủ sau chữ chỉ giữ `scrim` độ đậm (mặc định `HERO_COMPACT_SCRIM`, 0.35). Các nút và `aside` đứng yên tại chỗ. Nó mở ra lại khi:
+
+- focus chuyển lên các nút (Trái hoặc Phải giữa chúng, hoặc vào chúng từ `aside` hay một hàng): focus đang nằm sẵn trên chúng lúc video bắt đầu không giữ nó mở;
+- con trỏ ở trên cột chữ (với `slides`, trên bề mặt vuốt ở đó; chỉ trên video thì không tính);
+- app báo con trỏ đang ở trên một nút của chính nó bằng `control.hover(true)` và `false` (truyền từ `onHover` của các nút).
+
+Nó gập lại sau `delay` mili giây (mặc định `HERO_COMPACT_DELAY`, 1500) kể từ khi focus hoặc con trỏ rời đi, và mở ra ngay khi video dừng (`shown()` false: hết video, slide khác). Khi giảm chuyển động nó đổi ngay. `control.folded()` cho biết lúc này nó có đang gập không.
+
+```tsx
+const video = heroVideo({
+  shown,
+  control: (c) => (control = c),
+  compact: true,
+});
+const text = video.text({
+  title: () => slide().title,
+  rank: <HeroRank badge="TOP 10">{slide().rankLine}</HeroRank>,
+  meta: () => slide().meta,
+  description: () => slide().overview,
+});
+
+<HeroBanner
+  {...text}
+  image={slide().backdrop}
+  video={video}
+  actions={
+    <HeroButton icon={play} onHover={(e) => control?.hover(!!e)} onPress={play}>
+      Play
+    </HeroButton>
+  }
+/>;
+```
+
+Không có `compact`, `text()` trả lại đúng các prop đó, nên app bật tắt nó chỉ bằng một tùy chọn.
 
 ## Focus và phím remote
 
