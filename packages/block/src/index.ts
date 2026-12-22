@@ -3,6 +3,7 @@
 // a subpath, or from here, costs only the blocks an app uses (the package has no side effects).
 export * from "./card";
 export * from "./rail";
+export * from "./rank-rail";
 export * from "./continue-watching";
 export * from "./hero";
 export * from "./grid";

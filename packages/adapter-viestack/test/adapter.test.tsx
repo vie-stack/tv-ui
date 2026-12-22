@@ -246,6 +246,35 @@ describe("adapter-viestack", () => {
     }
   });
 
+  test("an inline SVG drawn once is there at once for the next node that draws it, not loaded again", async () => {
+    const canvas = () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, fillRect() {} }), toDataURL: () => "data:image/png;base64,a" });
+    vi.stubGlobal("document", { createElement: (tag: string) => (tag === "canvas" ? canvas() : null) });
+    let loads = 0;
+    class Loaded extends EventTarget {
+      naturalWidth = 24;
+      naturalHeight = 24;
+      crossOrigin = "";
+      set src(_: string) {
+        loads++;
+        queueMicrotask(() => this.dispatchEvent(new Event("load")));
+      }
+    }
+    vi.stubGlobal("Image", Loaded);
+    try {
+      for (let i = 0; i < 2; i++) {
+        const onLoad = vi.fn();
+        const { root, settle, dispose } = await mount(() => <HostImage src="data:image/svg+xml,once" svg width={14} height={12} onLoad={onLoad} />);
+        await settle();
+        expect(root.children[0]!.src).toBe("data:image/png;base64,a");
+        expect(onLoad).toHaveBeenCalledExactlyOnceWith({ width: 24, height: 24 });
+        expect(loads).toBe(1);
+        dispose();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("an SVG is drawn again when the stage takes another pixel ratio (a browser zoom, a pinch), and only then", async () => {
     const sizes: [number, number][] = [];
     const canvas = () => {

@@ -32,6 +32,7 @@ The package root re-exports everything (`import { ContentRail } from "@tv-ui/blo
 | --- | --- | --- |
 | `@tv-ui/block/card` | `Card`, `Artwork` | |
 | `@tv-ui/block/rail` | `ContentRail` | card |
+| `@tv-ui/block/rank-rail` | [`RankRail`](/blocks/rank-rail): a top 10, each poster beside its large number | rail, card |
 | `@tv-ui/block/continue-watching` | `ContinueWatchingRail` | rail, card |
 | `@tv-ui/block/hero` | `HeroBanner` | card |
 | `@tv-ui/block/grid` | `CardGrid` | card |

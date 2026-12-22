@@ -71,7 +71,7 @@ export function ContentRail<T extends CardItem = CardItem>(props: ContentRailPro
   // The cards near the view, the focused one and those next to it are made; the others are empty boxes
   // of a card's width, so the row is as long as all its cards. Under an adapter without `view` and
   // `onScroll`, or with `renderItem` (whose width the rail does not know), every card is made.
-  const custom = untrack(() => !!props.renderItem);
+  const custom = untrack(() => props.renderItem);
   const cards = useRowWindow({ orientation: "horizontal", count: () => props.items.length, sizeOf: cardWidth, buffer: () => 2 * cardWidth(), reused: !custom });
   const windowed = cards.windowed && !custom;
   // The row, for a scroll bar to follow.
@@ -118,7 +118,7 @@ export function ContentRail<T extends CardItem = CardItem>(props: ContentRailPro
           in front) keeps the cards already made, so the focused one keeps the focus. */}
       <For each={props.items} keyed={(item) => item.id}>
         {(item, index) => {
-          if (props.renderItem) return props.renderItem(item(), index);
+          if (custom) return untrack(() => custom(item(), index));
           if (!recycler) return card(item, index);
           // A card not made: a stand-in in its box that takes focus given to it (focus given back to
           // a far card lands on it), makes the card, and hands the focus to it. Draws nothing. It

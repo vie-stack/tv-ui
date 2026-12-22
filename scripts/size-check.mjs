@@ -153,6 +153,7 @@ const BLOCK_DEPS = {
   card: ["card"],
   rail: ["rail", "card"],
   "continue-watching": ["continue-watching", "rail", "card"],
+  "rank-rail": ["rank-rail", "rail", "card"],
   hero: ["hero", "card"],
   grid: ["grid", "card"],
   "top-nav": ["top-nav"],
@@ -200,6 +201,8 @@ const MARQUEE_CODE = /\/block\/dist\/card\/marquee\/|\/(base|component)\/dist\/m
 // The icon code the hero's button and chips bring (the Icon component, base and styled, and the icons they draw):
 // allowed only in block-hero-button and block-hero-parts.
 const ICON_CODE_ANY = /\/(base|component)\/dist\/icon\/|\/core\/dist\/(icons\/|icon\.js$)/;
+// `svgDataUrl`, which the rank rail draws its numbers with: no icon and no Icon component.
+const SVG_URL = /\/core\/dist\/icon\.js$/;
 const BLOCK_MODULE = /\/block\/dist\/(?:([^/]+)\/)?[^/]+\.js$/;
 
 async function measure(file) {
@@ -273,7 +276,7 @@ for (const file of apps) {
     const SHEET_CODE = /\/(core|base|component)\/dist\/(overlay\/|dialog\/|sheet\/|motion\/|truncate\.js$)/;
     // The pages' placeholders are a folder named as the base Skeleton's is.
     const places = name === "block-skeleton";
-    const leaked = paths.filter((m) => FEATURE.test(m) && !(places && m.includes("/block/dist/skeleton/")) && !(bar && SCROLL_BAR_CODE.test(m)) && !(layouts && KEYBOARD_LAYOUTS.test(m)) && !(tabs && TABS_CODE.test(m)) && !(shimmer && SHIMMER_CODE.test(m)) && !(marquee && MARQUEE_CODE.test(m)) && !(heroIcons && ICON_CODE_ANY.test(m)) && !(viewer && (ICON_CODE_ANY.test(m) || /\/core\/dist\/(scroll-bar\/|zoom-pan\.js$|truncate\.js$)|\/base\/dist\/motion\//.test(m))) && !(rail && /\/base\/dist\/motion\//.test(m)) && !(navDrawer && SHEET_CODE.test(m)) && !(mask && (FIXED_FOCUS.test(m) || /\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/base\/dist\/motion\//.test(m))));
+    const leaked = paths.filter((m) => FEATURE.test(m) && !(places && m.includes("/block/dist/skeleton/")) && !(bar && SCROLL_BAR_CODE.test(m)) && !(layouts && KEYBOARD_LAYOUTS.test(m)) && !(tabs && TABS_CODE.test(m)) && !(shimmer && SHIMMER_CODE.test(m)) && !(marquee && MARQUEE_CODE.test(m)) && !(heroIcons && ICON_CODE_ANY.test(m)) && !(name === "block-rank-rail" && SVG_URL.test(m)) && !(viewer && (ICON_CODE_ANY.test(m) || /\/core\/dist\/(scroll-bar\/|zoom-pan\.js$|truncate\.js$)|\/base\/dist\/motion\//.test(m))) && !(rail && /\/base\/dist\/motion\//.test(m)) && !(navDrawer && SHEET_CODE.test(m)) && !(mask && (FIXED_FOCUS.test(m) || /\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/base\/dist\/motion\//.test(m))));
     if (leaked.length) errors.push(`${name} contains opt-in Input modules:\n    ${leaked.join("\n    ")}`);
   }
   if (!feature.startsWith("drag-scroll") && feature !== "overscroll" && feature !== "pull-to-refresh" && !DEFAULTS.test(name)) {
