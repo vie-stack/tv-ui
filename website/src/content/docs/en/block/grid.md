@@ -124,7 +124,7 @@ There is no prop to set, and a short grid that fits makes all its rows. It needs
 | `items` | `readonly T[]` (`T extends CardItem`) | required | The cards, row by row. |
 | `title` | `string` | | Heading above the grid. |
 | `columns` | `number` | as many as fit in `width`; else `6` (poster), `4` (landscape) | Cards per row. With a `width`, as many cards of `cardWidth` as fit with the theme's `spacing.md` between them. |
-| `variant` | `"poster" \| "landscape"` | `"poster"` | Card shape. |
+| `variant` | `"poster" \| "landscape" \| "square"` | `"poster"` | Card shape. |
 | `cardWidth` | `number` | the variant's | Artwork width. With a `width`, the least: the cards grow, keeping their shape, so the columns fill the width exactly (see [Equal margins](#equal-margins)). |
 | `showText` | `boolean` | the variant's | Titles under the cards. |
 | `artworkColor` | `Color` | `skeletonColor(theme)` | Each card's artwork fill while its image loads (see [Card](/blocks/card#loading)). |

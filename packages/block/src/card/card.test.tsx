@@ -9,12 +9,17 @@ import { artworkShimmer } from "./shimmer";
 const item = { id: 1, title: "Harbor Lights", subtitle: "S1 · E2", image: "poster.jpg", progress: 0.42 };
 const focusable = (root: TestNode) => root.find((n) => n.kind === "focusable")!;
 
-test("sizes: posters are 2:3, landscape cards 16:9", () => {
+test("sizes: posters are 2:3, landscape cards 16:9, square cards 1:1", () => {
   expect(cardSize("poster")).toEqual({ width: 240, height: 360 });
   expect(cardSize("landscape", 320)).toEqual({ width: 320, height: 180 });
+  expect(cardSize("square")).toEqual({ width: 160, height: 160 });
+  expect(cardSize("square", 120)).toEqual({ width: 120, height: 120 });
   expect(cardHeight(darkTheme, "poster")).toBe(360);
   // The artwork, the title and the subtitle, with a gap between each.
   expect(cardHeight(darkTheme, "landscape")).toBe(225 + 2 * darkTheme.spacing.xs + 2 * darkTheme.typography.sm.lineHeight);
+  // A square card shows its text as a poster does: on the placeholder, or under the artwork with `showText`.
+  expect(cardHeight(darkTheme, "square")).toBe(160);
+  expect(cardHeight(darkTheme, "square", 120, true)).toBe(120 + 2 * darkTheme.spacing.xs + 2 * darkTheme.typography.sm.lineHeight);
 });
 
 test("a theme with focus.scale above 1 makes the focused card grow", async () => {

@@ -5,7 +5,7 @@ group: Block
 order: 40
 ---
 
-`Card` is the tile every rail and grid is made of: artwork with a focus ring (no scale unless the theme opts in), an optional progress bar for something already started, and the title and subtitle under it. `poster` cards are 2:3 and show their title only on a placeholder without an image (and announce it); `landscape` cards are 16:9 with the text below. `Artwork`, the picture with a placeholder that cards draw, is exported too, for backdrops and other pictures.
+`Card` is the tile every rail and grid is made of: artwork with a focus ring (no scale unless the theme opts in), an optional progress bar for something already started, and the title and subtitle under it. `poster` cards are 2:3 and show their title only on a placeholder without an image (and announce it); `landscape` cards are 16:9 with the text below; `square` cards are 1:1 (a logo, a channel, an album) and show their text as posters do. `Artwork`, the picture with a placeholder that cards draw, is exported too, for backdrops and other pictures.
 
 ## Import
 
@@ -44,6 +44,7 @@ interface CardItem {
 | --- | --- | --- | --- |
 | `poster` (default) | 2:3 | 240 (360 high) | On the placeholder when there is no image; under the artwork with `showText` |
 | `landscape` | 16:9 | 400 (225 high) | Title and subtitle under the artwork |
+| `square` | 1:1 | 160 (160 high) | As `poster`: on the placeholder, or under the artwork with `showText` |
 
 ## Props
 
@@ -52,7 +53,7 @@ interface CardItem {
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `item` | `CardItem` | required | What the card shows. |
-| `variant` | `"poster" \| "landscape"` | `"poster"` | Shape, see above. |
+| `variant` | `"poster" \| "landscape" \| "square"` | `"poster"` | Shape, see above. |
 | `width` | `number` | `240` or `400` | Artwork width; the height follows the aspect ratio. |
 | `showText` | `boolean` | landscape only | Shows the title and subtitle under the artwork, each on one line. A line too long for the card ends with `…`; with the adapter's `truncate` extension (on in `@tv-ui/app`), after every character that fits, so no gap is left before it (see "Cutting text" in [Host components](/base/host)). |
 | `label` | `string` | from the item | What the announcer reads. |
