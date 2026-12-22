@@ -47,7 +47,7 @@ Use `onFocusItem` to follow the focus, for example to show the focused title in 
 | --- | --- | --- | --- |
 | `items` | `readonly T[]` (`T extends CardItem`) | required | The cards. |
 | `title` | `string` | | Heading above the row. |
-| `variant` | `"poster" \| "landscape"` | `"poster"` | Card shape. |
+| `variant` | `"poster" \| "landscape" \| "square"` | `"poster"` | Card shape. |
 | `cardWidth` | `number` | the variant's | Artwork width of each card. |
 | `showText` | `boolean` | the variant's | Titles under the cards. |
 | `artworkColor` | `Color` | `skeletonColor(theme)` | Each card's artwork fill while its image loads (see [Card](/blocks/card#loading)). |
@@ -64,7 +64,7 @@ Use `onFocusItem` to follow the focus, for example to show the focused title in 
 
 ## Variants
 
-`variant="poster"` (2:3 artwork, title on the placeholder) and `variant="landscape"` (16:9 artwork, title and subtitle below); see [Card](/blocks/card).
+`variant="poster"` (2:3 artwork, title on the placeholder), `variant="landscape"` (16:9 artwork, title and subtitle below) and `variant="square"` (1:1 artwork, text as a poster's: a row of logos or channels); see [Card](/blocks/card).
 
 ## Focus and remote keys
 

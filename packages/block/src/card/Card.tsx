@@ -16,11 +16,11 @@ export interface CardItem {
   progress?: number;
 }
 
-export type CardVariant = "poster" | "landscape";
+export type CardVariant = "poster" | "landscape" | "square";
 
 export interface CardProps extends OmitProps<FocusableProps, "children" | "width" | "height"> {
   item: CardItem;
-  /** `poster` is 2:3 and shows its text on the artwork; `landscape` is 16:9 with the title and subtitle below. Default `poster`. */
+  /** `poster` is 2:3 and shows its text on the artwork; `landscape` is 16:9 with the title and subtitle below; `square` is 1:1 (a logo, a channel, an album), its text as a poster's. Default `poster`. */
   variant?: CardVariant;
   /** Artwork width. Default 240 (poster) or 400 (landscape). */
   width?: number;
@@ -71,11 +71,11 @@ export type TitleMarquee = (card: Pick<FocusableProps, "onFocusChange" | "onHove
 };
 
 /** Default artwork width of each variant, in stage pixels. */
-export const CARD_WIDTH: Record<CardVariant, number> = { poster: 240, landscape: 400 };
+export const CARD_WIDTH: Record<CardVariant, number> = { poster: 240, landscape: 400, square: 160 };
 
-/** The artwork size of a card: 2:3 for posters, 16:9 for landscape. */
+/** The artwork size of a card: 2:3 for posters, 16:9 for landscape, 1:1 for square. */
 export function cardSize(variant: CardVariant = "poster", width = CARD_WIDTH[variant]): { width: number; height: number } {
-  return { width, height: Math.round(variant === "poster" ? width * 1.5 : (width * 9) / 16) };
+  return { width, height: Math.round(variant === "poster" ? width * 1.5 : variant === "square" ? width : (width * 9) / 16) };
 }
 
 /** What the announcer reads for a card: title, subtitle and how much was watched. */
