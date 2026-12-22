@@ -153,6 +153,7 @@ const BLOCK_DEPS = {
   card: ["card"],
   rail: ["rail", "card"],
   "continue-watching": ["continue-watching", "rail", "card"],
+  "rank-rail": ["rank-rail", "rail", "card"],
   hero: ["hero", "card"],
   grid: ["grid", "card"],
   "top-nav": ["top-nav"],

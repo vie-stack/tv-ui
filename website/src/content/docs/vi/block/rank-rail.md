@@ -1,0 +1,93 @@
+---
+title: RankRail
+description: Bảng top 10, mỗi poster đứng cạnh số thứ hạng lớn của nó.
+group: Block
+order: 41.5
+---
+
+`RankRail` là một [ContentRail](/blocks/rail) cho bảng xếp hạng: "Top 10 tuần này". Mỗi poster đứng cạnh một con số lớn, là vị trí của nó trong `items`, và che mép phải của con số. Con số vẽ bằng phông của theme, đứng trên cạnh dưới của poster, và không bao giờ bị cắt: số 10 có đủ chỗ nó cần.
+
+## Import
+
+```tsx
+import { RankRail } from "@tv-ui/block/rank-rail";
+```
+
+Nó là một module riêng: app không có bảng xếp hạng thì không mang theo chút mã nào.
+
+## Cách dùng
+
+<tv-preview name="block/rank-rail/usage"></tv-preview>
+
+```tsx
+<RankRail
+  autofocus
+  title="Top 10 this week"
+  items={trending.slice(0, 10)}
+  onSelect={(item) => navigate(`/title/${item.id}`)}
+/>;
+```
+
+Mục đầu tiên là số 1. Mọi thẻ được tạo ngay một lượt, nên hãy đưa một danh sách ngắn: mười tựa, không phải một trang cứ dài thêm.
+
+## Focus cố định
+
+<tv-preview name="block/rank-rail/focusMaskRail"></tv-preview>
+
+Nó nhận `fixedFocus`, `scrollPastEnd` và `focusMask` của một rail. Viền của mask ôm poster, không bao giờ ôm con số. Viền đứng yên từ 1 đến 9, vì các số này có chỗ rộng bằng nhau, và trượt một chút ở số 10, vốn rộng hơn.
+
+```tsx
+import { focusMask } from "@tv-ui/component/list/focus-mask";
+
+<RankRail
+  title="Top 10 this week"
+  items={top}
+  fixedFocus
+  scrollPastEnd
+  focusMask={focusMask()}
+/>;
+```
+
+## Khi đang tải
+
+<tv-preview name="block/rank-rail/skeleton"></tv-preview>
+
+`RankRailSkeleton` vẽ tiêu đề, các con số (đã biết trước) và chỗ của các poster, đúng nơi rail vẽ chúng, nên không gì dịch chuyển khi poster về.
+
+```tsx
+const rail = { x: 64, width: 1856, title: "Top 10 this week" };
+
+<Show when={movies()} fallback={<RankRailSkeleton {...rail} />}>
+  <RankRail {...rail} items={movies().slice(0, 10)} />
+</Show>;
+```
+
+## Props
+
+Mọi prop của [ContentRail](/blocks/rail#props) trừ `variant` (luôn là `poster`), `showText`, `titleMarquee`, `renderItem` và `height`, cùng với:
+
+| Prop | Kiểu | Mặc định | Mô tả |
+| --- | --- | --- | --- |
+| `numberColor` | `Color` | `colors.mutedForeground` | Màu của các con số. |
+
+Các con số theo `cardWidth`: chữ số cao khoảng 0,6 chiều cao poster.
+
+`RankRailSkeleton` nhận `x`, `y`, `width`, `title`, `cardWidth`, `numberColor`, `from` (thứ hạng đầu tiên nó vẽ, ở đúng chỗ của thứ hạng ấy, cho một rail đã tạo xong các thẻ đầu; mặc định 1) và `count` (thứ hạng cuối; mặc định 10).
+
+`rankRailHeight(theme, { title, cardWidth })` là chiều cao của rail, còn `useRankLayout(() => cardWidth)` cho biết chỗ của các con số và poster, để bạn tự vẽ khung chờ.
+
+## Focus và phím điều khiển
+
+Như [ContentRail](/blocks/rail#focus-and-remote-keys): Trái và Phải đi giữa các thẻ, Enter gọi `onSelect`. Con số và poster của nó là một điểm dừng. Viền focus chỉ ôm poster, và không gì phóng to.
+
+## Chuột và con trỏ
+
+Như một [ContentRail](/blocks/rail#mouse-and-pointer). Bấm hoặc chạm vào con số mở tựa phim như khi bấm vào poster; hiệu ứng hover và hiệu ứng nhấn của ngón tay hiện trên poster.
+
+## Trợ năng
+
+Mỗi thẻ đọc thứ hạng, rồi đọc như một [Card](/blocks/card#accessibility): "3, Northern Line, 2020".
+
+## Token của theme
+
+Các token của [ContentRail](/blocks/rail#theme-tokens) và [Card](/blocks/card#theme-tokens); các con số dùng `typography.fontFamily` và `colors.mutedForeground`.

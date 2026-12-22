@@ -38,6 +38,7 @@ import { forgetFocus, useFocusMemory } from "@tv-ui/app/focus-memory";
 import { createNavigation, type NavigationOptions } from "@tv-ui/app/router";
 import { BackButton } from "@tv-ui/app/back-button";
 import { createRouter } from "@solidjs/router";
+import { RankRail, useRankLayout, type RankLayout } from "@tv-ui/block/rank-rail";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
 import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as StyledBadge, Dialog as StyledDialog, Menu as StyledMenu, Popover as StyledPopover, Progress as StyledProgress, Select as StyledSelect, Sheet as StyledSheet, Slider as StyledSlider, Spinner as StyledSpinner, Switch as StyledSwitch, ThemeProvider } from "@tv-ui/component";
 import { dragToClose as styledDragToClose } from "@tv-ui/component/dialog/drag";
@@ -4475,6 +4476,53 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.host().bounds!(a.host().activeNode!()!).x).toBeCloseTo(held, 0);
       forgetFocus("home");
       forgetFocus("detail");
+      cleanup();
+    });
+
+    spec("rank rail: the focus mask hugs each poster beside its number, still from 1 to 9 and to the last one", async () => {
+      const items = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, title: `R ${i + 1}` }));
+      let rail: HostNode | undefined;
+      let layout!: () => RankLayout;
+      const ui = () => {
+        layout = useRankLayout(() => undefined);
+        return (
+          <Box width={1920} height={1080}>
+            <RankRail x={64} autofocus items={items} fixedFocus scrollPastEnd focusMask={focusMask()} ref={(n: HostNode) => (rail = n)} />
+          </Box>
+        );
+      };
+      const a = await mount(ui, ["scrollPastEnd", "reveal", "focusScope", "overlay"]);
+      await settle(a);
+      const bounds = (n: HostNode) => a.host().bounds!(n);
+      const mask = () => bounds(a.host().childNodes!(a.host().parentNode!(rail!)!)[1]!);
+      for (let rank = 1; rank <= 10; rank++) {
+        if (rank > 1) await a.key("ArrowRight");
+        await settle(a);
+        expect(a.focused()).toBe(`${rank}, R ${rank}`);
+        const item = bounds(a.host().activeNode!()!);
+        const ring = mask();
+        // The item keeps its place; the ring is its poster's box, at its right end.
+        expect(item.x).toBeCloseTo(64, 0);
+        expect(item.width).toBeCloseTo(layout().room(rank) + 240, 0);
+        expect([ring.x, ring.width, ring.height].map(Math.round)).toEqual([Math.round(64 + layout().room(rank)), 240, 360]);
+      }
+      cleanup();
+    });
+
+    spec("rank rail: a press on a number opens its title, as one on the poster does", async () => {
+      const items = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, title: `R ${i + 1}` }));
+      const opened: string[] = [];
+      let layout!: () => RankLayout;
+      const ui = () => {
+        layout = useRankLayout(() => undefined);
+        return <RankRail x={64} items={items} onSelect={(item) => opened.push(item.title)} />;
+      };
+      const a = await mount(ui, ["overlay", "focusScope", "hover", "scroll"]);
+      await a.layout();
+      const { left, room } = layout();
+      await a.click(64 + left(2) + 20, 300);
+      await a.click(64 + left(3) + room(3) + 100, 100);
+      expect(opened).toEqual(["R 2", "R 3"]);
       cleanup();
     });
 

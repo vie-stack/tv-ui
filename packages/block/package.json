@@ -30,6 +30,10 @@
       "types": "./dist/rail/index.d.ts",
       "import": "./dist/rail/index.js"
     },
+    "./rank-rail": {
+      "types": "./dist/rank-rail/index.d.ts",
+      "import": "./dist/rank-rail/index.js"
+    },
     "./hero": {
       "types": "./dist/hero/index.d.ts",
       "import": "./dist/hero/index.js"

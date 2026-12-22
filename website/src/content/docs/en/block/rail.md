@@ -163,6 +163,8 @@ import { scrollBar } from "@tv-ui/component/scroll-bar";
 />;
 ```
 
+For a ranking (a top 10), use [RankRail](/blocks/rank-rail): the same rail with a large number beside each poster.
+
 ## Accessibility
 
 The heading is drawn text; each card announces its own label ([Card](/blocks/card#accessibility)).
