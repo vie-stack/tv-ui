@@ -1,20 +1,23 @@
 // A ranking rail ("Top 10 this week"): a ContentRail whose posters each stand on a large rank number,
 // the number's right side behind the poster. Its own module: an app without a ranking ships none of it.
 import { For, Show, createMemo, omit, untrack, type Accessor, type Element } from "solid-js";
-import { Box, Focusable, Text, imageRing, noImageRing, pictureHover, skeletonColor, useMeasureText, useTheme, useViewport, type Color, type FocusMaskFeature, type OmitProps } from "@tv-ui/component";
+import { Box, Focusable, HostImage, Text, imageRing, noImageRing, pictureHover, skeletonColor, useHasImages, useTheme, useViewport, type Color, type FocusMaskFeature, type OmitProps } from "@tv-ui/component";
+import { svgDataUrl } from "@tv-ui/core";
 import { cardLabel, cardRadius, cardSize, type CardItem } from "../card";
 import { CardArtwork, type ArtworkLoading } from "../card/Artwork";
 import { ContentRail, type ContentRailProps } from "../rail";
 import { railTop } from "../shared/layout";
 import { PressShade } from "../shared/press-shade";
 import { motionOf, textOf } from "../shared/style";
+import { DIGITS } from "./digits";
 
-/** The number's font size, as a share of the poster's height: its digits are about 0.6 of it tall. */
-const NUMBER_SIZE = 0.86;
-/** A digit's height as a share of the font size (a sans-serif's capitals). */
-const DIGIT = 0.71;
-/** How much of a single digit's width is behind the poster. */
-const OVERLAP = 0.2;
+/** The numbers' height, as a share of the poster's. */
+const NUMBER = 0.64;
+/** The space between a number's digits, and how much of its last digit shows left of the poster, in the digits' units (100 tall). */
+const DIGIT_GAP = 3;
+const SHOWN = 62;
+/** The same for a last 1, which is about half as wide as the others. */
+const SHOWN_ONE = 40;
 /**
  * Draws a poster over the number before it. @solidtv/renderer draws a scene's texts together, after its
  * boxes: a box with a `zIndex` has the texts before it drawn first. @js-stack/renderer draws in tree
@@ -27,47 +30,50 @@ export interface RankLayout {
   /** The poster's size: a row of the rail is as tall. */
   width: number;
   height: number;
-  /** The number's font size and line height. */
-  fontSize: number;
-  /** Where the number's line starts, so its digits stand on the poster's bottom edge. */
-  numberTop: number;
-  /** The room left of rank `rank`'s poster, which its number shows in: the same for every single digit. */
+  /** The numbers' height: they stand on the poster's bottom edge. */
+  numberHeight: number;
+  /** Rank `rank`'s number's width, from its item's left edge to its right side behind the poster. */
+  numberWidth: (rank: number) => number;
+  /** The room left of rank `rank`'s poster, which its number shows in: the same from 2 to 9; 1 is narrower, 10 wider. */
   room: (rank: number) => number;
-  /** Where rank `rank`'s number starts in its item, so it ends just behind the poster's left edge. */
-  numberLeft: (rank: number) => number;
   /** Where rank `rank`'s item starts in the row. */
   left: (rank: number) => number;
 }
 
+/** A number's digits, and where each starts, in the digits' units. */
+function digitsOf(rank: number): { digit: number; x: number }[] {
+  let x = 0;
+  return [...String(rank)].map((c) => {
+    const at = { digit: Number(c), x };
+    x += DIGITS[at.digit]![0] + DIGIT_GAP;
+    return at;
+  });
+}
+
 /**
- * The layout of a {@link RankRail} of posters `cardWidth` wide (default 240), measured with the
- * theme's font: for a skeleton or a focusable place an app draws itself. Call it while a component
- * sets up; the result follows a live theme.
+ * The layout of a {@link RankRail} of posters `cardWidth` wide (default 240): for a skeleton or a
+ * focusable place an app draws itself. Call it while a component sets up; the result follows a live theme.
  */
 export function useRankLayout(cardWidth: () => number | undefined): Accessor<RankLayout> {
   const theme = useTheme();
-  const measure = useMeasureText();
   return createMemo(() => {
     const { width, height } = cardSize("poster", cardWidth());
-    const fontSize = Math.round(height * NUMBER_SIZE);
-    const font = { fontFamily: theme.typography.fontFamily, fontSize };
-    const widths = new Map<number, number>();
-    const widthOf = (rank: number) => {
-      let w = widths.get(rank);
-      if (w === undefined) widths.set(rank, (w = Math.ceil(measure(String(rank), font))));
-      return w;
+    const numberHeight = Math.round(height * NUMBER);
+    const lastOf = (rank: number) => digitsOf(rank).slice(-1)[0]!;
+    const scaled = (units: number) => Math.round((units * numberHeight) / 100);
+    const room = (rank: number) => {
+      const { digit, x } = lastOf(rank);
+      return scaled(x + (digit === 1 ? SHOWN_ONE : SHOWN));
     };
-    const digit = Math.max(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(widthOf));
-    const overlap = Math.round(digit * OVERLAP);
-    const room = (rank: number) => Math.max(digit, widthOf(rank)) - overlap;
     return {
       width,
       height,
-      fontSize,
-      // A line has its capitals in its middle: the digits' feet go to the poster's bottom edge.
-      numberTop: Math.round(height - (fontSize * (1 + DIGIT)) / 2),
+      numberHeight,
+      numberWidth: (rank) => {
+        const { digit, x } = lastOf(rank);
+        return scaled(x + DIGITS[digit]![0]);
+      },
       room,
-      numberLeft: (rank) => room(rank) + overlap - widthOf(rank),
       left: (rank) => {
         let x = 0;
         for (let r = 1; r < rank; r++) x += room(r) + width + theme.spacing.md;
@@ -86,19 +92,51 @@ export interface RankRailProps<T extends CardItem = CardItem>
   numberColor?: Color;
 }
 
-/** A number, standing on the row's bottom edge. */
+/** A number as an SVG: its digits in white, fading down to the poster's foot. White, so a tint colors it and every theme shares it. */
+function numberSvg(rank: number): string {
+  const digits = digitsOf(rank);
+  const last = digits[digits.length - 1]!;
+  const width = last.x + DIGITS[last.digit]![0];
+  const paths = digits.map(({ digit, x }) => `<path transform="translate(${x})" d="${DIGITS[digit]![1]}"/>`).join("");
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="100" viewBox="0 0 ${width} 100" preserveAspectRatio="none">` +
+    `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient>` +
+    `<g fill="url(#g)">${paths}</g></svg>`
+  );
+}
+
+/** A number, standing on the row's bottom edge, its first digit right on the item's left edge. */
 function RankNumber(props: { rank: number; at: RankLayout; x?: number; color?: Color }): Element {
   const theme = useTheme();
+  const color = () => props.color ?? theme.colors.mutedForeground;
+  const x = () => props.x ?? 0;
+  const rank = untrack(() => props.rank);
+  if (useHasImages()) {
+    return (
+      <HostImage
+        src={svgDataUrl(numberSvg(rank))}
+        svg
+        fit="fill"
+        x={x()}
+        y={props.at.height - props.at.numberHeight}
+        width={props.at.numberWidth(rank)}
+        height={props.at.numberHeight}
+        color={color()}
+      />
+    );
+  }
+  // No images: the theme's font, as tall (a capital is about 0.71 of its size) and as near the edge (a digit has some 0.04 of empty side).
+  const fontSize = () => Math.round(props.at.numberHeight / 0.71);
   return (
     <Text
-      x={(props.x ?? 0) + props.at.numberLeft(props.rank)}
-      y={props.at.numberTop}
+      x={x() - Math.round(fontSize() * 0.04)}
+      y={Math.round(props.at.height - (fontSize() * 1.71) / 2)}
       fontFamily={theme.typography.fontFamily}
-      fontSize={props.at.fontSize}
-      lineHeight={props.at.fontSize}
-      color={props.color ?? theme.colors.mutedForeground}
+      fontSize={fontSize()}
+      lineHeight={fontSize()}
+      color={color()}
     >
-      {String(props.rank)}
+      {String(rank)}
     </Text>
   );
 }
@@ -163,7 +201,8 @@ function RankCard(props: RankCardProps): Element {
 
 /**
  * A titled row of posters in order of rank, each beside its large number (1, 2, 3, …), which stands on
- * the poster's bottom edge with its right side just behind the poster. It is a {@link ContentRail}: the
+ * the poster's bottom edge with its right side just behind the poster; the 1 starts right on the row's
+ * left edge, where a rail's first card does. It is a {@link ContentRail}: the
  * same keys, scroll, `fixedFocus`, `scrollPastEnd`, `focusMask` and scroll bar. The number and the
  * poster are one card: Enter, a click or a tap on either calls `onSelect`; the focus ring (the card's,
  * or a focus mask's) hugs the poster alone. Every item is made: give it a short list, a top 10.

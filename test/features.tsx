@@ -4479,7 +4479,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("rank rail: the focus mask hugs each poster beside its number, still from 1 to 9 and to the last one", async () => {
+    spec("rank rail: the focus mask hugs each poster beside its number, still from 2 to 9 and to the last one", async () => {
       const items = Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, title: `R ${i + 1}` }));
       let rail: HostNode | undefined;
       let layout!: () => RankLayout;

@@ -5,7 +5,7 @@ group: Block
 order: 41.5
 ---
 
-`RankRail` là một [ContentRail](/blocks/rail) cho bảng xếp hạng: "Top 10 tuần này". Mỗi poster đứng cạnh một con số lớn, là vị trí của nó trong `items`, và che mép phải của con số. Con số vẽ bằng phông của theme, đứng trên cạnh dưới của poster, và không bao giờ bị cắt: số 10 có đủ chỗ nó cần.
+`RankRail` là một [ContentRail](/blocks/rail) cho bảng xếp hạng: "Top 10 tuần này". Mỗi poster đứng cạnh một con số lớn, là vị trí của nó trong `items`, và che mép phải của con số. Con số là chữ số nét đậm, nhạt dần về phía cạnh dưới của poster, nơi nó đứng. Số 1 bắt đầu ngay ở mép trái của hàng, thẳng với tiêu đề, và số 10 có đủ chỗ nó cần.
 
 ## Import
 
@@ -34,7 +34,7 @@ Mục đầu tiên là số 1. Mọi thẻ được tạo ngay một lượt, n�
 
 <tv-preview name="block/rank-rail/focusMaskRail"></tv-preview>
 
-Nó nhận `fixedFocus`, `scrollPastEnd` và `focusMask` của một rail. Viền của mask ôm poster, không bao giờ ôm con số. Viền đứng yên từ 1 đến 9, vì các số này có chỗ rộng bằng nhau, và trượt một chút ở số 10, vốn rộng hơn.
+Nó nhận `fixedFocus`, `scrollPastEnd` và `focusMask` của một rail. Viền của mask ôm poster, không bao giờ ôm con số. Viền đứng yên từ 2 đến 9, vì các số này có chỗ rộng bằng nhau; nó trượt khi rời số 1, vốn hẹp hơn, và khi tới số 10, vốn rộng hơn.
 
 ```tsx
 import { focusMask } from "@tv-ui/component/list/focus-mask";
@@ -68,9 +68,11 @@ Mọi prop của [ContentRail](/blocks/rail#props) trừ `variant` (luôn là `p
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `numberColor` | `Color` | `colors.mutedForeground` | Màu của các con số. |
+| `numberColor` | `Color` | `colors.mutedForeground` | Màu của các con số ở phía trên; xuống đến chân số còn 30%. |
 
-Các con số theo `cardWidth`: chữ số cao khoảng 0,6 chiều cao poster.
+Các con số theo `cardWidth`: chữ số cao bằng 0,64 chiều cao poster.
+
+Chúng được vẽ bằng hình vector, nên cần extension `image` của adapter. Không có nó, con số là chữ thường bằng phông của theme, ở cùng chỗ.
 
 `RankRailSkeleton` nhận `x`, `y`, `width`, `title`, `cardWidth`, `numberColor`, `from` (thứ hạng đầu tiên nó vẽ, ở đúng chỗ của thứ hạng ấy, cho một rail đã tạo xong các thẻ đầu; mặc định 1) và `count` (thứ hạng cuối; mặc định 10).
 
@@ -90,4 +92,4 @@ Mỗi thẻ đọc thứ hạng, rồi đọc như một [Card](/blocks/card#acc
 
 ## Token của theme
 
-Các token của [ContentRail](/blocks/rail#theme-tokens) và [Card](/blocks/card#theme-tokens); các con số dùng `typography.fontFamily` và `colors.mutedForeground`.
+Các token của [ContentRail](/blocks/rail#theme-tokens) và [Card](/blocks/card#theme-tokens); các con số dùng `colors.mutedForeground`. Chữ số là của Geist, dù theme dùng phông nào.

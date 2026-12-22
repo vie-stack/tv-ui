@@ -3,10 +3,15 @@ import { createSignal, flush } from "solid-js";
 import { mount, type TestNode } from "@tv-ui/adapter-test";
 import { Box, ThemeProvider, darkTheme, imageRing, lightTheme, type Color, type HostNode } from "@tv-ui/component";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
+import { DIGITS } from "./digits";
 import { RankRail, RankRailSkeleton, rankRailHeight, useRankLayout, type RankLayout } from ".";
 
 const items = Array.from({ length: 10 }, (_, i) => ({ id: 100 + i, title: `Title ${i + 1}`, image: `${i + 1}.jpg` }));
 const texts = (root: TestNode) => [...root.walk()].filter((n) => n.kind === "text").map((n) => n.text);
+/** The numbers drawn, in order: images of digits, read back by their outlines. */
+const numberNodes = (root: TestNode) => [...root.walk()].filter((n) => n.kind === "image" && String(n.props.src).startsWith("data:image/svg"));
+const numbers = (root: TestNode) =>
+  numberNodes(root).map((n) => [...decodeURIComponent(String(n.props.src)).matchAll(/ d="([^"]+)"/g)].map((m) => DIGITS.findIndex(([, d]) => d === m[1])).join(""));
 const cards = (root: TestNode) => [...root.walk()].filter((n) => n.kind === "focusable");
 
 async function layoutOf(cardWidth?: number): Promise<RankLayout> {
@@ -23,7 +28,8 @@ test("every poster has its rank, spoken with its title; Enter and focus report t
   const onFocusItem = vi.fn();
   const { root, host } = await mount(() => <RankRail title="Top 10" items={items} autofocus onSelect={onSelect} onFocusItem={onFocusItem} />);
   await Promise.resolve();
-  expect(texts(root)).toEqual(["Top 10", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  expect(texts(root)).toEqual(["Top 10"]);
+  expect(numbers(root)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
   expect(host.focused()!.label).toBe("1, Title 1");
   host.key("right");
   expect(host.focused()!.label).toBe("2, Title 2");
@@ -32,25 +38,28 @@ test("every poster has its rank, spoken with its title; Enter and focus report t
   expect(onSelect).toHaveBeenCalledWith(items[1], 1);
 });
 
-test("a number is whole beside its poster, but for its right edge behind it, 10 as well, and is drawn before it", async () => {
+test("a number starts right on its item's left edge, the 1 on the row's, stands on the poster's foot and ends behind the poster", async () => {
   const at = await layoutOf();
   const { root } = await mount(() => <RankRail items={items} />);
   cards(root).forEach((card, i) => {
     const [number, poster] = card.children as [TestNode, TestNode];
-    expect(number.kind).toBe("text");
-    // Inside its item at the left and never over the item before it.
-    expect(number.get("x")).toBeGreaterThanOrEqual(0);
+    // The picture is the digits' ink, edge to edge: no space of a font's own before the 1.
+    expect(number.get("x")).toBe(0);
+    expect((number.get("y") as number) + (number.get("height") as number)).toBe(360);
+    // Tucked behind the poster, by less than a third of a digit.
+    const tuck = (number.get("width") as number) - at.room(i + 1);
+    expect(tuck).toBeGreaterThan(5);
+    expect(tuck).toBeLessThan(0.33 * (DIGITS[(i + 1) % 10]![0] * at.numberHeight) / 100);
     expect(poster.get("x")).toBe(at.room(i + 1));
     expect(poster.get("x")).toBeGreaterThan(number.get("x") as number);
     // Over the number on a renderer that draws its texts after its boxes too.
     expect(poster.props.zIndex).toBe(1);
     expect(card.get("width")).toBe(at.room(i + 1) + 240);
   });
-  expect(at.room(1)).toBe(at.room(9));
+  expect(new Set([2, 3, 4, 5, 6, 7, 8, 9].map(at.room)).size).toBe(1);
+  // A 1 has only the room it fills.
+  expect(at.room(1)).toBeLessThan(at.room(2));
   expect(at.room(10)).toBeGreaterThan(at.room(9));
-  // The digits stand on the poster's bottom edge, and are shorter than it.
-  expect(at.numberTop + (at.fontSize * 1.71) / 2).toBeCloseTo(360, 0);
-  expect(at.fontSize * 0.71).toBeLessThan(360);
 });
 
 test("the ring is the poster's: its own, or a focus mask's at the poster's place; nothing scales", async () => {
@@ -67,7 +76,7 @@ test("the ring is the poster's: its own, or a focus mask's at the poster's place
   const mask = [...root.walk()].find((n) => n.kind === "box" && JSON.stringify(n.get("border")) === border)!;
   const place = () => [mask.get("x"), mask.get("width"), mask.get("height")];
   expect(place()).toEqual([at.left(1) + at.room(1), 240, 360]);
-  // The row scrolls under it; it slides only for the wider room of the 10.
+  // The row scrolls under it; it slides only where the room changes: after the 1, and for the 10.
   host.key("right");
   expect(place()).toEqual([at.room(2), 240, 360]);
   expect(host.focused()!.get("scale") ?? 1).toBe(1);
@@ -93,7 +102,7 @@ test("the numbers follow the theme, or numberColor", async () => {
         <RankRail items={items} numberColor={numberColor} />
       </ThemeProvider>
     ));
-    return [...root.walk()].find((n) => n.text === "1")!.get("color");
+    return [...root.walk()].find((n) => n.kind === "image")!.get("color");
   };
   expect(await colorOf()).toBe(darkTheme.colors.mutedForeground);
   expect(await colorOf(lightTheme)).toBe(lightTheme.colors.mutedForeground);
@@ -115,11 +124,11 @@ test("the skeleton is as tall as the rail, its numbers and posters where the rai
   expect(skeleton.get("height")).toBe(rail.get("height"));
   expect(skeleton.get("height")).toBe(rankRailHeight(darkTheme, { title: "Top 10", cardWidth: 200 }));
   // As many as show in its width, the one it cuts included.
-  const shown = texts(skeleton).slice(1);
+  const shown = numbers(skeleton);
   expect(shown).toEqual(["1", "2", "3", "4", "5"].slice(0, shown.length));
   expect(at.left(shown.length)).toBeLessThan(1000);
   expect(at.left(shown.length + 1)).toBeGreaterThanOrEqual(1000);
   const posters = [...skeleton.walk()].filter((n) => n.kind === "box" && n.get("width") === 200);
   expect(posters.map((n) => n.get("x"))).toEqual(shown.map((r) => at.left(Number(r)) + at.room(Number(r))));
-  expect(texts(rest)).toEqual(["5", "6", "7", "8", "9", "10"]);
+  expect(numbers(rest)).toEqual(["5", "6", "7", "8", "9", "10"]);
 });

@@ -5,7 +5,7 @@ group: Block
 order: 41.5
 ---
 
-`RankRail` is a [ContentRail](/blocks/rail) for a ranking: "Top 10 this week". Each poster stands beside a large number, its place in `items`, and covers the number's right edge. The number is drawn in the theme's font, on the poster's bottom edge, and is never cut: 10 gets the room it needs.
+`RankRail` is a [ContentRail](/blocks/rail) for a ranking: "Top 10 this week". Each poster stands beside a large number, its place in `items`, and covers the number's right edge. The numbers are heavy digits that fade towards the poster's bottom edge, which they stand on. The 1 starts right on the row's left edge, in line with the title, and 10 gets the room it needs.
 
 ## Import
 
@@ -34,7 +34,7 @@ The first item is number 1. Every card is made at once, so give it a short list:
 
 <tv-preview name="block/rank-rail/focusMaskRail"></tv-preview>
 
-It takes a rail's `fixedFocus`, `scrollPastEnd` and `focusMask`. The mask's ring goes around the poster, never the number. It holds still from 1 to 9, whose numbers all have the same room, and slides a little for 10, which is wider.
+It takes a rail's `fixedFocus`, `scrollPastEnd` and `focusMask`. The mask's ring goes around the poster, never the number. It holds still from 2 to 9, whose numbers all have the same room, and slides after 1, which is narrower, and for 10, which is wider.
 
 ```tsx
 import { focusMask } from "@tv-ui/component/list/focus-mask";
@@ -68,9 +68,11 @@ Every [ContentRail](/blocks/rail#props) prop except `variant` (always `poster`),
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `numberColor` | `Color` | `colors.mutedForeground` | The numbers' color. |
+| `numberColor` | `Color` | `colors.mutedForeground` | The numbers' color at the top; they fade to 30% of it at the bottom. |
 
-The numbers follow `cardWidth`: their digits are about 0.6 of the poster's height.
+The numbers follow `cardWidth`: their digits are 0.64 of the poster's height.
+
+They are drawn as vector images, so they need the adapter's `image` extension. Without it they are plain text in the theme's font, in the same place.
 
 `RankRailSkeleton` takes `x`, `y`, `width`, `title`, `cardWidth`, `numberColor`, `from` (the first rank it draws, in its own place, for a rail whose first cards are made; default 1) and `count` (the last rank; default 10).
 
@@ -90,4 +92,4 @@ Each card announces its rank, then what a [Card](/blocks/card#accessibility) doe
 
 ## Theme tokens
 
-The [ContentRail](/blocks/rail#theme-tokens) and [Card](/blocks/card#theme-tokens) tokens; the numbers use `typography.fontFamily` and `colors.mutedForeground`.
+The [ContentRail](/blocks/rail#theme-tokens) and [Card](/blocks/card#theme-tokens) tokens; the numbers use `colors.mutedForeground`. Their digits are Geist's, whatever the theme's font.

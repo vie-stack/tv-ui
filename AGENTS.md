@@ -1405,12 +1405,16 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
 ### Rank rail
 
 - `RankRail` (`@tv-ui/block/rank-rail`, `packages/block/src/rank-rail`) is a `ContentRail` through its `renderItem`: posters
-  in order, each beside a large number (its place in `items`, from 1) in `colors.mutedForeground` or `numberColor`, which
-  stands on the poster's bottom edge with its right side behind the poster. The number is a `Text` of the theme's font
-  measured by `useMeasureText`, drawn before the poster (the poster's box has a `zIndex`, or @solidtv/renderer, which
-  draws its texts after its boxes, puts the number over it), never cut: every single digit has the same room (the widest
-  digit's, less the overlap), so a focus mask holds still from 1 to 9, and a longer number has its own, which the mask
-  slides over. `useRankLayout(cardWidth)` gives those places; the rail, `RankRailSkeleton` (the numbers drawn, the posters'
+  in order, each beside a large number (its place in `items`, from 1) in `colors.mutedForeground` or `numberColor`, fading
+  to 30 % at its foot, which stands on the poster's bottom edge with its right side behind the poster. The number is a
+  picture: an SVG of Geist ExtraBold's digits (`digits.ts`, outlines, OFL: an app loads its font in one weight, and no
+  adapter strokes or fades a text), white and tinted as an Icon is, so a theme switch recolors it. adapter-viestack
+  keeps each inline SVG it loaded, so the rail's numbers are there in the frame its skeleton goes. Its box is the ink's
+  own, so the 1 starts right on the row's left edge, flush with the title and the other rails' first cards. 2 to 9 have
+  the same room (`SHOWN`), so a focus mask holds still there; the 1, about half as wide, and the 10 have their own, which
+  the mask slides over. Without the adapter's `image` extension it is a `Text` of the theme's font, as tall and in the
+  same place (the poster's box has a `zIndex`, or @solidtv/renderer, which draws its texts after its boxes, puts the text
+  over it). `useRankLayout(cardWidth)` gives those places; the rail, `RankRailSkeleton` (the numbers drawn, the posters'
   places filled) and an app's own `CardPlace` all read it, never a second copy.
 - The number and the poster are one focusable, so a press on either opens the title; the ring, the hover look and a
   finger's shade are the poster's alone. The rail wraps the `focusMask` it is given: the list reports the whole item's

@@ -14,6 +14,13 @@ import { globalScope } from "@tv-ui/core";
 
 const isPlain = (tint: string) => /^#ffffff(ff)?$/i.test(tint);
 
+/**
+ * The inline SVGs (`data:`: the kit's icons, a rank rail's numbers) loaded so far, a few small vector
+ * images an app has: one drawn again by another node (a row in its skeleton's place) is there in the same
+ * frame, instead of blank until the browser decodes it again.
+ */
+const inlineSvgs = new Map<string, HTMLImageElement>();
+
 /** Adds `Image`: what the kit's Image, Avatar and Icon draw pictures with. */
 export const image: HostAdapterExtension = (adapter) => {
   const k = internalOf(adapter);
@@ -75,20 +82,21 @@ export const image: HostAdapterExtension = (adapter) => {
       const probe = (src: string) => {
         if (probing === src) return;
         probing = src;
-        probeImage(
-          src,
-          (img) => {
-            if (current !== src) return;
-            loaded = { img, src };
-            if (isSvg) {
-              natural = { width: img.naturalWidth || node._w, height: img.naturalHeight || node._h };
-              fit();
-              loadedOnce(src, natural);
-            }
-            paint();
-          },
-          () => failedOnce(src),
-        );
+        const got = (img: HTMLImageElement) => {
+          if (isSvg && src.startsWith("data:")) inlineSvgs.set(src, img);
+          if (current !== src) return;
+          loaded = { img, src };
+          if (isSvg) {
+            natural = { width: img.naturalWidth || node._w, height: img.naturalHeight || node._h };
+            fit();
+            loadedOnce(src, natural);
+          }
+          paint();
+        };
+        const known = inlineSvgs.get(src);
+        // Not in the effect that asks: `onLoad` may write a signal. Before the next frame all the same.
+        if (known) void Promise.resolve(known).then(got);
+        else probeImage(src, got, () => failedOnce(src));
       };
       const paint = () => {
         const src = current;
