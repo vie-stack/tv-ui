@@ -154,9 +154,12 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
   const motion = (): Motion => (reduced() ? { duration: 0 } : motionOf(theme));
   const items: HostNode[] = [];
   const activeIndex = () => Math.max(0, slot.items.findIndex((i) => i.id === slot.active));
+  // Back where the focus was, where it shows: no list moves (`scroll: false`), so a page the wheel, a drag
+  // or a finger scrolled while the focus stayed on a row out of view stays where the user left it, as a
+  // layer gives its opener the focus back. The next key brings that row back (`nearestVisible`: the one in view).
   const toPage = () => {
     const page = slot.pageList();
-    if (page) focus(page);
+    if (page) focus(page, { scroll: false });
   };
   const toItem = () => {
     const item = items[activeIndex()];

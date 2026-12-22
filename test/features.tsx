@@ -8047,6 +8047,64 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBe("Play");
       cleanup();
     });
+    spec("nav rail: closing it gives the focus back where it shows: a page the wheel scrolled stays where it was, whether the toggle, the scrim, Escape or Right closes it", async () => {
+      let first: HostNode | undefined;
+      const ui = () => (
+        <NavLayout position="left" rail={navRail({ expandLabel: "Open", collapseLabel: "Close" })} items={[{ id: "home", label: "Home" }, { id: "search", label: "Search" }]} active="home" scrollBar={scrollBar()}>
+          <Button ref={(n) => (first = n)} autofocus label="Row 1" width={400} height={400} />
+          <Button label="Row 2" width={400} height={400} />
+          <Button label="Row 3" width={400} height={400} />
+          <Button label="Row 4" width={400} height={400} />
+          <Button label="Row 5" width={400} height={400} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["scroll", "reveal", "nearestVisible", "focusScope", "overlay", "touch"]);
+      await a.layout();
+      const host = a.host();
+      // The page's list: the first list around its rows.
+      let list = host.parentNode!(first!);
+      while (list && !host.listState?.(list)) list = host.parentNode!(list);
+      const page = metricsOf(a, list!);
+      const top = () => -page.get().offset;
+      const start = top();
+      // The toggle's place, read once the keys reach it: Left opens the rail, Down twice is its toggle, Right closes it.
+      await a.key("ArrowLeft");
+      await a.key("ArrowDown");
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Close");
+      const box = host.bounds!(host.activeNode!()!);
+      const toggle = { x: SIDE_NAV_WIDTH / 2, y: box.y + box.height / 2 };
+      await a.key("ArrowRight");
+      await a.wait(400);
+      expect(a.focused()).toBe("Row 1");
+      expect(top()).toBe(start);
+      // The wheel scrolls the page 600 down; Row 1 keeps the focus, out of view. The rail, opened by a click
+      // on its toggle and closed in each way, gives the focus back and moves no list (it once brought Row 1
+      // back into view: the page jumped to its top).
+      await a.wheel(1000, 500, 0, 600);
+      await a.wait(400);
+      const scrolled = top();
+      expect(scrolled).toBeLessThan(start - 300);
+      expect(a.focused()).toBe("Row 1");
+      const closes: ["toggle" | "scrim" | "Escape" | "Right", () => Promise<unknown>][] = [
+        ["toggle", () => a.click(toggle.x, toggle.y)],
+        ["scrim", () => a.click(1500, 500)],
+        ["Escape", () => a.key("Escape")],
+        ["Right", () => a.key("ArrowRight")],
+      ];
+      for (const [how, close] of closes) {
+        await a.click(toggle.x, toggle.y);
+        await a.layout();
+        expect(a.focused(), how).toBe("Home, current");
+        await close();
+        await a.wait(400);
+        await a.layout();
+        // The pointer leaves the focus on Row 1, out of view; a key lands on the row in view (nearestVisible).
+        expect(a.focused(), how).toBe(how === "toggle" || how === "scrim" ? "Row 1" : "Row 3");
+        expect(top(), how).toBe(scrolled);
+      }
+      cleanup();
+    });
     spec("nav layout: the bar at the top stays fixed while the page scrolls under it; Up from the first row reaches it, Down goes back, and a click on a tab over the page presses the tab", async () => {
       const pressed: string[] = [];
       let first: HostNode | undefined;
