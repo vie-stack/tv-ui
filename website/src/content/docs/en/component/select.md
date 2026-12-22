@@ -60,7 +60,7 @@ const [quality, setQuality] = createSignal<string | null>("Auto");
 
 ### Placeholder and clearing
 
-`placeholder` shows while nothing is chosen. `clearable` adds an option at the top of the menu, labeled with the placeholder, that sets the value back to `null`. `maxVisible` sets how many options show at once; the rest scroll:
+`placeholder` shows while nothing is chosen. `clearable` adds an option at the top of the menu, labeled with the placeholder, that sets the value back to `null`. `maxVisible` sets how many options show at once; the rest scroll, as a web page's select list does (the keys, the wheel, the app's scroll bar beside them, a drag, a swipe), and the menu opens scrolled to the chosen option:
 
 <tv-preview name="component/select/placeholder"></tv-preview>
 
@@ -313,7 +313,7 @@ Every [base Select](/base/select) prop except `style` is accepted (`items`, `val
 
 | Key | Action |
 | --- | --- |
-| **Enter** / OK on the field | Opens the menu, with focus on the selected option (the first, when none is). |
+| **Enter** / OK on the field | Opens the menu, with focus on the selected option (the first, when none is), already in view. |
 | A letter (keyboard) on the field | Chooses the next option that starts with it, without opening the menu. |
 | **Up** / **Down** in the menu | Moves between options, skipping disabled ones; the list scrolls to keep focus in view. At the ends focus stays in the menu. |
 | **Left** / **Right** in the menu | Nothing: the menu keeps them. |
@@ -332,12 +332,13 @@ With [`usePointer`](/base/pointer) running:
 - **Click** on the field or on its label opens the menu, and another click on either closes it again, as a web page's select does; focus goes back to the field. **Click** on an option chooses it.
 - The cursor is the hand over the field and over the label's text.
 - **Hover** over the field turns its border `colors.mutedForeground` at the same width (no ring); over an option it marks it, and a click chooses it.
-- **Wheel** moves through the options.
+- **Wheel** and **trackpad** over a long menu scroll its options by pixels (never the page behind it); the app's scroll bar shows beside them, in the menu's padding, and drags them. A **drag** moves them too, choosing nothing.
 - A **click** outside the menu closes it.
 
 ## Touch
 
 - **Tap** the field or its label to open the menu, and again to close it; tap an option to choose it.
+- **Swipe** a long menu to scroll its options; it glides on after the finger lifts and chooses nothing.
 - A tap outside the menu closes it.
 
 ## Accessibility

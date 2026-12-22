@@ -445,6 +445,109 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    for (const withBar of [false, true]) {
+      spec(`select: a long menu opens on the chosen option and scrolls by the wheel, a drag, a swipe and the keys ${withBar ? "with the app's scroll bar beside its options" : "with no scroll bar"}; the page behind never scrolls`, async () => {
+        const page = { list: undefined as HostNode | undefined, field: undefined as HostNode | undefined };
+        const countries = Array.from({ length: 40 }, (_, i) => `Country ${i}`);
+        const body = () => (
+          <Box width={1920} height={1080}>
+            <List ref={(n) => (page.list = n)} orientation="vertical" gap={0} width={1800} height={1080} scroll="edge">
+              <Box width={1800} height={900}>
+                <SelectField ref={(n: HostNode) => (page.field = n)} x={100} y={700} label="Region" items={countries} defaultValue="Country 20" maxVisible={8} stageHeight={1080} />
+              </Box>
+              <Button label="Below" width={1800} height={900} />
+            </List>
+            <ScrollBar target={() => page.list} x={1904} y={0} height={1080} show="always" />
+          </Box>
+        );
+        const ui = () => <ThemeProvider theme={darkTheme}>{withBar ? <ScrollBarProvider bar={scrollBar({ drag: true, show: "always" })}>{body()}</ScrollBarProvider> : body()}</ThemeProvider>;
+        const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+        await a.layout();
+        const behind = metricsOf(a, page.list!);
+        const host = a.host();
+        // OK opens it (a click on the field opens it the same way: the specs above).
+        await a.focus(page.field!);
+        await a.key("Enter");
+        await a.wait(50);
+        await a.layout();
+        // Focus is on the chosen option, and it shows within the options' view at once.
+        const chosen = host.activeNode!()!;
+        expect(a.focused()?.startsWith("Country 20")).toBe(true);
+        const options = host.parentNode!(chosen)!;
+        const view = host.bounds!(host.parentNode!(options)!);
+        // Where an option is drawn, the options' scroll included.
+        const inView = (node: HostNode) => {
+          const top = a.drawn(node).y;
+          return top >= view.y - 0.5 && top + host.bounds!(node).height <= view.y + view.height + 0.5;
+        };
+        expect(inView(chosen)).toBe(true);
+        const rows = () => host.childNodes!(options);
+        const first = rows()[0]!;
+        const at = () => a.drawn(first).y;
+        const start = at();
+        expect(behind.get().offset).toBe(0);
+        // The wheel over the options scrolls them by pixels; the page behind stays, and the focus too.
+        const x = view.x + view.width / 2;
+        const y = view.y + view.height / 2;
+        await a.mouseMove(x, y);
+        await a.wheel(x, y, 0, 120);
+        await a.wait(400);
+        expect(start - at()).toBeCloseTo(120, 0);
+        expect(behind.get().offset).toBe(0);
+        expect(a.focused()?.startsWith("Country 20")).toBe(true);
+        // At their end they stop with the last option in view, and the gesture never goes on to the page.
+        await a.wheel(x, y, 0, 5000);
+        await a.wait(400);
+        expect(inView(rows()[39]!)).toBe(true);
+        await a.wait(300);
+        await a.wheel(x, y, 0, 5000);
+        await a.wait(400);
+        expect(behind.get().offset).toBe(0);
+        await a.wait(300);
+        await a.wheel(x, y, 0, -100000);
+        await a.wait(400);
+        expect(at()).toBeCloseTo(view.y, 0);
+        // A press that moves drags the options and glides on; a finger's swipe too. Neither chooses one.
+        await a.mouseDown(x, y + 100);
+        await a.mouseDrag(x, y + 60);
+        await a.mouseDrag(x, y + 20);
+        await a.mouseDrag(x, y - 20);
+        await a.mouseUp(x, y - 20);
+        await a.wait(1500);
+        expect(view.y - at()).toBeGreaterThan(100);
+        await a.wait(300);
+        await a.wheel(x, y, 0, -100000);
+        await a.wait(400);
+        expect(at()).toBeCloseTo(view.y, 0);
+        await a.touchStart(x, y + 100);
+        await a.touchMove(x, y + 50);
+        await a.touchMove(x, y);
+        await a.touchMove(x, y - 50);
+        await a.touchEnd(x, y - 50);
+        await a.wait(1500);
+        expect(view.y - at()).toBeGreaterThan(100);
+        expect(a.labels().some((l) => l.startsWith("Country 0"))).toBe(true);
+        expect(behind.get().offset).toBe(0);
+        // The keys keep the focused option in view: from Country 20 down to Country 35, then up to Country 5.
+        for (let i = 0; i < 15; i++) await a.key("ArrowDown");
+        await a.wait(400);
+        expect(a.focused()?.startsWith("Country 35")).toBe(true);
+        expect(inView(host.activeNode!()!)).toBe(true);
+        for (let i = 0; i < 30; i++) await a.key("ArrowUp");
+        await a.wait(400);
+        expect(a.focused()?.startsWith("Country 5")).toBe(true);
+        expect(inView(host.activeNode!()!)).toBe(true);
+        expect(behind.get().offset).toBe(0);
+        // Back closes it, the focus back on the field.
+        await a.key("Escape");
+        expect(a.focused()).toBe("Region, pop-up button, Country 20");
+        // A whole click on the page: the drag above ended with no click (a browser's click after a drag
+        // is the drag's), and a press with no click left in an overlay must not outlive this spec.
+        await a.click(960, 1000);
+        cleanup();
+      });
+    }
+
     spec("links: a middle click opens the link in a new tab, Ctrl or Cmd+click a new tab, Shift+click a new window; none presses it", async () => {
       const onPress = vi.fn(() => true);
       const { ui } = linkPage(onPress, false);
