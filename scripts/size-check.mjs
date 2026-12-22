@@ -7,6 +7,9 @@
 // - The plain apps (plain-*.tsx: an Input and nothing else) must not contain any module of an
 //   opt-in feature or of a component they do not use. They and block-search (the search block
 //   with its default keyboard) must not grow past scripts/size-baseline.json by more than noise.
+//   block-hero (the plain hero, with none of its opt-in parts) is held to it too, and its minified size
+//   may grow by at most HERO_MIN_NOISE bytes: what the opt-in parts need from it are a few hooks, their code
+//   lives in their own modules.
 // - Every other app shows what one feature (or one more component) costs on top of the plain
 //   styled Input.
 // - Each block app (block-<name>.tsx) imports one block of @tv-ui/block: it may contain only that
@@ -26,7 +29,7 @@
 // - The app-* apps measure @tv-ui/app: its shared start, its frame, its router and the whole default
 //   setup on each adapter (app-solidtv, app-viestack). They are held to the baseline too; no other app may hold its code.
 //
-// Run `pnpm build` first. `--write` records the current sizes of the plain apps, block-search and the app-* apps as the baseline.
+// Run `pnpm build` first. `--write` records the current sizes of the plain apps, block-search, block-hero and the app-* apps as the baseline.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -144,7 +147,10 @@ const APP_BACK_BUTTON = /\/app\/dist\/back-button\.js$/;
 const NOISE = 0.01;
 // The apps held to scripts/size-baseline.json: the plain apps, the search block with its default
 // keyboard (another keyboard is the opt-in search/keyboard module), and @tv-ui/app's setups (app-*).
-const BUDGETED = /^(plain-|block-search$|app-)/;
+const BUDGETED = /^(plain-|block-search$|block-hero$|app-)/;
+// How many bytes the plain hero's minified code may grow past its baseline: the hooks its opt-in parts
+// (slides, portrait, video) use. The minified size is the same on every machine, unlike gzip's.
+const HERO_MIN_NOISE = 16;
 // The apps whose defaults are the adapter's pointer extensions (drag, touch, focus entry, focus visible):
 // they may hold them without being named after each.
 const DEFAULTS = /^app-(solidtv|viestack)$/;
@@ -421,6 +427,8 @@ for (const file of apps) {
     const base = baseline[name];
     const budget = base && Math.round(base.gzip * NOISE);
     if (base && !write && r.gzip > base.gzip + budget) errors.push(`${name} grew from ${base.gzip} to ${r.gzip} bytes gzipped (noise is ${budget})`);
+    if (base && !write && name === "block-hero" && r.min > base.min + HERO_MIN_NOISE)
+      errors.push(`${name} grew from ${base.min} to ${r.min} bytes minified (at most ${HERO_MIN_NOISE}): put the code of an opt-in part in its own module`);
   }
   if (name.startsWith("plain-")) {
     const leaked = r.modules.filter((m) => FEATURE.test(m.replaceAll("\\", "/")) || UNUSED.test(m.replaceAll("\\", "/")));

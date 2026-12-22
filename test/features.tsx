@@ -7799,18 +7799,18 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       const [shown, setShown] = createSignal(false);
       let control: HeroVideoControl | undefined;
       const hover = (e: unknown) => control?.hover(!!e);
-      const ui = () => (
+      const video = heroVideo({ shown, compact: true, control: (c) => (control = c) });
+      const ui = () => {
+        const text = video.text({ title: "Title", rank: <Text>TOP 10</Text>, meta: ["2024", "PG"], description: "One line of overview" });
+        return (
         <Box width={1920} height={1080}>
           <HeroBanner
+            {...text}
             width={1920}
             height={860}
-            title="Title"
-            rank={<Text>TOP 10</Text>}
-            meta={["2024", "PG"]}
-            description="One line of overview"
             slides={heroSlides()}
             thumbnails={["t0.jpg", "t1.jpg"]}
-            video={heroVideo({ shown, compact: true, control: (c) => (control = c) })}
+            video={video}
             autofocus
             actions={
               <>
@@ -7821,7 +7821,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
             aside={<HeroButton label="Mute">Mute</HeroButton>}
           />
         </Box>
-      );
+        );
+      };
       const a = await mount(ui, ["focusScope", "overlay", "hover"]);
       await a.layout();
       expect(a.focused()).toBe("Watch now");

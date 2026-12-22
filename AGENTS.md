@@ -160,7 +160,7 @@ pnpm rings
 # Shipped code calls no built-in, and writes no CSS, newer than Chromium 53 (after `pnpm build`)
 pnpm legacy
 
-# Record the current sizes of the plain apps, block-search and the app-* apps as the new baseline (only when growth is intended; commit scripts/size-baseline.json)
+# Record the current sizes of the plain apps, block-search, block-hero and the app-* apps as the new baseline (only when growth is intended; commit scripts/size-baseline.json)
 # CI's gzip (Linux) comes out a little larger than a Mac's for the same bytes (min sizes match): when the gap matters, take the gzip sizes from the CI run's `pnpm size` log
 node scripts/size-check.mjs --write
 ```
@@ -1392,16 +1392,23 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `listState`) is not 0, since it does not move with the page. When it starts, mutes and stops is the app's.
   `HeroMuteButton` (same subpath) is its round mute button: a `secondary` `HeroButton` with `volume2`, `volumeX`
   while `muted`, for the aside. `compact` (`true` or `{ scale, delay, scrim }`) folds the text while the video
-  shows: the banner hands the feature its text in three parts (`HeroVideoParts.text`: the lines above the title,
-  the title, the lines under it), the scrims' share (`scrim`), its actions' list (`actions`) and the pointer over
-  the text's column (`hover`, from the slides' swipe surface through `HeroSlidesContext.hover`); the feature folds
-  the lines to no height (`Fold`, clipped, alpha 0), scales the title to `HERO_COMPACT_SCALE` from its bottom left
-  (`Shrink`: its box the scaled height, its content moved by half of what it loses, x/y/scale on one ease), and
-  keeps `HERO_COMPACT_SCRIM` of the scrims; it unfolds while the focus has moved onto the actions (never for the
-  focus resting there when the video starts), the pointer is over the text column or the app reports one of its
-  controls (`control.hover`), and folds again `HERO_COMPACT_DELAY` after; at once under reduced motion. The banner
-  makes its text parts again only when one comes or goes (`hasUpper`, `hasLower` memos). The wiring costs the
-  plain hero block a few bytes; size app `block-hero-video` (`BLOCK_OPT_IN`, which may hold `hero/button`). Unit
+  shows, all of it in the video module: `heroVideo()` returns a `HeroVideo`, the feature with `text(parts)`, which
+  the app calls once with the banner's text (`HeroVideoText`; changing values as functions) and spreads on the
+  banner (`HeroVideoTextProps`): the eyebrow and the rank go in the banner's `rank` slot (`FoldedRank`), the title or
+  its logo in `logo` (`FoldedTitle`), the facts, chips and description in `chips` (`FoldedFacts`), each a getter made
+  once when the banner reads it, after the banner ran the feature (which makes the fold state, `compactOf`, under
+  the banner's owner). The parts fold to no height (`Fold`, clipped, alpha 0), the title scales to
+  `HERO_COMPACT_SCALE` from its bottom left (its box the scaled height less the gap the folded facts leave, its
+  content moved by half of what it loses, x/y/scale on one ease), and `wrap` keeps `HERO_COMPACT_SCRIM` of the
+  scrims (the banner hands `wrap` the picture and the scrims, `[picture, scrims]`); it unfolds while the focus has
+  moved onto the actions (the banner's column, the box around the title's, and within the text's width where the
+  adapter has `bounds`; never for the focus resting there when the video starts), the pointer is over the text
+  column (the feature sets `HeroSlidesContext.hover`, which the slides' swipe surface calls) or the app reports one
+  of its controls (`control.hover`), and folds again `HERO_COMPACT_DELAY` after; at once under reduced motion.
+  Without `compact` `text()` gives the props back as they are. The plain hero pays only the hooks (one context
+  object for portrait, video and slides; the backdrop handed as a pair): `block-hero` is held to the baseline, its
+  minified size at most `HERO_MIN_NOISE` (16) bytes past it (`scripts/size-check.mjs`); size app `block-hero-video`
+  (`BLOCK_OPT_IN`, which may hold `hero/button`). Unit
   tests in `hero.test.tsx`; spec "hero video compact: …" in `test/features.tsx` (both adapters); docs
   `block/hero.md#herovideo`.
 - Slides are the feature `slides={heroSlides()}` (`packages/block/src/hero/slides/index.tsx`), with the

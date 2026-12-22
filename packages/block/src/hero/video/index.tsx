@@ -3,11 +3,14 @@
 // ships none of it.
 import { Show, createEffect, createSignal, omit, untrack, type Element } from "solid-js";
 import { volume2, volumeX } from "@tv-ui/core/icons";
-import { Box, useActiveNode, useHost, useTheme, type HostLayout, type HostNode, type HostPointerEvent, type Motion, type OmitProps } from "@tv-ui/component";
+import { sideInset } from "@tv-ui/core";
+import { Box, Text, useActiveNode, useHost, useTheme, useViewport, type HostLayout, type HostNode, type HostPointerEvent, type Motion, type OmitProps } from "@tv-ui/component";
+import { textOf } from "../../shared/style";
+import { heroContentWidth } from "../../shared/layout";
 import { HeroButton, type HeroButtonProps } from "../button";
-import type { HeroVideoContext, HeroVideoFeature, HeroVideoParts, HeroVideoText } from "../HeroBanner";
+import type { HeroBannerProps, HeroVideoContext, HeroVideoFeature, HeroVideoParts } from "../HeroBanner";
 
-export type { HeroVideoContext, HeroVideoFeature, HeroVideoParts, HeroVideoText } from "../HeroBanner";
+export type { HeroVideoContext, HeroVideoFeature, HeroVideoParts } from "../HeroBanner";
 
 /** The title's size while a compact banner's text is folded: {@link HeroVideoCompact.scale}'s default. */
 export const HERO_COMPACT_SCALE = 0.6;
@@ -69,16 +72,49 @@ export interface HeroVideoOptions {
   control?: (control: HeroVideoControl) => void;
   /**
    * Folds the banner's text while the video shows, so the video is seen: the lines above the title
-   * (the rank) and under it (the facts, the chips, the description) fade and fold away, the title or
-   * its logo shrinks to `scale` from its bottom left corner, and the text's scrims lighten; the
-   * actions and the aside stay. The focus moving onto the actions (Left or Right between them, Up or
-   * Down onto them), or the pointer over the text (the swipe surface of `slides`) or over a control
-   * the app reports through `control.hover`, unfolds it; `delay` after the focus or the pointer left
-   * it folds again. The focus resting on the actions when the video starts does not hold it open.
-   * Under reduced motion it changes at once. `true` for the defaults. Read once.
+   * (the eyebrow, the rank) and under it (the facts, the chips, the description) fade and fold away,
+   * the title or its logo shrinks to `scale` from its bottom left corner, and the text's scrims
+   * lighten; the actions and the aside stay. The banner's text then goes through the feature's
+   * {@link HeroVideo.text}. The focus moving onto the actions (Left or Right between them, Up or Down
+   * onto them), or the pointer over the text (the swipe surface of `slides`) or over a control the app
+   * reports through `control.hover`, unfolds it; `delay` after the focus or the pointer left it folds
+   * again. The focus resting on the actions when the video starts does not hold it open. Under reduced
+   * motion it changes at once. `true` for the defaults. Read once.
    */
   compact?: boolean | HeroVideoCompact;
 }
+
+/** A value, or a function that reads it where it draws (a slide's facts). */
+export type HeroVideoValue<T> = T | (() => T);
+
+/** The banner's text, given to {@link HeroVideo.text}: the banner's props of the same names. */
+export interface HeroVideoText {
+  title: HeroVideoValue<string>;
+  eyebrow?: HeroVideoValue<string | undefined>;
+  rank?: Element;
+  logo?: Element;
+  meta?: HeroVideoValue<readonly string[] | undefined>;
+  chips?: Element;
+  description?: HeroVideoValue<string | undefined>;
+  descriptionLines?: number;
+}
+
+/** The banner props {@link HeroVideo.text} gives: spread them on the `HeroBanner`. */
+export type HeroVideoTextProps = Pick<HeroBannerProps, "title" | "eyebrow" | "rank" | "logo" | "meta" | "chips" | "description" | "descriptionLines">;
+
+/** A {@link HeroVideoFeature} with what goes with it: give it as the banner's `video`. */
+export interface HeroVideo extends HeroVideoFeature {
+  /**
+   * The banner's text as banner props, to spread on it (`<HeroBanner {...text} video={video} />`, `text`
+   * made once in the component): with `compact`, the rank and the eyebrow in the banner's `rank`, the
+   * title or its logo in its `logo`, the facts, the chips and the description in its `chips`, each in a
+   * box that folds while the video plays; without it, the same props as given. Values given as
+   * functions are read where they draw. Call it once per banner.
+   */
+  text(text: HeroVideoText): HeroVideoTextProps;
+}
+
+const read = <T,>(v: HeroVideoValue<T>): T => (typeof v === "function" ? (v as () => T)() : v);
 
 /**
  * A trailer in a {@link HeroBanner}'s backdrop: give it as `video={heroVideo({ shown })}`. The banner
@@ -88,11 +124,60 @@ export interface HeroVideoOptions {
  * `control`'s `place()`. Starting it after a delay, muting it, and stopping it when the slide turns, the
  * page scrolls or the app goes to the background are the app's too. Options are read once.
  */
-export function heroVideo(options: HeroVideoOptions): HeroVideoFeature {
-  return (c) => videoOf(c, options);
+export function heroVideo(options: HeroVideoOptions): HeroVideo {
+  const compact = options.compact;
+  const look: HeroVideoCompact = typeof compact === "object" ? compact : {};
+  // Made by the banner, as it reads the feature, before it reads its text.
+  let folding: Folding | undefined;
+  const feature = ((c: HeroVideoContext) => {
+    if (compact) {
+      folding = compactOf(c, options, look.delay ?? HERO_COMPACT_DELAY);
+      c.hover = folding.textHover;
+    }
+    return videoOf(c, options, look, folding);
+  }) as HeroVideo;
+  feature.text = (t) => {
+    if (!compact)
+      return {
+        get title() {
+          return read(t.title);
+        },
+        get eyebrow() {
+          return t.eyebrow && read(t.eyebrow);
+        },
+        rank: t.rank,
+        logo: t.logo,
+        get meta() {
+          return t.meta && read(t.meta);
+        },
+        chips: t.chips,
+        get description() {
+          return t.description && read(t.description);
+        },
+        descriptionLines: t.descriptionLines,
+      };
+    const lower = !!(t.meta || t.chips || t.description);
+    let rank: Element, logo: Element, chips: Element;
+    return {
+      get title() {
+        return read(t.title);
+      },
+      // Made once, when the banner reads them (after it read the feature).
+      get rank() {
+        return t.eyebrow || t.rank ? (rank ??= <FoldedRank folding={folding} text={t} />) : undefined;
+      },
+      get logo() {
+        return (logo ??= <FoldedTitle folding={folding} text={t} scale={look.scale ?? HERO_COMPACT_SCALE} lower={lower} />);
+      },
+      get chips() {
+        return lower ? (chips ??= <FoldedFacts folding={folding} text={t} />) : undefined;
+      },
+    };
+  };
+  return feature;
 }
 
-function videoOf(c: HeroVideoContext, options: HeroVideoOptions): HeroVideoParts {
+function videoOf(c: HeroVideoContext, options: HeroVideoOptions, look: HeroVideoCompact, folding: Folding | undefined): HeroVideoParts {
   const theme = useTheme();
   const host = useHost();
   // Reduced motion as `useReducedMotion` reads it (the theme's or the platform's), without its module.
@@ -104,82 +189,87 @@ function videoOf(c: HeroVideoContext, options: HeroVideoOptions): HeroVideoParts
     for (let n = box && host.parentNode?.(box); n && host.listState; n = host.parentNode!(n)) sum += Math.abs(host.listState(n)?.offset ?? 0);
     return sum;
   };
-  const compact = untrack(() => options.compact);
-  const look: HeroVideoCompact = typeof compact === "object" ? compact : {};
-  const folding = compactOf(!!compact, options.shown, look.delay ?? HERO_COMPACT_DELAY);
   options.control?.({
     place: () => (box && host.bounds ? host.bounds(box) : undefined),
     offset,
     hover: (over) => folding?.hover("control", over),
     folded: () => !!folding?.folded(),
   });
-  const wrap = (backdrop: Element): Element => (
-    <>
-      <Show when={options.layer && options.shown()}>
-        <Box width={c.width()} height={c.backdropHeight()} clip>
-          {options.layer!()}
+  return {
+    wrap: ([backdrop, scrims]) => (
+      <>
+        <Show when={options.layer && options.shown()}>
+          <Box width={c.width()} height={c.backdropHeight()} clip>
+            {options.layer!()}
+          </Box>
+        </Show>
+        <Box
+          ref={(n: HostNode) => (box = n)}
+          width={c.width()}
+          height={c.backdropHeight()}
+          alpha={options.shown() ? 0 : 1}
+          transition={fade() > 0 ? { alpha: { duration: fade(), easing: theme.motion.easing } } : undefined}
+        >
+          {backdrop}
         </Box>
-      </Show>
-      <Box
-        ref={(n: HostNode) => (box = n)}
-        width={c.width()}
-        height={c.backdropHeight()}
-        alpha={options.shown() ? 0 : 1}
-        transition={fade() > 0 ? { alpha: { duration: fade(), easing: theme.motion.easing } } : undefined}
-      >
-        {backdrop}
-      </Box>
-    </>
-  );
-  if (!folding) return { wrap };
-  const folded = folding.folded;
-  const scale = look.scale ?? HERO_COMPACT_SCALE;
-  const keep = look.scrim ?? HERO_COMPACT_SCRIM;
-  const motion = () => (fade() > 0 ? { duration: fade(), easing: theme.motion.easing } : undefined);
-  const text = (t: HeroVideoText): Element => (
-    <Box width={t.width} direction="column">
-      <Show when={t.top}>
-        <Fold folded={folded()} width={t.width} motion={motion()} padding={[0, 0, theme.spacing.sm, 0]}>
-          {t.top}
-        </Fold>
-      </Show>
-      <Shrink scale={folded() ? scale : 1} width={t.width} motion={motion()}>
-        {t.title}
-      </Shrink>
-      <Show when={t.bottom}>
-        <Fold folded={folded()} width={t.width} motion={motion()} padding={[theme.spacing.sm, 0, 0, 0]}>
-          {t.bottom}
-        </Fold>
-      </Show>
-    </Box>
-  );
-  const scrim = () => {
-    const m = motion();
-    return { share: folded() ? keep : 1, transition: m && { alpha: m } };
+        {folding ? (
+          // Lighter while folded, so the video is not dimmed.
+          <Box alpha={folding.folded() ? (look.scrim ?? HERO_COMPACT_SCRIM) : 1} transition={folding.motion() && { alpha: folding.motion()! }}>
+            {scrims}
+          </Box>
+        ) : (
+          scrims
+        )}
+      </>
+    ),
   };
-  return { wrap, text, scrim, actions: folding.actions, hover: (e: HostPointerEvent | null) => folding.hover("text", !!e) };
 }
 
-/** When a compact banner folds: the video shown, and neither the focus come onto the actions nor the pointer over it. */
-function compactOf(on: boolean, shown: () => boolean, delay: number) {
-  if (!on) return undefined;
+type Folding = ReturnType<typeof compactOf>;
+
+/**
+ * When a compact banner folds: the video shown, and neither the focus come onto the text column's controls (the
+ * actions; not the aside or the thumbnails at the row's far end) nor the pointer over the text or a control the app
+ * reports. Unfolds at once, folds `delay` after.
+ */
+function compactOf(c: HeroVideoContext, options: HeroVideoOptions, delay: number) {
+  const shown = options.shown;
+  const theme = useTheme();
   const host = useHost();
+  const viewport = useViewport();
   const active = useActiveNode();
-  let actions: HostNode | undefined;
-  const within = (node: HostNode | null) => {
-    for (let n = node; n; n = host.parentNode?.(n) ?? null) if (n === actions) return true;
-    return false;
+  const inset = () => sideInset(theme, viewport().width);
+  const column = () => heroContentWidth(theme, c.width(), c.props.contentWidth, inset());
+  const motion = (): Motion | undefined => (theme.motion.reduced || host.reducedMotion?.() ? undefined : { duration: options.fade ?? 2 * theme.motion.duration, easing: theme.motion.easing });
+  // The title's box: the banner's column of text and actions is the box around it.
+  let title: HostNode | undefined;
+  // In the content (the text and the actions' row) and, where the adapter tells, in the text's column.
+  const onAction = (node: HostNode | null) => {
+    const content = title && host.parentNode?.(title);
+    let n = node;
+    while (n && n !== content) n = host.parentNode?.(n) ?? null;
+    if (!n || !node) return false;
+    const b = host.bounds?.(node);
+    const at = host.bounds?.(n);
+    return !b || !at || b.x + b.width <= at.x + column() + 1;
   };
   const [focusOpen, setFocusOpen] = createSignal(false, { ownedWrite: true });
   const [hovers, setHovers] = createSignal<{ text: boolean; control: boolean }>({ text: false, control: false }, { ownedWrite: true });
   const [folded, setFolded] = createSignal(false, { ownedWrite: true });
   // The focus moving (never the focus resting where it was when the video started).
   let last: HostNode | null = null;
-  createEffect(active, (node) => {
-    if (node === last) return;
-    last = node;
-    setFocusOpen(untrack(shown) && within(node));
-  });
+  // Where the node is is read in the compute: the banner's props (its column's width) are read there alone.
+  createEffect(
+    () => {
+      const node = active();
+      return [node, onAction(node)] as const;
+    },
+    ([node, on]) => {
+      if (node === last) return;
+      last = node;
+      setFocusOpen(untrack(shown) && on);
+    },
+  );
   createEffect(shown, () => {
     setFocusOpen(false);
   });
@@ -200,60 +290,116 @@ function compactOf(on: boolean, shown: () => boolean, delay: number) {
       return () => clearTimeout(timer);
     },
   );
+  const hover = (which: "text" | "control", over: boolean) => {
+    if (hovers()[which] !== over) setHovers({ ...hovers(), [which]: over });
+  };
   return {
     folded,
-    actions: (n: HostNode) => (actions = n),
-    hover: (which: "text" | "control", over: boolean) => {
-      if (hovers()[which] !== over) setHovers({ ...hovers(), [which]: over });
-    },
+    column,
+    motion,
+    title: (n: HostNode) => (title = n),
+    hover,
+    // The swipe surface spans the banner: over the video alone the pointer is not over the text.
+    textHover: (e: HostPointerEvent | null) => hover("text", !!e && e.x <= inset() + column()),
   };
 }
 
-/** A part of the text that fades and folds to no height (its height followed as it lays out). */
-function Fold(props: { folded: boolean; width: number; motion?: Motion; padding: [number, number, number, number]; children: Element }) {
+interface FoldedProps {
+  folding: Folding | undefined;
+  text: HeroVideoText;
+}
+
+/** The eyebrow and the rank, folded away while the video plays. */
+function FoldedRank(props: FoldedProps) {
   const theme = useTheme();
+  const t = props.text;
+  return (
+    <Fold folding={props.folding}>
+      <Show when={t.eyebrow && read(t.eyebrow)}>{(e) => <Text {...textOf(theme, "sm", theme.colors.mutedForeground)}>{e().toUpperCase()}</Text>}</Show>
+      {t.rank}
+    </Fold>
+  );
+}
+
+/** The facts, the chips and the description, folded away while the video plays. */
+function FoldedFacts(props: FoldedProps) {
+  const theme = useTheme();
+  const t = props.text;
+  const width = () => props.folding?.column();
+  return (
+    <Fold folding={props.folding}>
+      <Show when={t.meta && read(t.meta)?.length}>
+        <Text {...textOf(theme, "sm", theme.colors.mutedForeground)}>{read(t.meta!)!.join(" · ")}</Text>
+      </Show>
+      {t.chips}
+      <Show when={t.description && read(t.description)}>
+        <Text {...textOf(theme, "md")} width={width()} maxLines={t.descriptionLines ?? 3}>
+          {read(t.description!)}
+        </Text>
+      </Show>
+    </Fold>
+  );
+}
+
+/** A part of the text that fades and folds to no height (its height followed as it lays out). */
+function Fold(props: { folding: Folding | undefined; children: Element }) {
+  const theme = useTheme();
+  const f = props.folding;
+  const folded = () => !!f?.folded();
+  const width = () => f?.column();
   const [height, setHeight] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   // Eased only while it folds or unfolds: a slide's other text takes its height at once.
   const [moving, setMoving] = createSignal(false, { ownedWrite: true });
-  createEffect(
-    () => props.folded,
-    (_, before) => {
-      if (before === undefined) return;
-      setMoving(true);
-      const timer = setTimeout(() => setMoving(false), (props.motion?.duration ?? 0) + 50);
-      return () => clearTimeout(timer);
-    },
-  );
+  createEffect(folded, (_, before) => {
+    if (before === undefined) return;
+    setMoving(true);
+    const timer = setTimeout(() => setMoving(false), (f?.motion()?.duration ?? 0) + 50);
+    return () => clearTimeout(timer);
+  });
   const transition = () => {
-    const m = props.motion;
+    const m = f?.motion();
     return m ? { alpha: m, ...(moving() ? { height: m } : {}) } : undefined;
   };
   return (
-    <Box width={props.width} height={props.folded ? 0 : height()} alpha={props.folded ? 0 : 1} clip transition={transition()}>
-      <Box width={props.width} direction="column" gap={0} padding={props.padding} onLayout={(l: HostLayout) => setHeight(l.height)}>
-        <Box width={props.width} direction="column" gap={theme.spacing.sm}>
-          {props.children}
-        </Box>
+    <Box width={width()} height={folded() ? 0 : height()} alpha={folded() ? 0 : 1} clip transition={transition()}>
+      <Box width={width()} direction="column" gap={theme.spacing.sm} onLayout={(l: HostLayout) => setHeight(l.height)}>
+        {props.children}
       </Box>
     </Box>
   );
 }
 
-/** The title, scaled from its bottom left corner: its box takes the scaled height, so what is under it moves up with it. */
-function Shrink(props: { scale: number; width: number; motion?: Motion; children: Element }) {
+/**
+ * The title, or its logo, scaled from its bottom left corner while the video plays: its box takes the scaled
+ * height, so what is under it moves up with it, less the gap the folded facts under it leave.
+ */
+function FoldedTitle(props: FoldedProps & { scale: number; lower: boolean }) {
+  const theme = useTheme();
+  const f = props.folding;
+  const t = props.text;
+  const width = () => f?.column() ?? 0;
   const [height, setHeight] = createSignal<number | undefined>(undefined, { ownedWrite: true });
-  const s = () => props.scale;
+  const s = () => (f?.folded() ? props.scale : 1);
   const h = () => height() ?? 0;
   const transition = () => {
-    const m = props.motion;
+    const m = f?.motion();
     return m ? { x: m, y: m, scale: m, height: m } : undefined;
   };
   return (
-    <Box width={props.width} height={height() === undefined ? undefined : h() * s()} transition={transition()}>
+    <Box ref={(n: HostNode) => f?.title(n)} width={width()} height={height() === undefined ? undefined : Math.max(0, h() * s() - (props.lower && s() < 1 ? theme.spacing.sm : 0))} transition={transition()}>
       {/* Scaled about its center: moved by half of what it loses each way, so its top left corner stays. */}
-      <Box width={props.width} height={height()} x={(-props.width * (1 - s())) / 2} y={(-h() * (1 - s())) / 2} scale={s()} transition={transition()}>
-        <Box width={props.width} direction="column" onLayout={(l: HostLayout) => setHeight(l.height)}>
-          {props.children}
+      <Box width={width()} height={height()} x={(-width() * (1 - s())) / 2} y={(-h() * (1 - s())) / 2} scale={s()} transition={transition()}>
+        <Box width={width()} direction="column" onLayout={(l: HostLayout) => setHeight(l.height)}>
+          <Show
+            when={t.logo}
+            fallback={
+              <Text {...textOf(theme, "display")} width={width()} maxLines={2}>
+                {read(t.title)}
+              </Text>
+            }
+          >
+            {t.logo}
+          </Show>
         </Box>
       </Box>
     </Box>

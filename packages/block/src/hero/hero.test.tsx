@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { mount, type TestNode } from "@tv-ui/adapter-test";
 import { createSignal } from "solid-js";
-import { Button, List, Text, ThemeProvider, darkTheme } from "@tv-ui/component";
+import { Box, Button, List, Text, ThemeProvider, darkTheme } from "@tv-ui/component";
 import { narrowTheme } from "@tv-ui/core";
 import { actionsGap, actionsHeight } from "../shared/layout";
 import { heart, info, play, star, volumeX } from "@tv-ui/core/icons";
@@ -325,12 +325,7 @@ test("heroVideo: the backdrop fades out while the video shows and back when it s
   const [shown, setShown] = createSignal(false);
   let control: HeroVideoControl | undefined;
   const { root } = await mount(() => (
-    <HeroBanner
-      title="The Glass Orchard"
-      image="backdrop.jpg"
-      video={heroVideo({ shown, layer: () => <Text>live video</Text>, control: (c) => (control = c) })}
-      actions={<Button>Play</Button>}
-    />
+    <HeroBanner title="The Glass Orchard" image="backdrop.jpg" video={heroVideo({ shown, layer: () => <Text>live video</Text>, control: (c) => (control = c) })} actions={<Button>Play</Button>} />
   ));
   await Promise.resolve();
   const picture = root.find((n) => n.props.src === "backdrop.jpg")!;
@@ -361,21 +356,24 @@ test("heroVideo compact: the text folds while the video shows, the title smaller
   try {
     const [shown, setShown] = createSignal(false);
     let control: HeroVideoControl | undefined;
+    const video = heroVideo({ shown, compact: true, control: (c) => (control = c) });
     const { root, host } = await mount(() => (
       <HeroBanner
-        title="The Glass Orchard"
+        {...video.text({ title: "The Glass Orchard", rank: <Text>TOP 10</Text>, meta: ["2024", "PG"], description: "Two sisters inherit an orchard." })}
         image="backdrop.jpg"
-        rank={<Text>TOP 10</Text>}
-        meta={["2024", "PG"]}
-        description="Two sisters inherit an orchard."
-        video={heroVideo({ shown, compact: true, control: (c) => (control = c) })}
+        video={video}
         actions={
           <>
             <Button autofocus>Play</Button>
             <Button>Details</Button>
           </>
         }
-        aside={<Button>Mute</Button>}
+        // Placed by hand: the test adapter lays out no row, and the aside counts as off the text by where it is.
+        aside={
+          <Box x={1500}>
+            <Button>Mute</Button>
+          </Box>
+        }
       />
     ));
     await vi.advanceTimersByTimeAsync(0);
@@ -389,7 +387,7 @@ test("heroVideo compact: the text folds while the video shows, the title smaller
       for (let n: TestNode | null = text(t); n; n = n.parent) if (typeof n.props.scale === "number") return n.props.scale;
       return 1;
     };
-    const scrim = () => [...root.walk()].find((n) => n.kind === "box" && n.props.width === 960 + 2 * 64 && n.props.color !== undefined)!.props.alpha;
+    const scrim = () => [...root.walk()].find((n) => n.kind === "box" && n.props.width === 960 + 2 * 64 && n.props.color !== undefined)!.parent!.props.alpha ?? 1;
     expect(control!.folded()).toBe(false);
     expect(hidden("TOP 10") || hidden("2024 · PG") || hidden("Two sisters inherit an orchard.")).toBe(false);
     expect(scaleOf("The Glass Orchard")).toBe(1);
@@ -439,9 +437,10 @@ test("heroVideo compact: the text folds while the video shows, the title smaller
 test("heroVideo compact: under reduced motion the text folds at once, with no transition", async () => {
   const [shown, setShown] = createSignal(false);
   const reduced = { ...darkTheme, motion: { ...darkTheme.motion, reduced: true } };
+  const video = heroVideo({ shown, compact: { scale: 0.5 } });
   const { root } = await mount(() => (
     <ThemeProvider theme={reduced}>
-      <HeroBanner title="The Glass Orchard" description="Two sisters inherit an orchard." video={heroVideo({ shown, compact: { scale: 0.5 } })} actions={<Button autofocus>Play</Button>} />
+      <HeroBanner {...video.text({ title: "The Glass Orchard", description: "Two sisters inherit an orchard." })} video={video} actions={<Button autofocus>Play</Button>} />
     </ThemeProvider>
   ));
   await Promise.resolve();
@@ -450,6 +449,20 @@ test("heroVideo compact: under reduced motion the text folds at once, with no tr
   const boxes = [...root.walk()].filter((n) => n.kind === "box" && (n.props.scale === 0.5 || n.props.height === 0));
   expect(boxes.length).toBeGreaterThan(0);
   for (const b of boxes) expect(b.props.transition).toBeUndefined();
+});
+
+test("heroVideo text: without compact, the text goes to the banner's own props, values given as functions read where they draw", async () => {
+  const [year, setYear] = createSignal("2024");
+  const video = heroVideo({ shown: () => false });
+  const { root } = await mount(() => <HeroBanner {...video.text({ title: "The Glass Orchard", eyebrow: "New", meta: () => [year(), "PG"], description: "Two sisters." })} video={video} />);
+  await Promise.resolve();
+  const has = (t: string) => !!root.find((n) => n.kind === "text" && n.text === t);
+  expect(has("The Glass Orchard") && has("NEW") && has("2024 · PG") && has("Two sisters.")).toBe(true);
+  // No box of the compact text: nothing scaled, nothing folded.
+  expect([...root.walk()].some((n) => typeof n.props.scale === "number" && n.props.scale !== 1)).toBe(false);
+  setYear("2025");
+  await Promise.resolve();
+  expect(has("2025 · PG")).toBe(true);
 });
 
 test("HeroMuteButton: a round button whose icon and label follow muted; OK calls onPress", async () => {

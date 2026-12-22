@@ -256,7 +256,7 @@ When to start it (after the slide rested a while), muting it, and stopping it (t
 
 #### Compact text while it plays
 
-`compact: true` (or `{ scale, delay, scrim }`) folds the banner's text while the video shows, so the video is seen: the lines above the title (the eyebrow, the rank) and under it (the facts, the chips, the description) fade and fold to no height, the title or its logo shrinks to `scale` (default `HERO_COMPACT_SCALE`, 0.6) from its bottom left corner, and the text's scrims keep only `scrim` of their strength (default `HERO_COMPACT_SCRIM`, 0.35). The actions and the aside stay where they are. It unfolds when:
+`compact: true` (or `{ scale, delay, scrim }`) folds the banner's text while the video shows, so the video is seen. The text then goes through the feature: make the feature once, give its `text()` the banner's text (the `title`, `eyebrow`, `rank`, `logo`, `meta`, `chips`, `description` and `descriptionLines` you would give the banner; a value that changes, a slide's facts, as a function) and spread what it returns on the banner. It puts the lines in the banner's own places in boxes that fold; the plain banner holds none of this code. While it plays the lines above the title (the eyebrow, the rank) and under it (the facts, the chips, the description) fade and fold to no height, the title or its logo shrinks to `scale` (default `HERO_COMPACT_SCALE`, 0.6) from its bottom left corner, and the text's scrims keep only `scrim` of their strength (default `HERO_COMPACT_SCRIM`, 0.35). The actions and the aside stay where they are. It unfolds when:
 
 - the focus moves onto the actions (Left or Right between them, or onto them from the aside or a row): the focus resting on them when the video starts does not hold it open;
 - the pointer is over the text's column (with `slides`, over its swipe surface there; over the video alone it is not);
@@ -265,9 +265,22 @@ When to start it (after the slide rested a while), muting it, and stopping it (t
 It folds again `delay` milliseconds (default `HERO_COMPACT_DELAY`, 1500) after the focus or the pointer left, and unfolds at once when the video stops (`shown()` false: the end, another slide). Under reduced motion it changes at once. `control.folded()` says whether it is folded now.
 
 ```tsx
+const video = heroVideo({
+  shown,
+  control: (c) => (control = c),
+  compact: true,
+});
+const text = video.text({
+  title: () => slide().title,
+  rank: <HeroRank badge="TOP 10">{slide().rankLine}</HeroRank>,
+  meta: () => slide().meta,
+  description: () => slide().overview,
+});
+
 <HeroBanner
-  {...slide}
-  video={heroVideo({ shown, control: (c) => (control = c), compact: true })}
+  {...text}
+  image={slide().backdrop}
+  video={video}
   actions={
     <HeroButton icon={play} onHover={(e) => control?.hover(!!e)} onPress={play}>
       Play
@@ -275,6 +288,8 @@ It folds again `delay` milliseconds (default `HERO_COMPACT_DELAY`, 1500) after t
   }
 />;
 ```
+
+Without `compact`, `text()` gives the same props back, so an app can switch it on and off with one option.
 
 ## Focus and remote keys
 

@@ -256,7 +256,7 @@ Khi nào bắt đầu (sau khi slide đứng yên một lúc), tắt tiếng, v�
 
 #### Thu gọn chữ khi video phát
 
-`compact: true` (hoặc `{ scale, delay, scrim }`) thu gọn chữ của banner khi video hiện, để thấy được video: các dòng trên tiêu đề (eyebrow, hạng) và dưới nó (thông tin, chip, mô tả) mờ đi và gập lại về chiều cao 0, tiêu đề hoặc logo của nó thu nhỏ còn `scale` (mặc định `HERO_COMPACT_SCALE`, 0.6) từ góc dưới bên trái, và các lớp phủ sau chữ chỉ giữ `scrim` độ đậm (mặc định `HERO_COMPACT_SCRIM`, 0.35). Các nút và `aside` đứng yên tại chỗ. Nó mở ra lại khi:
+`compact: true` (hoặc `{ scale, delay, scrim }`) thu gọn chữ của banner khi video hiện, để thấy được video. Khi đó chữ đi qua feature: tạo feature một lần, đưa cho `text()` của nó phần chữ của banner (`title`, `eyebrow`, `rank`, `logo`, `meta`, `chips`, `description` và `descriptionLines` mà bạn vẫn đưa cho banner; giá trị thay đổi, như thông tin của một slide, thì đưa dạng hàm) và spread kết quả lên banner. Nó đặt các dòng vào đúng chỗ của banner trong các hộp gập được; banner thường không chứa chút code nào của phần này. Khi video phát các dòng trên tiêu đề (eyebrow, hạng) và dưới nó (thông tin, chip, mô tả) mờ đi và gập lại về chiều cao 0, tiêu đề hoặc logo của nó thu nhỏ còn `scale` (mặc định `HERO_COMPACT_SCALE`, 0.6) từ góc dưới bên trái, và các lớp phủ sau chữ chỉ giữ `scrim` độ đậm (mặc định `HERO_COMPACT_SCRIM`, 0.35). Các nút và `aside` đứng yên tại chỗ. Nó mở ra lại khi:
 
 - focus chuyển lên các nút (Trái hoặc Phải giữa chúng, hoặc vào chúng từ `aside` hay một hàng): focus đang nằm sẵn trên chúng lúc video bắt đầu không giữ nó mở;
 - con trỏ ở trên cột chữ (với `slides`, trên bề mặt vuốt ở đó; chỉ trên video thì không tính);
@@ -265,9 +265,22 @@ Khi nào bắt đầu (sau khi slide đứng yên một lúc), tắt tiếng, v�
 Nó gập lại sau `delay` mili giây (mặc định `HERO_COMPACT_DELAY`, 1500) kể từ khi focus hoặc con trỏ rời đi, và mở ra ngay khi video dừng (`shown()` false: hết video, slide khác). Khi giảm chuyển động nó đổi ngay. `control.folded()` cho biết lúc này nó có đang gập không.
 
 ```tsx
+const video = heroVideo({
+  shown,
+  control: (c) => (control = c),
+  compact: true,
+});
+const text = video.text({
+  title: () => slide().title,
+  rank: <HeroRank badge="TOP 10">{slide().rankLine}</HeroRank>,
+  meta: () => slide().meta,
+  description: () => slide().overview,
+});
+
 <HeroBanner
-  {...slide}
-  video={heroVideo({ shown, control: (c) => (control = c), compact: true })}
+  {...text}
+  image={slide().backdrop}
+  video={video}
   actions={
     <HeroButton icon={play} onHover={(e) => control?.hover(!!e)} onPress={play}>
       Play
@@ -275,6 +288,8 @@ Nó gập lại sau `delay` mili giây (mặc định `HERO_COMPACT_DELAY`, 1500
   }
 />;
 ```
+
+Không có `compact`, `text()` trả lại đúng các prop đó, nên app bật tắt nó chỉ bằng một tùy chọn.
 
 ## Focus và phím remote
 
