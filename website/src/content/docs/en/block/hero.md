@@ -22,6 +22,7 @@ import {
 import { HeroButton } from "@tv-ui/block/hero/button";
 import { heroSlides } from "@tv-ui/block/hero/slides";
 import { heroPortrait, heroPortraitHeight } from "@tv-ui/block/hero/portrait";
+import { HeroMuteButton, heroVideo } from "@tv-ui/block/hero/video";
 ```
 
 ## Usage
@@ -138,6 +139,7 @@ The icons are the kit's own, from `@tv-ui/core/icons` (they draw with the adapte
 | `aside` | `Element` | | At the right end of the actions' row, which then spans the banner: a `HeroAside`. On a narrow stage (a phone held upright, `isNarrow`) it follows the actions instead, a `spacing.lg` gap after them. |
 | `accent` | `Color` | `colors.ring` | The current dot and the current thumbnail's ring. |
 | `slides` | `HeroSlidesFeature` | | `heroSlides()`: dots, thumbnails, swipes and the timer. Read once. |
+| `video` | `HeroVideoFeature` | | `heroVideo()`: a trailer in the backdrop's place, the picture faded out while it shows (see [heroVideo](#herovideo)). Read once. |
 | `index` | `number` | | The slide shown (controlled). |
 | `defaultIndex` | `number` | `0` | The slide shown first when `index` is not set. |
 | `onIndexChange` | `(index: number) => void` | | Called with the slide a thumbnail, a swipe or the timer turns to. |
@@ -242,6 +244,15 @@ The end of the actions' row: its children (controls, such as a round mute button
 `heroSlides({ swipe, dots, label, crossfade })`: `swipe` (default `true`) turns the slide on a swipe or a drag sideways; `dots` (default `true`) draws one dot per slide, the current one a long pill in `accent`, `spacing.xs` tall, at the banner's left inset; with thumbnails on a TV, a desktop or a tablet they share the line under the actions with the thumbnails, which rest at its right end on the banner's bottom inset, and on a phone held upright (a narrow banner) the thumbnails start at the left inset under the actions and the dots go on a line of their own under them (without thumbnails, the dots are on their own line under the actions at every size); `label(index, count)` is what a thumbnail announces (default "Slide 2 of 5"). `crossfade` is how long the backdrop takes to crossfade to the next slide's picture, in milliseconds (default twice the theme's `motion.duration`, 400 ms, on its `motion.easing`; `0` switches at once).
 
 The backdrop holds at most two pictures. The next slide's picture waits at alpha 0 over the one shown until it is in, then fades in over it, and the one under goes: the one shown stays whole until then, so there is no empty or flashing frame between slides. A slide picked while a fade runs waits for it to end; one picked while the next picture still loads takes its place. Under reduced motion the picture switches at once, as soon as it is in. The first picture, and the picture when the screen comes back, show at once.
+
+### heroVideo
+
+`heroVideo({ shown, layer, fade, control })`, from `@tv-ui/block/hero/video`, given as the banner's `video`: a trailer in the backdrop's place. The banner draws its picture (or its slides' pictures) as before; while `shown()` is true the picture fades out over `fade` milliseconds (default twice the theme's `motion.duration`; at once under reduced motion) and what lies under it shows, under the scrims, the text and the buttons; when it turns false the picture fades back. What plays is the app's:
+
+- `layer`: drawn in the picture's place while the video shows, a [LiveTexture](/components/live-texture) of a `<video>` the app plays. It works the same on every adapter.
+- A player that cannot be drawn into the stage (an embedded `<iframe>`, a TV's video plane) plays behind a see-through stage: start the renderer with `seeThrough: true` (`startVieStack`; `@solidtv/renderer` clears to transparent already), give `AppFrame` (or `nav.Frame`) `seeThrough`, put the theme's background on the page's `html` element, and put the player in a fixed box at `z-index: -1` at `control`'s `place()` (stage pixels, from the adapter's `bounds`, times the stage's scale). It does not move with the page: `control`'s `offset()` is how far the lists around the banner scrolled it (0 at rest); read it from the adapter's `onScroll` and stop the video once it is not 0.
+
+When to start it (after the slide rested a while), muting it, and stopping it (the slide turns, the page scrolls, the app goes to the background) are the app's. `HeroMuteButton`, from the same subpath, is the round mute button that goes with it: a `secondary` `HeroButton` with the sound's icon, crossed out while `muted`, and a `label` ("Sound on" while muted); put it at the start of the banner's `aside` while the video plays, and give the focus back to the first action when it goes.
 
 ## Focus and remote keys
 

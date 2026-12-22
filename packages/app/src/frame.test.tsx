@@ -21,3 +21,10 @@ test("Back, Escape and Backspace that no screen took reach onBack; false lets th
   expect(host.keyDown("Back")).toBe(false);
   expect(onBack).toHaveBeenCalledTimes(4);
 });
+
+test("the frame is the theme's background, and draws none with seeThrough", async () => {
+  const { root } = await mount(() => <AppFrame scrollBar={null} />);
+  expect(root.get("color")).toBeTruthy();
+  const see = await mount(() => <AppFrame scrollBar={null} seeThrough />);
+  expect(see.root.get("color")).toBeUndefined();
+});

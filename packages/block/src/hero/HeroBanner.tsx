@@ -53,6 +53,24 @@ export interface HeroPortraitParts {
   scrim: () => Element;
 }
 
+/** What a {@link HeroVideoFeature} is given: the banner's props and its size. */
+export interface HeroVideoContext {
+  props: HeroBannerProps;
+  width: () => number;
+  height: () => number;
+  /** How far down the backdrop reaches: the banner's height, or more with `imageFit="width"`. */
+  backdropHeight: () => number;
+}
+
+/** What a {@link HeroVideoFeature} gives the banner. */
+export interface HeroVideoParts {
+  /** Draws the backdrop (the picture, or the slides' pictures) with what plays in its place. */
+  wrap: (backdrop: Element) => Element;
+}
+
+/** A trailer in the backdrop's place: `heroVideo()` from `@tv-ui/block/hero/video`. */
+export type HeroVideoFeature = (context: HeroVideoContext) => HeroVideoParts;
+
 /** A portrait backdrop for a phone held upright: `heroPortrait()` from `@tv-ui/block/hero/portrait`. */
 export type HeroPortraitFeature = (context: HeroPortraitContext) => HeroPortraitParts;
 
@@ -112,6 +130,12 @@ export interface HeroBannerProps {
   header?: Element;
   /** Drawn in place of `image`, under the scrims: a muted trailer (a `LiveTexture` of a video). */
   backdrop?: Element;
+  /**
+   * A trailer in the backdrop's place: `heroVideo()` from `@tv-ui/block/hero/video`. The backdrop
+   * fades out while the video shows and back when it stops; the scrims, the text and the buttons stay
+   * over it. Read once.
+   */
+  video?: HeroVideoFeature;
   /** A short line above the title: "New season", "Featured". */
   eyebrow?: string;
   /** A line above the title: a `HeroRank` from `@tv-ui/block/hero/parts` (a "TOP 10" badge and "#1 in Action today"). */
@@ -200,6 +224,7 @@ export function HeroBanner(props: HeroBannerProps) {
   const reach = () => (props.imageFit === "width" && (slides || !props.backdrop) ? Math.max(height(), Math.ceil((width() * shape()[1]) / shape()[0])) : height());
   const fade = () => Math.round(reach() * Math.max(0, Math.min(1, props.bottomFade ?? HERO_BOTTOM_FADE)));
   let header: HostNode | undefined;
+  const video = untrack(() => props.video?.({ props, width, height, backdropHeight: reach }));
   slides = untrack(() => props.slides?.({ props, width, height, rowWidth, accent: () => props.accent ?? theme.colors.ring, image, position, header: () => header, backdropHeight: reach, onBackdropSize }));
   // The actions' row spans the banner when something sits at its end or under it.
   const wide = () => !!(slides || props.aside);
@@ -263,18 +288,21 @@ export function HeroBanner(props: HeroBannerProps) {
       </Box>
     </List>
   );
+  const backdrop = () => (
+    <Show
+      when={slides?.backdrop ?? props.backdrop}
+      fallback={
+        <Box width={width()} height={reach()} color={theme.colors.surface}>
+          <HeroPicture src={image()} width={width()} height={reach()} position={position()} onSize={onBackdropSize} />
+        </Box>
+      }
+    >
+      {slides?.backdrop ?? props.backdrop}
+    </Show>
+  );
   return (
     <Box width={width()} height={height()}>
-      <Show
-        when={slides?.backdrop ?? props.backdrop}
-        fallback={
-          <Box width={width()} height={reach()} color={theme.colors.surface}>
-            <HeroPicture src={image()} width={width()} height={reach()} position={position()} onSize={onBackdropSize} />
-          </Box>
-        }
-      >
-        {slides?.backdrop ?? props.backdrop}
-      </Show>
+      {video ? video.wrap(backdrop()) : backdrop()}
       {/*
         Scrims keep the text readable on any backdrop, each one gradient quad drawn by the renderer (no
         bands): the background behind the text, fading out to the right, and the backdrop fading into

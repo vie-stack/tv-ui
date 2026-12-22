@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { mount, type TestNode } from "@tv-ui/adapter-test";
 import { createSignal } from "solid-js";
-import { Button, List, ThemeProvider, darkTheme } from "@tv-ui/component";
+import { Button, List, Text, ThemeProvider, darkTheme } from "@tv-ui/component";
 import { narrowTheme } from "@tv-ui/core";
 import { actionsGap, actionsHeight } from "../shared/layout";
 import { heart, info, play, star, volumeX } from "@tv-ui/core/icons";
@@ -10,6 +10,7 @@ import { HERO_PORTRAIT_SHARE, heroPortrait, heroPortraitHeight } from "./portrai
 import { HeroButton } from "./button";
 import { HERO_LOGO_WAIT, HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "./parts";
 import { heroSlides } from "./slides";
+import { HeroMuteButton, heroVideo, type HeroVideoControl } from "./video";
 
 test("metaLine joins the facts it is given", () => {
   expect(metaLine(["2024", undefined, "PG", false, "", "1h 52m"])).toBe("2024 · PG · 1h 52m");
@@ -318,4 +319,57 @@ test("keepBox: with no logo the title stands in the logo's box, on its bottom ed
   const plain = await mount(() => <HeroLogo title="The Glass Orchard" width={500} height={160} />);
   expect([...plain.root.walk()].some((n) => n.kind === "box" && n.props.height === 160)).toBe(false);
   expect([...plain.root.walk()].find((n) => n.kind === "text")!.props.width).toBe(500);
+});
+
+test("heroVideo: the backdrop fades out while the video shows and back when it stops, under the text, with the layer in its place", async () => {
+  const [shown, setShown] = createSignal(false);
+  let control: HeroVideoControl | undefined;
+  const { root } = await mount(() => (
+    <HeroBanner
+      title="The Glass Orchard"
+      image="backdrop.jpg"
+      video={heroVideo({ shown, layer: () => <Text>live video</Text>, control: (c) => (control = c) })}
+      actions={<Button>Play</Button>}
+    />
+  ));
+  await Promise.resolve();
+  const picture = root.find((n) => n.props.src === "backdrop.jpg")!;
+  // Whether a box around the picture is faded out (the picture keeps its own alpha for its crossfade).
+  const faded = () => {
+    for (let n: TestNode | null = picture; n; n = n.parent) if (n.props.alpha === 0) return true;
+    return false;
+  };
+  expect(faded()).toBe(false);
+  expect(root.find((n) => n.kind === "text" && n.text === "live video")).toBeFalsy();
+  setShown(true);
+  await Promise.resolve();
+  expect(faded()).toBe(true);
+  expect(root.find((n) => n.kind === "text" && n.text === "live video")).toBeTruthy();
+  // The text stays drawn over it.
+  expect([...root.walk()].some((n) => n.kind === "text" && n.text === "The Glass Orchard")).toBe(true);
+  // Where it shows, and how far the page scrolled it: here, laid out where it rests.
+  expect(control!.place()).toBeTruthy();
+  expect(control!.offset()).toBe(0);
+  setShown(false);
+  await Promise.resolve();
+  expect(faded()).toBe(false);
+  expect(root.find((n) => n.kind === "text" && n.text === "live video")).toBeFalsy();
+});
+
+test("HeroMuteButton: a round button whose icon and label follow muted; OK calls onPress", async () => {
+  const [muted, setMuted] = createSignal(true);
+  const press = vi.fn(() => setMuted((m) => !m));
+  const { root, host } = await mount(() => <HeroMuteButton autofocus muted={muted()} label={muted() ? "Sound on" : "Sound off"} onPress={press} />);
+  await Promise.resolve();
+  expect(host.focused()!.label).toBe("Sound on");
+  // The icon is an SVG picture: crossed out while muted, another one once the sound is on.
+  const icon = () => root.find((n) => typeof n.props.src === "string" && n.props.src.startsWith("data:image/svg"))?.props.src;
+  const mutedIcon = icon();
+  expect(mutedIcon).toBeTruthy();
+  host.key("enter");
+  await Promise.resolve();
+  expect(press).toHaveBeenCalledOnce();
+  expect(host.focused()!.label).toBe("Sound off");
+  expect(icon()).toBeTruthy();
+  expect(icon()).not.toBe(mutedIcon);
 });

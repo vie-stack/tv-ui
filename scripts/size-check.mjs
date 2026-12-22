@@ -13,9 +13,10 @@
 //   block's modules and those of the blocks it is built from (BLOCK_DEPS), and no opt-in Input
 //   module. block-root-hero imports the hero from the package root, to show the root tree-shakes the same.
 //   An opt-in module of a block (pointer-seek, search/keyboard, search/filters, card/shimmer, card/marquee, hero/button,
-//   hero/parts, hero/portrait, hero/slides) may appear only in the app named after it (block-player-controls-pointer-seek,
+//   hero/parts, hero/portrait, hero/slides, hero/video) may appear only in the app named after it (block-player-controls-pointer-seek,
 //   block-search-keyboard, block-search-filters, block-card-shimmer, block-card-marquee, block-hero-button,
-//   block-hero-parts, block-hero-portrait, block-hero-slides), and a
+//   block-hero-parts, block-hero-portrait, block-hero-slides, block-hero-video, which may also hold hero/button
+//   for its mute button), and a
 //   block's scroll bar only in a block app named <block>-scroll-bar.
 // - plain-viestack is the plain styled Input on @tv-ui/adapter-viestack: it holds none of that adapter's
 //   extensions (one opt-in subpath each) and is held to the baseline too. Each viestack-<name> app adds
@@ -183,12 +184,13 @@ const BLOCK_DEPS = {
   "hero-parts": ["hero", "card"],
   "hero-portrait": ["hero", "card"],
   "hero-slides": ["hero", "card"],
+  "hero-video": ["hero", "card"],
   "picture-viewer": ["picture-viewer"],
 };
 // What the opt-in search filters bring: the Tabs (base, styled, core), allowed only in block-search-filters.
 const TABS_CODE = /\/dist\/(tabs|navigation)\/|\/core\/dist\/(tabs|focus-group)\.js$/;
 // Opt-in modules inside a block: absent from every block app but the one named after it.
-const BLOCK_OPT_IN = /\/block\/dist\/(?:player-controls\/(pointer-seek)|search\/(keyboard|filters)|card\/(shimmer|marquee)|hero\/(button|parts|portrait|slides)|nav-layout\/(rail|drawer))\//;
+const BLOCK_OPT_IN = /\/block\/dist\/(?:player-controls\/(pointer-seek)|search\/(keyboard|filters)|card\/(shimmer|marquee)|hero\/(button|parts|portrait|slides|video)|nav-layout\/(rail|drawer))\//;
 // What a block's scroll bar brings (the bar, the adapter's scroll module, the reduced-motion check):
 // allowed only in a block app named <block>-scroll-bar.
 const SCROLL_BAR_CODE = /\/scroll-bar\/|\/adapter-solidtv\/dist\/(scroll|motion|reveal|view)\.js$|\/base\/dist\/motion\//;
@@ -252,6 +254,8 @@ for (const file of apps) {
     if (extra.length) errors.push(`${name} contains other blocks' modules:\n    ${extra.join("\n    ")}`);
     const optIn = paths.filter((m) => {
       const hit = BLOCK_OPT_IN.exec(m);
+      // The hero's video brings its mute button: a round hero button.
+      if (block === "hero-video" && hit?.[4] === "button") return false;
       return hit && !block.endsWith(`-${hit[1] ?? hit[2] ?? hit[3] ?? hit[4] ?? hit[5]}`);
     });
     if (optIn.length) errors.push(`${name} contains an opt-in block module it does not import:\n    ${optIn.join("\n    ")}`);
@@ -264,8 +268,8 @@ for (const file of apps) {
     const mask = block.endsWith("-focus-mask");
     const shimmer = name === "block-card-shimmer";
     const marquee = name === "block-card-marquee";
-    // The hero's button and chips (in its parts) draw the kit's icons, and so does the nav rail's toggle.
-    const heroIcons = name === "block-hero-button" || name === "block-hero-parts" || name === "block-nav-layout-rail" || name === "block-nav-layout-drawer";
+    // The hero's button and chips (in its parts) draw the kit's icons, and so do the video's mute button and the nav rail's toggle.
+    const heroIcons = name === "block-hero-button" || name === "block-hero-video" || name === "block-hero-parts" || name === "block-nav-layout-rail" || name === "block-nav-layout-drawer";
     // The Picture Viewer draws the kit's icons (the arrows, its close button), reads a finger's touches
     // with the drag's arithmetic (core's scroll-bar) and follows reduced motion.
     const viewer = name === "block-picture-viewer";
