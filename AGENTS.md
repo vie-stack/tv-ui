@@ -271,7 +271,9 @@ does not cover it.
   cuts it in the kit instead: `truncateText` (`packages/core/src/truncate.ts`) wraps every line but the
   last at spaces and keeps on the last every character that fits before `…` (`A Charlie Brown Chri…`),
   its trailing spaces dropped, never splitting a character (`boundaries`: accents, combining marks,
-  emoji), found by binary search with the adapter's `measureText` (the renderer's own, cached) when the
+  emoji), and a word wider than its line is cut between characters on every line, even when the whole text
+  fits in `maxLines` (the renderer wraps only at spaces: the lines it is handed hold that break, so a long first
+  word never runs past the text's width; spec "truncate: a word wider than its line…"), found by binary search with the adapter's `measureText` (the renderer's own, cached) when the
   text, the font, the width or `maxLines` changes, never per frame; the renderer gets lines that each
   fit and wraps none of them again. The host's Text checks one hook (`textHooks.cut` in
   `packages/adapter-solidtv/src/text-hooks.ts`, `k.cut` in `packages/adapter-viestack/src/kit.ts`), so a

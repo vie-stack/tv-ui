@@ -8038,6 +8038,21 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("truncate: a word wider than its line is cut between characters inside the width, also when the text fits in maxLines", async () => {
+      // An item's title beside a poster: its first word alone is wider than the column (the owner's
+      // report: "CoComelon:" ran past the card's padding to its edge).
+      const text = "CoComelon: The Movie";
+      const { measure } = await cutText("x", 100, 1);
+      const width = Math.floor(measure("CoComelon:") * 0.8);
+      const { shown } = await cutText(text, width, 3);
+      const lines = shown.split("\n");
+      expect(lines.length).toBeGreaterThan(1);
+      expect(lines.length).toBeLessThanOrEqual(3);
+      for (const line of lines) expect(measure(line)).toBeLessThanOrEqual(width);
+      expect(shown.includes(ELLIPSIS)).toBe(false);
+      expect(lines.join("").replace(/ /g, "")).toBe(text.replace(/ /g, ""));
+    });
+
     spec("truncate: text that fits is not cut, and truncate=\"word\" keeps the renderer's cut", async () => {
       expect((await cutText("Short title", 600, 1)).shown).toBe("Short title");
       expect((await cutText("A Charlie Brown Christmas", 260, 1, { truncate: "word" })).shown).toBe("A Charlie Brown Christmas");
