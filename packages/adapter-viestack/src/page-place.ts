@@ -41,6 +41,7 @@ export const pagePlace: HostAdapterExtension = (adapter) => {
       }
       return false;
     },
+    stage: () => ({ x: 0, y: 0, width: k.stage.width, height: k.stage.height }),
     toPage(r) {
       const { width, height, canvas } = k.stage;
       const box = canvas?.getBoundingClientRect?.();

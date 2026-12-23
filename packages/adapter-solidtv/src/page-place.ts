@@ -52,6 +52,7 @@ export const pagePlace: HostAdapterExtension = (adapter) =>
     rect: (node) => rect(node as ElementNode),
     area,
     covered,
+    stage: () => ({ x: 0, y: 0, ...viewport() }),
     toPage(r) {
       const k = ratio();
       const box = canvas()?.getBoundingClientRect?.();

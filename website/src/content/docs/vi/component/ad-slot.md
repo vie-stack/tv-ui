@@ -130,6 +130,18 @@ Quảng cáo là một phần tử của trang nằm trên canvas, nên canvas k
 
 <tv-preview name="component/ad-slot/underADialog"></tv-preview>
 
+Những gì chính ứng dụng vẽ đè lên trang không phải là một lớp overlay, nên hãy báo cho ô biết. `stageInset` là một dải của stage mà quảng cáo tránh ra (một thanh menu cố định ở trên cùng, trang cuộn bên dưới nó): phần của ô nằm dưới dải đó bị cắt đi. `covered` ẩn quảng cáo khi thứ ứng dụng vẽ đang che ô (một rail menu mở đè lên trang):
+
+```tsx
+<AdSlot
+  provider={ads}
+  width={1792}
+  height={180}
+  stageInset={{ top: topNavHeight(theme) }}
+  covered={railOpen()}
+/>;
+```
+
 ## Props
 
 | Prop             | Kiểu                         | Mặc định            | Mô tả                                                                                                   |
@@ -148,6 +160,8 @@ Quảng cáo là một phần tử của trang nằm trên canvas, nên canvas k
 | `focusable`      | `boolean`                    | `false`             | Biến ô thành một điểm dừng của remote, với vòng focus bên ngoài. Đọc một lần.                           |
 | `label`          | `string`                     | `"Advertisement"`   | Được đọc khi ô nhận focus.                                                                              |
 | `onPress`        | `() => void`                 |                     | OK trên một ô đang có focus.                                                                            |
+| `stageInset`     | `{ top?, right?, bottom?, left? }` |                     | Các dải của stage mà quảng cáo tránh ra, tính bằng pixel stage (một thanh cố định).                     |
+| `covered`        | `boolean`                    | `false`             | Ẩn quảng cáo khi thứ ứng dụng vẽ đang che ô.                                                            |
 | `pageZIndex`     | `number`                     | 10                  | `z-index` CSS của phần tử quảng cáo trên canvas. Đọc một lần.                                           |
 | `onStatusChange` | `(status: AdStatus) => void` |                     | Gọi khi trạng thái quảng cáo đổi (xem [Trạng thái](#trạng-thái)).                                       |
 

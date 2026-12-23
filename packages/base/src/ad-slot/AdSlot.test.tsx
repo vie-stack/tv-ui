@@ -318,3 +318,48 @@ test("testAdProvider fills with no script, or leaves the fallback with fills: fa
   vi.advanceTimersByTime(300);
   expect(filled).toEqual([true, false]);
 });
+
+test("covered hides the ad and shows it again where it is; stageInset is handed to the adapter, read as it changes", async () => {
+  const { provider, done } = recording();
+  const [covered, setCovered] = createSignal(false);
+  const [top, setTop] = createSignal(100);
+  let options: { inset?: { top?: number } } | undefined;
+  host.pagePlace = (node, callback, o) => {
+    places.set(node, callback);
+    options = o;
+    return () => places.delete(node);
+  };
+  const { root } = await mount(() => <AdSlot provider={provider} width={728} height={90} covered={covered()} stageInset={{ top: top() }} />, host);
+  expect(options!.inset).toEqual({ top: 100 });
+  setTop(40);
+  flush();
+  expect(options!.inset).toEqual({ top: 40 });
+  places.get(root)!(at(0, 300));
+  await settle();
+  scripts()[0]!.emit("load");
+  await settle();
+  done[0]!(true);
+  const frame = frames()[0]!;
+  expect(frame.style.display).toBe("block");
+  setCovered(true);
+  flush();
+  expect(frame.style.display).toBe("none");
+  places.get(root)!(at(0, 200));
+  expect(frame.style.display).toBe("none");
+  setCovered(false);
+  flush();
+  expect([frame.style.display, frame.style.top]).toEqual(["block", "200px"]);
+});
+
+test("a slot covered when it first shows asks for no ad until it is uncovered", async () => {
+  const { provider } = recording();
+  const [covered, setCovered] = createSignal(true);
+  const { root } = await mount(() => <AdSlot provider={provider} width={728} height={90} covered={covered()} />, host);
+  places.get(root)!(at(0, 0));
+  await settle();
+  expect(scripts()).toHaveLength(0);
+  setCovered(false);
+  flush();
+  await settle();
+  expect(scripts()).toHaveLength(1);
+});

@@ -69,6 +69,18 @@ export interface AdSlotProps extends OmitProps<BoxProps, "children" | "width" | 
   label?: string;
   /** Called on OK while the slot has focus (`focusable`). */
   onPress?: () => void;
+  /**
+   * Bands of the stage the ad stays out of, in stage pixels from each edge: what the app draws over the
+   * page there (a fixed menu bar at the top: `{ top: topNavHeight(theme) }`). The ad is a page element
+   * above the canvas, so it would cover that; the part of the slot under it is cut off instead.
+   */
+  stageInset?: { top?: number; right?: number; bottom?: number; left?: number };
+  /**
+   * Whether something the app draws over the slot covers it now (a menu rail opened over the page): the ad
+   * hides meanwhile and comes back when it turns `false`. An overlay layer (a dialog, a menu, a sheet) over
+   * the slot hides it with no help.
+   */
+  covered?: boolean;
   /** The ad element's CSS `z-index`, over the canvas. Read once. Default 10. */
   pageZIndex?: number;
   /** Called each time the ad's {@link AdStatus} changes. */
@@ -141,6 +153,13 @@ export function AdSlot(props: AdSlotProps): Element {
     },
   );
 
+  // Shows or hides the ad on its place when `covered` changes, while one is in the page.
+  let recheck: ((covered: boolean) => void) | undefined;
+  createEffect(
+    () => !!props.covered,
+    (covered) => recheck?.(covered),
+  );
+
   function showAd(at: HostNode, doc: Document): () => void {
     let gone = false;
     let made = false;
@@ -192,14 +211,28 @@ export function AdSlot(props: AdSlotProps): Element {
         },
       );
     };
-    const stopPlace = host.pagePlace!(at, (p) => {
-      last = p;
-      // The ad is asked for once the slot first shows on the stage (a slot far down a page waits).
-      if (p && !made) start(p);
-      else place(frame, inner, p, shows());
-    });
+    const stopPlace = host.pagePlace!(
+      at,
+      (p) => {
+        last = p;
+        // The ad is asked for once the slot first shows on the stage (a slot far down a page waits).
+        if (p && !made && !untrack(() => props.covered)) start(p);
+        else place(frame, inner, p, shows() && !untrack(() => props.covered));
+      },
+      {
+        get inset() {
+          return props.stageInset;
+        },
+      },
+    );
+    // Covered by what the app draws over it: hidden, and shown again where it is now.
+    recheck = (covered) => {
+      if (!made && !covered && last) start(last);
+      else place(frame, inner, last, shows() && !covered);
+    };
     return () => {
       gone = true;
+      recheck = undefined;
       stopPlace();
       if (stopFill) stopFill();
       frame.parentNode?.removeChild(frame);
@@ -207,7 +240,7 @@ export function AdSlot(props: AdSlotProps): Element {
     };
   }
 
-  const rest = omit(props, "provider", "width", "height", "aspect", "sizes", "attributes", "test", "consent", "enabled", "fallback", "focusable", "label", "onPress", "pageZIndex", "onStatusChange", "ref");
+  const rest = omit(props, "provider", "width", "height", "aspect", "sizes", "attributes", "test", "consent", "enabled", "fallback", "focusable", "label", "onPress", "stageInset", "covered", "pageZIndex", "onStatusChange", "ref");
   const ref = (n: HostNode) => {
     setNode(n);
     const own = untrack(() => props.ref);

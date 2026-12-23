@@ -884,6 +884,16 @@ export interface HostPagePlace {
   clip: HostLayout;
 }
 
+/** Options of {@link HostAdapter.pagePlace}, read in every frame (getters follow the app's state). */
+export interface HostPagePlaceOptions {
+  /**
+   * Bands of the stage the element stays out of, in stage pixels from each edge: what the canvas draws
+   * over the page there (a fixed menu bar at the top) is not covered by the element; the part of the
+   * node under it is cut off.
+   */
+  inset?: { top?: number; right?: number; bottom?: number; left?: number };
+}
+
 /** How a stage is drawn in the window, as {@link HostAdapter.setViewport} takes it. What is left out stays as it is. */
 export interface ViewportScale {
   /** CSS pixels per stage pixel. */
@@ -1071,11 +1081,11 @@ export interface HostAdapter {
    * a web embed): calls `callback` with its {@link HostPagePlace} at once and again in every frame it
    * changes (a scroll, its glide and ease, a transition, a resize), and with `null` while it shows
    * nothing: hidden, scrolled off the stage or out of a clipping box, or under an overlay layer above
-   * it (a dialog, a menu). Nothing is called while it stays where it was. Returns the function that
+   * it (a dialog, a menu), cut by `options.inset`. Nothing is called while it stays where it was. Returns the function that
    * stops it. Optional, from the adapter's `pagePlace` extension: without it, nothing can lay a DOM
    * element over a node.
    */
-  pagePlace?(node: HostNode, callback: (place: HostPagePlace | null) => void): () => void;
+  pagePlace?(node: HostNode, callback: (place: HostPagePlace | null) => void, options?: HostPagePlaceOptions): () => void;
   /**
    * Holds a CSS mouse cursor on the app's canvas over whatever hover asks for (e.g. `"col-resize"`,
    * `"ew-resize"`, `"grabbing"` during a drag), or releases it back to hover when called with

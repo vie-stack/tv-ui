@@ -69,6 +69,8 @@ Khung có `data-tv-ui-ignore`, nên một ứng dụng bỏ qua các phần tử
 | `focusable`      | `boolean`                    | `false`             | Biến ô thành một `Focusable` mà remote dừng lại. Đọc một lần.                                           |
 | `label`          | `string`                     | `"Advertisement"`   | Được đọc khi ô nhận focus.                                                                              |
 | `onPress`        | `() => void`                 |                     | OK trên một ô đang có focus.                                                                            |
+| `stageInset`     | `{ top?, right?, bottom?, left? }` |                     | Các dải của stage mà quảng cáo tránh ra (một thanh cố định), tính bằng pixel stage.                    |
+| `covered`        | `boolean`                    | `false`             | Ẩn quảng cáo khi thứ ứng dụng vẽ đang che ô (một rail mở đè lên trang).                                 |
 | `pageZIndex`     | `number`                     | 10                  | `z-index` CSS của khung quảng cáo. Đọc một lần.                                                         |
 | `onStatusChange` | `(status: AdStatus) => void` |                     | Gọi khi trạng thái quảng cáo đổi: `off`, `waiting`, `loading`, `filled`, `unfilled`, `blocked`, `unsupported`. |
 

@@ -69,6 +69,8 @@ The frame has `data-tv-ui-ignore`, so an app whose start ignores external target
 | `focusable`      | `boolean`                    | `false`             | Makes the slot a `Focusable` the remote stops on. Read once.                                           |
 | `label`          | `string`                     | `"Advertisement"`   | Spoken when the slot takes focus.                                                                      |
 | `onPress`        | `() => void`                 |                     | OK on a focused slot.                                                                                  |
+| `stageInset`     | `{ top?, right?, bottom?, left? }` |                     | Bands of the stage the ad stays out of (a fixed bar), in stage pixels.                                 |
+| `covered`        | `boolean`                    | `false`             | Hides the ad while something the app draws covers the slot (a rail opened over the page).             |
 | `pageZIndex`     | `number`                     | 10                  | The ad frame's CSS `z-index`. Read once.                                                               |
 | `onStatusChange` | `(status: AdStatus) => void` |                     | Called when the ad's status changes: `off`, `waiting`, `loading`, `filled`, `unfilled`, `blocked`, `unsupported`. |
 

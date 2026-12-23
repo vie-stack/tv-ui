@@ -3,7 +3,7 @@
 // Plain DOM and the host contract: no renderer.
 import { untrack } from "solid-js";
 import { animationFrames } from "./dom";
-import type { HostAdapter, HostLayout, HostNode, HostPagePlace } from "./types";
+import type { HostAdapter, HostLayout, HostNode, HostPagePlace, HostPagePlaceOptions } from "./types";
 
 /** What {@link pagePlaceAdapter} needs of an adapter's renderer. */
 export interface PagePlacePlatform {
@@ -16,6 +16,8 @@ export interface PagePlacePlatform {
   area(node: HostNode): HostLayout | null;
   /** Whether an overlay layer drawn above the node's own (a dialog, a menu) overlaps `rect`, in stage pixels. */
   covered(node: HostNode, rect: HostLayout): boolean;
+  /** The stage's rectangle, in stage pixels. */
+  stage(): HostLayout;
   /** A stage rectangle in the page's (CSS) pixels, from the window's top left corner. */
   toPage(rect: HostLayout): HostLayout;
   /** Calls `callback` once a frame until the returned function is called. Default: the page's animation frames. */
@@ -31,6 +33,15 @@ export function intersectRect(a: HostLayout, b: HostLayout): HostLayout | null {
   return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null;
 }
 
+/** `area` with the bands `inset` takes off `stage`'s edges cut away, or `null` when nothing is left. */
+function insetRect(area: HostLayout, stage: HostLayout, inset: NonNullable<HostPagePlaceOptions["inset"]>): HostLayout | null {
+  const left = stage.x + (inset.left ?? 0);
+  const top = stage.y + (inset.top ?? 0);
+  const right = stage.x + stage.width - (inset.right ?? 0);
+  const bottom = stage.y + stage.height - (inset.bottom ?? 0);
+  return intersectRect(area, { x: left, y: top, width: right - left, height: bottom - top });
+}
+
 const same = (a: HostLayout, b: HostLayout) =>
   Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.width - b.width) < 0.01 && Math.abs(a.height - b.height) < 0.01;
 
@@ -41,8 +52,10 @@ export function samePlace(a: HostPagePlace | null | undefined, b: HostPagePlace 
 }
 
 /** Where `node` shows on the page now, or `null` when it shows nothing. */
-export function pagePlaceOf(platform: PagePlacePlatform, node: HostNode): HostPagePlace | null {
-  const area = platform.area(node);
+export function pagePlaceOf(platform: PagePlacePlatform, node: HostNode, options?: HostPagePlaceOptions): HostPagePlace | null {
+  let area = platform.area(node);
+  const inset = options?.inset;
+  if (area && inset) area = insetRect(area, platform.stage(), inset);
   if (!area) return null;
   const rect = platform.rect(node);
   const shown = intersectRect(rect, area);
@@ -53,6 +66,7 @@ export function pagePlaceOf(platform: PagePlacePlatform, node: HostNode): HostPa
 interface Watch {
   node: HostNode;
   callback: (place: HostPagePlace | null) => void;
+  options: HostPagePlaceOptions | undefined;
   last: HostPagePlace | null | undefined;
 }
 
@@ -64,7 +78,7 @@ export function pagePlaceAdapter(adapter: HostAdapter, platform: PagePlacePlatfo
   const watches = new Set<Watch>();
   let stopFrames: (() => void) | undefined;
   const check = (w: Watch) => {
-    const place = pagePlaceOf(platform, w.node);
+    const place = pagePlaceOf(platform, w.node, w.options);
     if (w.last !== undefined && samePlace(w.last, place)) return;
     w.last = place;
     untrack(() => w.callback(place));
@@ -74,8 +88,8 @@ export function pagePlaceAdapter(adapter: HostAdapter, platform: PagePlacePlatfo
   };
   return {
     ...adapter,
-    pagePlace(node, callback) {
-      const w: Watch = { node, callback, last: undefined };
+    pagePlace(node, callback, options) {
+      const w: Watch = { node, callback, options, last: undefined };
       watches.add(w);
       check(w);
       stopFrames ??= (platform.frames ?? animationFrames)(step);

@@ -130,6 +130,18 @@ The ad is a page element above the canvas, so the canvas cannot draw over it: wh
 
 <tv-preview name="component/ad-slot/underADialog"></tv-preview>
 
+What the app itself draws over the page is not a layer, so tell the slot about it. `stageInset` is a band of the stage the ad stays out of (a menu bar fixed at the top, which the page scrolls under): the part of the slot under it is cut off. `covered` hides the ad while something the app draws covers the slot (a menu rail opened over the page):
+
+```tsx
+<AdSlot
+  provider={ads}
+  width={1792}
+  height={180}
+  stageInset={{ top: topNavHeight(theme) }}
+  covered={railOpen()}
+/>;
+```
+
 ## Props
 
 | Prop             | Type                               | Default             | Description                                                                                                 |
@@ -148,6 +160,8 @@ The ad is a page element above the canvas, so the canvas cannot draw over it: wh
 | `focusable`      | `boolean`                          | `false`             | Makes the slot a stop of the remote, with the outer focus ring. Read once.                                  |
 | `label`          | `string`                           | `"Advertisement"`   | Spoken when the slot takes focus.                                                                           |
 | `onPress`        | `() => void`                       |                     | OK on a focused slot.                                                                                       |
+| `stageInset`     | `{ top?, right?, bottom?, left? }` |                     | Bands of the stage the ad stays out of, in stage pixels (a fixed bar).                                    |
+| `covered`        | `boolean`                          | `false`             | Hides the ad while something the app draws covers the slot.                                                |
 | `pageZIndex`     | `number`                           | 10                  | The ad element's CSS `z-index` over the canvas. Read once.                                                 |
 | `onStatusChange` | `(status: AdStatus) => void`       |                     | Called when the ad's status changes (see [States](#states)).                                                |
 

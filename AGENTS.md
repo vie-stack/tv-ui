@@ -1534,7 +1534,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   part of the box that shows, `overflow: hidden`, with the provider's element inside it as large as the whole box.
   Its place comes from the host's optional `pagePlace(node, callback)` (`HostPagePlace`: `box` and `clip` in CSS
   pixels from the window's top left, `null` while hidden, off the stage, out of a clip box or under an overlay layer
-  above the node's own), added by each adapter's `pagePlace` extension (`@tv-ui/adapter-<name>/page-place`); the shared
+  above the node's own; `options.inset`, read each frame, cuts bands off the stage's edges: the slot's `stageInset`, a
+  fixed bar the page scrolls under), added by each adapter's `pagePlace` extension (`@tv-ui/adapter-<name>/page-place`); the shared
   loop is `pagePlaceAdapter` in `packages/base/src/host/page-place.ts` (one animation-frame loop while any node is
   followed, a callback only when the place changed; each adapter gives it `rect` drawn now, `area` cut by its clip
   boxes, `covered` by an overlay above it, and `toPage`). The ad is made and its network asked once the slot first
@@ -1547,7 +1548,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `@tv-ui/app`'s `isTV`) and never an app shell (`isAppShell`: Tauri, Capacitor, Cordova, an Android webview); off, the
   slot draws nothing and takes no room. `fallback` (styled: `caption` on `colors.surface`) shows while no ad does
   (`onStatusChange`: `off`, `waiting`, `loading`, `filled`, `unfilled`, `blocked`, `unsupported`); a filled ad takes it
-  away and the box keeps its size. Specs: `pagePlace:` in `test/features.tsx` (both adapters), unit tests
+  away and the box keeps its size. `covered` (reactive) hides the ad while the app draws over the slot (a rail opened
+  over the page), which no overlay layer tells. Specs: `pagePlace:` in `test/features.tsx` (both adapters), unit tests
   `packages/base/src/ad-slot/AdSlot.test.tsx` (a stand-in document: place, clip, fallback, script once, unmount, TV and
   shell, consent, blocked) and `packages/component/src/ad-slot/AdSlot.test.tsx`. Size apps `page-place` and
   `viestack-page-place` (`PAGE_PLACE`) and `ad-slot` (vs `page-place`, `AD_SLOT`); only they may hold that code. Docs:

@@ -8622,6 +8622,10 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       setLayer("none");
       await a.wait(50);
       expect(last()).toEqual({ box: { x: 0, y: 200, width: 1800, height: 400 }, clip: { x: 0, y: 200, width: 1800, height: 400 } });
+      // A band at the stage's top the element stays out of (a fixed bar): the part of the row under it is cut off.
+      const banded: (HostPagePlace | null)[] = [];
+      stops.push(host.pagePlace!(refs.rows[1]!, (p) => banded.push(p), { inset: { top: 300 } }));
+      expect(banded[banded.length - 1]).toEqual({ box: { x: 0, y: 200, width: 1800, height: 400 }, clip: { x: 0, y: 300, width: 1800, height: 300 } });
       // Stopped, it is called no more, whatever moves.
       stop();
       const stopped = seen.length;
