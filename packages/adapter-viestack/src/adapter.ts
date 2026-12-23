@@ -555,8 +555,9 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
       if (i >= 0) keyLayers.splice(i, 1);
     };
   };
-  function dispatch<K extends "down" | "move" | "up" | "wheel" | "menu">(kind: K, p: StagePoint, extra?: unknown): boolean {
+  function dispatch<K extends "down" | "move" | "up" | "wheel" | "menu">(kind: K, p: StagePoint, extra?: unknown, only = hooks.input?.(kind, p)): boolean {
     for (const layer of [...layers]) {
+      if (only && !only(layer)) continue;
       const fn = layer[kind] as ((p: StagePoint, extra?: unknown) => boolean | void) | undefined;
       if (fn && fn.call(layer, p, extra) === true) return true;
     }
@@ -1200,6 +1201,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     },
     addLayer,
     addKeyLayer,
+    dispatch,
     pressableAt,
     hitIn: (node, x, y) => (runLayout(stage.root), hit(node, x, y)),
     local,

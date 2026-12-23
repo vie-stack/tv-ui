@@ -841,7 +841,11 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   a swipe and a bar stop with the last child against the list's own end, its start gap after it,
   as without `scrollPastEnd`, reading the list without the extra length (`listHooks.pastEnd` under
   adapter-solidtv, `k.ownGeometry` under adapter-viestack, in each adapter's `scrollMetrics`); once the
-  keys took the list past that end, the pointer goes back toward the start but no further on (spec
+  keys took the list past that end, the pointer goes back toward the start but no further on: only a list
+  the extension lengthened, and never while `overscroll` holds it past an end (`listHooks.overscrolled`,
+  `k.overscrolled`), or each pull would move its end out to where it shows and swipes that follow one
+  another at the end would push it further and further (spec "overscroll: swipes that follow one another
+  at a list's end…"; spec
   `scrollPastEnd: the wheel, a drag, a swipe's glide and the bar stop at the row's own end…`). Specs `scrollPastEnd:` in `test/features.tsx`; size apps
   `scroll-past-end` and `viestack-scroll-past-end`, measured against the fixed-focus apps (a size app's
   `// vs:` names any app), and only they may hold it (`SCROLL_PAST_END` in `scripts/size-check.mjs`).
@@ -957,7 +961,14 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   into an end is read from where the list shows each frame and bounces. The keys never take a list past an end and a key puts one back at once; only the
   dragged list bounces (a sideways pull at a rail's end leaves the page still); a trackpad gesture bounces
   its own list, and a new one at a list's end goes on to the list around it as before. `all: false`
-  limits it to lists with `overscroll` (`HostListProps.overscroll`); `overscroll={false}` opts a list out;
+  limits it to lists with `overscroll` (`HostListProps.overscroll`); `overscroll={false}` opts a list out.
+  One finger drives a drag at a time on both adapters: a second finger that comes down ends the first's
+  press as a release that presses nothing (a list past an end springs back), and none drags or presses until
+  every finger lifts (adapter-solidtv: `e.touches.length === 1` in each extension's `touchstart`;
+  adapter-viestack: the `touch` extension's `fingers`, through the core's `hooks.input`, which says which
+  layers hear an event: it sends the first finger's `up` as a cancel (`k.dispatch`) and then lets only layers
+  with `multi`, the gestures' pinch, hear the fingers; specs "overscroll: two fingers at
+  once…" and "drag-scroll: two fingers on a rail…");
   `input: "touch"` leaves a mouse and the wheel at the ends; an app adds it from its start's `add`, on a
   touch device only with `hasTouch()`; the app-* starts do not turn it on. Specs `overscroll:` in
   `test/features.tsx` (the probes' extensions `overscroll` and `overscrollTouch`); unit tests

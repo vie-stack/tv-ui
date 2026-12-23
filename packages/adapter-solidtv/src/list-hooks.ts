@@ -31,6 +31,11 @@ export const listHooks: {
    * padding it added; else 0). The pointer's scrolling (the wheel, a drag, a glide, a bar) stops before it.
    */
   pastEnd?(list: ElementNode): number;
+  /**
+   * Set by `overscroll`: whether `list` is past an end now (pulled, held or springing back). Its offset there
+   * is no place the keys took it, so the pointer's metrics do not stretch its end to it (./scroll).
+   */
+  overscrolled?(list: ElementNode): boolean;
   /** Whether a list around `list` scrolls it, row by row (a grid in a page, as tall as its rows): it then never scrolls itself. */
   held?(list: ElementNode): boolean;
   /**

@@ -255,8 +255,8 @@ runFeatures("solidtv", {
         pointer.touchMove(x, y, finger, time);
         await wait(ms);
       },
-      async touchEnd(x, y, finger, time) {
-        await pointer.tapEnd(x, y, finger, time);
+      async touchEnd(x, y, finger, time, ms) {
+        await pointer.tapEnd(x, y, finger, time, ms);
       },
       async touchCancel(x, y) {
         pointer.touchCancel(x, y);

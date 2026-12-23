@@ -58,6 +58,8 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       frames: (callback) => k.frames(callback),
       limit,
     });
+    // Where it holds a list past an end, the list's metrics keep its own end (./scroll).
+    k.overscrolled = (list) => os.active(list);
     const on = (list: Node, touch: boolean) => {
       const own = metas.get(list)?.props.overscroll as boolean | undefined;
       return own !== false && (own === true || all) && (input === "any" || touch) && !k.reduced();

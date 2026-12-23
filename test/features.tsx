@@ -205,7 +205,8 @@ export interface FeatureApp {
    */
   touchStart(x: number, y: number, finger?: number, time?: number): Promise<void>;
   touchMove(x: number, y: number, ms?: number, finger?: number, time?: number): Promise<void>;
-  touchEnd(x: number, y: number, finger?: number, time?: number): Promise<void>;
+  /** `ms` pass after the finger lifts: 600 by default. */
+  touchEnd(x: number, y: number, finger?: number, time?: number, ms?: number): Promise<void>;
   /** The browser cancels the finger's touch at (x, y) (`touchcancel`, `pointercancel`): a system gesture took it. */
   touchCancel(x: number, y: number): Promise<void>;
   /** The canvas's mouse cursor ("" for the page's own). */
@@ -2443,6 +2444,114 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(m.get().offset).toBeCloseTo(920, 3);
       springsBack([920 + over, ...m.history], 920);
       expect(a.focused()).toBe("Row 0");
+      cleanup();
+    });
+
+    spec("overscroll: two fingers at once (one holds or drags while the other swipes, lifted in either order): the second ends the first's drag, which lets go there, and none drags or presses until both lift; the list never jumps and settles within its ends", async () => {
+      type Step = ["down" | "up", number, number, number] | ["move", number, number, number];
+      // Finger 1 at the bottom, finger 2 beside it; the page has 920 to scroll.
+      const swipeUp = (finger: number, x: number, from: number, steps: number): Step[] =>
+        Array.from({ length: steps }, (_, i) => ["move", finger, x, from - (i + 1) * 60] as Step);
+      const cases: Record<string, Step[]> = {
+        "1 pulls past the end, 2 swipes, 1 lifts, 2 lifts": [["down", 1, 960, 1000], ...swipeUp(1, 960, 1000, 18), ["down", 2, 400, 1000], ...swipeUp(2, 400, 1000, 12), ["up", 1, 960, -80], ...swipeUp(2, 400, 280, 3), ["up", 2, 400, 100]],
+        "1 pulls past the end, 2 swipes, 2 lifts, 1 lifts": [["down", 1, 960, 1000], ...swipeUp(1, 960, 1000, 18), ["down", 2, 400, 1000], ...swipeUp(2, 400, 1000, 12), ["up", 2, 400, 280], ...swipeUp(1, 960, -80, 2), ["up", 1, 960, -200]],
+        "1 holds, 2 swipes past the end, 1 lifts, 2 lifts": [["down", 1, 960, 900], ["down", 2, 400, 1000], ...swipeUp(2, 400, 1000, 16), ["up", 1, 960, 900], ...swipeUp(2, 400, 40, 4), ["up", 2, 400, -200]],
+        "1 holds, 2 swipes past the end, 2 lifts, 1 lifts": [["down", 1, 960, 900], ["down", 2, 400, 1000], ...swipeUp(2, 400, 1000, 16), ["up", 2, 400, 40], ["up", 1, 960, 900]],
+        "both swipe up together, 1 lifts first": [["down", 1, 960, 1000], ["down", 2, 400, 1000], ...swipeUp(1, 960, 1000, 10).flatMap((s, i) => [s, swipeUp(2, 400, 1000, 10)[i]!]), ["up", 1, 960, 400], ...swipeUp(2, 400, 400, 6), ["up", 2, 400, 40]],
+      };
+      for (const [name, steps] of Object.entries(cases)) {
+        const { refs, ui } = bouncePage();
+        const a = await mount(ui, ["scrollPastEnd", "scroll", "dragScroll", "touch", "overscroll", "motion"]);
+        await a.focus(refs.rows[0]!);
+        const m = metricsOf(a, refs.page!);
+        for (const [kind, finger, x, y] of steps) {
+          if (kind === "down") await a.touchStart(x, y, finger);
+          else if (kind === "move") await a.touchMove(x, y, 32, finger);
+          else await a.touchEnd(x, y, finger);
+        }
+        await a.wait(1500);
+        const offset = m.get().offset;
+        expect(offset, `${name}: rests within its ends`).toBeGreaterThanOrEqual(-0.5);
+        expect(offset, `${name}: rests within its ends`).toBeLessThanOrEqual(920.5);
+        // Never further past an end than a rubber band goes, and never a jump.
+        for (const o of m.history) expect(o, `${name}: past the end`).toBeLessThan(920 + 1080 * 0.25);
+        for (let i = 1; i < m.history.length; i++) expect(Math.abs(m.history[i]! - m.history[i - 1]!), `${name}: a jump at ${i}`).toBeLessThan(200);
+        expect(a.focused(), name).toBe("Row 0");
+        cleanup();
+      }
+    });
+
+    spec("drag-scroll: two fingers on a rail (one drags or holds while the other swipes, lifted in either order) never move it from one finger to the other: no jump, and it rests within its ends", async () => {
+      type Step = ["down" | "up" | "move", number, number, number];
+      const swipeLeft = (finger: number, from: number, y: number, steps: number): Step[] =>
+        Array.from({ length: steps }, (_, i) => ["move", finger, from - (i + 1) * 80, y] as Step);
+      const cases: Record<string, Step[]> = {
+        "1 drags, 2 swipes, 1 lifts, 2 lifts": [["down", 1, 1800, 600], ...swipeLeft(1, 1800, 600, 8), ["down", 2, 1700, 700], ...swipeLeft(2, 1700, 700, 15), ["up", 1, 1160, 600], ...swipeLeft(2, 500, 700, 4), ["up", 2, 180, 700]],
+        "1 holds, 2 swipes, 2 lifts, 1 lifts": [["down", 1, 1000, 600], ["down", 2, 1800, 700], ...swipeLeft(2, 1800, 700, 20), ["up", 2, 200, 700], ["up", 1, 1000, 600]],
+      };
+      for (const [name, steps] of Object.entries(cases)) {
+        const { refs, ui } = bouncePage();
+        const a = await mount(ui, ["scroll", "dragScroll", "touch", "overscroll", "motion"]);
+        await a.focus(refs.rows[0]!);
+        const rail = metricsOf(a, refs.rail!, "horizontal");
+        const page = metricsOf(a, refs.page!);
+        for (const [kind, finger, x, y] of steps) {
+          if (kind === "down") await a.touchStart(x, y, finger);
+          else if (kind === "move") await a.touchMove(x, y, 32, finger);
+          else await a.touchEnd(x, y, finger);
+        }
+        await a.wait(2500);
+        const offset = rail.get().offset;
+        expect(offset, `${name}: rests within its ends`).toBeGreaterThanOrEqual(-0.5);
+        expect(offset, `${name}: rests within its ends`).toBeLessThanOrEqual(1980.5);
+        for (let i = 1; i < rail.history.length; i++) expect(Math.abs(rail.history[i]! - rail.history[i - 1]!), `${name}: a jump at ${i}`).toBeLessThan(300);
+        expect(page.get().offset, name).toBeCloseTo(0, 3);
+        cleanup();
+      }
+    });
+
+    spec("overscroll: swipes that follow one another at a list's end, each pressed while the last springs back (a finger of each hand), never move its end: it settles there, with scrollPastEnd on too", async () => {
+      /** Quick swipes along `o` toward the end, one finger then the other, each a moment after the last lifted. */
+      const swipes = async (a: FeatureApp, m: ReturnType<typeof metricsOf>, end: number, at: [number, number][], o: "vertical" | "horizontal") => {
+        for (let s = 0; s < 24; s++) {
+          const finger = 1 + (s % 2);
+          const [x, y] = at[finger - 1]!;
+          const step = [40, 70, 140][s % 3]!;
+          const to = (i: number): [number, number] => (o === "vertical" ? [x, y - i * step] : [x - i * step, y]);
+          await a.touchStart(x, y, finger);
+          for (let i = 1; i <= 7; i++) await a.touchMove(...to(i), 16, finger);
+          await a.touchEnd(...to(7), finger, undefined, [16, 60, 120, 250][s % 4]!);
+          // Never further than a rubber band goes.
+          expect(m.get().offset, `swipe ${s}`).toBeLessThan(end + m.get().viewport * 0.25 + 1);
+        }
+        await a.wait(1500);
+        expect(m.get().offset).toBeCloseTo(end, 3);
+        expect(m.get().content - m.get().viewport).toBeCloseTo(end, 3);
+      };
+      for (const extensions of [["scroll", "dragScroll", "touch", "overscroll", "motion"], ["scrollPastEnd", "scroll", "dragScroll", "touch", "overscroll", "motion"]] as const) {
+        const { refs, ui } = bouncePage();
+        const a = await mount(ui, extensions);
+        await a.focus(refs.rows[0]!);
+        const m = metricsOf(a, refs.page!);
+        // To the end (920).
+        await a.touchStart(960, 1000);
+        for (let i = 1; i <= 25; i++) await a.touchMove(960, 1000 - i * 40, 16);
+        await a.touchEnd(960, 0);
+        await a.wait(1500);
+        expect(m.get().offset).toBeCloseTo(920, 3);
+        await swipes(a, m, 920, [[960, 1000], [400, 1000]], "vertical");
+        cleanup();
+      }
+      // A row with fixed focus that the keys run past its end: the pointer's own end (1180) holds the same.
+      const { refs, ui } = fixedRow(true);
+      const a = await mount(ui, ["scrollPastEnd", "scroll", "dragScroll", "touch", "overscroll", "motion"]);
+      await a.layout();
+      await a.focus(refs.items[0]!);
+      const m = metricsOf(a, refs.list!, "horizontal");
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 1180);
+      await a.wait(500);
+      expect(m.get().offset).toBeCloseTo(1180, 0);
+      await swipes(a, m, 1180, [[900, 100], [600, 60]], "horizontal");
       cleanup();
     });
 

@@ -68,6 +68,7 @@ export const gestures: HostAdapterExtension = (adapter) => {
     // After a press outside an overlay (5) and ./touch's watch (0), before the pointer target (15),
     // the focusables' own presses and the click (20) and the drag (19).
     order: 10,
+    multi: true,
     down(p) {
       let h = held;
       if (!h) {

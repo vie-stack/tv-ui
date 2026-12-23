@@ -406,7 +406,12 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   bounces); the wheel: a latched gesture at its list's end pulls it, a new gesture goes on to the list
   around it and pulls the innermost only when every list there is at its end. Only the dragged list
   bounces. `all: false` limits it to lists with `overscroll`; a List's `overscroll={false}` opts out;
-  `input: "touch"` leaves a mouse and the wheel at the ends; reduced motion turns it off. Specs
+  `input: "touch"` leaves a mouse and the wheel at the ends; reduced motion turns it off. While it holds a
+  list past an end, the list's metrics keep its own end (`listHooks.overscrolled`, `k.overscrolled`, read by
+  each `scrollMetrics`): never stretch a list's end to where it shows past one, or each swipe at the end
+  moves the end out. One finger drives a drag at a time: a second ends the first's press as a release that
+  presses nothing, and none drags until every finger lifts (adapter-viestack: the `touch` extension's
+  `fingers`, through the core's `hooks.input`; a layer that needs every finger, the gestures' pinch, says `multi`). Specs
   `overscroll:` in `test/features.tsx`; math and state in `packages/core/src/overscroll/overscroll.test.ts`.
 - Pull to refresh (`PullToRefresh`, `@tv-ui/base/pull-to-refresh`, styled `@tv-ui/component/pull-to-refresh`)
   is the pointer's alone too: with the adapter's `pullToRefresh({ input })` extension

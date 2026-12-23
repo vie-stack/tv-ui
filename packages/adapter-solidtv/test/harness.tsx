@@ -113,6 +113,8 @@ const at = (type: string, x: number, y: number, extra: object = {}, time?: numbe
 
 /** The fingers on the screen, by identifier: what a touch event's `touches` lists. */
 const fingers = new Map<number, { identifier: number; clientX: number; clientY: number; pageX: number; pageY: number }>();
+/** Whether two fingers were down at once since the screen was last bare: a browser then sends no tap's mouse events or click. */
+let several = false;
 
 /** A touch event of finger `id` (1 by default) at (x, y), made at `time`; `touches` holds every finger still down. */
 const touchAt = (type: string, x: number, y: number, id = 1, time?: number) => {
@@ -120,6 +122,7 @@ const touchAt = (type: string, x: number, y: number, id = 1, time?: number) => {
   const lifted = type === "touchend" || type === "touchcancel";
   if (lifted) fingers.delete(id);
   else fingers.set(id, touch);
+  if (fingers.size > 1) several = true;
   return stamped(Object.assign(new Event(type, { cancelable: true }), { touches: [...fingers.values()], changedTouches: [touch] }), time);
 };
 
@@ -174,6 +177,7 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
   Config.animationsEnabled = false;
 
   fingers.clear();
+  several = false;
   // A new app starts with nothing focused, as a page that has just loaded: not the last test's node.
   setActiveElement(undefined);
   let dispose!: () => void;
@@ -271,12 +275,14 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
      * A finger lifts at (x, y), and the browser follows a tap with the mouse events it makes up
      * (move, down, up, click) unless the touchend was prevented. Returns the touchend.
      */
-    tapEnd: async (x: number, y: number, finger?: number, time?: number) => {
+    tapEnd: async (x: number, y: number, finger?: number, time?: number, ms = 600) => {
       const e = touchAt("touchend", x, y, finger, time);
       win.dispatchEvent(e);
       flush();
-      if (!e.defaultPrevented) for (const type of ["mousemove", "mousedown", "mouseup", "click"]) win.dispatchEvent(at(type, x, y));
-      await settle();
+      const tap = !several;
+      if (fingers.size === 0) several = false;
+      if (!e.defaultPrevented && tap) for (const type of ["mousemove", "mousedown", "mouseup", "click"]) win.dispatchEvent(at(type, x, y));
+      await vi.advanceTimersByTimeAsync(ms);
       return e;
     },
     /** Lets `ms` pass on the fake clock (a long press). */
