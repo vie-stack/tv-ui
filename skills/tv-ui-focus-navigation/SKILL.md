@@ -160,7 +160,9 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
     so a page or a rail the wheel or a finger scrolled before it opened stays where it was (only a
     `returnFocusTo` node, when nothing had focus, is brought into view). Spec "overlay: a layer that
     closes gives the focus back where it shows…" and "fixedFocus: a layer that closes…" in
-    `test/features.tsx`.
+    `test/features.tsx`. `navRail()` closing gives the page the focus back the same way (`toPage`:
+    `focus(page, { scroll: false })`), whether the toggle, the scrim, Back or Right closes it; spec "nav
+    rail: closing it gives the focus back where it shows…".
 - Drag to close (`@tv-ui/base/dialog/drag`, opt-in) adds a strip `Focusable` (the pill's row,
   `2.5 × spacing.xs` plus the pill's height, the pill `spacing.xs / 2` above the header so the title sits
   right under it; the panel's width) at the top of a Dialog or Sheet on a touch screen (docked) or with a

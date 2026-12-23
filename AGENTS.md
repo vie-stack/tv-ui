@@ -327,7 +327,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   opened from a scrolled page; a fixed-focus rail keeps its scroll and its mask goes to the item); a
   `returnFocusTo` node (nothing had focus) is brought into view as before. Specs "overlay: a layer that
   closes gives the focus back where it shows…" and "fixedFocus: a layer that closes…" in
-  `test/features.tsx`. When any `Layer` becomes active (`onLayerOpen` in
+  `test/features.tsx`. `navRail()` gives the page the focus back the same way when it closes (the toggle,
+  the scrim, Back, Right): the page the wheel or a finger scrolled stays (it once jumped to its top); spec
+  "nav rail: closing it gives the focus back where it shows…". When any `Layer` becomes active (`onLayerOpen` in
   `packages/base/src/overlay/index.tsx`), or when an interactive `Tooltip` trigger (`onPress`) is
   activated, `Tooltip` cancels any pending delay, hides immediately (no `closeDelay`, fade linger,
   or `skipDelay` carry-over), and stays suppressed while the same focus/hover persists until a fresh
