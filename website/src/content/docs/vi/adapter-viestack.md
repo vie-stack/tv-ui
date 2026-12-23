@@ -139,6 +139,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | `setCursor`, bộ gõ cạnh con trỏ soạn thảo, `global`, `ignoreWhileEditing` và `onHoverWithin` của `FocusScope` | `@tv-ui/adapter-solidtv/desktop` | `@tv-ui/adapter-viestack/desktop` |
 | `pointerTarget` (một box nhận con trỏ ở nơi không có focusable: vùng tiêu đề của dialog) | `@tv-ui/adapter-solidtv/pointer-target` | `@tv-ui/adapter-viestack/pointer-target` |
 | `gestures` (một box nhận mọi ngón tay của một cú chụm, chuột và con lăn ở nơi không có focusable: Picture Viewer) | `@tv-ui/adapter-solidtv/gestures` | `@tv-ui/adapter-viestack/gestures` |
+| `pagePlace` (nơi một node hiện trên trang, theo từng khung hình, cho một phần tử DOM đặt trên canvas: [Ad Slot](/components/ad-slot)) | `@tv-ui/adapter-solidtv/page-place`: vị trí tuyệt đối của renderer, cắt theo mỗi box `clipping` | `@tv-ui/adapter-viestack/page-place`: hình chữ nhật hiện tại của node, cắt theo mỗi box `clip` |
 | `ref` | một `ElementNode` | một `Node` của @js-stack/renderer |
 | Props riêng của thư viện trên box của kit | của @solidtv/solid, qua declaration merging | không có, trừ ba props các block dùng (ở dưới) |
 

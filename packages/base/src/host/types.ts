@@ -869,6 +869,31 @@ export interface HostLinks {
   hovered(): string | null;
 }
 
+/**
+ * Where a node shows on the page, in the page's (CSS) pixels from the window's top left corner, as
+ * {@link HostAdapter.pagePlace} reports it: what a DOM element laid over the canvas (an ad, an embed)
+ * is placed at.
+ */
+export interface HostPagePlace {
+  /** The node's whole box: where the element goes and its size. */
+  box: HostLayout;
+  /**
+   * The part of the box that shows, cut by every clipping box around the node and by the stage: the
+   * element is clipped to it. Never empty: a node that shows nothing is reported as `null`.
+   */
+  clip: HostLayout;
+}
+
+/** Options of {@link HostAdapter.pagePlace}, read in every frame (getters follow the app's state). */
+export interface HostPagePlaceOptions {
+  /**
+   * Bands of the stage the element stays out of, in stage pixels from each edge: what the canvas draws
+   * over the page there (a fixed menu bar at the top) is not covered by the element; the part of the
+   * node under it is cut off.
+   */
+  inset?: { top?: number; right?: number; bottom?: number; left?: number };
+}
+
 /** How a stage is drawn in the window, as {@link HostAdapter.setViewport} takes it. What is left out stays as it is. */
 export interface ViewportScale {
   /** CSS pixels per stage pixel. */
@@ -1051,6 +1076,16 @@ export interface HostAdapter {
    * adapter's `fixedFocus` extension; without it the mask slides in its parent with `motion`.
    */
   slideMask?(node: HostNode, to: { x: number; y: number }, motion: Motion): void;
+  /**
+   * Follows where `node` shows on the page, for a DOM element laid over the canvas at its place (an ad,
+   * a web embed): calls `callback` with its {@link HostPagePlace} at once and again in every frame it
+   * changes (a scroll, its glide and ease, a transition, a resize), and with `null` while it shows
+   * nothing: hidden, scrolled off the stage or out of a clipping box, or under an overlay layer above
+   * it (a dialog, a menu), cut by `options.inset`. Nothing is called while it stays where it was. Returns the function that
+   * stops it. Optional, from the adapter's `pagePlace` extension: without it, nothing can lay a DOM
+   * element over a node.
+   */
+  pagePlace?(node: HostNode, callback: (place: HostPagePlace | null) => void, options?: HostPagePlaceOptions): () => void;
   /**
    * Holds a CSS mouse cursor on the app's canvas over whatever hover asks for (e.g. `"col-resize"`,
    * `"ew-resize"`, `"grabbing"` during a drag), or releases it back to hover when called with

@@ -110,6 +110,10 @@
       "types": "./dist/pull-to-refresh.d.ts",
       "import": "./dist/pull-to-refresh.js"
     },
+    "./page-place": {
+      "types": "./dist/page-place.d.ts",
+      "import": "./dist/page-place.js"
+    },
     "./truncate": {
       "types": "./dist/truncate.d.ts",
       "import": "./dist/truncate.js"

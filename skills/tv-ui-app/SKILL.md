@@ -257,6 +257,13 @@ and a TV with only its remote gets nothing (`apps/viestack`'s "More info" dialog
 that needs an explicit answer (an AlertDialog that deletes, signs out or loses work, `@tv-ui/app`'s
 `ExitConfirm`) gets no `drag`. Only an app that has such an overlay imports the drag module.
 
+**Ads.** A web display ad between rows (or anywhere a box goes) is `AdSlot` from `@tv-ui/component/ad-slot`
+with the adapter's `pagePlace` added to the start (`add: [pagePlace]`). Make one provider for the app
+(`insProvider({ script, className, queue, attributes })`, `testAdProvider()` in development) from the build's
+environment: never commit a publisher's client id or a slot id. Put it behind a setting that is off by default,
+give it a `fallback` of its size, and leave `enabled` at its default: a TV and the app's desktop and phone shells
+load no web ads. See `website/src/content/docs/en/component/ad-slot.md`.
+
 ## Phones and tablets
 
 Every app on `@tv-ui/app` runs on a phone or a tablet too (`isTouch` in
