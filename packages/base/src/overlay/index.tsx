@@ -86,6 +86,13 @@ export interface OverlayControl {
    * the panel's title region (the header's box), which then drags it too. Absent otherwise.
    */
   grip?: () => ((node: HostNode) => void) | undefined;
+  /**
+   * Set on a dialog and a sheet: the most height their content may take, in stage pixels: the panel's
+   * own limit (the stage less the dialog's `margin`, a sheet's depth) less its padding and the drag
+   * pill's strip. A styled panel fits its body in what its header and footer leave of it, and scrolls
+   * the body past that. Absent elsewhere (a popover).
+   */
+  room?: () => number;
 }
 
 const OverlayContext = createContext<OverlayControl | null>(null);

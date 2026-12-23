@@ -124,6 +124,9 @@ Rules (see `packages/component/src/tag/Tag.tsx`):
 - Give such a text the width of the room it has (the field, the row), never its own measured width:
   a phone's browser may draw a font a touch wider than `measureText` says, and a text cut at its own
   measure then loses its last letters ("Leng…"). A press area may still follow the measure.
+- A title or a heading takes its weight from the theme (`fontWeight={theme.typography.weight?.title}`,
+  `textOf(theme, size, color, "heading")` in a block), never a weight literal; a text measured to wrap
+  or fit is measured with the same `fontWeight`. A weight whose face the app did not load draws regular.
 - Pass `label` down (the text, unless the user set one) so the control is announced.
 
 ## 5. Opt-in parts and adapter needs

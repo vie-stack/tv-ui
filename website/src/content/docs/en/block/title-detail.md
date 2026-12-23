@@ -42,7 +42,7 @@ import { TitleDetail } from "@tv-ui/block/title-detail";
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `title` | `string` | required | Up to two lines. |
+| `title` | `string` | required | Up to two lines. In the theme's title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face). |
 | `logo` | `Element` | | The title's art, drawn in the title's place: a [`HeroLogo`](/blocks/hero) given the box `detailLogoSize(theme, width, poster)` says and `keepBox`. See [A title logo](#a-title-logo). |
 | `backdrop` | `string` | | Backdrop URL, drawn dimmed behind the page. On a narrow page: a 16:9 picture across the page's top, its lower 60% fading into `colors.background`, scrolling with the page. |
 | `poster` | `string` | | Poster URL (2:3), beside the text: 320 wide, or a quarter of the width on a narrower stage; on a narrow page 28% of its width, beside the title. Without it the text takes the full width. |

@@ -1,6 +1,6 @@
 // Live versions of the examples on docs/component/theme.
 import type { Element } from "solid-js";
-import { Box, Button, Focusable, List, ThemeProvider, darkTheme, focusRing, lightTheme, noRing, useTheme, type ThemeTokens } from "@tv-ui/component";
+import { Box, Button, Focusable, List, Text, ThemeProvider, darkTheme, focusRing, lightTheme, noRing, useTheme, type ThemeTokens } from "@tv-ui/component";
 
 const brand: ThemeTokens = {
   ...darkTheme,
@@ -70,3 +70,33 @@ export const focus = () => (
     </ThemeProvider>
   </List>
 );
+
+// The font's faces, drawn by the library: each weight the kit ships (the docs load all three), then
+// the theme's title weight over body text, as a dialog's title and its description.
+export const weights = () => {
+  const theme = useTheme();
+  const type = theme.typography;
+  const sample = "Sonic the Hedgehog 4 · Tiếng Việt";
+  return (
+    <Box direction="column" gap={theme.spacing.md}>
+      {([400, 500, 600] as const).map((weight) => (
+        <Box direction="row" gap={theme.spacing.lg} align="center">
+          <Text fontFamily={type.fontFamily} fontSize={type.sm.fontSize} lineHeight={type.sm.lineHeight} color={theme.colors.mutedForeground} width={80}>
+            {String(weight)}
+          </Text>
+          <Text fontFamily={type.fontFamily} fontWeight={weight} fontSize={type.lg.fontSize} lineHeight={type.lg.lineHeight} color={theme.colors.foreground}>
+            {sample}
+          </Text>
+        </Box>
+      ))}
+      <Box direction="column" align="start" gap={theme.spacing.xs} color={theme.colors.surface} radius={theme.radius.lg} padding={theme.spacing.lg} width={900}>
+        <Text fontFamily={type.fontFamily} fontWeight={type.weight?.title} fontSize={type.lg.fontSize} lineHeight={type.lg.lineHeight} color={theme.colors.surfaceForeground}>
+          Sonic the Hedgehog 4
+        </Text>
+        <Text fontFamily={type.fontFamily} fontSize={type.sm.fontSize} lineHeight={type.sm.lineHeight} color={theme.colors.mutedForeground} width={820}>
+          A title in the theme's title weight, 600, over its description in the regular face.
+        </Text>
+      </Box>
+    </Box>
+  );
+};

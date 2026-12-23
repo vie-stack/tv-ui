@@ -111,7 +111,7 @@ export function TitleDetail(props: TitleDetailProps) {
     <Show
       when={props.logo}
       fallback={
-        <Text {...textOf(theme, "display")} width={textWidth()} maxLines={lines}>
+        <Text {...textOf(theme, "display", undefined, "title")} width={textWidth()} maxLines={lines}>
           {props.title}
         </Text>
       }

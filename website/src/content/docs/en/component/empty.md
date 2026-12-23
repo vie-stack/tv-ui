@@ -111,7 +111,7 @@ Every [base Empty](/base/empty#props) prop except `media`, `title`, `description
 | --- | --- | --- | --- |
 | `icon` | `string \| Element` | | A character in a muted circle, or any element. |
 | `media` | `Element` | | Your own media, without the circle. Wins over `icon`. |
-| `title` | `string` | | What is missing. |
+| `title` | `string` | | What is missing. In the theme's title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face). |
 | `description` | `string` | | Why, and what to do next. Wraps within the width. |
 | `actions` | `{ label, onPress?, variant? }[] \| Element` | | Buttons (the first primary), or an element. |
 | `children` | `Element` | | Anything after the actions. |

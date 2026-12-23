@@ -122,6 +122,8 @@ const [name, setName] = createSignal("Living room");
 
 ### Nội dung cuộn
 
+Dialog không bao giờ tràn ra ngoài màn hình. Phần thân lấy chỗ mà stage còn lại, trừ lề, padding, phần đầu và phần chân; nội dung cao hơn chỗ đó cuộn bên trong phần thân, còn tiêu đề, nút × và các nút bấm đứng yên, như modal của một trang web. Khi cuộn, nội dung chạy qua khoảng cách tới phần đầu và qua padding tới mép dưới của panel (hoặc tới phần chân), và khi cuộn hết, bằng phím, con lăn, kéo hay vuốt đều như nhau, thì chỉ cách mép đúng bằng padding (cả khi nằm sát đáy: phần góc bo chạy quá mép màn hình không lấy mất phần padding đó). Bạn không phải đặt gì. Khi phần thân có control (các dòng cài đặt, một danh sách lựa chọn), **Up** và **Down** giữ thứ tự của chúng và phần thân cuộn để control đang focus hiện ra trọn vẹn, cả vòng focus. Khi chỉ có văn bản, phần thân là một điểm dừng focus mà **Down** và **Up** cuộn từng bước, rồi chuyển xuống phần chân. Con lăn và trackpad cuộn nó theo từng pixel, chuột hay ngón tay kéo được nó và nó trôi tiếp, và thanh cuộn nằm trong padding bên phải của panel, không bao giờ đè lên nội dung (trên TV là một thanh mảnh ở đó). Một List trong phần thân được phần thân cuộn: đừng đặt chiều cao riêng cho nó.
+
 Văn bản dài (điều khoản, ghi chú phát hành) cần một phần thân cuộn được. Với `bodyHeight`, phần thân là một điểm dừng focus có chiều cao đó: **Down** và **Up** cuộn nó, rồi đi tiếp xuống phần chân khi tới cuối; con lăn chuột và thao tác kéo cũng cuộn nó, và một thanh cuộn cho biết bạn đang ở đâu. Đó là văn bản để đọc, không phải một control: chuột trên nó hiện con trỏ mặc định của trang và không có giao diện hover, kể cả khi nó đang giữ focus:
 
 <tv-preview name="component/dialog/scrolling"></tv-preview>
@@ -409,7 +411,7 @@ Mọi prop của [Dialog base](/base/dialog#props) đều được nhận (`open
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `title` | `string` | | Tiêu đề, theo cỡ chữ `lg` của theme; cũng được đọc lên. Tiêu đề dài xuống dòng trong phần chỗ biểu tượng và nút × chừa lại, không bao giờ nằm dưới nút ×. |
+| `title` | `string` | | Tiêu đề, theo cỡ chữ `lg` và độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó); cũng được đọc lên. Tiêu đề dài xuống dòng trong phần chỗ biểu tượng và nút × chừa lại, không bao giờ nằm dưới nút ×. |
 | `description` | `string` | | Văn bản dưới tiêu đề, màu nhạt; cũng được đọc lên. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
 | `icon` | `Element` | | Trước tiêu đề. |
@@ -419,7 +421,7 @@ Mọi prop của [Dialog base](/base/dialog#props) đều được nhận (`open
 | `closeButton` | `boolean` | `true` | Một nút × ở phần đầu. |
 | `closeLabel` | `string` | `"Close"` | Điều nút × đọc lên. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Rộng 640, 880 hoặc 1200; `width` được ưu tiên. |
-| `bodyHeight` | `number` | | Biến phần thân thành vùng cuộn có chiều cao này. |
+| `bodyHeight` | `number` | chỗ stage còn lại | Biến phần thân thành một điểm dừng focus cuộn được có chiều cao này. Không có nó, phần thân vừa với stage và cuộn phần vượt quá. |
 | `bodyLabel` | `string` | `title` | Điều phần thân cuộn đọc lên khi nhận focus. |
 | `scrim` | `boolean` | `true` | Làm tối ứng dụng phía sau. |
 | `animated` | `boolean` | `true` | `false`: không có hiệu ứng vào hay ra (và với `resize`, nhận chiều cao mới ngay). |

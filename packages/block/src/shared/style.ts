@@ -2,6 +2,7 @@
 import { createSignal } from "solid-js";
 import { focusFill, focusFills, focusRing, imageRing, noImageRing, noRing, pictureHover, useFocusVisible } from "@tv-ui/component";
 import type { BoxProps, BoxStyleSheet, Color, Motion, TextProps, ThemeTokens } from "@tv-ui/component";
+import type { FontWeightTokens } from "@tv-ui/core";
 
 /** The theme's default transition. */
 export const motionOf = (theme: ThemeTokens): Motion => ({ duration: theme.motion.duration, easing: theme.motion.easing });
@@ -54,11 +55,20 @@ export function useRowFocus(theme: ThemeTokens): { focus: (on: boolean) => void;
 
 export type TextSize = "sm" | "md" | "lg" | "display";
 
+/** What a text is, for its weight (`typography.weight`): a page's title, a rail's heading. */
+export type TextRole = keyof FontWeightTokens;
+
 /**
  * Text props for one of the theme's sizes. `display` (a hero or page title) is `typography.display`,
- * else `typography.lg` scaled by 1.6, so it follows the theme's type scale.
+ * else `typography.lg` scaled by 1.6, so it follows the theme's type scale. With `role` the text takes
+ * that role's weight (`typography.weight`, regular without it).
  */
-export function textOf(theme: ThemeTokens, size: TextSize, color?: Color | (() => Color)): Pick<TextProps, "fontFamily" | "fontSize" | "lineHeight" | "color"> {
+export function textOf(
+  theme: ThemeTokens,
+  size: TextSize,
+  color?: Color | (() => Color),
+  role?: TextRole,
+): Pick<TextProps, "fontFamily" | "fontWeight" | "fontSize" | "lineHeight" | "color"> {
   const t = () => (size === "display" ? (theme.typography.display ?? theme.typography.lg) : theme.typography[size]);
   const k = () => (size === "display" && !theme.typography.display ? 1.6 : 1);
   // Getters: a block keeps the look it made at setup, and a theme that changes (`liveTheme`) still reaches its text.
@@ -74,6 +84,9 @@ export function textOf(theme: ThemeTokens, size: TextSize, color?: Color | (() =
     },
     get color() {
       return typeof color === "function" ? color() : (color ?? theme.colors.foreground);
+    },
+    get fontWeight() {
+      return role && theme.typography.weight?.[role];
     },
   };
 }

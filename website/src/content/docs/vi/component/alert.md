@@ -149,7 +149,7 @@ Mọi prop của [Alert base](/base/alert#props) trừ `children`, `color`, `sty
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `variant` | `"default" \| "info" \| "success" \| "warning" \| "error"` | `"default"` | Tô màu khung và icon. `error` là assertive. |
-| `title` | `string` | | Một tiêu đề ngắn. Không hiện trong banner, vẫn được đọc. |
+| `title` | `string` | | Một tiêu đề ngắn. Không hiện trong banner, vẫn được đọc. Theo độ đậm heading của theme (`typography.weight.heading`). |
 | `children` | `string \| Element` | | Tin nhắn. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Cỡ chữ và khoảng cách. |
 | `banner` | `boolean` | `false` | Một dải được tô màu hết chiều rộng. |

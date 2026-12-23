@@ -6,6 +6,7 @@ import { ElementNode } from "@solidtv/solid";
 import type { HostView } from "@tv-ui/base";
 import type { Orientation } from "@tv-ui/core";
 import { microtask } from "@tv-ui/core";
+import { ownedAlong } from "./list-hooks";
 
 /** What @solidtv/solid's list scrolling (withScrolling) keeps on a Row or a Column. */
 export interface ListNode extends ElementNode {
@@ -60,6 +61,9 @@ export function listView(node: ElementNode, o: Orientation): { at: number; end: 
   // The parent's place on the stage, which the list's scrolling never moves, and the list's rest in it.
   const from = parent ? absOf(parent, o) : 0;
   const at = from + restOf(node as ListNode, o);
+  // A list as long as its rows inside one that does not follow the focus (`scroll="none"`: a dialog's
+  // fitted body, a scrolling body) along its axis is that list's to scroll: its view is its own box.
+  if (ownedAlong(node, o === "vertical") && contentOf(node, o) <= ((node[sizeOf(o)] as number) || 0) + 0.5) return { at, end: at + ((node[sizeOf(o)] as number) || 0), trail: 0 };
   if (parent?.clipping) return { at, end: from + ((parent[sizeOf(o)] as number) || 0), trail: o === "vertical" ? 0 : Math.max(0, at - from) };
   return { at, end: stageOf(node, o), trail: Math.max(0, at) };
 }

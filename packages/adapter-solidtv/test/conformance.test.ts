@@ -66,6 +66,8 @@ const probeNode = (el: ElementNode): ProbeNode & { el: ElementNode } => ({
   // The renderer draws a node with a texture only once it is uploaded, multiplied by its color (a
   // tint), and paints its \`placeholderColor\` until then when it has one; a plain node is its color.
   fill: () => (String(color((el.src ? el.placeholderColor : el.color) ?? 0)) as string).toLowerCase(),
+  // The family the renderer is given: @solidtv/renderer knows a face by its name alone.
+  face: () => String(el.fontFamily),
   // A gradient is the renderer's corner colors: the top and bottom ones, or the left and right ones.
   gradient: () => {
     const n = el as unknown as Record<string, unknown>;

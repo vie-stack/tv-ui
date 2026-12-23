@@ -58,6 +58,8 @@ const probeNode = (node: Node): ProbeNode & { node: Node } => {
     },
     // What the renderer fills the node with: its own color, which the adapter keeps 0 on a box with an image.
     fill: () => color(node._color).toLowerCase(),
+    // The family and the canvas weight the renderer is given ("normal": regular).
+    face: () => node._fontFamily + (node._fontWeight === "normal" ? "" : node._fontWeight),
     // The renderer's own gradient on the node's quad: its start (`color`) and end colors and its way.
     gradient: () =>
       node._gradient ? { from: color(node._color).toLowerCase(), to: color(node._colorEnd).toLowerCase(), direction: node._gradient === 2 ? "horizontal" : "vertical" } : null,

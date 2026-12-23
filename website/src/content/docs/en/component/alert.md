@@ -149,7 +149,7 @@ Every [base Alert](/base/alert#props) prop except `children`, `color`, `style`, 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `variant` | `"default" \| "info" \| "success" \| "warning" \| "error"` | `"default"` | Colors the frame and the icon. `error` is assertive. |
-| `title` | `string` | | A short heading. Not shown in a banner, still spoken. |
+| `title` | `string` | | A short heading. Not shown in a banner, still spoken. In the theme's heading weight (`typography.weight.heading`). |
 | `children` | `string \| Element` | | The message. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Type and spacing. |
 | `banner` | `boolean` | `false` | A full-width tinted strip. |

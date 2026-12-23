@@ -19,6 +19,7 @@ import {
   HostProvider,
   extendAdapter,
   keyHeld,
+  fontFace,
   openTextInput,
   watchKeyHold,
   toHostKey,
@@ -33,6 +34,7 @@ import {
   type HostPointerType,
   type KeyLike,
   type StateName,
+  type TextFont,
 } from "@tv-ui/base";
 import {
   Forward,
@@ -152,6 +154,12 @@ function mix(a: number, b: number, k: number): number {
  */
 export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackAdapter {
   const fontFamily = options.fontFamily ?? "sans-serif";
+  // The renderer's weight for a text: its loaded face (`fontFace`), the regular one as "normal", as
+  // the renderer's own default, so a text with no weight keeps its layouts' cache keys.
+  const weightOf = (font: TextFont): number | "normal" => {
+    const w = fontFace(font.fontFamily ?? fontFamily, font.fontWeight);
+    return w === 400 ? "normal" : w;
+  };
   const fontSize = options.fontSize ?? 30;
   const app = new Node();
   const overlayRoot = new Node();
@@ -355,6 +363,19 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     return at;
   }
 
+  /**
+   * Whether a list around `list` along its axis scrolls by its owner alone (`scroll="none"`), with no
+   * box between the two that clips (a list in a clip box of its own scrolls itself there).
+   */
+  function ownedAlong(list: Node, v: boolean): boolean {
+    for (let p = list.parent; p && p !== stage.root; p = p.parent) {
+      const m = metas.get(p);
+      if (m?.content && m.vertical === v && m.props.scroll === "none") return true;
+      if (p._clip) return false;
+    }
+    return false;
+  }
+
   function geometry(list: Node): ListGeometry {
     runLayout(stage.root);
     const m = metas.get(list)!;
@@ -378,7 +399,9 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const end = clip ? placeOf(clip, o) + sizeOf(clip, v) : v ? stage.height : stage.width;
     const trail = Math.max(0, clip ? (v ? 0 : origin - end + sizeOf(clip, v)) : origin);
     const own = sizeOf(list, v);
-    const fits = origin + length <= end + 0.5;
+    // A list as long as its rows inside one that does not follow the focus (`scroll="none"`: a dialog's
+    // fitted body, a scrolling body) along its axis is that list's to scroll: it never cuts itself.
+    const fits = origin + length <= end + 0.5 || (length <= own + 0.5 && ownedAlong(list, v));
     const cutAt = end - origin - trail;
     const view = fits ? own : Math.min(own, cutAt);
     const g = { start, length, view, max: Math.max(0, length - view), origin, end, trail, cut: !fits && cutAt <= own };
@@ -937,7 +960,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         if (content) content[key] = value as number;
         return;
       case "direction":
-        if (!content && value !== undefined) node.layout = value as "row" | "column";
+        // A box that stops being a row or a column places its children by their own x and y again.
+        if (!content) node.layout = (value as "row" | "column" | undefined) ?? null;
         return;
       case "padding":
         if (m.pad) m.pad(padding(value));
@@ -1055,7 +1079,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
           const c = props.children;
           const text = Array.isArray(c) ? c.join("") : c == null || c === false ? "" : String(c);
           if (internal.cut) {
-            const of = [text, props.width, props.maxLines, props.fontFamily, props.fontSize, props.truncate];
+            const of = [text, props.width, props.maxLines, props.fontFamily, props.fontWeight, props.fontSize, props.truncate];
             if (of.some((v, i) => v !== cutOf[i])) {
               cutOf = of;
               cutText = internal.cut(text, props);
@@ -1069,6 +1093,9 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
             w: props.width,
             maxLines: props.maxLines ?? 0,
             fontFamily: props.fontFamily ?? fontFamily,
+            // The face loaded for the weight, else the nearest lighter one, else regular: never a
+            // weight the browser would make up from the regular face.
+            fontWeight: weightOf(props),
             fontSize: props.fontSize ?? fontSize,
             lineHeight: props.lineHeight ?? 0,
             color: props.color ?? "#ffffffff",
@@ -1209,8 +1236,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     speechSynthesis.speak(new SpeechSynthesisUtterance(message));
   };
 
-  const measure = (text: string, font: { fontFamily?: string; fontSize?: number }): number =>
-    text === "" ? 0 : (stage.measureText(text, { fontFamily: font.fontFamily ?? fontFamily, fontSize: font.fontSize ?? fontSize }) as TextLayout).width;
+  const measure = (text: string, font: TextFont): number =>
+    text === "" ? 0 : (stage.measureText(text, { fontFamily: font.fontFamily ?? fontFamily, fontWeight: weightOf(font), fontSize: font.fontSize ?? fontSize }) as TextLayout).width;
 
   const internal: VieStackInternal = {
     stage,

@@ -517,7 +517,10 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   gesture (Shift or a sideways swipe scrolls a rail), among the lists of the topmost layer under the
   pointer only (an open dialog's, never the screen behind it; nothing over its scrim). A dialog's or a
   sheet's scrolling body (`ScrollBody`, the styled `bodyHeight`) is such a list: the wheel, its bar
-  (the app's default), a drag and a swipe scroll it, and the keys step it. The next arrow goes on from the focused item
+  (the app's default), a drag and a swipe scroll it, and the keys step it; so is the body a styled
+  dialog, alert dialog or sheet fits to the stage without `bodyHeight` (`FitBody`): its controls keep
+  their own Up and Down and the focused one is scrolled into view, text alone is one stop the keys step,
+  and a List in it as long as its rows never scrolls itself (give such a List no height). The next arrow goes on from the focused item
   as if it showed, in one press (Down to the row below, Right to the neighbour), and the reveal
   scrolls the item it lands on into view. OK on a focused item out of view, or an arrow that moves
   nothing, scrolls it back into view first (`revealFocus`; OK is consumed, so it never presses what
@@ -672,7 +675,12 @@ did not (the first column) and focuses the current item; the rail's scope takes 
 Backspace and focuses the page's List, which lands where the focus was. The rail is open while the focus is in
 it (`onFocusWithin`); choosing another section closes it and leaves the focus for that section's screen. A click
 on the toggle that brings the focus into the rail opens it (the turn the focus arrived in), and the scrim's
-`onPointerDown` takes the press, so nothing behind is pressed. Specs: "nav rail: …" in `test/features.tsx`.
+`onPointerDown` takes the press, so nothing behind is pressed. On a stage shorter than its parts the rail's
+vertical List holds three children that each hold a focusable (a box with none would take the focus nowhere
+under @solidtv/solid): the logo with the items' List, which scrolls itself in a clip box (`scroll="edge"`, an
+explicit `y`), then `end`, then the toggle, so the logo, `end` and the toggle never scroll away; the items'
+`selected` is the item focused last while the focus is in the rail, so Up from `end` lands on the last item.
+Specs: "nav rail: …" in `test/features.tsx`.
 
 - `navRail({ backToMenu: true })`: Back (Escape, Backspace, a remote's Back) that the page leaves gives the focus to
   the current section's item, opening the rail; Back from a rail opened so goes on to the app's Back (the screen

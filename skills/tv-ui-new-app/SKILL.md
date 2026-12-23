@@ -51,6 +51,9 @@ The font is the kit's, Geist 400: an app that shows Vietnamese (or can switch to
 languages to `startSolidTV({ languages: ["en", "vi"] })` (or `glyphs: "vietnamese"`), which loads the
 Vietnamese pack atlas; English alone loads the small one, any other language the Latin-1 one; the
 default is the page's `<html lang>`. `startVieStack`'s woff holds every character (docs `new-app.md#fonts`).
+The kit's themes draw titles and headings semibold (`typography.weight`): an app that wants them so
+loads Geist SemiBold with `weights: [600]` on its start and `fontWeights: [600]` on `tvApp` (Geist
+Medium is `500`); without them they draw regular (docs `new-app.md#weights`).
 
 No `public/fonts` (the preset serves and copies `packages/app/fonts`), no `desktop.ts`,
 `scrollbars.ts`, `focus-memory.ts`, `no-server-functions.ts` or `App.tsx` of its own.

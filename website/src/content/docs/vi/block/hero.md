@@ -120,7 +120,7 @@ Các icon là của chính kit, từ `@tv-ui/core/icons` (vẽ bằng ảnh củ
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `title` | `string` | bắt buộc | Tiêu đề lớn (tối đa hai dòng), trừ khi có `logo`. |
+| `title` | `string` | bắt buộc | Tiêu đề lớn (tối đa hai dòng), trừ khi có `logo`. Theo độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó). |
 | `image` | `string` | | URL ảnh nền. Ảnh phủ kín banner và giữ nguyên tỉ lệ, không bao giờ bị kéo giãn: phóng tới khi lấp đầy cả hai chiều rồi cắt phần thừa, ở mọi kích thước stage. |
 | `portrait` | `HeroPortraitFeature` | | `heroPortrait()`: trên điện thoại cầm dọc, `portraitImage` và chữ của banner cao nằm ở đáy. Chỉ đọc một lần. |
 | `portraitImage` | `string` | | Với `portrait`, ảnh nền trên banner hẹp (điện thoại cầm dọc): một ảnh dọc, một poster, thay cho `image`; nơi không có nó thì `image` vẫn hiện (xem [Trên điện thoại cầm dọc](#trên-điện-thoại-cầm-dọc)). |

@@ -60,6 +60,8 @@ export function Sheet(props: SheetProps): Element {
   const own = () => props.size ?? (side() === "left" || side() === "right" ? 640 : 400);
   const size = () => (docked ? Math.min(own(), viewport().height - 48) : own());
   const rect = () => sheetRect(side(), size(), viewport());
+  // The most its content may take: its own height, less the padding and the pill.
+  state.control.room = () => state.roomIn(rect().height);
   const slides = () => !!props.motion && !state.reduced();
   // Where it slides from: a drag-dismiss's fall, else its own depth past the edge, inside its area; then down by a drag.
   const offset = () => {

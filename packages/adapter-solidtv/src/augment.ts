@@ -6,7 +6,7 @@ import type { ElementNode, NodeProps, TextProps as SolidTextProps } from "@solid
 import type { BoxStyle, OmitProps } from "@tv-ui/base";
 
 type KitBoxKeys = keyof BoxStyle | "style" | "states" | "transition" | "ref" | "children" | "onLayout";
-type KitTextKeys = "x" | "y" | "width" | "maxLines" | "truncate" | "fontFamily" | "fontSize" | "lineHeight" | "color" | "alpha" | "ref" | "children";
+type KitTextKeys = "x" | "y" | "width" | "maxLines" | "truncate" | "fontFamily" | "fontWeight" | "fontSize" | "lineHeight" | "color" | "alpha" | "ref" | "children";
 
 declare module "@tv-ui/base" {
   /** A `ref` on a kit component hands over the @solidtv/solid ElementNode. */

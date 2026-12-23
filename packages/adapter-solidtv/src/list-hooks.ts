@@ -6,6 +6,22 @@ import type { ElementNode } from "@solidtv/solid";
 /** Lists whose `selected` prop the app sets: `restoreList` leaves their index to the app. */
 export const appSelected = new WeakSet<ElementNode>();
 
+/** Lists made with `scroll="none"`: their owner moves them (a dialog's fitted body), never the focus. */
+export const ownerLists = new WeakSet<ElementNode>();
+
+/**
+ * Whether a list around `node` along its axis (`vertical`) is one its owner moves, with no box between
+ * the two that clips: a list as long as its rows inside it is then that list's to scroll and never cuts itself.
+ */
+export function ownedAlong(node: ElementNode, vertical: boolean): boolean {
+  for (let p = node.parent; p; p = p.parent) {
+    if (ownerLists.has(p) && (p.flexDirection === "column") === vertical) return true;
+    // A list in a clip box of its own scrolls itself there.
+    if (p.clipping) return false;
+  }
+  return false;
+}
+
 /** Calls from the host into an extension, set once by the extension that needs them. */
 export const listHooks: {
   /** A list was made: the first call starts what the extension watches. */

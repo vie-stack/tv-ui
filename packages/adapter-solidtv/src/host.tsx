@@ -5,10 +5,10 @@ import { Column, Row, VirtualColumn, VirtualRow } from "@solidtv/solid/primitive
 import { watchKeyHold, type BoxProps, type FocusableProps, type ListProps, type TextProps, type VirtualListProps } from "@tv-ui/base";
 import { AXIS, heldStop } from "./held-edge";
 import { placeChildren, restyle, toNodeProps } from "./translate";
-import { toHostKey, type KeyLike } from "./text";
+import { faceOf, toHostKey, type KeyLike } from "./text";
 import { textHooks } from "./text-hooks";
 import { modsOf, setPressTarget, takeOffered, type PressTarget } from "./press";
-import { appSelected, listHooks } from "./list-hooks";
+import { appSelected, listHooks, ownedAlong, ownerLists } from "./list-hooks";
 import { globalScope, microtask } from "@tv-ui/core";
 
 // A later state wins, as under every adapter: the press over the hover look, the focus look over both (a
@@ -106,9 +106,12 @@ function followFocus(this: ElementNode, hasFocus: boolean, focused: ElementNode 
  * text cut by `maxLines` is cut by it (`textHooks.cut`) and the renderer gets lines that each fit.
  */
 export function Text(props: TextProps): Element {
-  const rest = omit(props as TextProps & { maxWidth?: number }, "width", "children", "truncate");
+  const rest = omit(props as TextProps & { maxWidth?: number }, "width", "children", "truncate", "fontWeight", "fontFamily");
   return (
-    <text {...(rest as object)} maxWidth={props.width} contain={props.width === undefined ? undefined : "width"}>
+    <text
+      {...(rest as object)}
+      fontFamily={faceOf(props.fontFamily, props.fontWeight)}
+      maxWidth={props.width} contain={props.width === undefined ? undefined : "width"}>
       {(textHooks.cut ? textHooks.cut(props) : props.children) as string}
     </text>
   );
@@ -248,7 +251,8 @@ function holdWhileFits(node: ElementNode, vertical: boolean, scroll: ListProps["
   const end = parent?.clipping ? from + (parent[size] ?? 0) : stage;
   // How far its children reach in it (a flex list's last child reaches furthest).
   const content = last ? (last[axis] ?? 0) + (last[size] ?? 0) : 0;
-  const next = at + content <= end + 0.5 ? "none" : scroll;
+  // A list as long as its rows inside one its owner moves (`scroll="none"`, a dialog's fitted body) is that list's to scroll.
+  const next = at + content <= end + 0.5 || (content <= (node[size] ?? 0) + 0.5 && ownedAlong(node, vertical)) ? "none" : scroll;
   if (node.scroll !== next) node.scroll = next;
   // At its end it leaves its inset from where its view starts: the stage's start, or for a row its
   // clipping parent's (a row of tabs in a page that clips ends as far in as it starts).
@@ -286,6 +290,7 @@ export function List(props: ListProps): Element {
   const ref = (node: ElementNode) => {
     if (sets) appSelected.add(node);
     (node as unknown as Record<string, unknown>)[AXIS] = vertical ? "v" : "h";
+    if (untrack(() => props.scroll) === "none") ownerLists.add(node);
     relayout(node);
   };
   // A held arrow at the list's end stops there when the way on leaves this part of the screen; the

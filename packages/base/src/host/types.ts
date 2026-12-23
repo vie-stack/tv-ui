@@ -1,5 +1,5 @@
 import type { Accessor, Component, Element } from "solid-js";
-import type { Color, Easing, Orientation, ScrollMargin, SpringScrollSettle, TextTruncate, ThemeTokens } from "@tv-ui/core";
+import type { Color, Easing, FontWeight, Orientation, ScrollMargin, SpringScrollSettle, TextTruncate, ThemeTokens } from "@tv-ui/core";
 
 /**
  * Where an adapter names its node type, through declaration merging:
@@ -175,6 +175,12 @@ export interface TextProps extends TextPropsExtra {
    */
   truncate?: TextTruncate;
   fontFamily?: string;
+  /**
+   * The face the text is drawn in, by its weight: 400 (the default) regular, 500 medium, 600
+   * semibold, 700 bold. A weight whose face the app did not load draws in the nearest lighter face
+   * it did, else regular (`fontFace`); the text is measured, wrapped and cut in the face it draws in.
+   */
+  fontWeight?: FontWeight;
   fontSize?: number;
   lineHeight?: number;
   color?: Color;
@@ -534,6 +540,8 @@ export interface PointerOptions {
 /** The font a run of text is measured in. Unset fields take the adapter's defaults, as `Text` does. */
 export interface TextFont {
   fontFamily?: string;
+  /** The weight, as `Text`'s `fontWeight`: measured in the face it draws in. Default 400. */
+  fontWeight?: FontWeight;
   fontSize?: number;
 }
 

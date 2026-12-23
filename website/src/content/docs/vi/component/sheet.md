@@ -149,6 +149,8 @@ function Item(props: { children: string }) {
 
 ### Nội dung dài
 
+Phần thân của sheet giống của dialog: không bao giờ tràn ra ngoài màn hình. Phần thân lấy chỗ mà stage còn lại, trừ lề, padding, phần đầu và phần chân; nội dung cao hơn chỗ đó cuộn bên trong phần thân, còn tiêu đề, nút × và các nút bấm đứng yên, như modal của một trang web. Khi cuộn, nội dung chạy qua khoảng cách tới phần đầu và qua padding tới mép dưới của panel (hoặc tới phần chân), và khi cuộn hết, bằng phím, con lăn, kéo hay vuốt đều như nhau, thì chỉ cách mép đúng bằng padding. Bạn không phải đặt gì. Khi phần thân có control (các dòng cài đặt, một danh sách lựa chọn), **Up** và **Down** giữ thứ tự của chúng và phần thân cuộn để control đang focus hiện ra trọn vẹn, cả vòng focus. Khi chỉ có văn bản, phần thân là một điểm dừng focus mà **Down** và **Up** cuộn từng bước, rồi chuyển xuống phần chân. Con lăn và trackpad cuộn nó theo từng pixel, chuột hay ngón tay kéo được nó và nó trôi tiếp, và thanh cuộn nằm trong padding bên phải của panel, không bao giờ đè lên nội dung (trên TV là một thanh mảnh ở đó). Một List trong phần thân được phần thân cuộn: đừng đặt chiều cao riêng cho nó.
+
 Với `bodyHeight`, phần thân cuộn bằng **Up** và **Down**, con lăn và thao tác kéo:
 
 <tv-preview name="component/sheet/help"></tv-preview>
@@ -284,7 +286,7 @@ Mọi prop của [Sheet base](/base/sheet#props) đều được nhận (`side`,
 | --- | --- | --- | --- |
 | `side` | `"left" \| "right" \| "top" \| "bottom"` | `"right"` | Cạnh mà nó trượt vào. |
 | `size` | `number` | `640`, `400` | Chiều rộng (trái, phải) hoặc chiều cao (trên, dưới). |
-| `title` | `string` | | Tiêu đề; cũng được đọc lên. |
+| `title` | `string` | | Tiêu đề; cũng được đọc lên. Theo độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó). |
 | `description` | `string` | | Văn bản dưới tiêu đề; cũng được đọc lên. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
 | `icon` | `Element` | | Trước tiêu đề. |
@@ -293,7 +295,7 @@ Mọi prop của [Sheet base](/base/sheet#props) đều được nhận (`side`,
 | `footerAlign` | `"start" \| "center" \| "end"` | `"end"` | Vị trí các nút của phần chân. |
 | `closeButton` | `boolean` | `true` | Một nút × ở phần đầu. |
 | `closeLabel` | `string` | `"Close"` | Điều nút × đọc lên. |
-| `bodyHeight` | `number` | | Biến phần thân thành vùng cuộn có chiều cao này. |
+| `bodyHeight` | `number` | chỗ stage còn lại | Biến phần thân thành một điểm dừng focus cuộn được có chiều cao này. Không có nó, phần thân vừa với stage và cuộn phần vượt quá. |
 | `bodyLabel` | `string` | `title` | Điều phần thân cuộn đọc lên. |
 | `scrim` | `boolean` | `true` | Làm tối ứng dụng phía sau. |
 | `animated` | `boolean` | `true` | `false`: không trượt. |

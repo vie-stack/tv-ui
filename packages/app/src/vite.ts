@@ -12,7 +12,7 @@
 //   hidden in key mode, the build's base for `appRoot()`, and (adapter "solidtv") WebGL or the
 //   Canvas2D fallback;
 // - the default font (Geist 400: its web font, and for adapter "solidtv" its three MSDF atlases, of
-//   which the start loads one), served in dev and copied into the build, unless the app's public
+//   which the start loads one; and the 500 and 600 faces of `fontWeights`), served in dev and copied into the build, unless the app's public
 //   folder has its own;
 // - `build.target` es2022.
 //
@@ -36,12 +36,22 @@ export interface TvAppOptions {
   html?: boolean;
   /** Serves the default font in dev and copies it into the build (unless `public/fonts` has it). Default `true`. */
   font?: boolean;
+  /**
+   * The default font's other faces the build holds, by weight, as the start's `weights` loads them:
+   * `[600]` copies Geist SemiBold (`Geist-SemiBold.woff`, and its atlases for adapter "solidtv").
+   * Dev serves every face. Default none.
+   */
+  fontWeights?: readonly (500 | 600)[];
   /** This repository's root: the @tv-ui packages run from their sources, so a change shows at once. */
   workspace?: string;
 }
 
 const KIT_JSX = "@tv-ui/base/jsx-runtime";
-const FONT_FILES = ["Geist-Regular.woff", "Geist-LICENSE.txt", ...["", "-latin", "-vi"].flatMap((pack) => [`Geist-Regular${pack}.json`, `Geist-Regular${pack}.png`])];
+// A face's web font and atlases: `Geist-Regular.woff`, `Geist-Regular.json`, `Geist-Regular-vi.png`…
+const faceFiles = (face: string) => [`${face}.woff`, ...["", "-latin", "-vi"].flatMap((pack) => [`${face}${pack}.json`, `${face}${pack}.png`])];
+const FONT_FILES = ["Geist-LICENSE.txt", ...faceFiles("Geist-Regular")];
+const WEIGHT_FACES = { 500: "Geist-Medium", 600: "Geist-SemiBold" } as const;
+const ALL_FONT_FILES = [...FONT_FILES, ...faceFiles(WEIGHT_FACES[500]), ...faceFiles(WEIGHT_FACES[600])];
 const PACKAGES = ["core", "base", "component", "block", "app", "adapter-solidtv", "adapter-viestack"];
 
 /** The module a file's JSX compiles against: its `@jsxImportSource`, @solidtv/solid for that adapter's and @solidtv/solid's own files, else the kit's. */
@@ -169,7 +179,7 @@ export function tvApp(options: TvAppOptions = {}): Plugin[] {
     name: "tv-ui:font",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const file = FONT_FILES.find((f) => req.url?.split("?")[0]?.endsWith(`/fonts/${f}`));
+        const file = ALL_FONT_FILES.find((f) => req.url?.split("?")[0]?.endsWith(`/fonts/${f}`));
         if (!file || own(file)) return next();
         res.setHeader("Content-Type", file.endsWith(".json") ? "application/json" : file.endsWith(".png") ? "image/png" : file.endsWith(".woff") ? "font/woff" : "text/plain");
         res.end(readFileSync(join(fonts, file)));
@@ -177,7 +187,8 @@ export function tvApp(options: TvAppOptions = {}): Plugin[] {
     },
     generateBundle() {
       // @js-stack/renderer draws text with Canvas2D: it needs the web font only.
-      const files = adapter === "viestack" ? FONT_FILES.filter((f) => !/\.(json|png)$/.test(f)) : FONT_FILES;
+      const all = [...FONT_FILES, ...(options.fontWeights ?? []).flatMap((weight) => faceFiles(WEIGHT_FACES[weight]))];
+      const files = adapter === "viestack" ? all.filter((f) => !/\.(json|png)$/.test(f)) : all;
       for (const file of files) if (!own(file)) this.emitFile({ type: "asset", fileName: `fonts/${file}`, source: readFileSync(join(fonts, file)) });
     },
   };

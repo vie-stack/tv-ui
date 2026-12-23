@@ -105,6 +105,8 @@ const [open, setOpen] = createSignal(false);
 
 ### Phần thân cuộn
 
+`FitBody` là phần thân vừa với chỗ được giao và cuộn phần vượt quá, như modal của trang web: nội dung vừa thì giữ nguyên, nội dung cao hơn bị cắt theo `room` và cuộn bên dưới. Các control bên trong giữ thứ tự focus của chúng và control đang focus được cuộn vào tầm nhìn, cách `reach` quanh nó, dù focus tới bằng cách nào (một phím, `useFocus`, Up từ các nút). Khi chỉ có văn bản, không có gì để focus, nó là một điểm dừng focus mà **Up** và **Down** cuộn, như `ScrollBody`. Dialog và sheet cho nội dung bên trong biết có bao nhiêu chỗ (`useOverlay().room()`: stage trừ `margin`, padding và dải pill kéo), và panel có style đặt phần thân vào phần mà header và footer để lại. Một List bên trong dài bằng các dòng của nó do phần thân cuộn: nó không tự cuộn (một List với `scroll="none"` giữ các list bên trong nó).
+
 `ScrollBody` là một điểm dừng focus cắt nội dung của nó theo chiều cao và cuộn nó: **Up** và **Down** theo `step` (80), **Page Up** và **Page Down** theo một trang, con lăn và thao tác kéo. Ở hai đầu, phím mũi tên đi tiếp tới điểm dừng focus kế tiếp, nên các nút bên dưới vẫn trong tầm với. Nội dung của nó nằm trong một List mà adapter cuộn, nên với extension `scroll` của adapter, con lăn và trackpad cuộn nó theo từng pixel và thanh cuộn của nó kéo được (thanh cuộn mặc định của ứng dụng, từ `ScrollBarProvider`, hoặc `scrollBar` riêng của nó), còn với `dragScroll`, chuột hay ngón tay kéo được nó và nó trôi tiếp sau khi thả. Con lăn, thao tác kéo và thanh cuộn chỉ tới lớp trên cùng dưới con trỏ: các danh sách của chính dialog, không bao giờ là màn hình phía sau, và không gì khi con trỏ ở trên lớp phủ. Khi không có thanh cuộn (trên TV), `thumbColor` vẽ một thanh cuộn:
 
 <tv-preview name="base/dialog/scrolling"></tv-preview>
@@ -208,6 +210,10 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 `dragCloses(distance, speed, threshold?)` là quy tắc nó dùng khi thả ra. Khi có pill, focus đầu tiên đi vào nội dung, không phải pill. Sheet cũng nhận `drag`: ở đâu pill của nó hiện (màn hình cảm ứng hoặc có chuột), nó thành bottom sheet bất kể `side`. Module này là opt-in: dialog không có `drag` thì không mang theo chút nào của nó.
 
 `useOverlay()` trả về `{ close(reason?) }` cho dialog, sheet hoặc popover bao quanh nơi gọi; nó ném lỗi khi ở ngoài.
+
+### `FitBody`
+
+`width` (bắt buộc), `room` (chiều cao tối đa; nội dung cao hơn thì cuộn), `gutter` (chỗ bên phải cho thanh cuộn, padding của panel), `bleed` (`[start, end]`, mặc định `[0, 0]`: khi cuộn, vùng nhìn vươn quá `room` bao nhiêu ở trên và ở dưới, để nội dung chạy qua khoảng cách và padding của panel, và khi cuộn hết thì dừng cách mép đúng chừng đó), `gap`, `step` (`80`), `reach` (`8`: khoảng giữ quanh control đang focus, và phần cắt vượt qua hai bên cho vòng focus), `thumbColor`, `scrollBar`, `label` và `readerStyle` (điểm dừng focus của một phần thân chỉ có văn bản), `onReader` và `children`.
 
 ### `ScrollBody`
 

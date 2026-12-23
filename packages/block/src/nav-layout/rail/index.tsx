@@ -1,7 +1,7 @@
 // The menu on the left as a rail that opens over the page (NavLayout's `rail`). Opt-in: a layout without
 // `rail={navRail()}` carries none of it.
-import { For, Show, createContext, createMemo, createSignal, onCleanup, useContext, type Accessor, type Element } from "solid-js";
-import { Box, Focusable, FocusScope, Icon, List, Text, useFocus, useHost, useReducedMotion, useTheme, type HostLayout, type HostNode, type Motion, type ThemeTokens } from "@tv-ui/component";
+import { For, Show, createContext, createEffect, createMemo, createSignal, onCleanup, untrack, useContext, type Accessor, type Element } from "solid-js";
+import { Box, Focusable, FocusScope, Icon, List, Text, useFocus, useHost, useReducedMotion, useScrollBar, useTheme, type HostLayout, type HostNode, type Motion, type ThemeTokens } from "@tv-ui/component";
 import { chevronLeft, chevronRight } from "@tv-ui/core/icons";
 import { navIcon, navIconSize, navIconStroke, type NavIcon, type NavItem } from "../../shared/nav";
 import { isBack, lineOf, motionOf, rowStyle, textOf, useRowFocus } from "../../shared/style";
@@ -54,7 +54,9 @@ export interface NavRailOptions {
 /**
  * The menu on the left as a rail, for NavLayout's `rail`: collapsed by default, a column of the items'
  * icons (`NavItem.icon`, a vector `NavIcon` or a glyph) under the `start` (a logo mark, centered), the
- * block of both centered top to bottom, and a toggle at the bottom. It opens over the page, never
+ * block of both centered top to bottom, and a toggle at the bottom (on a stage shorter than all of it the
+ * logo stays at the top, `end` and the toggle at the bottom, and only the items scroll between them: the keys,
+ * the wheel, a drag and the app's scroll bar). It opens over the page, never
  * moving it: `openWidth` wide with the items' labels, a scrim (`colors.overlay`) over the page, its
  * width, the labels and the scrim on the theme's `motion` (at once under reduced motion).
  *
@@ -166,6 +168,12 @@ export function NavRailButton(props: RowProps) {
   );
 }
 
+/** Makes `of` once, where it is drawn (in the rail's context) and untracked, and draws it with `children`; nothing when it is none. */
+function Once(props: { of: () => Element | undefined; children: (made: Element) => Element }) {
+  const made = untrack(props.of);
+  return made ? untrack(() => props.children(made)) : null;
+}
+
 function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
   const theme = useTheme();
   const host = useHost();
@@ -220,16 +228,56 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
   const glass = !!Glass;
   // The blur is drawn: a lighter scrim.
   const [frosted, setFrosted] = createSignal(false);
-  // The logo, the items and the end as laid out, and the room above the toggle. At least `apart` between them and the
-  // toggle, as between the items and the end, so the toggle never lies over the end. On a short stage the rail's
-  // room above and below them narrows from `spacing.xl` down to `spacing.sm`; shorter still, the toggle follows them
-  // and the rail scrolls to the focused row.
+  // Where the parts go. The logo, the items and the end lie in one block; while it fits beside the toggle (at least
+  // `apart` from it, as between the items and the end) it is centered top to bottom in the room above the toggle, and
+  // the rail's room above and below narrows from `spacing.xl` down to `spacing.sm` on a short stage. Shorter still,
+  // the logo stays at the top and the end and the toggle at the bottom, and only the items scroll between them, in a
+  // box that clips them: the keys keep the focused item in view, the wheel, a drag and the app's scroll bar (drawn in
+  // the rail's side padding, never over a row) move them by pixels.
   const apart = theme.spacing.lg + theme.spacing.xs;
-  const [blockHeight, setBlockHeight] = createSignal(0);
-  const spare = () => slot.height - blockHeight() - apart - rowHeight(theme);
+  const row = rowHeight(theme);
+  const itemGap = theme.spacing.xs;
+  const [headerHeight, setHeaderHeight] = createSignal(0);
+  const [endHeight, setEndHeight] = createSignal(0);
+  const headerBlock = () => (headerHeight() > 0 ? headerHeight() + theme.spacing.lg : 0);
+  const endBlock = () => (endHeight() > 0 ? apart + endHeight() : 0);
+  const itemsHeight = () => Math.max(0, slot.items.length * (row + itemGap) - itemGap);
+  const blockHeight = () => headerBlock() + itemsHeight() + endBlock();
+  const spare = () => slot.height - blockHeight() - apart - row;
   const padY = () => Math.max(theme.spacing.sm, Math.min(theme.spacing.xl, Math.floor(spare() / 2)));
   const fits = () => spare() >= 2 * padY();
-  const room = () => slot.height - 2 * padY() - rowHeight(theme);
+  // The room above the toggle, and the items' box: all of them while they fit, else what the logo and the end leave
+  // (at least a row: on a stage too short even for that, the whole rail scrolls to the focused row, as before).
+  const room = () => slot.height - 2 * padY() - row;
+  const viewport = () => (fits() ? itemsHeight() : Math.max(row, room() - apart - headerBlock() - endBlock()));
+  const crammed = () => !fits() && room() - apart - headerBlock() - endBlock() < row;
+  const above = () => (fits() ? Math.floor((room() - blockHeight()) / 2) : 0);
+  const below = () => (fits() ? room() - above() - blockHeight() : apart);
+  // The item Up from the end lands on: the one the focus was on last while the rail holds it, else the current one.
+  const [lastItem, setLastItem] = createSignal(0);
+  const selectedItem = () => (within() ? lastItem() : activeIndex());
+  const [itemList, setItemList] = createSignal<HostNode | undefined>(undefined, { ownedWrite: true });
+  const bar = useScrollBar();
+  const scroll = host.scroll;
+  // With no scroll bar to take them, the wheel and the trackpad still scroll the items by pixels.
+  if (scroll && !untrack(bar)) {
+    createEffect(itemList, (node) => {
+      if (!node) return;
+      let at = { content: 0, viewport: 0, offset: 0 };
+      const stopWatch = scroll.watch(node, "vertical", (next) => (at = next));
+      const stopWheel = scroll.wheel(node, "vertical", (delta, smooth) => {
+        const next = Math.max(0, Math.min(at.content - at.viewport, at.offset + delta));
+        if (Math.abs(next - at.offset) < 0.5) return false;
+        at = { ...at, offset: next };
+        scroll.scrollTo(node, "vertical", next, smooth);
+        return true;
+      });
+      return () => {
+        stopWatch();
+        stopWheel();
+      };
+    });
+  }
   // The toggle's two labels: the rail opens wide enough for either, so it never changes width as it opens.
   for (const label of [() => props.options.expandLabel ?? "Expand menu", () => props.options.collapseLabel ?? "Collapse menu"]) {
     const w = createMemo(() => host.measureText(label(), font));
@@ -292,16 +340,35 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
             return true;
           }}
         >
-          <List orientation="vertical" width={width()} height={slot.height} padding={[padY(), pad]} scroll={fits() ? "none" : "edge"}>
-            {/* The logo and the items, centered top to bottom in the room above the toggle. */}
-            <Box direction="column" justify={fits() ? "center" : "start"} height={fits() ? room() : blockHeight() + apart}>
-              <Box direction="column" gap={theme.spacing.lg} onLayout={(l: HostLayout) => setBlockHeight(Math.round(l.height || 0))}>
-                <Show when={slot.header}>
-                  <Box width={SIDE_NAV_WIDTH - 2 * pad} direction="row" justify="center">
-                    {slot.header}
+          <List orientation="vertical" width={width()} height={slot.height} padding={[padY() + above(), pad, padY(), pad]} gap={0} scroll={crammed() ? "edge" : "none"}>
+            {/* Only boxes that hold a focusable in this list: one with none would take the focus nowhere. */}
+            <Box direction="column">
+              {/* The logo and the end are made in the rail's context (an `end` row reads it); their heights are measured. */}
+              <Once of={() => slot.header}>
+                {(header) => (
+                  <Box width={SIDE_NAV_WIDTH - 2 * pad} direction="row" justify="center" padding={[0, 0, theme.spacing.lg, 0]}>
+                    <Box direction="column" onLayout={(l: HostLayout) => setHeaderHeight(Math.round(l.height || 0))}>
+                      {header}
+                    </Box>
                   </Box>
-                </Show>
-                <List ref={(n: HostNode) => slot.navRef(n)} orientation="vertical" gap={theme.spacing.xs} selected={activeIndex()} scroll="none">
+                )}
+              </Once>
+              {/* The items: only they scroll, in a box that clips the rest, when the rail is shorter than its parts. */}
+              <Box clip width={width() - 2 * pad} height={viewport()}>
+                <List
+                  ref={(n: HostNode) => {
+                    setItemList(n);
+                    slot.navRef(n);
+                  }}
+                  orientation="vertical"
+                  // A place of its own to scroll from: @solidtv/solid's scrolling, turned on once it no longer fits, starts from it.
+                  y={0}
+                  width={width() - 2 * pad}
+                  height={viewport()}
+                  gap={itemGap}
+                  selected={selectedItem()}
+                  scroll={fits() ? "none" : "edge"}
+                >
                   <For each={slot.items}>
                     {(item: NavItem, index: Accessor<number>) => (
                       <NavRailButton
@@ -316,28 +383,42 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
                           // The section shown: back to its page. Another: its screen takes the focus.
                           if (id === slot.active) toPage();
                         }}
-                        onFocusChange={(has) => has && setChosen(false)}
+                        onFocusChange={(has) => {
+                          if (!has) return;
+                          setChosen(false);
+                          setLastItem(index());
+                        }}
                       />
                     )}
                   </For>
-                  <Show when={slot.end}>
-                    <Box direction="column" padding={[apart - theme.spacing.xs, 0, 0, 0]}>
-                      {slot.end}
-                    </Box>
-                  </Show>
                 </List>
               </Box>
             </Box>
-            <NavRailButton
-              label={toggleLabel()}
-              icon={Toggle}
-              onPress={() => {
-                setChosen(false);
-                if (arrived || !open()) toItem();
-                else toPage();
-              }}
-            />
+            <Once of={() => slot.end}>
+              {(end) => (
+                <Box direction="column" padding={[apart, 0, 0, 0]}>
+                  <Box direction="column" onLayout={(l: HostLayout) => setEndHeight(Math.round(l.height || 0))}>
+                    {end}
+                  </Box>
+                </Box>
+              )}
+            </Once>
+            <Box direction="column" padding={[below(), 0, 0, 0]}>
+              <NavRailButton
+                label={toggleLabel()}
+                icon={Toggle}
+                onPress={() => {
+                  setChosen(false);
+                  if (arrived || !open()) toItem();
+                  else toPage();
+                }}
+              />
+            </Box>
           </List>
+          {/* The items' scroll bar (the app's default), in the rail's padding at its right edge: never over a row. */}
+          <Show when={!fits() && !crammed()}>
+            {bar()?.({ target: itemList, orientation: "vertical", x: 0, y: padY() + above() + headerBlock(), width: width(), height: viewport() })}
+          </Show>
         </FocusScope>
       </Box>
     </RailContext>

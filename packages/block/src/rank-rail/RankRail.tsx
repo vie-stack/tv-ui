@@ -328,7 +328,7 @@ export function RankRailSkeleton(props: RankRailSkeletonProps): Element {
   return (
     <Box x={props.x} y={props.y} width={props.width} height={rankRailHeight(theme, props)}>
       <Show when={props.title}>
-        <Text {...textOf(theme, "md")}>{props.title}</Text>
+        <Text {...textOf(theme, "md", undefined, "heading")}>{props.title}</Text>
       </Show>
       <Box y={railTop(theme, props.title)}>
         <For each={ranks}>

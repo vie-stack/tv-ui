@@ -145,7 +145,7 @@ export function CardGrid<T extends CardItem = CardItem>(props: CardGridProps<T>)
   const top = () => gridTop(theme, props.title);
   const title = () => (
     <Show when={props.title}>
-      <Text {...textOf(theme, "md")}>{props.title}</Text>
+      <Text {...textOf(theme, "md", undefined, "heading")}>{props.title}</Text>
     </Show>
   );
   const rowGap = () => props.rowGap ?? theme.spacing.lg;

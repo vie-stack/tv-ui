@@ -20,6 +20,7 @@ const compact: Omit<ThemeTokens, "colors"> = {
     sm: { fontSize: 12, lineHeight: 16 },
     md: { fontSize: 14, lineHeight: 20 },
     lg: { fontSize: 18, lineHeight: 24 },
+    weight: { title: 600, heading: 600 },
   },
   // No scale on focus (owner rule 3); outer ring for content, focus fill for buttons (owner rule 12).
   focus: { ringWidth: 2, ring: "outer", ringOffset: 2, buttons: "fill", scale: 1 },

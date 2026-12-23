@@ -1,4 +1,4 @@
-// The kit's app font, Geist 400, as the starts load it: one web font (`.woff`, every Latin letter the
+// The kit's app font, Geist 400 (and, opted in, its 500 and 600 faces), as the starts load it: one web font (`.woff`, every Latin letter the
 // font has, the Vietnamese letters included) for Canvas2D text, and an MSDF atlas for
 // @solidtv/renderer's WebGL text in one of three sizes, so an app downloads only the characters its
 // languages draw. Built by scripts/fonts/build-font.py; the files are in ../fonts.
@@ -27,7 +27,20 @@ export function glyphsFor(languages: string | readonly string[]): AppGlyphs {
   return /(^|,)(?!en(?![a-z]))[a-z]/.test(codes) ? "latin" : "basic";
 }
 
-/** The default font's atlas files for `glyphs`, without their extension: `Geist-Regular-vi`. */
-export function atlasFile(glyphs: AppGlyphs): string {
-  return APP_FONT + (glyphs === "basic" ? "" : glyphs === "latin" ? "-latin" : "-vi");
+/**
+ * The faces of the default font an app may load besides the regular one, by weight: 500 (Geist
+ * Medium) and 600 (Geist SemiBold). The starts load them only when asked (`weights`), and the Vite
+ * preset copies only those into the build (`fontWeights`), so an app that draws one weight carries
+ * no other.
+ */
+export type AppWeight = 500 | 600;
+
+/** The default font's file for `weight`, without its extension: `Geist-Regular`, `Geist-Medium`, `Geist-SemiBold`. */
+export function fontFile(weight: 400 | AppWeight = 400): string {
+  return weight === 400 ? APP_FONT : weight === 500 ? "Geist-Medium" : "Geist-SemiBold";
+}
+
+/** The default font's atlas files for `glyphs` in `weight`, without their extension: `Geist-Regular-vi`. */
+export function atlasFile(glyphs: AppGlyphs, weight: 400 | AppWeight = 400): string {
+  return fontFile(weight) + (glyphs === "basic" ? "" : glyphs === "latin" ? "-latin" : "-vi");
 }

@@ -89,9 +89,22 @@ Một đoạn văn bản.
 | `maxLines` | `number` | Khi có `width`, tối đa bấy nhiêu dòng; dòng cuối bị cắt ngắn bằng `…`. |
 | `truncate` | `"char" \| "word"` | Cách cắt dòng cuối, với extension `truncate` của adapter: `"char"` (mặc định của nó) giữ mọi ký tự còn vừa trước `…`, `"word"` kết thúc sau từ trọn vẹn cuối cùng. Xem [Cắt chữ](#cắt-chữ). |
 | `fontFamily`, `fontSize`, `lineHeight` | `string`, `number`, `number` | Tải font theo cách adapter của bạn yêu cầu. |
+| `fontWeight` | `400 \| 500 \| 600 \| 700` | Mặt chữ dùng để vẽ: 400 (mặc định) thường, 500 medium, 600 semibold, 700 bold. Xem [Độ đậm của chữ](#độ-đậm-của-chữ). |
 | `color` | `Color` | Màu chữ. |
 | `alpha` | `number` | Độ mờ đục. |
 | `children` | `string` | Nội dung văn bản. |
+
+### Độ đậm của chữ
+
+Một `Text` có `fontWeight` được vẽ bằng mặt chữ đó của họ phông khi ứng dụng đã tải nó và báo cho các adapter bằng `addFontFace(family, weight)` (các hàm khởi động của `@tv-ui/app` làm việc này cho các mặt chữ trong `weights`, xem [Phông chữ](/docs/new-app#phông-chữ)). Một độ đậm chưa tải mặt chữ thì vẽ bằng mặt chữ nhẹ hơn gần nhất đã tải, nếu không thì bằng mặt chữ thường (`fontFace(family, weight)`): chữ luôn hiện, cùng một mặt chữ trên cả hai adapter, không bao giờ là chữ đậm do trình duyệt tự tạo từ mặt chữ thường. `useMeasureText()` nhận cùng `fontWeight`, và extension `truncate` cắt chữ bằng mặt chữ nó được vẽ, nên một tiêu đề semibold xuống dòng và kết thúc đúng chỗ nó hiện.
+
+Với `@tv-ui/adapter-solidtv`, @solidtv/renderer chỉ biết một phông qua tên họ phông, nên mặt chữ của độ đậm khác được tải thành một họ riêng, tên họ phông kèm độ đậm (`faceFamily("Geist", 600)`: `"Geist600"`, như @solidtv/solid đặt tên), và adapter đưa tên đó cho chữ. Với `@tv-ui/adapter-viestack`, mỗi mặt chữ là một web font của họ phông với `weight` của nó, và adapter đưa độ đậm cho chữ Canvas2D của renderer (bộ nhớ đệm chữ của nó giữ theo phông, kể cả độ đậm).
+
+```tsx
+<Text fontWeight={600} fontSize={40}>
+  Sonic the Hedgehog 4
+</Text>;
+```
 
 ### Cắt chữ
 
@@ -143,7 +156,7 @@ Một `Box` có thể nhận focus: Enter, hoặc một cú click bằng con tr�
 | `useAnnounce()` | Trả về `(message, { interrupt? }) => void`, dùng để đọc qua trình đọc màn hình của nền tảng khi nó đang bật. Hãy gọi trong lúc setup và giữ lại hàm này. |
 | `useFocus()` | Trả về `(node) => void`, dùng để chuyển focus tới một node lấy từ `ref`. |
 | `usePointer(options?)` | Bật nhập liệu bằng con trỏ; xem [Pointer](/base/pointer). `ignoreTarget: externalTarget()` để con trỏ, con lăn và phím trên các phần tử DOM riêng của trang cho chính chúng ([DOM bên cạnh canvas](/docs/new-app#dom-bên-cạnh-canvas)). |
-| `useMeasureText()` | Trả về `(text, { fontFamily?, fontSize? }) => number`, độ rộng của một đoạn văn bản như adapter vẽ nó. |
+| `useMeasureText()` | Trả về `(text, { fontFamily?, fontWeight?, fontSize? }) => number`, độ rộng của một đoạn văn bản như adapter vẽ nó. |
 | `useTextInput()` | Trả về `(session) => handle \| null`, dùng để mở phần nhập văn bản của nền tảng (bàn phím ảo, bộ gõ, dán) cho một ô bắt đầu chỉnh sửa. `rect()` của session cho vị trí con trỏ soạn thảo theo pixel của component đang focus: với extension `desktop` của adapter, cửa sổ gợi ý của bộ gõ mở ra ngay cạnh nó. Xem [Input](/base/input#adapter). |
 | `useCursor()` | Trả về `(cursor?: string) => void`, giữ một con trỏ CSS trên canvas đè lên con trỏ hover (ví dụ `"ew-resize"` khi đang kéo) hoặc thả ra khi gọi với `undefined`. Không làm gì nếu thiếu extension `desktop` của adapter. |
 | `useHost().pointerTarget?.(node, target)` | Cho một box nhận con trỏ ở nơi không có focusable nào dưới nó: `target.onPointerDown(e)` (trả về `true` để nhận cú nhấn), rồi `onPointerMove` và `onPointerUp` cho cú nhấn đó, và `target.cursor` (đọc mỗi khi chuột di chuyển) ở trên nó. Cú nhấn vào một focusable bên trong, hay vào bất cứ gì có cách nhấn riêng, là của cái đó. Trả về một hàm để gỡ bỏ. Chỉ có với extension `pointerTarget` của adapter; [vùng tiêu đề của dialog](/components/dialog#vùng-tiêu-đề) dùng nó.

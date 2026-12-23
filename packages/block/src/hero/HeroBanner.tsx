@@ -269,7 +269,7 @@ export function HeroBanner(props: HeroBannerProps) {
       <Show
         when={props.logo}
         fallback={
-          <Text {...textOf(theme, "display")} width={contentWidth()} maxLines={2}>
+          <Text {...textOf(theme, "display", undefined, "title")} width={contentWidth()} maxLines={2}>
             {props.title}
           </Text>
         }

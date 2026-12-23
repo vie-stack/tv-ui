@@ -9,6 +9,24 @@ export interface MotionToken {
 /** A color as a full hex string with alpha, e.g. `"#3b82f6ff"`. Adapters convert it to what their renderer takes. */
 export type Color = `#${string}`;
 
+/**
+ * A face of the font, by its CSS weight: 400 regular, 500 medium, 600 semibold, 700 bold. A text
+ * drawn in a weight whose face the app did not load is drawn in the nearest lighter face it did,
+ * else the regular one (`fontFace` in `@tv-ui/base`), never with no text.
+ */
+export type FontWeight = 400 | 500 | 600 | 700;
+
+/**
+ * The weights text takes by what it is. Each is optional: a role without one is drawn regular (400).
+ * `title`: a dialog's, a sheet's, an alert dialog's, an empty state's or a page's title, a hero's
+ * title without its logo, a player's title. `heading`: a rail's, a grid's or a search's results title
+ * over its cards, an alert's title.
+ */
+export interface FontWeightTokens {
+  title?: FontWeight;
+  heading?: FontWeight;
+}
+
 export interface TextStyleToken {
   fontSize: number;
   lineHeight: number;
@@ -113,6 +131,12 @@ export interface ThemeTokens {
     lg: TextStyleToken;
     /** A hero's or a page's title. Optional: without it, `lg` times 1.6. `narrowTheme` sets it on a phone held upright. */
     display?: TextStyleToken;
+    /**
+     * The weight of a title and a heading. Optional: without it every text is regular. The
+     * kit's themes set `title` and `heading` to 600: an app draws them semibold once it loads that
+     * face (`weights` of `@tv-ui/app`'s starts), else regular.
+     */
+    weight?: FontWeightTokens;
   };
   focus: {
     /** Width of the focus ring, in pixels. */

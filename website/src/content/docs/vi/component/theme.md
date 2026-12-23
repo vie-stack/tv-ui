@@ -112,6 +112,7 @@ Hai theme dùng chung mọi thứ trừ màu sắc.
 | `spacing` | `xs` 8, `sm` 16, `md` 24, `lg` 40, `xl` 64 |
 | `typography.fontFamily` | `"Geist"` (Geist 400, phông của trang tài liệu; `startSolidTV` và `startVieStack` tải nó, xem [Ứng dụng mới](/docs/new-app#phông-chữ); khởi động cách khác thì tải font theo cách adapter của bạn yêu cầu: với adapter-solidtv là `loadFonts` của @solidtv/solid) |
 | `typography.sm` / `md` / `lg` | 24/32, 30/40, 40/52 (cỡ chữ / chiều cao dòng) |
+| `typography.weight` | `title` 600, `heading` 600: tiêu đề của dialog, sheet, alert dialog, trạng thái trống và trang (trang chi tiết, hero khi không có logo, trình phát), cùng tiêu đề của rail, lưới, kết quả tìm kiếm và alert được vẽ đậm vừa (semibold). Ứng dụng vẽ chúng như vậy khi đã tải Geist SemiBold (`weights: [600]` ở hàm khởi động, xem [Phông chữ](/docs/new-app#phông-chữ)); nếu không, chúng vẽ chữ thường như trước. Đặt `weight: {}` để tiêu đề dùng chữ thường, hoặc độ đậm khác cho từng vai trò. |
 | `typography.display` | không đặt: tên ở hero hay trang là `lg` nhân 1.6. `narrowTheme` đặt nó trên điện thoại cầm dọc ([Ứng dụng mới](/docs/new-app#điện-thoại-cầm-dọc)). |
 | `spacing.narrow` | không đặt: điện thoại cầm dọc chừa `spacing.md` ở hai bên. `narrowTheme` đặt nó bằng 16 pixel CSS, tính ra pixel stage ([Ứng dụng mới](/docs/new-app#điện-thoại-cầm-dọc)). |
 | `focus` | `ringWidth` 4, `ring` `"outer"`, `ringOffset` 3, `buttons` `"fill"`, `scale` 1 (không phóng to khi focus) |
@@ -147,6 +148,25 @@ Hai theme dùng chung mọi thứ trừ màu sắc.
 | `sheetOverlay` | không đặt | không đặt |
 
 `overlay` là lớp phủ phía sau [Dialog](/components/dialog) và [Alert Dialog](/components/alert-dialog) (và sheet neo ở đáy), đen 80% khi theme không đặt; `sheetOverlay` là lớp nhạt hơn phía sau [Sheet](/components/sheet) từ cạnh bên, để ứng dụng bên cạnh vẫn đọc được: là `overlay` khi chỉ có nó, nếu không thì đen 60%. Các theme desktop đặt cả hai là đen 70%.
+
+## Độ đậm của chữ
+
+Chữ nhận độ đậm qua `fontWeight` của `Text` (400 thường, 500 medium, 600 semibold, 700 bold), còn các component có style và các block lấy độ đậm từ `typography.weight`. Bộ kit kèm các mặt chữ 400, 500 và 600 của Geist; ứng dụng tải những mặt chữ nó vẽ (`weights` ở hàm khởi động), và một độ đậm chưa tải mặt chữ thì vẽ bằng mặt chữ nhẹ hơn gần nhất đã tải, nếu không thì chữ thường: không bao giờ mất chữ, và không bao giờ là chữ đậm do trình duyệt tự tạo. Chữ được đo, xuống dòng và cắt bằng đúng mặt chữ nó được vẽ. Mỗi dòng dưới đây do thư viện vẽ, bằng mặt chữ ghi trước nó; khung bên dưới là một tiêu đề với độ đậm tiêu đề của theme, trên phần mô tả:
+
+<tv-preview name="component/theme/weights"></tv-preview>
+
+```tsx
+const theme = useTheme();
+const type = theme.typography;
+<Text
+  fontFamily={type.fontFamily}
+  fontWeight={type.weight?.title}
+  fontSize={type.lg.fontSize}
+  lineHeight={type.lg.lineHeight}
+>
+  Sonic the Hedgehog 4
+</Text>;
+```
 
 ## Focus và phím remote
 
