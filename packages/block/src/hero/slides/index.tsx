@@ -48,6 +48,12 @@ export function heroSlides(options: HeroSlidesOptions = {}): HeroSlidesFeature {
   return (c) => slidesOf(c, options);
 }
 
+/**
+ * How soon, in ms after the banner is made, the first picture shows at once instead of fading in: a picture
+ * already decoded (a screen made again on Back) lands as it was.
+ */
+export const HERO_VEIL_GRACE = 100;
+
 function slidesOf(c: HeroSlidesContext, options: HeroSlidesOptions): HeroSlidesParts {
   const theme = useTheme();
   const host = useHost();
@@ -174,7 +180,23 @@ function slidesOf(c: HeroSlidesContext, options: HeroSlidesOptions): HeroSlidesP
   let made = 0;
   let failed: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
+  // The first picture fades in once it is in, under a veil of the backdrop's fill that fades out over it (a box
+  // at alpha 0 asks for no picture, so the picture itself is never the one faded): one fade, then the veil goes.
+  // A picture in within HERO_VEIL_GRACE (already decoded: the screen made again on Back) shows at once.
+  const [veil, setVeil] = createSignal<"on" | "out" | "gone">("on", { ownedWrite: true });
+  let late = false;
+  let veilTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => (late = true), HERO_VEIL_GRACE);
+  onCleanup(() => {
+    clearTimeout(timer);
+    clearTimeout(veilTimer);
+  });
+  const unveil = () => {
+    if (veil() !== "on") return;
+    clearTimeout(veilTimer);
+    if (!late || fadeTime() <= 0) return setVeil("gone");
+    setVeil("out");
+    veilTimer = setTimeout(() => setVeil("gone"), fadeTime());
+  };
   const advance = () => {
     const src = untrack(c.image);
     const list = pictures();
@@ -210,6 +232,8 @@ function slidesOf(c: HeroSlidesContext, options: HeroSlidesOptions): HeroSlidesP
       return;
     }
     failed = undefined;
+    unveil();
+    c.props.onImageShown?.(src);
     const top = list[list.length - 1]!;
     const now = { ...picture, state: "in" as const };
     if (top.id === picture.id || fadeTime() <= 0) {
@@ -233,6 +257,7 @@ function slidesOf(c: HeroSlidesContext, options: HeroSlidesOptions): HeroSlidesP
             width={c.width()}
             height={c.backdropHeight()}
             position={c.position()}
+            shape={c.shape()}
             alpha={picture().state === "out" ? 0 : 1}
             transition={fadeTime() > 0 ? { duration: fadeTime(), easing: theme.motion.easing } : undefined}
             onSize={(w, h) => picture().state !== "out" && c.onBackdropSize(w, h)}
@@ -240,6 +265,9 @@ function slidesOf(c: HeroSlidesContext, options: HeroSlidesOptions): HeroSlidesP
           />
         )}
       </For>
+      <Show when={veil() !== "gone"}>
+        <Box width={c.width()} height={c.backdropHeight()} color={theme.colors.surface} alpha={veil() === "on" ? 1 : 0} transition={{ alpha: { duration: fadeTime(), easing: theme.motion.easing } }} />
+      </Show>
     </Box>
   );
 

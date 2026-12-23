@@ -125,6 +125,7 @@ Các icon là của chính kit, từ `@tv-ui/core/icons` (vẽ bằng ảnh củ
 | `portrait` | `HeroPortraitFeature` | | `heroPortrait()`: trên điện thoại cầm dọc, `portraitImage` và chữ của banner cao nằm ở đáy. Chỉ đọc một lần. |
 | `portraitImage` | `string` | | Với `portrait`, ảnh nền trên banner hẹp (điện thoại cầm dọc): một ảnh dọc, một poster, thay cho `image`; nơi không có nó thì `image` vẫn hiện (xem [Trên điện thoại cầm dọc](#trên-điện-thoại-cầm-dọc)). |
 | `imagePosition` | `{ x: number; y: number }` | `{ x: 1, y: 0 }`, `{ x: 0.5, y: 0 }` trên banner cao có `portrait` | Phần nào của ảnh nền được giữ lại khi bị cắt: `0` giữ mép trái (trên), `1` mép phải (dưới), `0.5` phần giữa. Mặc định giữ góc trên bên phải, nơi ảnh billboard đặt chủ thể. |
+| `onImageShown` | `(src: string) => void` | | Nghe mỗi ảnh mà ảnh nền hiện, khi nó đã được vẽ: ảnh đầu tiên, và với `slides` là ảnh của từng slide (xem [Ảnh đầu tiên](#ảnh-đầu-tiên)). |
 | `imageFit` | `"cover" \| "width"` | `"cover"` | `"cover"` cắt `image` ở các mép banner. `"width"` vẽ trọn ảnh, rộng bằng banner và cao theo đúng tỉ lệ của ảnh, kéo xuống dưới banner, sau hàng kế tiếp (xem [Ảnh nền cao hơn](#ảnh-nền-cao-hơn)). |
 | `backdrop` | `Element` | | Vẽ thay cho `image`, dưới lớp phủ: một trailer tắt tiếng, một [LiveTexture](/components/live-texture) của video. |
 | `header` | `Element` | | Vẽ đè lên phần trên của banner, trên ảnh và một lớp phủ riêng: thanh menu của màn hình, để ảnh nền chạy lên tới dưới nó (xem [Dưới thanh menu](#dưới-thanh-menu)). **Lên** từ nội dung banner đi tới nó, **Xuống** trở lại. |
@@ -196,6 +197,8 @@ const phone = () => isNarrow(theme, stage().width);
 />;
 ```
 
+Khi chưa biết kích thước, `portraitImage` mà banner vẽ được coi là một poster (2:3), không phải ảnh phim: một renderer giải mã ảnh theo kích thước khung vẽ nó (@js-stack/renderer) chỉ giải mã poster một lần, đúng tỉ lệ của nó, và khung hình đầu tiên nó hiện là đúng (khi còn coi là 16:9, điện thoại từng giải mã nó theo kích thước ảnh phim, hiện một khung bị cắt sai, rồi giải mã lại).
+
 Trên banner hẹp, ảnh nền là `portraitImage`, nếu không có thì là `image` (một slide không có poster hiện ảnh phim, được cắt để phủ kín banner). Một banner hẹp cao bằng hoặc hơn chiều rộng giữ trống một phần tư phía trên của ảnh, và đặt chữ, nút, thumbnail và các chấm ở đáy, trên một lớp phủ dâng lên từ màu nền ở alpha 0 tới màu nền ở 90% tại 60% chiều cao rồi giữ nguyên; lớp mờ ở đáy sau đó đưa nó vào `colors.background`, ở cả theme tối lẫn sáng. Ở đó ảnh giữ phần giữa phía trên trong khung nhìn (`imagePosition` vẫn được ưu tiên). Hai quad thay cho hai quad của banner rộng: không phải vẽ thêm gì. Trên TV, desktop hay máy tính bảng, banner vẽ `image` như trước. Với `slides`, poster chuyển mờ giữa các slide giống ảnh phim. Banner không có `portrait` không mang theo chút mã nào của nó.
 
 Trên điện thoại cầm dọc (mọi theme từ `narrowTheme`, có hay không có `portrait`), một `HeroButton` cao 36 pixel CSS, vừa một ngón tay, với `spacing.sm` giữa biểu tượng và chữ; hàng nút của trang một tựa phim (`TitleDetail`) và skeleton của nó cũng vậy. TV, desktop và máy tính bảng giữ một dòng chữ cỡ vừa với `spacing.xs` phía trên và phía dưới.
@@ -225,7 +228,7 @@ Một huy hiệu nhỏ màu `color` (mặc định `colors.ring`) và một dòn
 
 ### HeroLogo
 
-Ảnh tiêu đề, một ảnh nền trong suốt, được đặt vừa trong `width` x `height` (mặc định 640, hoặc bằng cột chữ khi hẹp hơn, x 200) và tựa vào góc dưới bên trái của khung. Khung giữ nguyên kích thước nên không gì xê dịch khi ảnh tới; ảnh hiện khi đã biết kích thước. Khi adapter không vẽ ảnh và khi không có `src`, nó vẽ `title` như banner vẽ. Ảnh chưa tới sau `HERO_LOGO_WAIT` (800 ms: mạng chậm, hoặc TV không bao giờ tải được), ảnh lỗi hay ảnh không có kích thước thì để `title` trong khung của nó, tựa vào cạnh dưới khung, với số dòng vừa khung; logo tới muộn sẽ thế chỗ. Logo tới ngay thì không hiện tiêu đề trước. Cùng địa chỉ được truyền lại (dữ liệu của trang được hỏi lại: kéo để làm mới, đổi ngôn ngữ) thì logo vẫn hiện như cũ: không chờ, không nháy ra tiêu đề; chỉ địa chỉ mới mới chờ ảnh của nó. Ảnh SVG được nhận ra qua địa chỉ (`.svg`, `data:image/svg+xml`); với địa chỉ khác thì đặt `svg`. Khi có `width`, tiêu đề đứng thay xuống dòng theo bề rộng đó. Với `keepBox`, tiêu đề đứng trong khung, tựa vào cạnh dưới, cả khi không có `src` và khi adapter không vẽ ảnh, nên khung giữ nguyên kích thước dù gì tới: `logo` của một [Title Detail](/blocks/title-detail), được bố cục trước khi trang biết tiêu đề có logo hay không.
+Ảnh tiêu đề, một ảnh nền trong suốt, được đặt vừa trong `width` x `height` (mặc định 640, hoặc bằng cột chữ khi hẹp hơn, x 200) và tựa vào góc dưới bên trái của khung. Khung giữ nguyên kích thước nên không gì xê dịch khi ảnh tới; ảnh hiện khi đã biết kích thước. Khi adapter không vẽ ảnh và khi không có `src`, nó vẽ `title` như banner vẽ. Ảnh chưa tới sau `HERO_LOGO_WAIT` (800 ms: mạng chậm, hoặc TV không bao giờ tải được), ảnh lỗi hay ảnh không có kích thước thì để `title` trong khung của nó, tựa vào cạnh dưới khung, với số dòng vừa khung; logo tới muộn sẽ thế chỗ. Logo tới ngay thì không hiện tiêu đề trước. Tiêu đề đã hiện vì chưa có `src` (dữ liệu của trang tới sau banner) thì ở lại trong khung cho tới khi ảnh vào: không có chỗ trống giữa hai thứ. Cùng địa chỉ được truyền lại (dữ liệu của trang được hỏi lại: kéo để làm mới, đổi ngôn ngữ) thì logo vẫn hiện như cũ: không chờ, không nháy ra tiêu đề; chỉ địa chỉ mới mới chờ ảnh của nó. Ảnh SVG được nhận ra qua địa chỉ (`.svg`, `data:image/svg+xml`); với địa chỉ khác thì đặt `svg`. Khi có `width`, tiêu đề đứng thay xuống dòng theo bề rộng đó. Với `keepBox`, tiêu đề đứng trong khung, tựa vào cạnh dưới, cả khi không có `src` và khi adapter không vẽ ảnh, nên khung giữ nguyên kích thước dù gì tới: `logo` của một [Title Detail](/blocks/title-detail), được bố cục trước khi trang biết tiêu đề có logo hay không.
 
 ### HeroChip và HeroChips
 
@@ -243,7 +246,28 @@ Phần cuối của hàng nút: các phần tử con (control, như nút tắt t
 
 `heroSlides({ swipe, dots, label, crossfade })`: `swipe` (mặc định `true`) chuyển slide khi vuốt hoặc kéo sang ngang; `dots` (mặc định `true`) vẽ mỗi slide một chấm, chấm hiện tại là một viên thuốc dài màu `accent`, cao `spacing.xs`, ở lề trái của banner; khi có ảnh thu nhỏ, trên TV, desktop hay máy tính bảng các chấm chung dòng dưới hàng nút với hàng ảnh thu nhỏ, hàng này nằm ở đầu bên phải của dòng, tựa vào lề dưới của banner, còn trên điện thoại cầm dọc (banner hẹp) hàng ảnh thu nhỏ bắt đầu từ lề trái dưới hàng nút và các chấm xuống một dòng riêng dưới nó (không có ảnh thu nhỏ thì các chấm nằm trên một dòng riêng dưới hàng nút ở mọi kích thước); `label(index, count)` là điều một ảnh thu nhỏ đọc lên (mặc định "Slide 2 of 5"). `crossfade` là thời gian ảnh nền chuyển mờ sang ảnh của slide kế, tính bằng mili giây (mặc định gấp đôi `motion.duration` của theme, 400 ms, theo `motion.easing`; `0` thì đổi ngay).
 
-Ảnh nền giữ nhiều nhất hai ảnh. Ảnh của slide kế chờ ở alpha 0 trên ảnh đang hiện cho tới khi tải xong, rồi hiện dần lên trên nó, và ảnh bên dưới được bỏ đi: ảnh đang hiện vẫn nguyên vẹn tới lúc đó, nên không có khung trống hay chớp giữa các slide. Một slide được chọn khi đang chuyển mờ sẽ chờ lần chuyển đó xong; một slide được chọn khi ảnh kế còn đang tải sẽ thế chỗ ảnh đó. Khi giảm chuyển động, ảnh đổi ngay khi tải xong. Ảnh đầu tiên, và ảnh khi màn hình quay lại, hiện ngay.
+Ảnh nền giữ nhiều nhất hai ảnh. Ảnh của slide kế chờ ở alpha 0 trên ảnh đang hiện cho tới khi tải xong, rồi hiện dần lên trên nó, và ảnh bên dưới được bỏ đi: ảnh đang hiện vẫn nguyên vẹn tới lúc đó, nên không có khung trống hay chớp giữa các slide. Một slide được chọn khi đang chuyển mờ sẽ chờ lần chuyển đó xong; một slide được chọn khi ảnh kế còn đang tải sẽ thế chỗ ảnh đó. Khi giảm chuyển động, ảnh đổi ngay khi tải xong. Ảnh khi màn hình quay lại hiện ngay; ảnh đầu tiên hiện dần (xem [Ảnh đầu tiên](#ảnh-đầu-tiên)).
+
+### Ảnh đầu tiên
+
+Với `slides`, ảnh đầu tiên mờ dần hiện ra khi nó đã vào: một lớp che màu nền của ảnh nền (`colors.surface`) nằm trên chỗ của nó trong khi ảnh tải, rồi mờ đi trong thời gian chuyển mờ và biến mất; khi giảm chuyển động, hoặc khi ảnh đã vào trong vòng `HERO_VEIL_GRACE` (100 ms: ảnh đã giải mã sẵn, màn hình được dựng lại khi Back), nó đi ngay. Một lần mờ, không bao giờ ảnh bật ra đột ngột, và không còn node nào sau đó. `onImageShown(src)` báo cho app khi một ảnh đã được vẽ: app có thể giữ lại những gì sẽ chia mạng với ảnh đầu tiên (logo, thumbnail, cả một màn hình poster) cho tới lúc đó, như LinkFim làm trên điện thoại.
+
+```tsx
+const [pictureIn, setPictureIn] = createSignal(false);
+
+<HeroBanner
+  image={movie.backdrop}
+  slides={heroSlides()}
+  onImageShown={() => setPictureIn(true)}
+  logo={
+    <HeroLogo
+      src={pictureIn() ? movie.logo : undefined}
+      title={movie.title}
+      keepBox
+    />
+  }
+/>;
+```
 
 ### heroVideo
 

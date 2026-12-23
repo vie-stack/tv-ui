@@ -1,7 +1,7 @@
 import { Show, createSignal, untrack, type Element } from "solid-js";
 import { isNarrow, sideInset, withAlpha } from "@tv-ui/core";
 import { Box, List, Text, useTheme, useViewport, type Color, type HostLayout, type HostNode, type HostPointerEvent } from "@tv-ui/component";
-import { HeroPicture, type HeroImagePosition } from "./picture";
+import { HERO_IMAGE_SHAPE, HeroPicture, type HeroImagePosition } from "./picture";
 import { textOf } from "../shared/style";
 import { HERO_HEIGHT, actionsHeight, heroContentWidth } from "../shared/layout";
 
@@ -24,6 +24,8 @@ export interface HeroSlidesContext {
   image: () => string | undefined;
   /** The point of the picture kept in view: `imagePosition`, or what the banner's `portrait` feature picks. */
   position: () => HeroImagePosition | undefined;
+  /** The shape the picture is taken to have until its size is known: a poster's on a phone held upright (`portrait`), else a still's. */
+  shape: () => [number, number] | undefined;
   /** The box holding the banner's `header` (the menu bar over its top), once made: its focus is not the banner's. */
   header: () => HostNode | undefined;
   /** How far down the backdrop reaches: the banner's height, or more with `imageFit="width"`. */
@@ -52,6 +54,8 @@ export interface HeroPortraitParts {
   image: () => string | undefined;
   /** The point of the picture kept in view. */
   position: () => HeroImagePosition | undefined;
+  /** The picture's shape until its size is known (a poster's while it draws `portraitImage`), so it is decoded once at the size it draws. */
+  shape?: () => [number, number] | undefined;
   /** Whether the banner is tall (a phone held upright): {@link HeroPortraitParts.scrim} then takes the place of the text's scrims. */
   tall: () => boolean;
   /** The scrim of a tall banner, behind its text at its bottom. */
@@ -121,6 +125,11 @@ export interface HeroBannerProps {
    * own bottom edge. The banner's own box, where the page lays out the next row, stays `height` tall.
    */
   imageFit?: "cover" | "width";
+  /**
+   * Hears each picture the backdrop shows, once it is drawn: the first one, and with `slides` each slide's when it
+   * comes. An app can hold what would share the network with the first one (a screenful of posters) until then.
+   */
+  onImageShown?: (src: string) => void;
   /**
    * Drawn over the banner's top, its backdrop reaching up under it with a scrim from the top edge:
    * the screen's menu bar (`NavLayout`'s `first`), so the picture fills the screen's top. Up from the
@@ -209,11 +218,13 @@ export function HeroBanner(props: HeroBannerProps) {
   const rowWidth = () => width() - 2 * inset();
 
   // How far down the backdrop reaches: the banner, or with `imageFit="width"` the picture's whole
-  // height at the banner's width (taken as 16:9 until its size is known, so a film's still is right on
-  // the first frame).
-  const [shape, setShape] = createSignal<[number, number]>([16, 9], { ownedWrite: true });
+  // height at the banner's width (taken as the shape the picture is expected to have until its size is
+  // known: 16:9, a film's still, or a poster's on a phone held upright, so it is right on the first frame).
+  const [known, setShape] = createSignal<[number, number] | undefined>(undefined, { ownedWrite: true });
+  const expected = () => portrait?.shape?.();
+  const shape = () => known() ?? expected() ?? HERO_IMAGE_SHAPE;
   const onBackdropSize = (w: number, h: number) => {
-    if (w > 0 && h > 0 && w * shape()[1] !== h * shape()[0]) setShape([w, h]);
+    if (w > 0 && h > 0 && (!known() || w * shape()[1] !== h * shape()[0])) setShape([w, h]);
   };
   let slides: HeroSlidesParts | undefined;
   let portrait: HeroPortraitParts | undefined;
@@ -225,7 +236,7 @@ export function HeroBanner(props: HeroBannerProps) {
   const fade = () => Math.round(reach() * Math.max(0, Math.min(1, props.bottomFade ?? HERO_BOTTOM_FADE)));
   // One context for the opt-in features, read once: a phone's portrait (its picture, and on a tall banner its
   // scrim), a trailer in the picture's place (`video`, which may set the context's `hover`) and the slides.
-  const c: HeroSlidesContext = { props, width, height, rowWidth, accent: () => props.accent ?? theme.colors.ring, image, position, header: () => header, backdropHeight: reach, onBackdropSize };
+  const c: HeroSlidesContext = { props, width, height, rowWidth, accent: () => props.accent ?? theme.colors.ring, image, position, shape: expected, header: () => header, backdropHeight: reach, onBackdropSize };
   untrack(() => {
     portrait = props.portrait?.(c);
     video = props.video?.(c);
@@ -301,7 +312,7 @@ export function HeroBanner(props: HeroBannerProps) {
       when={slides?.backdrop ?? props.backdrop}
       fallback={
         <Box width={width()} height={reach()} color={theme.colors.surface}>
-          <HeroPicture src={image()} width={width()} height={reach()} position={position()} onSize={onBackdropSize} />
+          <HeroPicture src={image()} width={width()} height={reach()} position={position()} shape={expected()} onSize={onBackdropSize} onShown={(src) => src && props.onImageShown?.(src)} />
         </Box>
       }
     >

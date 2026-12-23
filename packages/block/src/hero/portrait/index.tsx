@@ -24,6 +24,8 @@ const FROM = 0.25;
 /** ...and the background at {@link SCRIM} from this share down, behind the text. */
 const TO = 0.6;
 const SCRIM = 0.9;
+/** A poster's shape, which a narrow banner's `portraitImage` is taken to have until its size is known. */
+const POSTER_SHAPE: [number, number] = [2, 3];
 /** A tall banner keeps its picture's top middle in view. */
 const TOP_MIDDLE: HeroImagePosition = { x: 0.5, y: 0 };
 
@@ -49,6 +51,8 @@ function portraitOf(c: HeroPortraitContext): HeroPortraitParts {
   return {
     image: () => (narrow() && props.portraitImage) || props.image,
     position: () => props.imagePosition ?? (tall() ? TOP_MIDDLE : undefined),
+    // A poster's shape while it draws one: its picture is decoded once, at the size it draws.
+    shape: () => (narrow() && props.portraitImage ? POSTER_SHAPE : undefined),
     tall,
     scrim: () => (
       <>

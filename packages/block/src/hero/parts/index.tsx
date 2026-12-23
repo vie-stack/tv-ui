@@ -85,11 +85,17 @@ export function HeroLogo(props: HeroLogoProps) {
     () => setSize(undefined),
     { defer: true },
   );
-  // A new picture gets `HERO_LOGO_WAIT` to come before the title shows in its place.
+  // A new picture gets `HERO_LOGO_WAIT` to come before the title shows in its place, unless the title already shows
+  // (there was no picture to wait for: its data came after the banner): then the title stays in the box until the
+  // picture is in, never an empty place between the two.
+  let titleUp = false;
   createEffect(
     src,
-    () => {
-      setWaited(false);
+    (s) => {
+      const up = titleUp;
+      titleUp = !s;
+      setWaited(up);
+      if (up) return;
       const timer = setTimeout(() => setWaited(true), HERO_LOGO_WAIT);
       return () => clearTimeout(timer);
     },
