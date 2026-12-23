@@ -154,9 +154,10 @@ export function FitBody(props: FitBodyProps): Element {
     // whose parts are placed by their own x and y (a flex column moves no child by its x).
     // It takes `room` in the panel's column; its view reaches `bleed` past that above and below.
     <Box direction={over() ? undefined : "column"} width={props.width} height={slot()}>
-      {/* The List clips (a list inside it with no height is then the List's to scroll, never its own); moved by
-          its own y without the adapter's scroll, a box around it clips instead. */}
-      <Box direction={over() ? undefined : "column"} x={over() ? -reach() : 0} y={-start()} width={inner()} height={view()} clip={over() && !scroll}>
+      {/* The List clips (a list inside it with no height is then the List's to scroll, never its own), and so does
+          the box around it: the adapter's scroll then ends the List at that box's end, never at the stage's with the
+          List's inset from the stage's top kept after its content (the wheel and a fling stopped that far short). */}
+      <Box direction={over() ? undefined : "column"} x={over() ? -reach() : 0} y={-start()} width={inner()} height={view()} clip={over()}>
         <HostList ref={setList} orientation="vertical" scroll="none" width={inner()} height={view()} y={scroll ? 0 : -y()} clip={over() && !!scroll}>
           <Box direction="column" width={inner()} padding={[padStart(), over() ? reach() : 0, padEnd(), over() ? reach() : 0]}>
             <FocusScope

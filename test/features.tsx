@@ -1336,6 +1336,67 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("fit body: the wheel, a finger's fling and the keys all stop a body's content with just the panel's padding after its last row, as a box around its list clips", async () => {
+      const rows: HostNode[] = [];
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <ScrollBarProvider bar={scrollBar({ drag: true, show: "always" })}>
+            <Box width={1920} height={1080}>
+              <StyledDialog open animated={false} title="Settings" width={800}>
+                <List orientation="vertical" width={700}>
+                  {Array.from({ length: 20 }, (_, i) => (
+                    <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={700} height={100} />
+                  ))}
+                </List>
+              </StyledDialog>
+            </Box>
+          </ScrollBarProvider>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      const b = (n: HostNode) => a.host().bounds!(n);
+      const up = (n: HostNode): HostNode[] => {
+        const p = a.host().parentNode!(n);
+        return p ? [p, ...up(p)] : [];
+      };
+      // The panel: the outermost box that clips the rows.
+      const clips = up(rows[0]!).filter((p) => a.clips(p));
+      const edge = () => {
+        const box = b(clips[clips.length - 1]!);
+        return box.y + box.height;
+      };
+      const gap = () => edge() - (a.drawn(rows[19]!).y + 100);
+      const x = b(rows[2]!).x + 100;
+      const y = b(rows[2]!).y + 20;
+      await a.mouseMove(x, y);
+      for (let i = 0; i < 20; i++) await a.wheel(x, y, 0, 400);
+      await a.wait(800);
+      expect(gap()).toBeCloseTo(darkTheme.spacing.lg, 0);
+      // Back to the start, then a finger's flings: they glide to the same end.
+      await a.wheel(x, y, 0, -100000);
+      await a.wait(800);
+      for (let f = 0; f < 6; f++) {
+        await a.touchStart(x, y + 300);
+        await a.touchMove(x, y + 200);
+        await a.touchMove(x, y + 100);
+        await a.touchMove(x, y);
+        await a.touchEnd(x, y);
+        await a.wait(1500);
+      }
+      expect(gap()).toBeCloseTo(darkTheme.spacing.lg, 0);
+      // The keys end there too.
+      for (let i = 1; i < 20; i++) await a.key("ArrowDown");
+      await a.wait(800);
+      expect(a.focused()).toBe("Row 19");
+      expect(gap()).toBeCloseTo(darkTheme.spacing.lg, 0);
+      cleanup();
+    });
+
     spec("fit body: docked at the bottom, a panel runs its corners past the stage's edge, and its body still ends its padding above that edge", async () => {
       const rows: HostNode[] = [];
       const ui = () => (
