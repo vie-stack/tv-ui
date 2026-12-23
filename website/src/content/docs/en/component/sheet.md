@@ -149,6 +149,8 @@ function Item(props: { children: string }) {
 
 ### Long content
 
+A sheet's body works as a dialog's: it never runs off the screen. Its body takes the room the stage leaves it, less the margins, the padding, the header and the footer; content taller than that scrolls inside the body while the title, the × and the buttons stay where they are, as a web page's modal does. While it scrolls, the content passes under the gap to the header and through the panel's padding to its bottom edge (or to the footer), and scrolled to an end, by the keys, the wheel, a drag or a fling alike, it rests just the padding in from it. You set nothing for it. With controls in the body (rows of settings, a list of choices), **Up** and **Down** keep their own order and the body scrolls each focused control into view, its ring whole. With text alone, the body becomes one focus stop that **Down** and **Up** scroll a step at a time, then hand on to the footer. The wheel and the trackpad scroll it by pixels, a mouse or a finger drags it and it glides on, and its scroll bar sits in the panel's padding at the right, never over the content (a TV shows a thin thumb there). A List in the body is scrolled by the body: give it no height of its own.
+
 With `bodyHeight`, the body scrolls by **Up** and **Down**, the wheel and a drag:
 
 <tv-preview name="component/sheet/help"></tv-preview>
@@ -293,7 +295,7 @@ Every [base Sheet](/base/sheet#props) prop is accepted (`side`, `size`, `open`, 
 | `footerAlign` | `"start" \| "center" \| "end"` | `"end"` | Where the footer's buttons sit. |
 | `closeButton` | `boolean` | `true` | A × button in the header. |
 | `closeLabel` | `string` | `"Close"` | What the × button announces. |
-| `bodyHeight` | `number` | | Makes the body a scrolling area of this height. |
+| `bodyHeight` | `number` | the room the stage leaves | Makes the body a scrolling focus stop of this height. Without it the body fits the stage and scrolls past it. |
 | `bodyLabel` | `string` | `title` | What the scrolling body announces. |
 | `scrim` | `boolean` | `true` | Dims the app behind it. |
 | `animated` | `boolean` | `true` | `false`: no slide. |

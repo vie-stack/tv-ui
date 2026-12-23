@@ -144,6 +144,9 @@ export interface DialogProps
   children?: Element;
 }
 
+const topOf = (p: Padding | undefined) => (p === undefined ? 0 : typeof p === "number" ? p : p[0]);
+const bottomOf = (p: Padding | undefined) => (p === undefined ? 0 : typeof p === "number" ? p : p.length === 2 ? p[0] : p[2]);
+
 /**
  * Opens and closes a dialog-like overlay: what Dialog, AlertDialog and Sheet share. `close(reason)`
  * runs `closeOnBack`, `closeOnPressOutside` and `onBeforeClose` first.
@@ -200,6 +203,10 @@ export function createDialogState(props: DialogProps & { exitMotion?: Motion; sc
   let pillControl: DialogDragControl | undefined;
   const grip = handle && props.drag!.grip;
   const control: OverlayControl = grip ? { close, grip: () => grip(pillControl!) } : { close };
+  // Where the content starts below the panel's top (its padding, and the pill's strip with the pill).
+  const [contentTop, setContentTop] = createSignal(0, { ownedWrite: true });
+  /** What the content may take of a panel `most` tall: `most` less the padding and the pill's strip. */
+  const roomIn = (most: number) => Math.max(0, most - (handle ? contentTop() : topOf(props.padding)) - bottomOf(props.padding));
   const trigger = children(() =>
     props.trigger?.({
       open: () => disclosure.set(true),
@@ -214,7 +221,7 @@ export function createDialogState(props: DialogProps & { exitMotion?: Motion; sc
     handle ? (
       <>
         {props.drag!.pill((pillControl = dragControl(width)))}
-        <Box ref={(n: HostNode) => (content = n)} direction="column" gap={props.gap}>
+        <Box ref={(n: HostNode) => (content = n)} direction="column" gap={props.gap} onLayout={(l: HostLayout) => setContentTop(l.y)}>
           {props.children}
         </Box>
       </>
@@ -222,7 +229,7 @@ export function createDialogState(props: DialogProps & { exitMotion?: Motion; sc
       props.children
     );
   const autofocus = () => props.autofocus ?? (handle ? () => content : undefined);
-  return { disclosure, presence, close, control, trigger: trigger as () => Element, returnFocusTo, drag, docked, handle, reduced, body, autofocus };
+  return { disclosure, presence, close, control, trigger: trigger as () => Element, returnFocusTo, drag, docked, handle, reduced, body, autofocus, roomIn };
 }
 
 /** The props {@link Layer} takes from a dialog's own: everything a dialog does not use itself. */
@@ -283,6 +290,22 @@ export function Dialog(props: DialogProps): Element {
     const r = centerRect(own, viewport(), margin, props.top);
     return { x: props.x ?? r.x, y: props.y ?? r.y, width: r.width, height: r.height };
   };
+  // Docked, the panel runs its corner radius past the stage's bottom edge: its content keeps that much more
+  // padding below it, so what shows below the content is its own padding, never less.
+  const sunk = () => (docked && typeof props.radius === "number" ? props.radius : 0);
+  const padding = (): Padding | undefined => {
+    const p = props.padding;
+    if (!sunk()) return p;
+    const [t, r, b, l] = p === undefined ? [0, 0, 0, 0] : typeof p === "number" ? [p, p, p, p] : p.length === 2 ? [p[0], p[1], p[0], p[1]] : p;
+    return [t, r, b + sunk(), l];
+  };
+  // The most its content may take: the stage less the margins (one, docked), less the padding and the pill.
+  state.control.room = () => {
+    const margin = props.margin ?? 48;
+    const v = viewport();
+    const most = props.height ?? (docked ? v.height - margin : v.height - 2 * margin - (props.top === undefined ? 0 : Math.max(0, props.top - margin)));
+    return Math.max(0, state.roomIn(most) - sunk());
+  };
   // Its width alone, for the pill: a new height (each layout) must not set the pill's width again.
   const width = createMemo(() => rect().width);
   const shown = () => state.presence.shown();
@@ -319,6 +342,7 @@ export function Dialog(props: DialogProps): Element {
           <Layer
             direction="column"
             {...rest}
+            padding={padding()}
             x={rect().x}
             y={rect().y}
             width={rect().width}

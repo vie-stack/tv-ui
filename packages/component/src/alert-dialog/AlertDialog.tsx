@@ -177,6 +177,7 @@ export function AlertDialog(props: AlertDialogProps) {
     >
       <Panel
         autofocusRef={(f) => (first = f)}
+        gutter={pad()}
         width={width() - 2 * pad()}
         title={props.title}
         description={props.description}

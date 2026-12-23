@@ -122,7 +122,9 @@ const [name, setName] = createSignal("Living room");
 
 ### Scrolling content
 
-Long text (terms, release notes) needs a body that scrolls. With `bodyHeight`, the body is a focus stop of that height: **Down** and **Up** scroll it, then move on to the footer at the end; the mouse wheel and a drag scroll it too, and a thumb shows how far you are. It is text to read, not a control: the mouse over it shows the page's own cursor and no hover look, even while it holds the focus:
+A dialog never runs off the screen. Its body takes the room the stage leaves it, less the margins, the padding, the header and the footer; content taller than that scrolls inside the body while the title, the × and the buttons stay where they are, as a web page's modal does. While it scrolls, the content passes under the gap to the header and through the panel's padding to its bottom edge (or to the footer), and scrolled to an end, by the keys, the wheel, a drag or a fling alike, it rests just the padding in from it (docked at the bottom too: the rounded corners it runs past the screen's edge never take from that padding). You set nothing for it. With controls in the body (rows of settings, a list of choices), **Up** and **Down** keep their own order and the body scrolls each focused control into view, its ring whole. With text alone, the body becomes one focus stop that **Down** and **Up** scroll a step at a time, then hand on to the footer. The wheel and the trackpad scroll it by pixels, a mouse or a finger drags it and it glides on, and its scroll bar sits in the panel's padding at the right, never over the content (a TV shows a thin thumb there). A List in the body is scrolled by the body: give it no height of its own.
+
+For a body of a set height (long terms, release notes), use `bodyHeight`. With `bodyHeight`, the body is a focus stop of that height: **Down** and **Up** scroll it, then move on to the footer at the end; the mouse wheel and a drag scroll it too, and a thumb shows how far you are. It is text to read, not a control: the mouse over it shows the page's own cursor and no hover look, even while it holds the focus:
 
 <tv-preview name="component/dialog/scrolling"></tv-preview>
 
@@ -419,7 +421,7 @@ Every [base Dialog](/base/dialog#props) prop is accepted (`open`, `defaultOpen`,
 | `closeButton` | `boolean` | `true` | A × button in the header. |
 | `closeLabel` | `string` | `"Close"` | What the × button announces. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Width 640, 880 or 1200; `width` wins. |
-| `bodyHeight` | `number` | | Makes the body a scrolling area of this height. |
+| `bodyHeight` | `number` | the room the stage leaves | Makes the body a scrolling focus stop of this height. Without it the body fits the stage and scrolls past it. |
 | `bodyLabel` | `string` | `title` | What the scrolling body announces on focus. |
 | `scrim` | `boolean` | `true` | Dims the app behind it. |
 | `animated` | `boolean` | `true` | `false`: no entrance or exit (and with `resize`, a new height at once). |

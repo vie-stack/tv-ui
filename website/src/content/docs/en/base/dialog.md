@@ -104,6 +104,8 @@ const [open, setOpen] = createSignal(false);
 
 ### Scrolling body
 
+`FitBody` is a body that fits the room it is given and scrolls past it, as a web page's modal does: content that fits lays out as it is, taller content is cut to `room` and moves under it. The controls inside keep their own focus order and the focused one is scrolled into view, `reach` around it, however the focus comes to it (a key, `useFocus`, Up from the buttons). Text alone, with nothing to focus, becomes one focus stop that **Up** and **Down** scroll, as `ScrollBody`. The dialog and the sheet tell what is inside them how much room it has (`useOverlay().room()`: the stage less the `margin`, the padding and the drag pill's strip), and the styled panel fits its body in what its header and footer leave of that. A List inside it that is as long as its rows is the body's to scroll: it never scrolls itself (a List with `scroll="none"` holds the lists inside it).
+
 `ScrollBody` is a focus stop that clips its content to its height and scrolls it: **Up** and **Down** by `step` (80), **Page Up** and **Page Down** by a page, the wheel and a drag. At either end the arrow goes on to the next focus stop, so the buttons below stay in reach. Its content sits in a List the adapter scrolls, so with the adapter's `scroll` extension the wheel and the trackpad scroll it by pixels and its scroll bar drags it (the app's default bar, from `ScrollBarProvider`, or its own `scrollBar`), and with `dragScroll` a mouse or a finger drags it and it glides on. The wheel, a drag and a bar reach only the topmost layer under the pointer: the dialog's own lists, never the screen behind it, and nothing over the scrim. Without a bar (a TV), `thumbColor` draws a scroll thumb:
 
 <tv-preview name="base/dialog/scrolling"></tv-preview>
@@ -207,6 +209,10 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 `dragCloses(distance, speed, threshold?)` is the rule it lets go by. With the pill, the first focus goes to the content, not the pill. A Sheet takes `drag` too: wherever its pill shows (a touch screen or a mouse), it becomes a bottom sheet whatever its `side`. The module is opt-in: a dialog without `drag` ships none of it.
 
 `useOverlay()` returns `{ close(reason?) }` for the dialog, sheet or popover around the caller; it throws outside one.
+
+### `FitBody`
+
+`width` (required), `room` (the most height it takes; taller content scrolls), `gutter` (room at its right for the scroll bar, a panel's padding), `bleed` (`[start, end]`, default `[0, 0]`: how far its view reaches past `room` above and below while it scrolls, so the content scrolls through a panel's gap and padding and rests that far in at its ends), `gap`, `step` (`80`), `reach` (`8`: room kept around the focused control, and how far the cut reaches past the sides for its ring), `thumbColor`, `scrollBar`, `label` and `readerStyle` (the focus stop of a body of text), `onReader` and `children`.
 
 ### `ScrollBody`
 

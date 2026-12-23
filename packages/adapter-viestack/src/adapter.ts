@@ -361,6 +361,19 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     return at;
   }
 
+  /**
+   * Whether a list around `list` along its axis scrolls by its owner alone (`scroll="none"`), with no
+   * box between the two that clips (a list in a clip box of its own scrolls itself there).
+   */
+  function ownedAlong(list: Node, v: boolean): boolean {
+    for (let p = list.parent; p && p !== stage.root; p = p.parent) {
+      const m = metas.get(p);
+      if (m?.content && m.vertical === v && m.props.scroll === "none") return true;
+      if (p._clip) return false;
+    }
+    return false;
+  }
+
   function geometry(list: Node): ListGeometry {
     runLayout(stage.root);
     const m = metas.get(list)!;
@@ -384,7 +397,9 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const end = clip ? placeOf(clip, o) + sizeOf(clip, v) : v ? stage.height : stage.width;
     const trail = Math.max(0, clip ? (v ? 0 : origin - end + sizeOf(clip, v)) : origin);
     const own = sizeOf(list, v);
-    const fits = origin + length <= end + 0.5;
+    // A list as long as its rows inside one that does not follow the focus (`scroll="none"`: a dialog's
+    // fitted body, a scrolling body) along its axis is that list's to scroll: it never cuts itself.
+    const fits = origin + length <= end + 0.5 || (length <= own + 0.5 && ownedAlong(list, v));
     const cutAt = end - origin - trail;
     const view = fits ? own : Math.min(own, cutAt);
     const g = { start, length, view, max: Math.max(0, length - view), origin, end, trail, cut: !fits && cutAt <= own };
@@ -902,7 +917,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         if (content) content[key] = value as number;
         return;
       case "direction":
-        if (!content && value !== undefined) node.layout = value as "row" | "column";
+        // A box that stops being a row or a column places its children by their own x and y again.
+        if (!content) node.layout = (value as "row" | "column" | undefined) ?? null;
         return;
       case "padding":
         if (m.pad) m.pad(padding(value));

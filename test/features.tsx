@@ -1211,6 +1211,263 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("fit body: a dialog or a sheet taller than the stage fits it, its header and footer stay put, and its body scrolls to each control the keys focus, by the wheel and as one focus stop for text alone", async () => {
+      const rows: HostNode[] = [];
+      let ok: HostNode | undefined;
+      let words: HostNode | undefined;
+      const [text, setText] = createSignal(false);
+      const [sheet, setSheet] = createSignal(false);
+      // Twenty 100-tall rows (2000) in a dialog on a 1080 stage: nothing set, the kit fits it.
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <ScrollBarProvider bar={scrollBar({ drag: true, show: "always" })}>
+          <Box width={1920} height={1080}>
+            <StyledDialog
+              open={!text() && !sheet()}
+              animated={false}
+              title="Settings"
+              width={800}
+              footer={<Button ref={(n) => (ok = n)} label="OK" width={160} height={60} />}
+            >
+              <List orientation="vertical" width={700}>
+                {Array.from({ length: 20 }, (_, i) => (
+                  <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={700} height={100} />
+                ))}
+              </List>
+            </StyledDialog>
+            <StyledDialog open={text()} animated={false} title="Terms" width={800} bodyLabel="Terms text">
+              <Box ref={(n) => (words = n)} direction="column" width={700} height={3000} />
+            </StyledDialog>
+            <StyledSheet open={sheet()} animated={false} title="Filters">
+              <List orientation="vertical" width={560}>
+                {Array.from({ length: 20 }, (_, i) => (
+                  <Focusable ref={(n) => (rows[20 + i] = n)} label={`Filter ${i}`} width={560} height={100} />
+                ))}
+              </List>
+            </StyledSheet>
+          </Box>
+          </ScrollBarProvider>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      expect(a.focused()).toBe("Row 0");
+      const b = (n: HostNode) => a.host().bounds!(n);
+      const up = (n: HostNode): HostNode[] => {
+        const p = a.host().parentNode!(n);
+        return p ? [p, ...up(p)] : [];
+      };
+      // The body's view: the nearest box that clips the rows; the panel: the box that clips it.
+      const cut = (n: HostNode) => up(n).filter((p) => a.clips(p));
+      // The footer's OK, with the panel's padding below it, is inside the stage; the rows end above it.
+      const foot = b(ok!);
+      expect(foot.y + foot.height).toBeLessThanOrEqual(1080 - 48);
+      const head = b(a.host().parentNode!(rows[0]!)!);
+      const top = a.drawn(rows[0]!).y;
+      const view = () => ({ from: top, to: foot.y });
+      // The wheel over the body scrolls it by pixels and moves no focus.
+      await a.mouseMove(b(rows[2]!).x + 100, b(rows[2]!).y + 20);
+      await a.wheel(b(rows[2]!).x + 100, b(rows[2]!).y + 20, 0, 300);
+      await a.wait(400);
+      expect(top - a.drawn(rows[0]!).y).toBeCloseTo(300, 0);
+      expect(a.focused()).toBe("Row 0");
+      expect(b(ok!).y).toBe(foot.y);
+      // Down through every row: each focused row shows whole between the header and the footer, which stay.
+      for (let i = 1; i < 20; i++) {
+        await a.key("ArrowDown");
+        await a.wait(400);
+        expect(a.focused()).toBe(`Row ${i}`);
+        const r = a.drawn(rows[i]!);
+        expect(r.y).toBeGreaterThanOrEqual(view().from - 1);
+        expect(r.y + 100).toBeLessThanOrEqual(view().to + 1);
+        expect(b(ok!).y).toBe(foot.y);
+      }
+      expect(a.drawn(rows[0]!).y).toBeLessThan(head.y);
+      // The view runs through the gaps to the header above it and to the footer below it: the rows scroll
+      // under them both, never cut at a box inside the panel's gaps.
+      const shown = b(cut(rows[0]!)[0]!);
+      // (The first row rested the theme's gap below the header: the view starts at the header.)
+      expect(shown.y).toBeCloseTo(top - darkTheme.spacing.md, 0);
+      expect(shown.y + shown.height).toBeCloseTo(foot.y, 0);
+      // Down again goes on to the footer; Up comes back to the last row, in view.
+      await a.key("ArrowDown");
+      await a.wait(400);
+      expect(a.focused()).toBe("OK");
+      await a.key("ArrowUp");
+      await a.wait(400);
+      expect(a.focused()).toMatch(/^Row/);
+      // Text alone: the body is one focus stop that Down scrolls.
+      setText(true);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      expect(a.focused()).toBe("Terms text");
+      const start = a.drawn(words!).y;
+      await a.key("ArrowDown");
+      await a.wait(400);
+      expect(start - a.drawn(words!).y).toBeCloseTo(80, 0);
+      // A sheet does the same, along the stage's whole height.
+      setText(false);
+      setSheet(true);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      expect(a.focused()).toBe("Filter 0");
+      for (let i = 1; i < 20; i++) await a.key("ArrowDown");
+      await a.wait(600);
+      expect(a.focused()).toBe("Filter 19");
+      const last = a.drawn(rows[39]!);
+      expect(last.y + 100).toBeLessThanOrEqual(1080);
+      expect(last.y).toBeGreaterThanOrEqual(0);
+      // Scrolled to its end, the last row rests the panel's padding above the panel's edge, no more: the
+      // view runs through that padding to the edge.
+      // A sheet from a side spans the stage's height.
+      const sheetView = b(cut(rows[39]!)[0]!);
+      expect(sheetView.y + sheetView.height).toBeCloseTo(1080, 0);
+      expect(1080 - (last.y + 100)).toBeCloseTo(darkTheme.spacing.lg, 0);
+      cleanup();
+    });
+
+    spec("fit body: the wheel, a finger's fling and the keys all stop a body's content with just the panel's padding after its last row, as a box around its list clips", async () => {
+      const rows: HostNode[] = [];
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <ScrollBarProvider bar={scrollBar({ drag: true, show: "always" })}>
+            <Box width={1920} height={1080}>
+              <StyledDialog open animated={false} title="Settings" width={800}>
+                <List orientation="vertical" width={700}>
+                  {Array.from({ length: 20 }, (_, i) => (
+                    <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={700} height={100} />
+                  ))}
+                </List>
+              </StyledDialog>
+            </Box>
+          </ScrollBarProvider>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      const b = (n: HostNode) => a.host().bounds!(n);
+      const up = (n: HostNode): HostNode[] => {
+        const p = a.host().parentNode!(n);
+        return p ? [p, ...up(p)] : [];
+      };
+      // The panel: the outermost box that clips the rows.
+      const clips = up(rows[0]!).filter((p) => a.clips(p));
+      const edge = () => {
+        const box = b(clips[clips.length - 1]!);
+        return box.y + box.height;
+      };
+      const gap = () => edge() - (a.drawn(rows[19]!).y + 100);
+      const x = b(rows[2]!).x + 100;
+      const y = b(rows[2]!).y + 20;
+      await a.mouseMove(x, y);
+      for (let i = 0; i < 20; i++) await a.wheel(x, y, 0, 400);
+      await a.wait(800);
+      expect(gap()).toBeCloseTo(darkTheme.spacing.lg, 0);
+      // Back to the start, then a finger's flings: they glide to the same end.
+      await a.wheel(x, y, 0, -100000);
+      await a.wait(800);
+      for (let f = 0; f < 6; f++) {
+        await a.touchStart(x, y + 300);
+        await a.touchMove(x, y + 200);
+        await a.touchMove(x, y + 100);
+        await a.touchMove(x, y);
+        await a.touchEnd(x, y);
+        await a.wait(1500);
+      }
+      expect(gap()).toBeCloseTo(darkTheme.spacing.lg, 0);
+      // The keys end there too.
+      for (let i = 1; i < 20; i++) await a.key("ArrowDown");
+      await a.wait(800);
+      expect(a.focused()).toBe("Row 19");
+      expect(gap()).toBeCloseTo(darkTheme.spacing.lg, 0);
+      cleanup();
+    });
+
+    spec("fit body: docked at the bottom, a panel runs its corners past the stage's edge, and its body still ends its padding above that edge", async () => {
+      const rows: HostNode[] = [];
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open animated={false} title="Settings" drag={styledDragToClose({ touch: true })}>
+              <List orientation="vertical" width={1800}>
+                {Array.from({ length: 20 }, (_, i) => (
+                  <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={1800} height={100} />
+                ))}
+              </List>
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope"]);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      expect(a.focused()).toBe("Row 0");
+      for (let i = 1; i < 20; i++) {
+        await a.key("ArrowDown");
+        await a.wait(50);
+        await a.layout();
+      }
+      expect(a.focused()).toBe("Row 19");
+      // The last row rests the panel's padding above the stage's bottom edge: the corner radius the panel
+      // runs past that edge is no part of it.
+      expect(1080 - (a.drawn(rows[19]!).y + 100)).toBeCloseTo(darkTheme.spacing.lg, 0);
+      cleanup();
+    });
+
+    spec("fit body: without the adapter's scroll the body moves its content itself, so the keys still bring each focused control into view", async () => {
+      const rows: HostNode[] = [];
+      let ok: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open animated={false} title="Settings" width={800} footer={<Button ref={(n) => (ok = n)} label="OK" width={160} height={60} />}>
+              <List orientation="vertical" width={700}>
+                {Array.from({ length: 20 }, (_, i) => (
+                  <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={700} height={100} />
+                ))}
+              </List>
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope"]);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      expect(a.focused()).toBe("Row 0");
+      const top = a.drawn(rows[0]!).y;
+      const foot = a.host().bounds!(ok!).y;
+      for (let i = 1; i < 20; i++) {
+        await a.key("ArrowDown");
+        await a.wait(400);
+        await a.layout();
+        expect(a.focused()).toBe(`Row ${i}`);
+        const r = a.drawn(rows[i]!);
+        expect(r.y).toBeGreaterThanOrEqual(top - 1);
+        expect(r.y + 100).toBeLessThanOrEqual(foot + 1);
+      }
+      cleanup();
+    });
+
     spec("modal: under an open dialog the pointer reaches nothing behind it: no click, hover, cursor, right click, tap, drag or wheel; the arrows stay in it", async () => {
       const page = { list: undefined as HostNode | undefined, rail: undefined as HostNode | undefined, rows: [] as HostNode[], chips: [] as HostNode[] };
       const pressed = vi.fn();
@@ -3772,7 +4029,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         const a = await mount(ui, ["overlay", "focusScope"]);
         await a.wait(50);
         // Walk up from bodyNode to the Panel's root FocusScope: bodyNode -> bodyScope -> panelScope.
-        const bodyScope = a.host().parentNode!(bodyNode!)!;
+        // The body's part holds its FitBody: its box, the clip box, the List, the padding box and the content's scope.
+        const bodyScope = [1, 2, 3, 4, 5].reduce((n) => a.host().parentNode!(n)!, a.host().parentNode!(bodyNode!)!);
         const panelScope = a.host().parentNode!(bodyScope)!;
         const headerScope = a.host().childNodes!(panelScope)[0]!;
         const headerBounds = a.host().bounds!(headerScope);
@@ -3856,7 +4114,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       );
       const a = await mount(ui, ["overlay", "focusScope"]);
       await a.wait(50);
-      const bodyScope = a.host().parentNode!(bodyNode!)!;
+      // The body's part holds its FitBody: its box, the clip box, the List, the padding box and the content's scope.
+        const bodyScope = [1, 2, 3, 4, 5].reduce((n) => a.host().parentNode!(n)!, a.host().parentNode!(bodyNode!)!);
       const panelScope = a.host().parentNode!(bodyScope)!;
       const contentBox = a.host().parentNode!(panelScope)!;
       const surface = a.host().parentNode!(contentBox)!;
