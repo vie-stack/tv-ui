@@ -49,6 +49,24 @@ export const sizes = () => (
   </LinkProvider>
 );
 
+export const text = () => {
+  const theme = useTheme();
+  const [opened, setOpened] = createSignal("");
+  return (
+    <LinkProvider navigate={setOpened}>
+      <Box direction="column" gap={theme.spacing.sm} align="start">
+        <Text fontSize={theme.typography.sm.fontSize} lineHeight={theme.typography.sm.lineHeight} color={theme.colors.mutedForeground}>
+          The text above starts on the same edge as the link below.
+        </Text>
+        <Link autofocus size="sm" href={docs("components/link")}>
+          Read about links
+        </Link>
+        <Opened href={opened()} />
+      </Box>
+    </LinkProvider>
+  );
+};
+
 export const menu = () => {
   const [opened, setOpened] = createSignal("");
   const [saved, setSaved] = createSignal(false);

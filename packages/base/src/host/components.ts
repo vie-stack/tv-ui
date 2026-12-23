@@ -53,6 +53,13 @@ const themeHover = (style: BoxStyleSheet, theme: ThemeTokens): BoxStyleSheet => 
 };
 
 /**
+ * The theme's hover look added to a style sheet, as a {@link Focusable} gets it, for a plain box that
+ * takes a focusable's states through `forwardStates` (a styled Link's fill behind its text): the
+ * sheet as it is until {@link usePointer} runs, so an app without a pointer carries none of the look.
+ */
+export const withHoverLook = (style: BoxStyleSheet, theme: ThemeTokens): BoxStyleSheet => (pointerLook && !style.$hover ? pointerLook(style, theme) : style);
+
+/**
  * A box that takes focus and is pressed with Enter or a pointer click. Under a theme, once
  * {@link usePointer} runs, a style sheet without a `$hover` look gets the theme's, which the pointer
  * shows on the focusable under it while it does not hold the focus: by default the background changes

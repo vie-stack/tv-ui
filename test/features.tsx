@@ -41,6 +41,7 @@ import { BackButton } from "@tv-ui/app/back-button";
 import { createRouter } from "@solidjs/router";
 import { RankRail, useRankLayout, type RankLayout } from "@tv-ui/block/rank-rail";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
+import { Link as StyledLink, linkBleed, linkReach } from "@tv-ui/component/link";
 import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as StyledBadge, Dialog as StyledDialog, Menu as StyledMenu, Popover as StyledPopover, Progress as StyledProgress, Select as StyledSelect, Sheet as StyledSheet, Slider as StyledSlider, Spinner as StyledSpinner, Switch as StyledSwitch, ThemeProvider } from "@tv-ui/component";
 import { dragToClose as styledDragToClose } from "@tv-ui/component/dialog/drag";
 import { ELLIPSIS, PRESS_DELAY, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
@@ -785,6 +786,63 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.hovered(refs[0]!)).toBe(false);
       expect(a.fill(refs[0]!)).toBe("#ffffffff");
       expect(a.ring(refs[0]!)).toBeNull();
+      cleanup();
+    });
+
+    spec("link: a styled Link's text lines up with the text above it; its hover fill and its focus ring reach outward past the text and move nothing", async () => {
+      const theme = desktopDarkTheme;
+      const c = theme.colors;
+      const refs: { text?: HostNode; link?: HostNode; other?: HostNode } = {};
+      const Pointer = () => {
+        usePointer();
+        return null;
+      };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <ThemeProvider theme={theme}>
+            <Pointer />
+            <Box x={100} y={100} direction="column" gap={16} align="start">
+              <Text ref={(n) => (refs.text = n)} fontSize={theme.typography.sm.fontSize}>
+                Data from a public catalogue
+              </Text>
+              <List gap={40}>
+                <StyledLink ref={(n: HostNode) => (refs.link = n)} size="sm" href="/download">
+                  Get the app
+                </StyledLink>
+                <Focusable ref={(n) => (refs.other = n)} label="Other" width={200} height={40} style={{ $focus: { color: "#ffffffff" } }} />
+              </List>
+            </Box>
+          </ThemeProvider>
+        </Box>
+      );
+      // overlay for the adapter's bounds, focusScope for its childNodes.
+      const a = await mount(ui, ["overlay", "focusScope"]);
+      await a.layout();
+      await a.focus(refs.other!);
+      const host = a.host();
+      const link = host.bounds!(refs.link!);
+      const bleed = host.childNodes!(refs.link!)[0]!;
+      const reach = linkBleed(theme);
+      // At rest: the link's box starts where the text above starts, the box behind it reaches past it.
+      expect(link.x).toBe(host.bounds!(refs.text!).x);
+      expect(host.bounds!(bleed).x).toBe(link.x - reach);
+      expect(host.bounds!(bleed).width).toBe(link.width + 2 * reach);
+      expect(a.ring(bleed)).toBeNull();
+      // Hovered: the box behind the text takes the faint foreground, the link's own box nothing; nothing moves.
+      await a.mouseMove(link.x + link.width / 2, link.y + link.height / 2);
+      expect(a.hovered(refs.link!)).toBe(true);
+      expect(a.fill(bleed)).toBe(hoverTint("#00000000", c.foreground, c.background, HOVER_TINT).toLowerCase());
+      expect(a.ring(refs.link!)).toBeNull();
+      expect(host.bounds!(refs.link!).x).toBe(link.x);
+      // Focused: the theme's outer ring around the box behind the text, never on the text's own box.
+      await a.focus(refs.link!);
+      const ring = a.ring(bleed)!;
+      const offset = theme.focus.ringOffset ?? 3;
+      expect(ring.x).toBe(link.x - reach - offset - theme.focus.ringWidth);
+      expect(ring.width).toBe(link.width + 2 * (reach + offset + theme.focus.ringWidth));
+      expect(ring.x).toBe(link.x - linkReach(theme));
+      expect(a.ring(refs.link!)).toBeNull();
+      expect(host.bounds!(refs.link!).x).toBe(link.x);
       cleanup();
     });
 

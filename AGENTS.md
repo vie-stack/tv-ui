@@ -1272,6 +1272,16 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   a window where `links.windows`. It is announced with ", link". The pure helpers (`resolveHref`,
   `isExternalHref`, `clickOpen`, `openFeatures`, `linkCommands`, `LINK_LONG_PRESS`) are
   `packages/core/src/link.ts`.
+- A text link lines up with the text around it: the styled Link's box is its text's, with no padding
+  (its text and line at `x` 0), so its first letter sits on the same edge as the paragraph above. Its
+  hover fill, a finger's press and its focus ring are drawn on a box behind the text `linkBleed(theme)`
+  (`spacing.xs`) wider on each side (`x` negative), which takes the link's states through
+  `forwardStates` (its sheet gets the theme's hover look through base `withHoverLook`, present only once
+  `usePointer` ran, and the adapter's `pressLook`); the link's own box shows none (`$hover: {}`, `$active: {}`, no border). The ring is
+  `focusRing` around that box, so it reaches `linkReach(theme)` past the text (bleed, `ringOffset`,
+  `ringWidth`): a parent that clips and starts at the text leaves that room. Links side by side take a gap of
+  at least `2 * linkBleed`. Any other inline text action follows the same shape: flush box, outward look,
+  never padding that shifts the text. Spec "link: a styled Link's text lines up…" in `test/features.tsx`.
 - The host contract has `FocusableProps.href` (read only by the `links` extension) and the optional
   `HostAdapter.links` (`HostLinks`: `open(url, "self" | "tab" | "window")`, `windows`, `canShare`,
   `share`, `hovered()`), built by `domLinks` in `packages/base/src/host/dom.ts`. A card that is a link

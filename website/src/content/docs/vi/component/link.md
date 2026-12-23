@@ -5,12 +5,12 @@ group: Component
 order: 66
 ---
 
-`Link` là một dòng chữ dẫn tới đâu đó: một đường dẫn trong ứng dụng hay một URL ra ngoài. OK, một lần nhấp hay một lần chạm sẽ đi tới đó, trong ứng dụng thì qua router (`nav.Frame` của `@tv-ui/app` đã thiết lập sẵn). Nó vẽ chữ trên một đường gạch bằng `colors.foreground`, và hiện focus bằng vòng bên ngoài của theme. Nó dựng trên [Link](/base/link) của base, trang đó mô tả đầy đủ tiện ích `links` (thẻ và cửa sổ mới từ con trỏ, giữ OK), menu và chip.
+`Link` là một dòng chữ dẫn tới đâu đó: một đường dẫn trong ứng dụng hay một URL ra ngoài. OK, một lần nhấp hay một lần chạm sẽ đi tới đó, trong ứng dụng thì qua router (`nav.Frame` của `@tv-ui/app` đã thiết lập sẵn). Nó vẽ chữ trên một đường gạch bằng `colors.foreground`, trong một hộp rộng đúng bằng chữ, nên chữ thẳng lề với chữ xung quanh; nền hover và vòng focus của nó chườm ra ngoài chữ. Nó dựng trên [Link](/base/link) của base, trang đó mô tả đầy đủ tiện ích `links` (thẻ và cửa sổ mới từ con trỏ, giữ OK), menu và chip.
 
 ## Import
 
 ```tsx
-import { Link } from "@tv-ui/component";
+import { Link, linkBleed, linkReach } from "@tv-ui/component";
 import { linkMenu } from "@tv-ui/component/link/menu";
 import { LinkStatus } from "@tv-ui/component/link/status";
 ```
@@ -47,6 +47,25 @@ Chữ là thứ được đọc (kèm ", link") và là thứ "Copy link text" s
   </Link>
 </List>;
 ```
+
+### Trong một đoạn văn
+
+<tv-preview name="component/link/text"></tv-preview>
+
+```tsx
+<Box direction="column" gap={theme.spacing.sm} align="start">
+  <Text fontSize={theme.typography.sm.fontSize}>
+    The text above starts on the same edge as the link below.
+  </Text>
+  <Link size="sm" href="/components/link">
+    Read about links
+  </Link>
+</Box>;
+```
+
+Link không có padding: hộp của nó là hộp của chữ, nên chữ cái đầu của nó nằm đúng chỗ chữ cái đầu của dòng phía trên, và một link trong một hàng chữ giữ nhịp của hàng đó. Nền hover (và nền khi ngón tay nhấn) là một hộp rộng hơn chữ `linkBleed(theme)` (`spacing.xs`) mỗi bên, nằm sau chữ, và vòng focus vẽ bên ngoài hộp đó, cách `focus.ringOffset`. Cả hai chườm ra ngoài chữ và không dời gì.
+
+Một phần tử cha có cắt (một hộp cuộn, một thẻ) sẽ cắt phần chườm qua cạnh của nó. Khi link bắt đầu ở cạnh của một phần tử cha có cắt, đặt nó vào trong `linkReach(theme)` (phần chườm, khoảng cách và độ dày của vòng), hoặc chừa cho phần tử cha chừng ấy chỗ, để vòng hiện trọn. Các link đứng cạnh nhau trong một hàng cách nhau ít nhất `2 * linkBleed(theme)`, để nền của chúng không chạm nhau.
 
 ### Menu riêng
 
@@ -104,13 +123,20 @@ Mọi prop của [Link base](/base/link#props) trừ `children`, cộng thêm:
 | `disabled` | `boolean` | `false` | Độ mờ 40%, điều hướng và con trỏ bỏ qua. |
 | `label` | `string` | chữ | Điều được đọc, kèm ", link". |
 
+## Hàm hỗ trợ
+
+| Tên | Trả về |
+| --- | --- |
+| `linkBleed(theme)` | Nền hover chườm ra ngoài chữ bao xa mỗi bên: `spacing.xs`. |
+| `linkReach(theme)` | Vòng focus chườm ra ngoài chữ bao xa mỗi bên: phần chườm, `focus.ringOffset` và `focus.ringWidth`. Chỗ mà một phần tử cha có cắt cần chừa. |
+
 ## Trạng thái
 
 | Trạng thái | Dáng |
 | --- | --- |
-| bình thường | Chữ và đường gạch bằng `colors.foreground`, không có nền. |
-| `$focus` | Vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách cạnh `focus.ringOffset`, góc bo `radius.sm`. Không phóng to: không có gì xung quanh bị dời. |
-| `$hover` | Giao diện hover dùng chung: không có nền, nên là một lớp `colors.foreground` mờ, không bao giờ là vòng. |
+| bình thường | Chữ và đường gạch bằng `colors.foreground`, không có nền. Hộp của link là hộp của chữ. |
+| `$focus` | Vòng `focus.ringWidth` màu `colors.ring`, cách `focus.ringOffset` bên ngoài hộp sau chữ (rộng hơn chữ `linkBleed` mỗi bên), góc bo `radius.sm`. Không phóng to: không có gì xung quanh bị dời. |
+| `$hover` | Giao diện hover dùng chung trên hộp sau chữ: không có nền, nên là một lớp `colors.foreground` mờ chườm ra ngoài chữ `linkBleed` mỗi bên, không bao giờ là vòng (với `focus.hover: hoverOutline`, vòng hover quanh hộp đó). |
 | `$disabled` | Độ mờ 40%. |
 
 ## Focus và phím remote
