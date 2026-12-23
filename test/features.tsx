@@ -4026,16 +4026,19 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       const refs = { list: undefined as HostNode | undefined };
       const Target = () => {
         const host = useHost();
-        return <Box ref={(n: HostNode) => host.gestureTarget?.(n, { onDown: () => false, onWheel })} x={0} y={0} width={1800} height={400} />;
+        return <Box ref={(n: HostNode) => host.gestureTarget?.(n, { onDown: () => false, onWheel })} width={1800} height={400} />;
       };
       const ui = () => (
         <Box width={1920} height={1080}>
           <List ref={(n) => (refs.list = n)} orientation="vertical" gap={0} width={1800} height={2000} scroll="edge">
-            {[0, 1, 2, 3, 4].map((i) => (
+            {/* The target in the first row's place, the rows after it. */}
+            <Target />
+            {[1, 2, 3, 4].map((i) => (
               <Button label={`Row ${i}`} y={i * 400} width={1800} height={400} />
             ))}
-            <Target />
           </List>
+          {/* A bar makes the list scroll by pixels under the wheel, as a page with its scroll bar does. */}
+          <ScrollBar target={() => refs.list} x={1904} y={0} height={1080} show="always" />
         </Box>
       );
       const a = await mount(ui, ["gestures", "scroll"]);
