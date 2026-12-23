@@ -4152,6 +4152,41 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("gestures: the wheel over a target is the target's, even over a list that scrolls the same way; beside it the list scrolls", async () => {
+      const onWheel = vi.fn(() => true);
+      const refs = { list: undefined as HostNode | undefined };
+      const Target = () => {
+        const host = useHost();
+        return <Box ref={(n: HostNode) => host.gestureTarget?.(n, { onDown: () => false, onWheel })} width={1800} height={400} />;
+      };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (refs.list = n)} orientation="vertical" gap={0} width={1800} height={2000} scroll="edge">
+            {/* The target in the first row's place, the rows after it. */}
+            <Target />
+            {[1, 2, 3, 4].map((i) => (
+              <Button label={`Row ${i}`} y={i * 400} width={1800} height={400} />
+            ))}
+          </List>
+          {/* A bar makes the list scroll by pixels under the wheel, as a page with its scroll bar does. */}
+          <ScrollBar target={() => refs.list} x={1904} y={0} height={1080} show="always" />
+        </Box>
+      );
+      const a = await mount(ui, ["gestures", "scroll"]);
+      await a.layout();
+      const m = metricsOf(a, refs.list!);
+      await a.wheel(600, 200, 0, 100);
+      await a.wait(400);
+      expect(onWheel).toHaveBeenCalledTimes(1);
+      expect(m.get().offset).toBeCloseTo(0, 0);
+      await a.wheel(600, 600, 0, 100);
+      await a.wait(400);
+      expect(onWheel).toHaveBeenCalledTimes(1);
+      expect(m.get().offset).toBeGreaterThan(0);
+      m.stop();
+      cleanup();
+    });
+
     spec("a menu's item under the mouse shows its hover look and the pointer cursor; the focus stays put", async () => {
       // An item's content by its label: the last drawn (the menu draws its items again as it opens).
       const inner = new Map<string, HostNode>();

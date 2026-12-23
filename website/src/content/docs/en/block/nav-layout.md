@@ -106,7 +106,7 @@ const rail = navRail({
 ```
 
 - **Collapsed** (the default): a column `SIDE_NAV_WIDTH` (112) wide in `colors.surface` with the items' icons (give every item an `icon`; without one its label's first letter shows), `start` (a logo mark) centered above them, the block of both centered top to bottom, and a toggle (a chevron) at the bottom. The page sits beside it, `navPageWidth("left", width)` wide, as without a rail.
-- **Open**: the rail grows to `openWidth` (360) over the page, which does not move, and shows each item's label beside its icon; a scrim (`colors.overlay`) dims the page. Its width, the labels and the scrim follow `motion` (at once under reduced motion).
+- **Open**: the rail grows to `openWidth` (360), or wider when a row's label needs it (every `NavRailButton` in it: the items, the `end`'s, the toggle with either label, so the longest label keeps as much room after it as before its icon, in any language), over the page, which does not move, and shows each item's label beside its icon; on a short stage the logo, items and `end` never lie over the toggle (the room above and below narrows from `spacing.xl` to `spacing.sm`, shorter still the rail scrolls to the focused row); a scrim (`colors.overlay`) dims the page. Its width, the labels and the scrim follow `motion` (at once under reduced motion).
 - It is open while the focus is in it. Left from the page's first column, or a click or a tap on the toggle, opens it on the current section's item. Right, Back (Escape), OK on the toggle, or a click or a tap on the scrim give the focus back to the page where it was, and close it; the press on the scrim presses nothing behind it. The focus goes back where it shows, as a closing [dialog](/components/dialog) gives it to its opener: no list moves, so a page the wheel, a drag or a finger scrolled while the rail was closed stays where it was (the focused row may be out of view; the next key lands on the row in view, with `nearestVisible`). Choosing an item closes it: the current section gives the focus back to the page, another leaves it for the screen that section shows (its own `autofocus`).
 - The items are button-like rows: the current one in `colors.secondary`, the focused one in the theme's focus fill (no ring, no scale), the hover tint and the press tint under a finger. `NavRailButton` draws a row of the same look for `end` (a settings button); it follows the rail it is in.
 - Needs the adapter's `focusScope` extension (`@tv-ui/app`'s starts turn it on): the page and the rail are each a `FocusScope`, which hear the keys their content does not take.
@@ -116,7 +116,7 @@ const rail = navRail({
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `openWidth` | `number` | `360` | The rail's width while open. |
+| `openWidth` | `number` | `360` | The rail's least width while open: it opens wider for a label that needs it. |
 | `expandLabel` | `string` | `"Expand menu"` | The toggle's label while collapsed (shown when open, spoken). A getter follows a language switch. |
 | `collapseLabel` | `string` | `"Collapse menu"` | The toggle's label while open, and the scrim's. |
 | `backdrop` | `(props) => Element` | | `Backdrop`: a frosted rail (above). |
