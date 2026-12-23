@@ -93,6 +93,9 @@ export function wrapText(text: string, width: number, measure: (text: string) =>
 export function truncateText(text: string, width: number, maxLines: number, measure: (text: string) => number, suffix = ELLIPSIS): string {
   if (!(width > 0) || !(maxLines >= 1)) return text;
   const lines: string[] = [];
+  // A line that ends inside a word (one wider than the line, cut between characters): the renderer wraps
+  // only at spaces, so the text it is handed must hold that break, even when it fits in `maxLines`.
+  let split = false;
   const paragraphs = text.split("\n");
   for (let p = 0; p < paragraphs.length; p++) {
     let s = paragraphs[p]!;
@@ -104,7 +107,7 @@ export function truncateText(text: string, width: number, maxLines: number, meas
             .slice(p + 1)
             .join("")
             .trim() !== "";
-        if (!more && measure(s) <= width) return text;
+        if (!more && measure(s) <= width) return split ? lines.concat(s).join("\n") : text;
         lines.push(headBefore(s, width, measure, suffix) + suffix);
         return lines.join("\n");
       }
@@ -113,10 +116,11 @@ export function truncateText(text: string, width: number, maxLines: number, meas
         break;
       }
       const end = lineEnd(s, width, measure);
-      lines.push(s.slice(0, end));
+      if (s.charAt(end) !== " ") split = true;
+      lines.push(s.slice(0, end).replace(TRAILING, ""));
       s = s.slice(end).replace(/^ +/, "");
       if (!s) break;
     }
   }
-  return text;
+  return split ? lines.join("\n") : text;
 }

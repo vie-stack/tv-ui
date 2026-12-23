@@ -32,6 +32,18 @@ describe("truncateText", () => {
     expect(truncateText("two words here", 130, 2, measure)).toBe("two words here");
   });
 
+  test("a word wider than a line is cut between characters, also when the whole text fits in maxLines", () => {
+    // "CoComelon:" is 104 wide, the line 90: the renderer wraps only at spaces, so the break must be in the text.
+    const shown = truncateText("CoComelon: The Movie", 90, 3, measure);
+    const lines = shown.split("\n");
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.length).toBeLessThanOrEqual(3);
+    for (const line of lines) expect(measure(line)).toBeLessThanOrEqual(90);
+    expect(lines.join("").replace(/ /g, "")).toBe("CoComelon:TheMovie");
+    // Words that each fit keep the text as it was, for the renderer to wrap.
+    expect(truncateText("The Movie of the year", 90, 3, measure)).toBe("The Movie of the year");
+  });
+
   test("one line: every character that fits, not only whole words", () => {
     const text = "A Charlie Brown Christmas";
     const shown = truncateText(text, 230, 1, measure);
