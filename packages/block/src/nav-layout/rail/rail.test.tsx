@@ -124,8 +124,8 @@ test("navRail: opens wide enough for its longest label, with room after it; a fi
   host.key("left");
   const width = panelOf(root).get("width") as number;
   expect(width).toBeGreaterThan(NAV_RAIL_OPEN_WIDTH);
-  const label = root.find((n) => n.kind === "text" && n.get("maxLines") === 1 && String(n.text ?? n.get("children") ?? "").includes("much longer"))!;
-  const measured = [...long].length * (label.get("fontSize") as number) * 0.5;
+  const label = root.find((n) => n.kind === "text" && n.props.maxLines === 1 && n.text.includes("much longer"))!;
+  const measured = [...long].length * (label.props.fontSize as number) * 0.5;
   // Whole, never cut: the label's box is as wide as the label.
   expect(label.get("width")).toBe(Math.ceil(measured));
   // The row's room after the label (the rail's width less its sides, the icon's room, the icon, the gap, the label) is as wide as before the icon.
