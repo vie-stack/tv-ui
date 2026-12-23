@@ -132,3 +132,40 @@ test("the skeleton is as tall as the rail, its numbers and posters where the rai
   expect(posters.map((n) => n.get("x"))).toEqual(shown.map((r) => at.left(Number(r)) + at.room(Number(r))));
   expect(numbers(rest)).toEqual(["5", "6", "7", "8", "9", "10"]);
 });
+
+test("numberOutline draws a line inside each number's digits, in its color, at the number's place and size; none by default", async () => {
+  const at = await layoutOf();
+  const svgs = (root: TestNode) => numberNodes(root).map((n) => decodeURIComponent(String(n.props.src)));
+  const { root: plain } = await mount(() => <RankRail items={items} />);
+  expect(svgs(plain).some((s) => s.includes("stroke"))).toBe(false);
+
+  const [color, setColor] = createSignal<Color>("#ffffffff");
+  const { root } = await mount(() => <RankRail items={items} numberOutline={color()} />);
+  cards(root).forEach((card, i) => {
+    const [number, outline, poster] = card.children as [TestNode, TestNode, TestNode];
+    expect(String(outline.props.src)).toContain(encodeURIComponent("stroke"));
+    // On the digits, as large: nothing grows or moves.
+    for (const key of ["x", "y", "width", "height"] as const) expect(outline.get(key)).toBe(number.get(key));
+    expect(number.get("width")).toBe(at.numberWidth(i + 1));
+    expect(outline.get("color")).toBe("#ffffffff");
+    expect(poster.get("x")).toBe(at.room(i + 1));
+  });
+  // Cut to the digits' ink: the line lies inside them. 3 stage pixels by default on a 240 poster: 6 units stroked, half of it cut.
+  const svg = svgs(root)[1]!;
+  expect(svg).toContain('clip-path="url(#c)"');
+  const units = Number(/stroke-width="([\d.]+)"/.exec(svg)![1]);
+  expect((units / 2) * (at.numberHeight / 100)).toBeCloseTo(3, 1);
+  // A new color recolors it in place.
+  const node = cards(root)[0]!.children[1];
+  setColor("#000000ff");
+  flush();
+  expect(cards(root)[0]!.children[1]).toBe(node);
+  expect((node as TestNode).get("color")).toBe("#000000ff");
+
+  const { root: wide } = await mount(() => <RankRail items={items} numberOutline="#ffffffff" numberOutlineWidth={6} />);
+  const wider = Number(/stroke-width="([\d.]+)"/.exec(svgs(wide)[1]!)![1]);
+  expect((wider / 2) * (at.numberHeight / 100)).toBeCloseTo(6, 1);
+
+  const { root: skeleton } = await mount(() => <RankRailSkeleton width={1000} numberOutline="#ffffffff" />);
+  expect(svgs(skeleton).filter((s) => s.includes("stroke")).length).toBe(svgs(skeleton).length / 2);
+});
