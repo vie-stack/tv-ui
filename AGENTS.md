@@ -318,6 +318,19 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
 - Back, Escape and Backspace close or leave a layer (`isBackKey` in `packages/base/src/overlay/index.tsx`,
   `isDismissKey` in `packages/core/src/feedback.ts`). Home and End
   jump to the first or last enabled item in a group (`edgeKey`, `packages/core/src/focus-group.ts`).
+- A held arrow stops at its list's end (the owner's rule): once a key's repeats reach a list's first or last
+  item, the focus goes on only to a list along the same axis with no list across it on the way (a grid's last
+  row on to the page's next row); it never crosses into a list across that axis (a rail's first card into a
+  menu beside the page) nor past a `FocusScope` (a page's top into a bar fixed above it). Only a new press
+  (the key let go and pressed again) leaves, as a single press does today. Held is `keyHeld()`
+  (`packages/base/src/host/key-hold.ts`, fed by `watchKeyHold(target)` in the capture phase before the adapter
+  hears the key): the event's `repeat`, or the same key again within `HELD_GAP` (250 ms) with no keyup
+  between, or within `RELEASE_GAP` (60 ms) of its keyup, for a TV that sets no `repeat`; a key the page made
+  itself (untrusted) never counts. adapter-viestack: the keyDown loop in `src/adapter.ts` (`edge`, `crossed`);
+  adapter-solidtv: the kit List's `onLeft`/`onRight` (`onUp`/`onDown`) after the app's own, `heldStop` in
+  `src/held-edge.ts`, reading each List's axis (`AXIS`) and a focus scope's mark (`SCOPE`). Spec "held key: …"
+  in `test/features.tsx`, unit tests `packages/base/src/host/key-hold.test.ts`. About 250 B gzip on each
+  adapter's plain app (solidtv about 500 with base's part).
 - Overlays hold focus in a `FocusScope` (with `trap` for dialogs), and give it back when they
   close: as the exit animation starts (`Layer`'s `active` turns false), so nothing that is leaving
   keeps the focus or takes a key or a press. The opener gets it where it shows, as a click gives it:

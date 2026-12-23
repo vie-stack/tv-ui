@@ -85,6 +85,7 @@ With `@tv-ui/adapter-solidtv`, the rest of @solidtv/solid's `Row` and `Column` p
 - **Horizontal:** Left and Right move focus to the previous and next child. **Vertical:** Up and Down.
 - Disabled children (for example a disabled [Button](/base/button)) are passed over.
 - A key the list cannot use (Left on the first item without `wrap`, or Up in a horizontal list) bubbles to the parent, so nested lists navigate naturally.
+- A held arrow stops at the list's end: when a key's repeats reach the first or last item, and the way on would leave this part of the screen (into a list across this one's axis, such as a menu beside the page, or past a focus scope (`FocusScope`), such as a bar fixed above the page), the focus stays. Releasing the key and pressing it again leaves the list as a single press does. A list along the same axis with nothing across on the way goes on: a held Down through a grid's last row reaches the page's next row. A key counts as held when its `repeat` is set, or, on a TV that sets none, when the same key comes again within 250 ms with no keyup, or within 60 ms of its keyup (`keyHeld` in `@tv-ui/base`). Both adapters do it.
 - Under `@tv-ui/adapter-solidtv`, `onLeft`, `onRight`, `onUp` and `onDown` you pass run before the list's own navigation; return `true` from one to stop the list from moving.
 
 ### Where scrolling stops

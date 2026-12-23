@@ -34,6 +34,12 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   `website/src/content/docs/en/getting-started.md`).
 - A key a list cannot use (Up in a horizontal list, Right past the end without `wrap`) bubbles to
   the enclosing list. Do not write arrow handling that the list already does.
+- A held arrow stops at its list's end: its repeats (`keyHeld()`, `@tv-ui/base`: `repeat`, or the same key
+  within 250 ms with no keyup, or 60 ms after one) go on only to a list along the same axis with no list
+  across on the way (a grid's last row to the page's next row), never into a list across it (a rail's first
+  card into the menu beside the page) nor past a `FocusScope` (the page's top into a fixed bar). A new press
+  leaves as before. Both adapters do it; an app writes nothing for it. A screen whose parts should stop a held
+  key between them puts a `FocusScope` around each part (`NavLayout` does).
 - `selected` and `onSelectedChange` keep the focused index; `wrap` continues past the ends;
   `scroll` (`"auto" | "edge" | "always" | "none"`) keeps the focused child in view. A list whose
   children fit where it shows (its clipping parent, else the stage) never scrolls by focus: the

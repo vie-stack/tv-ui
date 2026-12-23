@@ -113,7 +113,11 @@ runFeatures("solidtv", {
     await pointer.wait(0);
     flush();
     const wait = async (ms: number) => {
+      // The page's clock runs on while no frame is asked for, as a browser's does: time the frames
+      // left out still passes (a key pressed again after a rest is a new press, not a repeat).
+      const end = frameTime + ms;
       await pointer.wait(ms);
+      if (frameTime < end) frameTime = end;
       flush();
     };
     return {

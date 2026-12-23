@@ -1160,6 +1160,65 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("held key: a held arrow stops at its list's end; only a new press leaves it for the menu beside the page or the bar above it, and a grid's end goes on to the page's next row", async () => {
+      const refs = { cards: [] as HostNode[], grid: [] as HostNode[] };
+      const card = (label: string, i: number, into: HostNode[]) => <Focusable ref={(n) => (into[i] = n)} label={label} width={200} height={200} />;
+      // A menu beside the page, a bar above it, and the page in a focus scope: a rail, a grid of
+      // two rows, and a row after it.
+      const ui = () => (
+        <List x={0} y={0} gap={20} width={1920} height={1080}>
+          <Focusable label="Menu" width={100} height={100} />
+          <List orientation="vertical" x={0} y={0} gap={20} width={1700} height={1080}>
+            <Focusable label="Top" width={300} height={80} />
+            <FocusScope width={1700} height={980}>
+              <List orientation="vertical" x={0} y={0} gap={20} width={1700} height={980}>
+                <Box width={1700} height={200}>
+                  <List x={0} y={0} gap={20} width={1700} height={200}>
+                    {[0, 1, 2].map((i) => card(`Card ${i}`, i, refs.cards))}
+                  </List>
+                </Box>
+                <List orientation="vertical" x={0} y={0} gap={20} width={1700} height={420}>
+                  {[0, 1].map((r) => (
+                    <Box width={1700} height={200}>
+                      <List x={0} y={0} gap={20} width={1700} height={200}>
+                        {[0, 1].map((c) => card(`Grid ${r * 2 + c}`, r * 2 + c, refs.grid))}
+                      </List>
+                    </Box>
+                  ))}
+                </List>
+                <Focusable label="After" width={300} height={80} />
+              </List>
+            </FocusScope>
+          </List>
+        </List>
+      );
+      const a = await mount(ui, ["focusScope"]);
+      await a.layout();
+      await a.focus(refs.cards[1]!);
+      // Held Left (a press, then its repeats): to the rail's first card, then no further.
+      await a.hold("ArrowLeft", 300);
+      expect(a.focused()).toBe("Card 0");
+      // Let go, then a new press: into the menu.
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Menu");
+      // Held Up from the grid to the rail stays in the page; a new press reaches the bar.
+      await a.focus(refs.grid[0]!);
+      await a.hold("ArrowUp", 300);
+      expect(a.focused()).toBe("Card 0");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Top");
+      // Held Down through the grid goes on to the page's next row (the same axis, nothing across),
+      // and stops at the page's end.
+      await a.focus(refs.grid[0]!);
+      await a.hold("ArrowDown", 300);
+      expect(a.focused()).toBe("After");
+      // Held Right at a grid row's end stops there; a single press does too (nothing to its right).
+      await a.focus(refs.grid[0]!);
+      await a.hold("ArrowRight", 300);
+      expect(a.focused()).toBe("Grid 1");
+      cleanup();
+    });
+
     spec("scroll: a dialog's scrolling body takes the wheel, its bar, a drag, a swipe and the keys; the lists behind the dialog never scroll", async () => {
       const page = { list: undefined as HostNode | undefined };
       const rows: HostNode[] = [];

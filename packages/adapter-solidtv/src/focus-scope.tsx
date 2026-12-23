@@ -13,6 +13,7 @@ import { toHostKey, type KeyLike } from "./text";
 import { viewport } from "./viewport";
 import { instantly } from "./instant";
 import { listHooks } from "./list-hooks";
+import { SCOPE } from "./held-edge";
 
 export { viewport };
 
@@ -26,17 +27,22 @@ const ARROWS = new Set(["Left", "Right", "Up", "Down"]);
  */
 export function FocusScope(props: FocusScopeProps): Element {
   const rest = omit(props, "trap", "onKeyDown", "onFocusWithin", "onKeyPress", "onFocusChanged");
+  const onKeyPress = Object.assign(
+    function (this: ElementNode, e: unknown, mapped?: string, ...args: unknown[]) {
+      if ((props.onKeyPress as Function | undefined)?.call(this, e, mapped, ...args)) return true;
+      if (props.onKeyDown && e && runWithOwner(null, () => props.onKeyDown!(toHostKey(e as KeyLike))) === true) {
+        (e as { preventDefault?: () => void }).preventDefault?.();
+        return true;
+      }
+      return !!props.trap && ARROWS.has(mapped ?? "");
+    },
+    // Where a part of the screen begins: a held arrow at a list's end inside stops here.
+    { [SCOPE]: true },
+  );
   return (
     <Box
       {...rest}
-      onKeyPress={function (this: ElementNode, e: unknown, mapped?: string, ...args: unknown[]) {
-        if ((props.onKeyPress as Function | undefined)?.call(this, e, mapped, ...args)) return true;
-        if (props.onKeyDown && e && runWithOwner(null, () => props.onKeyDown!(toHostKey(e as KeyLike))) === true) {
-          (e as { preventDefault?: () => void }).preventDefault?.();
-          return true;
-        }
-        return !!props.trap && ARROWS.has(mapped ?? "");
-      }}
+      onKeyPress={onKeyPress}
       onFocusChanged={function (this: ElementNode, hasFocus: boolean, ...args: unknown[]) {
         (props.onFocusChanged as Function | undefined)?.call(this, hasFocus, ...args);
         if (props.onFocusWithin) runWithOwner(null, () => props.onFocusWithin!(hasFocus));
