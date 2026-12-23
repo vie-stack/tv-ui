@@ -180,8 +180,8 @@ export interface FeatureApp {
   mouseMove(x: number, y: number): Promise<void>;
   /** The mouse button goes down at (x, y). */
   mouseDown(x: number, y: number, time?: number): Promise<void>;
-  /** The mouse moves to (x, y) with the button held; a frame passes. */
-  mouseDrag(x: number, y: number, time?: number): Promise<void>;
+  /** The mouse moves to (x, y) with the button held, made at `time`; then `wait` ms pass (default 32: frames). */
+  mouseDrag(x: number, y: number, time?: number, wait?: number): Promise<void>;
   /** The mouse button goes up at (x, y), and the click that follows. */
   mouseUp(x: number, y: number, time?: number): Promise<void>;
   /**
@@ -1694,6 +1694,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.mouseDrag(600, 690);
       await a.mouseDrag(600, 400);
       expect(a.cursor()).toBe("grabbing");
+      // The list follows the mouse on the frames, a sample behind it: it is there once the mouse rests.
+      await a.wait(64);
       expect(m.get().offset).toBeCloseTo(300, 0);
       await a.mouseUp(600, 400);
       expect(onPress).not.toHaveBeenCalled();
@@ -1722,6 +1724,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.mouseDrag(990, 40);
       await a.mouseDrag(700, 40);
       expect(a.cursor()).toBe("grabbing");
+      // The list follows the mouse on the frames, a sample behind it: it is there once the mouse rests.
+      await a.wait(64);
       expect(m.get().offset).toBeCloseTo(300, 0);
       await a.mouseUp(700, 40);
       expect(onPress).not.toHaveBeenCalled();
@@ -2395,6 +2399,75 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       } finally {
         spy.mockImplementation(probeNow);
       }
+      m.stop();
+      cleanup();
+    });
+
+    spec("drag-scroll: a mouse's moves that come off the frames' beat move the list by an even step each frame, never still between two that moved", async () => {
+      const { refs, ui } = rails();
+      const a = await mount(ui, ["scroll", "dragScroll"]);
+      await a.focus(refs.cards[0]![0]!);
+      const m = metricsOf(a, refs.lists[0]!, "horizontal");
+      // A mouse at 1.2 px/ms whose moves are made 11 ms apart (their `timeStamp`: a 90 Hz mouse a browser
+      // hands over as they come, on no frame's beat): one frame gets two of them, the next one.
+      const t0 = performance.now();
+      const made = (j: number) => t0 + 10 + j * 11;
+      await a.mouseDown(1200, 200, t0);
+      let j = 0;
+      const counts: number[] = [];
+      const offsets: number[] = [];
+      for (let f = 0; f < 24; f++) {
+        const now = performance.now();
+        let n = 0;
+        for (; made(j) <= now; j++, n++) await a.mouseDrag(1200 - 1.2 * (made(j) - t0), 200, made(j), 0);
+        counts.push(n);
+        await a.wait(16);
+        offsets.push(m.get().offset);
+      }
+      expect(counts.slice(2)).toContain(1);
+      expect(counts.slice(2)).toContain(2);
+      // The list moved by about the mouse's 19.2 px every frame: none still, none twice as far.
+      const steps = offsets.slice(5).map((o, i) => o - offsets[i + 4]!);
+      for (const step of steps) {
+        expect(step).toBeGreaterThan(19.2 * 0.7);
+        expect(step).toBeLessThan(19.2 * 1.3);
+      }
+      await a.mouseUp(1200 - 1.2 * (made(j - 1) - t0), 200, made(j - 1));
+      m.stop();
+      cleanup();
+    });
+
+    spec("drag-scroll: touches that each reach the page more than a frame after they were made still move the list by an even step each frame", async () => {
+      const { refs, ui } = rails();
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.focus(refs.cards[0]![0]!);
+      const m = metricsOf(a, refs.lists[0]!, "horizontal");
+      // A finger at 0.6 px/ms whose touches are made every 33 ms (their `timeStamp`) and each reach the page
+      // 40 ms after it was made, as a browser that hands them over before a frame does when it is behind:
+      // one frame gets a touch, the next none.
+      const t0 = performance.now();
+      const made = (j: number) => t0 + 10 + j * 33;
+      await a.touchStart(1200, 200, 1, t0);
+      let j = 0;
+      const counts: number[] = [];
+      const offsets: number[] = [];
+      for (let f = 0; f < 30; f++) {
+        const now = performance.now();
+        let n = 0;
+        for (; made(j) + 40 <= now; j++, n++) await a.touchMove(1200 - 0.6 * (made(j) - t0), 200, 0, 1, made(j));
+        counts.push(n);
+        await a.wait(16);
+        offsets.push(m.get().offset);
+      }
+      expect(counts.slice(4)).toContain(0);
+      expect(counts.slice(4)).toContain(1);
+      // Once the touches move it, the list moves by about the finger's 9.6 px every frame, none still.
+      const steps = offsets.slice(12).map((o, i) => o - offsets[i + 11]!);
+      for (const step of steps) {
+        expect(step).toBeGreaterThan(9.6 * 0.6);
+        expect(step).toBeLessThan(9.6 * 1.4);
+      }
+      await a.touchEnd(1200 - 0.6 * (made(j - 1) - t0), 200, 1, made(j - 1));
       m.stop();
       cleanup();
     });

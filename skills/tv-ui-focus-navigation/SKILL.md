@@ -570,15 +570,18 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   one end; never move the list from the drag code itself. Its listeners are in the bubble phase, so a field's or a bar's press (taken in
   the capture phase) never becomes a drag. It works for mouse, touch and pen; a wheel or a key
   stops a glide (`packages/adapter-solidtv/src/drag-scroll.ts`). A finger's slop is 10 CSS pixels
-  (`TOUCH_SLOP`, counted on the screen, not the stage) and its glide uses `TOUCH_INERTIA_TIME`. A finger's list moves once a
-  frame to where the finger was a sample's interval back (core's `resample`), since a phone's touches
-  come off the frames' beat, and the glide makes up that lag (`inertia`'s `behind`); a mouse's drag
-  moves at each event. A sample is timed by its event's own `timeStamp` (core's `eventTime`, on
+  (`TOUCH_SLOP`, counted on the screen, not the stage) and its glide uses `TOUCH_INERTIA_TIME`. A dragged list, a finger's or the
+  mouse's, moves once a frame to where the pointer was a sample's interval back (core's `resample`),
+  since a phone's touches and a desktop browser's mouse moves come off the frames' beat (moved at each
+  event, it stood still every other frame, and adapter-viestack's renderer put those frames on whole
+  pixels: the list shook), and the glide makes up that lag (`inertia`'s `behind`); a snap starts from
+  where the pointer let go. A sample is timed by its event's own `timeStamp` (core's `eventTime`, on
   `performance.now`'s clock), never by when its handler ran, and keeps how late it reached the page
-  (`late`): touches a phone hands over together after a long frame are then still placed where the
-  finger was, and `resample` reads that much further back. Add a sample with core's `trackSample`,
-  never by hand: it keeps the most the drag was late, so the delay never drops and rises again (a frame
-  read back in time stands the list still, then jumps). A
+  (`late`): touches a phone hands over together after a long frame, or each a frame late, are then still
+  placed where the finger was, and `resample` reads that much further back (`RESAMPLE_LATE` at most). Add
+  a sample with core's `trackSample`, never by hand: it keeps the most the drag was late, eased down by
+  `LATE_EASE`, so the delay never drops at once and rises again (a frame read back in time stands the
+  list still, then jumps). A
   finger's drag holds no cursor (only a mouse or a pen shows `grabbing`).
 - The mouse cursor follows the pointer as on a web page (`packages/adapter-solidtv/src/cursor.ts`):
   `pointer` over the node hover marks (whatever a click presses) and over a scroll bar, `grab` over

@@ -1016,20 +1016,30 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   fraction of a pixel and puts it on whole pixels once it holds still, so a slow scroll does not move
   in 1, 0, 1, 0 pixel steps. A
   finger's press becomes a drag past 10 CSS pixels (`TOUCH_SLOP`, whatever the stage's scale) and
-  glides with a phone's time constant (`TOUCH_INERTIA_TIME`). A phone's touches come off the frames'
-  beat, so a finger's list moves once a frame (`drag.follow`, on the adapter's `frames`) to where the
-  finger was a sample's interval back (core's `resample`, `RESAMPLE_DELAY` at most), and the glide makes
-  up that lag (`inertia`'s `behind`); a mouse's drag still moves at each event. Each sample is timed by
+  glides with a phone's time constant (`TOUCH_INERTIA_TIME`). A phone's touches, and a desktop browser's
+  mouse moves, come off the frames' beat (two in one frame, none in the next), so a dragged list, a finger's
+  or the mouse's, moves once a frame (`drag.follow`, on the adapter's `frames`) to where the pointer was a
+  sample's interval back (core's `resample`, `RESAMPLE_DELAY` at most), and the glide makes up that lag
+  (`inertia`'s `behind`); a snap eases from where the pointer let go. Moved at each event instead, the list
+  stood still in every other frame, and under `@tv-ui/adapter-viestack` the renderer put that still frame on
+  whole pixels, so the list shook back and forth while it was dragged (the owner's report: Home dragged with
+  the mouse shook, the wheel did not). Each sample is timed by
   when the browser made its event (core's `eventTime`: the event's own `timeStamp`, on
   `performance.now`'s clock, where a frame's time is read; adapter-viestack hands it on as the
   `StagePoint`'s `time`), never by when its handler ran, and keeps how late the page got it (`late`): a
   phone holds a finger's touches while a long frame runs (a big picture's upload) and hands them over
-  together after it, and `resample` then reads that much further back, so each frame still lies
-  between two touches. Both adapters add a sample with core's `trackSample`, which keeps the most any
-  sample of the drag was late, so that delay only grows during a drag: one that dropped and rose again
-  would read back in time for a frame, and the list would stand still, then jump. The fling's speed (`releaseVelocity`) reads the same times. Specs "drag-scroll: a
-  finger's touches that come off the frames' beat…" and "…that reach the page late, together after a long
-  frame…"; the harnesses mock `performance.now` to their frame clock and stamp every pointer and touch
+  together after it, and a browser that hands its moves over just before a frame hands each over late
+  when it is behind; `resample` then reads that much further back (`RESAMPLE_LATE`, four frames, at most,
+  on top of the interval), so each frame still lies between two samples (read at most `RESAMPLE_DELAY` back
+  in all, it fell past the newest in every other frame). Both adapters add a sample with core's
+  `trackSample`, which keeps the most any sample of the drag was late, less `LATE_EASE` (a tenth) of the
+  time since: that delay rises at once and comes down slowly, so each frame reads a later time than the
+  one before (one that dropped at once and rose again would read back in time for a frame, and the list
+  would stand still, then jump) and a drag a hitch slowed is back to its own delay within about a second.
+  The fling's speed (`releaseVelocity`) reads the same times. Specs "drag-scroll: a
+  finger's touches that come off the frames' beat…", "…that reach the page late, together after a long
+  frame…", "…touches that each reach the page more than a frame after they were made…" and "a mouse's
+  moves that come off the frames' beat…"; the harnesses mock `performance.now` to their frame clock and stamp every pointer and touch
   event with it (`timeStamp`; the probes' `time` gives an earlier one). `@tv-ui/app` turns it on on the
   desktop and on every touch screen (`defaultScrollBar` in `packages/app/src/scroll-bars.ts`).
 - Touch is opt-in: the adapter's `touch` extension after `scroll` and `dragScroll`
