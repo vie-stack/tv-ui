@@ -475,8 +475,12 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
         </ThemeProvider>
       ));
       // Each picture of the backdrop, in drawing order: its clipping box's alpha and its image (the
-      // unit test in hero.test.tsx reads their sources).
-      const pictures = () => root.children()[0]!.children()[0]!.children().map((clip) => ({ alpha: clip.style("alpha"), image: clip.children()[0]! }));
+      // unit test in hero.test.tsx reads their sources). The first picture's veil, a box of no children
+      // over them until it is in, is not a picture.
+      const pictures = () =>
+        root.children()[0]!.children()[0]!.children()
+          .filter((clip) => clip.children().length > 0)
+          .map((clip) => ({ alpha: clip.style("alpha"), image: clip.children()[0]! }));
       const seen = () => pictures().map((p) => p.alpha);
       // The first picture shows at once.
       expect(pictures().length).toBe(1);
