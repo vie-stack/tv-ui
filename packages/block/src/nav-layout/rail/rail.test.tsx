@@ -111,3 +111,23 @@ test("navRail: not frosted by default: no backdrop, a solid panel, the full scri
   const scrim = root.find((n) => n.kind === "box" && n.get("x") === SIDE_NAV_WIDTH && n.get("alpha") !== undefined)!;
   expect(scrim.get("alpha")).toBe(1);
 });
+
+test("navRail: opens wide enough for its longest label, with room after it; a fixed narrower width cuts the label", async () => {
+  const long = "A section with a much longer label";
+  const { root, host } = await mount(() => (
+    <NavLayout position="left" rail={navRail()} items={[{ id: "home", label: "Home" }, { id: "long", label: long }]} active="long">
+      <Button autofocus>Play</Button>
+    </NavLayout>
+  ));
+  await Promise.resolve();
+  await Promise.resolve();
+  host.key("left");
+  const width = panelOf(root).get("width") as number;
+  expect(width).toBeGreaterThan(NAV_RAIL_OPEN_WIDTH);
+  const label = root.find((n) => n.kind === "text" && n.get("maxLines") === 1 && String(n.text ?? n.get("children") ?? "").includes("much longer"))!;
+  const measured = [...long].length * (label.get("fontSize") as number) * 0.5;
+  // Whole, never cut: the label's box is as wide as the label.
+  expect(label.get("width")).toBe(Math.ceil(measured));
+  // The row's room after the label (the rail's width less its sides, the icon's room, the icon, the gap, the label) is as wide as before the icon.
+  expect(width - measured).toBeGreaterThan(SIDE_NAV_WIDTH);
+});

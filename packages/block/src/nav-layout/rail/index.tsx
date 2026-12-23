@@ -1,7 +1,7 @@
 // The menu on the left as a rail that opens over the page (NavLayout's `rail`). Opt-in: a layout without
 // `rail={navRail()}` carries none of it.
-import { For, Show, createContext, createSignal, useContext, type Accessor, type Element } from "solid-js";
-import { Box, Focusable, FocusScope, Icon, List, Text, useFocus, useReducedMotion, useTheme, type HostNode, type Motion, type ThemeTokens } from "@tv-ui/component";
+import { For, Show, createContext, createMemo, createSignal, onCleanup, useContext, type Accessor, type Element } from "solid-js";
+import { Box, Focusable, FocusScope, Icon, List, Text, useFocus, useHost, useReducedMotion, useTheme, type HostLayout, type HostNode, type Motion, type ThemeTokens } from "@tv-ui/component";
 import { chevronLeft, chevronRight } from "@tv-ui/core/icons";
 import { navIcon, navIconSize, navIconStroke, type NavIcon, type NavItem } from "../../shared/nav";
 import { isBack, lineOf, motionOf, rowStyle, textOf, useRowFocus } from "../../shared/style";
@@ -18,11 +18,16 @@ export type NavRailBackdropProps = {
   onActive?: (active: boolean) => void;
 };
 
-/** The width of an open rail by default: its icons and their labels. */
+/** The least width of an open rail by default: its icons and their labels. */
 export const NAV_RAIL_OPEN_WIDTH = 360;
 
 export interface NavRailOptions {
-  /** The rail's width while open, over the page. Default {@link NAV_RAIL_OPEN_WIDTH}. Collapsed it is `SIDE_NAV_WIDTH` (112) wide, what NavLayout leaves it beside the page. */
+  /**
+   * The rail's least width while open, over the page. Default {@link NAV_RAIL_OPEN_WIDTH}. It opens wider when a
+   * row's label needs it (every `NavRailButton` in it: the items, the `end`'s, the toggle with either label), so
+   * the longest label keeps as much room after it as before its icon, in any language. Collapsed it is
+   * `SIDE_NAV_WIDTH` (112) wide, what NavLayout leaves it beside the page.
+   */
   openWidth?: number;
   /** The toggle's label while the rail is collapsed: shown beside its icon, and spoken. Default `"Expand menu"`. */
   expandLabel?: string;
@@ -63,6 +68,8 @@ interface RailState {
   motion: Accessor<Motion>;
   /** A row of the rail was pressed: the rail closes. */
   chose: () => void;
+  /** A row's width with its whole label: the rail opens at least that wide. */
+  fit: (need: Accessor<number>) => void;
 }
 
 const RailContext = createContext<RailState | null>(null);
@@ -73,6 +80,12 @@ const sidePad = (theme: ThemeTokens) => theme.spacing.sm;
 const rowHeight = (theme: ThemeTokens) => lineOf(theme, "md") + 2 * theme.spacing.sm;
 /** The icon's box: as wide as an `md` line is high. */
 const glyphOf = (theme: ThemeTokens) => lineOf(theme, "md");
+/** Room before a row's icon: its middle at the middle of the collapsed rail. */
+const leadOf = (theme: ThemeTokens) => (SIDE_NAV_WIDTH - 2 * sidePad(theme) - glyphOf(theme)) / 2;
+/** Room after a row's label: as much as before its icon, so a label never runs to the fill's edge. */
+const trailOf = leadOf;
+/** A row's width with a label `label` wide: the icon's room, the icon, the gap, the label, the room after it. */
+const rowNeed = (theme: ThemeTokens, label: number) => leadOf(theme) + glyphOf(theme) + theme.spacing.md + Math.ceil(label) + trailOf(theme);
 
 interface RowProps {
   label: string;
@@ -97,15 +110,22 @@ export function NavRailButton(props: RowProps) {
   const look = useRowFocus(theme);
   const open = () => rail?.open() ?? false;
   const idle = () => (props.current ? theme.colors.foreground : theme.colors.mutedForeground);
+  const host = useHost();
   const glyph = glyphOf(theme);
   const text = textOf(theme, "md");
-  // The icon's middle at the middle of the collapsed rail.
-  const lead = (SIDE_NAV_WIDTH - 2 * sidePad(theme) - glyph) / 2;
+  const lead = leadOf(theme);
+  const gap = theme.spacing.md;
+  const font = { fontFamily: text.fontFamily, fontSize: text.fontSize };
+  const labelWidth = createMemo(() => Math.ceil(host.measureText(props.label, font)));
+  // The row with its whole label: the rail opens that wide (a language's longer labels widen it).
+  rail?.fit(() => rowNeed(theme, labelWidth()));
+  // What a narrower rail leaves the label (outside a rail, or a fixed `openWidth` it fits in): cut with an ellipsis.
+  const labelRoom = () => Math.max(0, (rail?.rowWidth() ?? SIDE_NAV_WIDTH - 2 * sidePad(theme)) - lead - glyph - gap - trailOf(theme));
   const Glyph = typeof props.icon === "function" ? props.icon : undefined;
   return (
     <Focusable
       ref={(n: HostNode) => props.ref?.(n)}
-      style={rowStyle(theme, { direction: "row", align: "center", gap: theme.spacing.md, padding: [0, 0, 0, lead], height: rowHeight(theme) }, props.current ? theme.colors.secondary : "#00000000")}
+      style={rowStyle(theme, { direction: "row", align: "center", gap, padding: [0, 0, 0, lead], height: rowHeight(theme) }, props.current ? theme.colors.secondary : "#00000000")}
       width={rail?.rowWidth() ?? SIDE_NAV_WIDTH - 2 * sidePad(theme)}
       transition={{ width: rail?.motion() ?? motionOf(theme) }}
       disabled={props.disabled}
@@ -129,7 +149,7 @@ export function NavRailButton(props: RowProps) {
         )}
       </Box>
       <Box height={glyph} direction="row" align="center" alpha={open() ? 1 : 0} transition={{ alpha: rail?.motion() ?? motionOf(theme) }}>
-        <Text {...text} color={look.ink(idle())}>
+        <Text {...text} color={look.ink(idle())} width={Math.min(labelWidth(), labelRoom())} maxLines={1}>
           {props.label}
         </Text>
       </Box>
@@ -139,6 +159,9 @@ export function NavRailButton(props: RowProps) {
 
 function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
   const theme = useTheme();
+  const host = useHost();
+  const text = textOf(theme, "md");
+  const font = { fontFamily: text.fontFamily, fontSize: text.fontSize };
   const focus = useFocus();
   const reduced = useReducedMotion();
   const slot = props.slot;
@@ -149,7 +172,9 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
   // Set for the turn in which the focus comes into the rail: a click on the toggle that opens it, not one that closes it.
   let arrived = false;
   const pad = sidePad(theme);
-  const openWidth = () => props.options.openWidth ?? NAV_RAIL_OPEN_WIDTH;
+  // Every row's width with its whole label, as each reports it: the rail opens as wide as the widest needs.
+  const [needs, setNeeds] = createSignal<Accessor<number>[]>([]);
+  const openWidth = createMemo(() => needs().reduce((w, need) => Math.max(w, need() + 2 * pad), props.options.openWidth ?? NAV_RAIL_OPEN_WIDTH));
   const width = () => (open() ? openWidth() : SIDE_NAV_WIDTH);
   const motion = (): Motion => (reduced() ? { duration: 0 } : motionOf(theme));
   const items: HostNode[] = [];
@@ -170,6 +195,11 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
     rowWidth: () => width() - 2 * pad,
     motion,
     chose: () => setChosen(true),
+    // A row reports itself as it is made and leaves as it goes: written after the render, never during it.
+    fit: (need) => {
+      void Promise.resolve().then(() => setNeeds((all) => [...all, need]));
+      onCleanup(() => void Promise.resolve().then(() => setNeeds((all) => all.filter((n) => n !== need))));
+    },
   };
   const toggleLabel = () => (open() ? (props.options.collapseLabel ?? "Collapse menu") : (props.options.expandLabel ?? "Expand menu"));
   const Toggle: NavIcon = (p) => <Icon icon={open() ? chevronLeft : chevronRight} color={p.color} size={p.size} strokeWidth={p.strokeWidth} />;
@@ -178,6 +208,21 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
   const glass = !!Glass;
   // The blur is drawn: a lighter scrim.
   const [frosted, setFrosted] = createSignal(false);
+  // The logo, the items and the end as laid out, and the room above the toggle. At least `apart` between them and the
+  // toggle, as between the items and the end, so the toggle never lies over the end. On a short stage the rail's
+  // room above and below them narrows from `spacing.xl` down to `spacing.sm`; shorter still, the toggle follows them
+  // and the rail scrolls to the focused row.
+  const apart = theme.spacing.lg + theme.spacing.xs;
+  const [blockHeight, setBlockHeight] = createSignal(0);
+  const spare = () => slot.height - blockHeight() - apart - rowHeight(theme);
+  const padY = () => Math.max(theme.spacing.sm, Math.min(theme.spacing.xl, Math.floor(spare() / 2)));
+  const fits = () => spare() >= 2 * padY();
+  const room = () => slot.height - 2 * padY() - rowHeight(theme);
+  // The toggle's two labels: the rail opens wide enough for either, so it never changes width as it opens.
+  for (const label of [() => props.options.expandLabel ?? "Expand menu", () => props.options.collapseLabel ?? "Collapse menu"]) {
+    const w = createMemo(() => host.measureText(label(), font));
+    state.fit(() => rowNeed(theme, w()));
+  }
   const scrim = () => (!open() ? 0 : frosted() ? (theme.backdrop?.scrim ?? 0.5) : 1);
   return (
     <RailContext value={state}>
@@ -232,39 +277,41 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
             return true;
           }}
         >
-          <List orientation="vertical" width={width()} height={slot.height} padding={[theme.spacing.xl, pad]} scroll="none">
+          <List orientation="vertical" width={width()} height={slot.height} padding={[padY(), pad]} scroll={fits() ? "none" : "edge"}>
             {/* The logo and the items, centered top to bottom in the room above the toggle. */}
-            <Box direction="column" justify="center" height={slot.height - 2 * theme.spacing.xl - rowHeight(theme)} gap={theme.spacing.lg}>
-              <Show when={slot.header}>
-                <Box width={SIDE_NAV_WIDTH - 2 * pad} direction="row" justify="center">
-                  {slot.header}
-                </Box>
-              </Show>
-              <List ref={(n: HostNode) => slot.navRef(n)} orientation="vertical" gap={theme.spacing.xs} selected={activeIndex()} scroll="none">
-                <For each={slot.items}>
-                  {(item: NavItem, index: Accessor<number>) => (
-                    <NavRailButton
-                      ref={(n) => (items[index()] = n)}
-                      label={item.label}
-                      icon={navIcon(item) ?? (item.icon as string | undefined) ?? item.label.slice(0, 1).toUpperCase()}
-                      current={item.id === slot.active}
-                      disabled={item.disabled}
-                      onPress={() => {
-                        const id = item.id;
-                        slot.onActivate?.(id);
-                        // The section shown: back to its page. Another: its screen takes the focus.
-                        if (id === slot.active) toPage();
-                      }}
-                      onFocusChange={(has) => has && setChosen(false)}
-                    />
-                  )}
-                </For>
-                <Show when={slot.end}>
-                  <Box direction="column" padding={[theme.spacing.lg, 0, 0, 0]}>
-                    {slot.end}
+            <Box direction="column" justify={fits() ? "center" : "start"} height={fits() ? room() : blockHeight() + apart}>
+              <Box direction="column" gap={theme.spacing.lg} onLayout={(l: HostLayout) => setBlockHeight(Math.round(l.height || 0))}>
+                <Show when={slot.header}>
+                  <Box width={SIDE_NAV_WIDTH - 2 * pad} direction="row" justify="center">
+                    {slot.header}
                   </Box>
                 </Show>
-              </List>
+                <List ref={(n: HostNode) => slot.navRef(n)} orientation="vertical" gap={theme.spacing.xs} selected={activeIndex()} scroll="none">
+                  <For each={slot.items}>
+                    {(item: NavItem, index: Accessor<number>) => (
+                      <NavRailButton
+                        ref={(n) => (items[index()] = n)}
+                        label={item.label}
+                        icon={navIcon(item) ?? (item.icon as string | undefined) ?? item.label.slice(0, 1).toUpperCase()}
+                        current={item.id === slot.active}
+                        disabled={item.disabled}
+                        onPress={() => {
+                          const id = item.id;
+                          slot.onActivate?.(id);
+                          // The section shown: back to its page. Another: its screen takes the focus.
+                          if (id === slot.active) toPage();
+                        }}
+                        onFocusChange={(has) => has && setChosen(false)}
+                      />
+                    )}
+                  </For>
+                  <Show when={slot.end}>
+                    <Box direction="column" padding={[apart - theme.spacing.xs, 0, 0, 0]}>
+                      {slot.end}
+                    </Box>
+                  </Show>
+                </List>
+              </Box>
             </Box>
             <NavRailButton
               label={toggleLabel()}

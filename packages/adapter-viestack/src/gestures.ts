@@ -99,6 +99,11 @@ export const gestures: HostAdapterExtension = (adapter) => {
       call(() => h.target.onUp?.(pointer(h.node, p), canceled));
       return true;
     },
+  });
+  k.addLayer({
+    // The wheel over a target, before the lists' wheel (./scroll, 10): the target lies over the lists under it (a
+    // feed in a page that scrolls), and a list at its end would take the wheel and do nothing with it.
+    order: 9.95,
     wheel(p, e) {
       const node = held?.node ?? targetAt(p.x, p.y);
       const target = node && targets.get(node);
