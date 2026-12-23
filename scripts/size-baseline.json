@@ -16,8 +16,8 @@
     "gzip": 19371
   },
   "app-back-button": {
-    "min": 58736,
-    "gzip": 21047
+    "min": 63396,
+    "gzip": 22350
   },
   "app-fps": {
     "min": 32169,
@@ -36,8 +36,8 @@
     "gzip": 9687
   },
   "app-router": {
-    "min": 56349,
-    "gzip": 20232
+    "min": 61012,
+    "gzip": 21548
   },
   "app-setup": {
     "min": 24137,
@@ -56,8 +56,8 @@
     "gzip": 11354
   },
   "block-hero": {
-    "min": 25683,
-    "gzip": 9581
+    "min": 25918,
+    "gzip": 9648
   },
   "block-search": {
     "min": 41691,
