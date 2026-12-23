@@ -646,7 +646,12 @@ did not (the first column) and focuses the current item; the rail's scope takes 
 Backspace and focuses the page's List, which lands where the focus was. The rail is open while the focus is in
 it (`onFocusWithin`); choosing another section closes it and leaves the focus for that section's screen. A click
 on the toggle that brings the focus into the rail opens it (the turn the focus arrived in), and the scrim's
-`onPointerDown` takes the press, so nothing behind is pressed. Specs: "nav rail: …" in `test/features.tsx`.
+`onPointerDown` takes the press, so nothing behind is pressed. On a stage shorter than its parts the rail's
+vertical List holds three children that each hold a focusable (a box with none would take the focus nowhere
+under @solidtv/solid): the logo with the items' List, which scrolls itself in a clip box (`scroll="edge"`, an
+explicit `y`), then `end`, then the toggle, so the logo, `end` and the toggle never scroll away; the items'
+`selected` is the item focused last while the focus is in the rail, so Up from `end` lands on the last item.
+Specs: "nav rail: …" in `test/features.tsx`.
 
 ## A menu bar fixed at the top, and a drawer on a phone
 

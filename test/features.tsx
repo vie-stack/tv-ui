@@ -15,7 +15,7 @@ import { Card } from "@tv-ui/block/card";
 import { HeroBanner } from "@tv-ui/block/hero";
 import { HeroButton } from "@tv-ui/block/hero/button";
 import { NavLayout } from "@tv-ui/block/nav-layout";
-import { NAV_RAIL_OPEN_WIDTH, navRail } from "@tv-ui/block/nav-layout/rail";
+import { NAV_RAIL_OPEN_WIDTH, NavRailButton, navRail } from "@tv-ui/block/nav-layout/rail";
 import { navDrawer } from "@tv-ui/block/nav-layout/drawer";
 import { SIDE_NAV_WIDTH } from "@tv-ui/block/side-nav";
 import { HERO_LOGO_WAIT, HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "@tv-ui/block/hero/parts";
@@ -8545,6 +8545,78 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         expect(a.focused(), how).toBe(how === "toggle" || how === "scrim" ? "Row 1" : "Row 3");
         expect(top(), how).toBe(scrolled);
       }
+      cleanup();
+    });
+    spec("nav rail: on a stage shorter than its parts only the items scroll, between the logo at the top and the end and the toggle at the bottom: the keys keep the focused item in view, the wheel and a drag scroll them, Up from the end comes back to the last item", async () => {
+      const items = Array.from({ length: 16 }, (_, i) => ({ id: `s${i + 1}`, label: `Item ${i + 1}` }));
+      let logo: HostNode | undefined;
+      const ui = () => (
+        <NavLayout
+          position="left"
+          rail={navRail({ expandLabel: "Open", collapseLabel: "Close" })}
+          items={items}
+          active="s1"
+          start={<Box ref={(n) => (logo = n)} width={64} height={64} />}
+          end={<NavRailButton icon="S" label="Settings" onPress={() => {}} />}
+        >
+          <Button autofocus label="Play" width={400} height={100} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["scroll", "reveal", "dragScroll", "focusScope", "overlay"]);
+      await a.layout();
+      const host = a.host();
+      const at = () => host.bounds!(host.activeNode!()!);
+      await a.key("ArrowLeft");
+      await a.layout();
+      expect(a.focused()).toBe("Item 1, current");
+      // The items' list: the first list around an item.
+      let list = host.parentNode!(host.activeNode!()!);
+      while (list && !host.listState?.(list)) list = host.parentNode!(list);
+      const shown = metricsOf(a, list!);
+      await a.layout();
+      expect(shown.get().content).toBeGreaterThan(shown.get().viewport);
+      const logoAt = host.bounds!(logo!);
+      expect(logoAt.y).toBeGreaterThanOrEqual(0);
+      // Down through every item: the list keeps the focused one in view; the logo stays where it was.
+      for (let i = 1; i < items.length; i++) await a.key("ArrowDown");
+      await a.wait(400);
+      await a.layout();
+      expect(a.focused()).toBe(`Item ${items.length}`);
+      expect(shown.get().offset).toBeGreaterThan(0);
+      const last = at();
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Settings");
+      const settings = at();
+      expect(last.y + last.height).toBeLessThanOrEqual(settings.y);
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Close");
+      const toggle = at();
+      // The toggle at the bottom of the stage, the end right above it, both inside it; the logo where it was.
+      expect(toggle.y + toggle.height).toBeLessThanOrEqual(1080);
+      expect(toggle.y + toggle.height).toBeGreaterThan(1080 - 64);
+      expect(settings.y + settings.height).toBeLessThanOrEqual(toggle.y);
+      expect(host.bounds!(logo!).y).toBe(logoAt.y);
+      // Up from the end lands on the last item, not on the current section.
+      await a.key("ArrowUp");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe(`Item ${items.length}`);
+      // The wheel over the items scrolls them back to their start; nothing else moves, the focus stays.
+      await a.wheel(SIDE_NAV_WIDTH / 2, 500, 0, -2000);
+      await a.wait(400);
+      expect(shown.get().offset).toBeLessThan(1);
+      expect(a.focused()).toBe(`Item ${items.length}`);
+      expect(host.bounds!(logo!).y).toBe(logoAt.y);
+      // A drag up scrolls them on again.
+      await a.mouseDown(SIDE_NAV_WIDTH / 2, 700);
+      await a.mouseDrag(SIDE_NAV_WIDTH / 2, 600);
+      await a.mouseDrag(SIDE_NAV_WIDTH / 2, 500);
+      await a.mouseUp(SIDE_NAV_WIDTH / 2, 500);
+      await a.wait(600);
+      expect(shown.get().offset).toBeGreaterThan(100);
+      // Down from the last item still reaches the end, which never moved.
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Settings");
+      expect(at().y).toBe(settings.y);
       cleanup();
     });
     spec("nav layout: the bar at the top stays fixed while the page scrolls under it; Up from the first row reaches it, Down goes back, and a click on a tab over the page presses the tab", async () => {
