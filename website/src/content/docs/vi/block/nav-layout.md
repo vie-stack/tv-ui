@@ -102,7 +102,7 @@ const rail = navRail({
 ```
 
 - **Thu gọn** (mặc định): một cột rộng `SIDE_NAV_WIDTH` (112) màu `colors.surface` với icon của các mục (hãy cho mỗi mục một `icon`; không có thì hiện chữ cái đầu của nhãn), `start` (logo dạng icon) căn giữa phía trên, cả khối căn giữa theo chiều dọc, và một nút thu/mở (mũi tên) ở dưới cùng. Trang nằm bên cạnh, rộng `navPageWidth("left", width)`, như khi không có rail.
-- **Mở**: rail rộng ra `openWidth` (360) phủ lên trang, trang không dịch chuyển, và hiện nhãn cạnh icon của mỗi mục; một lớp phủ (`colors.overlay`) làm tối trang. Chiều rộng, nhãn và lớp phủ chạy theo `motion` (tức thì khi giảm chuyển động).
+- **Mở**: rail rộng ra `openWidth` (360), hoặc rộng hơn khi nhãn của một hàng cần (mọi `NavRailButton` trong rail: các mục, của `end`, nút thu/mở với cả hai nhãn, nên nhãn dài nhất luôn còn khoảng trống phía sau bằng khoảng trước icon, ở mọi ngôn ngữ), phủ lên trang, trang không dịch chuyển, và hiện nhãn cạnh icon của mỗi mục; trên stage thấp logo, các mục và `end` không bao giờ đè lên nút thu/mở (lề trên dưới thu từ `spacing.xl` xuống `spacing.sm`, thấp hơn nữa thì rail cuộn theo hàng đang focus); một lớp phủ (`colors.overlay`) làm tối trang. Chiều rộng, nhãn và lớp phủ chạy theo `motion` (tức thì khi giảm chuyển động).
 - Rail mở khi focus ở trong nó. Left từ cột đầu của trang, hoặc một cú click hay chạm vào nút thu/mở, mở nó trên mục của mục hiện tại. Right, Back (Escape), OK trên nút thu/mở, hoặc click hay chạm vào lớp phủ trả focus về trang đúng chỗ cũ và đóng rail; cú bấm lên lớp phủ không bấm gì phía sau. Focus quay về đúng nơi nó đang hiện, như một [dialog](/components/dialog) đóng lại trả focus cho nút mở nó: không danh sách nào cuộn, nên trang đã được cuộn bằng con lăn chuột, kéo chuột hay ngón tay khi rail đang đóng vẫn đứng yên ở đó (hàng có focus có thể nằm ngoài màn hình; phím tiếp theo đến hàng đang hiện, với `nearestVisible`). Chọn một mục cũng đóng rail: mục hiện tại trả focus về trang, mục khác để focus cho màn hình của mục đó (`autofocus` của nó).
 - Các mục là hàng kiểu nút: mục hiện tại màu `colors.secondary`, mục có focus màu focus của theme (không viền, không phóng to), nền đổi màu khi hover và hiệu ứng bấm khi dùng con trỏ. `NavRailButton` vẽ một hàng cùng kiểu cho `end` (nút cài đặt); nó theo rail chứa nó.
 - Cần extension `focusScope` của adapter (các hàm khởi động của `@tv-ui/app` bật sẵn): trang và rail mỗi bên là một `FocusScope`, nghe các phím mà nội dung của nó không dùng.
@@ -112,7 +112,7 @@ const rail = navRail({
 
 | Tùy chọn | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `openWidth` | `number` | `360` | Chiều rộng của rail khi mở. |
+| `openWidth` | `number` | `360` | Chiều rộng tối thiểu của rail khi mở: rail rộng hơn khi một nhãn cần. |
 | `expandLabel` | `string` | `"Expand menu"` | Nhãn nút thu/mở khi thu gọn (hiện khi mở, được đọc lên). Một getter theo kịp việc đổi ngôn ngữ. |
 | `collapseLabel` | `string` | `"Collapse menu"` | Nhãn nút thu/mở khi mở, và của lớp phủ. |
 | `backdrop` | `(props) => Element` | | `Backdrop`: rail dạng kính mờ (ở trên). |
