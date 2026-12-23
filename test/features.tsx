@@ -1336,6 +1336,40 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("fit body: docked at the bottom, a panel runs its corners past the stage's edge, and its body still ends its padding above that edge", async () => {
+      const rows: HostNode[] = [];
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open animated={false} title="Settings" drag={styledDragToClose({ touch: true })}>
+              <List orientation="vertical" width={1800}>
+                {Array.from({ length: 20 }, (_, i) => (
+                  <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={1800} height={100} />
+                ))}
+              </List>
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope"]);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      expect(a.focused()).toBe("Row 0");
+      for (let i = 1; i < 20; i++) {
+        await a.key("ArrowDown");
+        await a.wait(50);
+        await a.layout();
+      }
+      expect(a.focused()).toBe("Row 19");
+      // The last row rests the panel's padding above the stage's bottom edge: the corner radius the panel
+      // runs past that edge is no part of it.
+      expect(1080 - (a.drawn(rows[19]!).y + 100)).toBeCloseTo(darkTheme.spacing.lg, 0);
+      cleanup();
+    });
+
     spec("fit body: without the adapter's scroll the body moves its content itself, so the keys still bring each focused control into view", async () => {
       const rows: HostNode[] = [];
       let ok: HostNode | undefined;

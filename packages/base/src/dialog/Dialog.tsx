@@ -290,12 +290,21 @@ export function Dialog(props: DialogProps): Element {
     const r = centerRect(own, viewport(), margin, props.top);
     return { x: props.x ?? r.x, y: props.y ?? r.y, width: r.width, height: r.height };
   };
+  // Docked, the panel runs its corner radius past the stage's bottom edge: its content keeps that much more
+  // padding below it, so what shows below the content is its own padding, never less.
+  const sunk = () => (docked && typeof props.radius === "number" ? props.radius : 0);
+  const padding = (): Padding | undefined => {
+    const p = props.padding;
+    if (!sunk()) return p;
+    const [t, r, b, l] = p === undefined ? [0, 0, 0, 0] : typeof p === "number" ? [p, p, p, p] : p.length === 2 ? [p[0], p[1], p[0], p[1]] : p;
+    return [t, r, b + sunk(), l];
+  };
   // The most its content may take: the stage less the margins (one, docked), less the padding and the pill.
   state.control.room = () => {
     const margin = props.margin ?? 48;
     const v = viewport();
     const most = props.height ?? (docked ? v.height - margin : v.height - 2 * margin - (props.top === undefined ? 0 : Math.max(0, props.top - margin)));
-    return state.roomIn(most);
+    return Math.max(0, state.roomIn(most) - sunk());
   };
   // Its width alone, for the pill: a new height (each layout) must not set the pill's width again.
   const width = createMemo(() => rect().width);
@@ -333,6 +342,7 @@ export function Dialog(props: DialogProps): Element {
           <Layer
             direction="column"
             {...rest}
+            padding={padding()}
             x={rect().x}
             y={rect().y}
             width={rect().width}

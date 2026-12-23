@@ -585,7 +585,7 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   body in): the base Dialog and Sheet set `OverlayControl.room()` (the stage less the `margin`, one docked,
   a sheet's depth, less the padding and the pill's strip, measured as the content box's `y`), the Panel
   takes its header's and footer's measured heights off it, and a body taller than that is cut to it and
-  scrolls while the header, the × and the footer stay put; its view reaches through the gap to the header and the panel's padding to its edge (or the gap to the footer: FitBody's `bleed`, from Panel's `gutter`), so the content scrolls under them and rests just the padding in at its ends. Its controls keep their focus order: after every
+  scrolls while the header, the × and the footer stay put; its view reaches through the gap to the header and the panel's padding to its edge (or the gap to the footer: FitBody's `bleed`, from Panel's `gutter`), so the content scrolls under them and rests just the padding in at its ends; docked, the base Dialog adds the corner radius it runs past the stage's bottom edge to its bottom padding and takes it off the room (`sunk`), so that padding shows whole on a phone. Spec "fit body: docked at the bottom…". Its controls keep their focus order: after every
   focus change (`useActiveNode`, read a microtask later) it scrolls the focused node into view by `bounds` (on to the content's end or start when that still shows it, so the last control brings a card's bottom edge with it),
   `ringReach` around it, and its clip reaches that far past the sides; text alone gets one focus stop over
   the view (`onReader`, given the first focus when the keys have not moved it), keys by `step`, as
