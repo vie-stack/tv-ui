@@ -81,6 +81,7 @@ export function Sheet(props: SheetProps) {
     >
       <Panel
         autofocusRef={(f) => (first = f)}
+        gutter={pad()}
         width={(horizontal() ? size() : viewport().width) - 2 * pad()}
         title={props.title}
         description={props.description}

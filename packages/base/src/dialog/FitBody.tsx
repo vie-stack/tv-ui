@@ -1,0 +1,193 @@
+import { createEffect, createSignal, untrack, type Element } from "solid-js";
+import { microtask, type Color } from "@tv-ui/core";
+import {
+  Box,
+  FocusScope,
+  Focusable,
+  HostList,
+  useActiveNode,
+  useBounds,
+  useHasFocusable,
+  useHost,
+  type BoxStyleSheet,
+  type HostKeyEvent,
+  type HostLayout,
+  type HostNode,
+  type HostPointerEvent,
+} from "../host";
+import { useScrollBar, type ScrollBarFeature } from "../list";
+import { useRound } from "../theme";
+
+export interface FitBodyProps {
+  width: number;
+  /**
+   * The most height it takes. Content that fits is laid out as it is; taller content is cut to this
+   * height and scrolls. Undefined: it grows with its content.
+   */
+  room?: number;
+  /**
+   * Room beside its right edge (a panel's padding), where the scroll bar goes while it scrolls, so the
+   * bar never lies over the content. Default 0: the bar at the content's edge.
+   */
+  gutter?: number;
+  /** Space between its children. Default 0. */
+  gap?: number;
+  /** Pixels per Up or Down while a body of text holds the focus. Default 80. */
+  step?: number;
+  /**
+   * Room kept around the focused control as it is scrolled into view, and how far the cut reaches
+   * past the content's sides, so an outer focus ring shows whole. Default 8.
+   */
+  reach?: number;
+  /** A thumb in the gutter shows where the view is while it scrolls, when no scroll bar is drawn (a TV). */
+  thumbColor?: Color;
+  /** The scroll bar: `scrollBar()` from `@tv-ui/component/scroll-bar`. Default the app's (`useScrollBar`). */
+  scrollBar?: ScrollBarFeature;
+  /** What a body of text announces when it takes the focus to scroll. */
+  label?: string;
+  /** Called with that focus stop once it is made (the content came to be taller than the room). */
+  onReader?: (node: HostNode) => void;
+  /** The look of that focus stop (its ring), over the view. */
+  readerStyle?: BoxStyleSheet;
+  children?: Element;
+}
+
+const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
+
+/**
+ * A dialog's or a sheet's body that fits the room the panel leaves it and scrolls past it, as a web
+ * page's modal does: content that fits lays out as it is; taller content is cut to `room` and moves
+ * under it. Controls inside it keep their own focus order, and the focused one is scrolled into view
+ * (with `reach` around it for its ring) however the focus comes to it: a key, `useFocus`, Up from the
+ * footer. A body of text alone, with nothing to focus, becomes one focus stop over the view that Up and
+ * Down scroll a `step` at a time (PageUp and PageDown a view) and hand on at its ends, as `ScrollBody`.
+ * Its content is a List the adapter scrolls, so with the adapter's `scroll` the wheel and the trackpad
+ * scroll it by pixels and its bar drags, and with `dragScroll` a mouse or a finger drags it and it
+ * glides on; without them it moves the List itself and a press drags it. The styled `Panel` puts its
+ * body in one when its overlay gives it `room` (a Dialog, an AlertDialog, a Sheet) and no `bodyHeight`.
+ */
+export function FitBody(props: FitBodyProps): Element {
+  const round = useRound();
+  const scroll = useHost().scroll;
+  const bounds = useBounds();
+  const active = useActiveNode();
+  const hasFocusable = useHasFocusable();
+  const bar = useScrollBar(() => props.scrollBar);
+  const [content, setContent] = createSignal(0, { ownedWrite: true });
+  const [controls, setControls] = createSignal(true, { ownedWrite: true });
+  const [y, setY] = createSignal(0, { ownedWrite: true });
+  const [list, setList] = createSignal<HostNode | undefined>(undefined, { ownedWrite: true });
+  let box: HostNode | undefined;
+  const reach = () => props.reach ?? 8;
+  // Once it scrolls, its content takes `reach` more above and below (for the rings at its ends), so it
+  // goes on scrolling: content between `room` less that and `room` stays as it was either way.
+  const over = () => props.room !== undefined && content() > props.room + 0.5;
+  const view = () => (over() ? props.room : undefined);
+  const max = () => (over() ? Math.max(0, content() - props.room!) : 0);
+  const moved = (v: number) => setY(v);
+  if (scroll) createEffect(list, (node) => node && scroll.watch(node, "vertical", (m) => m.offset !== untrack(y) && moved(m.offset)));
+  const scrollTo = (next: number, smooth?: boolean) => {
+    const v = clamp(next, max());
+    if (v === y()) return false;
+    if (scroll && list()) scroll.scrollTo(list()!, "vertical", v, smooth);
+    moved(v);
+    return true;
+  };
+  // Back at the top once it fits again.
+  createEffect(over, (on) => {
+    if (!on && untrack(y) !== 0) scrollTo(0);
+  });
+  /** Scrolls as little as it takes to show `node` with `reach` around it, when it is in the content. */
+  const keepInView = (node: HostNode | null) => {
+    if (!node || !box || !over()) return;
+    const n = bounds(node);
+    const c = bounds(box);
+    if (!n || !c) return;
+    const top = n.y - c.y;
+    if (top < 0 || top + n.height > c.height + 0.5 || n.x + n.width < c.x || n.x > c.x + c.width) return;
+    const room = props.room!;
+    const r = reach();
+    const off = y();
+    if (top - r < off || n.height + 2 * r > room) scrollTo(top - r, true);
+    else if (top + n.height + r > off + room) scrollTo(top + n.height + r - room, true);
+  };
+  // After every focus change (the bounds are read once the focus has moved).
+  createEffect(active, (node) => {
+    if (node) microtask(() => keepInView(node));
+  });
+  // A body of text: one focus stop that the keys scroll.
+  const onKeyDown = (e: HostKeyEvent) => {
+    const step = props.step ?? 80;
+    const by = { ArrowDown: step, ArrowUp: -step, PageDown: props.room ?? 0, PageUp: -(props.room ?? 0) }[e.key];
+    return by !== undefined && scrollTo(y() + by, true);
+  };
+  let drag: { from: number; start: number } | null = null;
+  const own = !scroll?.drag;
+  const inner = () => (over() ? props.width + 2 * reach() : props.width);
+  const thumb = () => (max() > 0 ? Math.max(40, (props.room! * props.room!) / content()) : 0);
+  const gutter = () => props.gutter ?? 0;
+  return (
+    // While it fits, a column that grows with its content; once it scrolls, a box of the view's size
+    // whose parts are placed by their own x and y (a flex column moves no child by its x).
+    <Box direction={over() ? undefined : "column"} width={props.width} height={view()}>
+      {/* The List clips (a list inside it with no height is then the List's to scroll, never its own); moved by
+          its own y without the adapter's scroll, a box around it clips instead. */}
+      <Box direction="column" x={over() ? -reach() : 0} y={0} width={inner()} height={view()} clip={over() && !scroll}>
+        <HostList ref={setList} orientation="vertical" scroll="none" width={inner()} height={view()} y={scroll ? 0 : -y()} clip={over() && !!scroll}>
+          <FocusScope
+            ref={(n: HostNode) => (box = n)}
+            direction="column"
+            gap={props.gap}
+            width={inner()}
+            padding={over() ? reach() : 0}
+            onLayout={(l: HostLayout) => {
+              setContent(l.height);
+              if (box) setControls(hasFocusable(box));
+            }}
+          >
+            {props.children}
+          </FocusScope>
+        </HostList>
+      </Box>
+      {/* Over the view: the text's focus stop, the bar or the thumb. */}
+      {over() && (
+        <Box x={0} y={0} width={props.width + gutter()} height={props.room}>
+          {!controls() && (
+            <Focusable
+              x={0}
+              y={0}
+              width={props.width}
+              height={props.room}
+              label={props.label}
+              ref={(n: HostNode) => microtask(() => props.onReader?.(n))}
+              // Text to read and scroll, nothing a click presses: the page's own cursor, no hover look.
+              cursor="default"
+              style={props.readerStyle}
+              onKeyDown={onKeyDown}
+              onPointerDown={(e: HostPointerEvent) => {
+                drag = own ? { from: e.y, start: y() } : null;
+                return !!drag;
+              }}
+              onPointerMove={(e: HostPointerEvent) => {
+                if (drag) scrollTo(drag.start - (e.y - drag.from));
+                return own;
+              }}
+              onPointerUp={() => (drag = null)}
+            />
+          )}
+          {bar()?.({ target: list, orientation: "vertical", x: 0, y: 0, width: props.width + gutter(), height: props.room! }) ??
+            (props.thumbColor && (
+              <Box
+                x={props.width + Math.max(0, gutter() / 2 - 3)}
+                y={(y() / Math.max(1, max())) * (props.room! - thumb())}
+                width={6}
+                height={thumb()}
+                radius={round(3)}
+                color={props.thumbColor}
+              />
+            ))}
+        </Box>
+      )}
+    </Box>
+  );
+}

@@ -491,7 +491,10 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   gesture (Shift or a sideways swipe scrolls a rail), among the lists of the topmost layer under the
   pointer only (an open dialog's, never the screen behind it; nothing over its scrim). A dialog's or a
   sheet's scrolling body (`ScrollBody`, the styled `bodyHeight`) is such a list: the wheel, its bar
-  (the app's default), a drag and a swipe scroll it, and the keys step it. The next arrow goes on from the focused item
+  (the app's default), a drag and a swipe scroll it, and the keys step it; so is the body a styled
+  dialog, alert dialog or sheet fits to the stage without `bodyHeight` (`FitBody`): its controls keep
+  their own Up and Down and the focused one is scrolled into view, text alone is one stop the keys step,
+  and a List in it as long as its rows never scrolls itself (give such a List no height). The next arrow goes on from the focused item
   as if it showed, in one press (Down to the row below, Right to the neighbour), and the reveal
   scrolls the item it lands on into view. OK on a focused item out of view, or an arrow that moves
   nothing, scrolls it back into view first (`revealFocus`; OK is consumed, so it never presses what

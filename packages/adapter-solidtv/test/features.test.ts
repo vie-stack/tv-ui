@@ -41,6 +41,10 @@ const extensions = { overlay, focusScope, image, clipboard, motion, hover, right
 
 const CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93 };
 
+// The lengths the harness gave a box that had none: laid out again each pass, as the renderer's flex
+// sizes a box to its children every time (a dialog's body that comes to scroll makes its panel shorter).
+const grown = new WeakMap<ElementNode, { width?: number; height?: number }>();
+
 /** Writes the place a flex layout gives each child of a row or a column, and its length when it has none (the harness lays out without it). */
 function flexLayout(node: ElementNode): void {
   // Children first: a box without a length takes its children's, so theirs must be known.
@@ -63,8 +67,11 @@ function flexLayout(node: ElementNode): void {
     // A flex box without a length along its axis takes its children's, as the renderer sizes it.
     const size = vertical ? "height" : "width";
     const crossKey = vertical ? "width" : "height";
-    if (!node[size] && at > lead) node[size] = at - (node.gap ?? 0) + end;
-    if (!node[crossKey] && cross > 0) node[crossKey] = cross;
+    const given = grown.get(node) ?? {};
+    const free = (key: "width" | "height") => !node[key] || given[key] === node[key];
+    if (free(size) && at > lead) given[size] = node[size] = at - (node.gap ?? 0) + end;
+    if (free(crossKey) && cross > 0) given[crossKey] = node[crossKey] = cross;
+    grown.set(node, given);
   }
 }
 

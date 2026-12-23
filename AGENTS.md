@@ -580,7 +580,22 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   adapter's `scroll` (keys by `step`, PageUp/PageDown by a view), so the wheel, its bar (its
   `scrollBar`, else the app's default from `useScrollBar`), a drag and a swipe scroll it as any list;
   without `scroll` it moves the List itself. Spec "scroll: a dialog's scrolling body…" in
-  `test/features.tsx`.
+  `test/features.tsx`. Without `bodyHeight` a styled Dialog's, AlertDialog's or Sheet's body fits the
+  stage by itself (`FitBody`, `packages/base/src/dialog/FitBody.tsx`, which the styled `Panel` puts its
+  body in): the base Dialog and Sheet set `OverlayControl.room()` (the stage less the `margin`, one docked,
+  a sheet's depth, less the padding and the pill's strip, measured as the content box's `y`), the Panel
+  takes its header's and footer's measured heights off it, and a body taller than that is cut to it and
+  scrolls while the header, the × and the footer stay put. Its controls keep their focus order: after every
+  focus change (`useActiveNode`, read a microtask later) it scrolls the focused node into view by `bounds`,
+  `ringReach` around it, and its clip reaches that far past the sides; text alone gets one focus stop over
+  the view (`onReader`, given the first focus when the keys have not moved it), keys by `step`, as
+  `ScrollBody`; its bar goes in the panel's right padding (`gutter`), a thumb on a TV. A List as long as
+  its rows inside a List with `scroll="none"` (this body, `ScrollBody`), with no clip box between, never
+  scrolls itself: its owner moves it (adapter-viestack's `ownedAlong` in `geometry`, adapter-solidtv's
+  `ownerLists`/`ownedAlong` in `src/list-hooks.ts`, read by `holdWhileFits` and `listView`), or the two would
+  both scroll for one key. Spec "fit body: a dialog or a sheet taller than the stage fits it…" in
+  `test/features.tsx`; the solidtv harness lays a box it sized out again each pass (`grown`), as the
+  renderer's flex does.
   Focus that lands without a list's own arrows (a key into a rail the pointer scrolled, focus memory
   or `useFocus` to a far row, a row a grid makes as focus comes to it) is brought into view too: after
   each focus change, every list around the focused node that leaves it fully or partly hidden scrolls
