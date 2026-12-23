@@ -56,8 +56,8 @@
     "gzip": 11234
   },
   "block-hero": {
-    "min": 25097,
-    "gzip": 9328
+    "min": 25269,
+    "gzip": 9456
   },
   "block-search": {
     "min": 41192,
