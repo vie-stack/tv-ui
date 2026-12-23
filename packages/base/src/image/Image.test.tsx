@@ -49,7 +49,25 @@ test("a new source starts loading again", async () => {
   expect(root.find((n) => n.text === "Loading")).toBeDefined();
 });
 
-test("height from aspectRatio, or from the image's own proportions once it loads", async () => {
+test("the same source read again (a row given a new item with the same picture) keeps the picture loaded", async () => {
+  // A list keyed by id keeps its row and hands it the new item: `src` is read again, the address the same.
+  const [item, setItem] = createSignal({ id: "a", poster: "a.jpg" });
+  const statuses: string[] = [];
+  const { root, host } = await mount(() => (
+    <Image src={item().poster} width={100} height={100} fadeIn={{ duration: 200 }} placeholder={loading()} onStatusChange={(s) => statuses.push(s)} />
+  ));
+  host.images[0]!.load();
+  flush();
+  expect(host.images[0]!.props.alpha).toBe(1);
+  setItem({ id: "a", poster: "a.jpg" });
+  flush();
+  // An adapter tells a source's load once: had the Image started over, it would wait for good, all but transparent.
+  expect(statuses).toEqual(["loading", "loaded"]);
+  expect(host.images[0]!.props.alpha).toBe(1);
+  expect(root.find((n) => n.text === "Loading")).toBeUndefined();
+});
+
+test("height from aspectRatio,or from the image's own proportions once it loads", async () => {
   const { root } = await mount(() => <Image src="a.jpg" width={320} aspectRatio={16 / 9} />);
   expect(root.get("height")).toBe(180);
   const { root: auto, host } = await mount(() => <Image src="a.jpg" width={300} />);

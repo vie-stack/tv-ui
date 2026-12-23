@@ -1,4 +1,4 @@
-import { Show, children, createEffect, createSignal, omit, untrack, type Element } from "solid-js";
+import { Show, children, createEffect, createMemo, createSignal, omit, untrack, type Element } from "solid-js";
 import type { Color } from "@tv-ui/core";
 import { Box, HostImage, useHasImages, type BoxProps, type ImageFit, type ImageSize, type Motion, type OmitProps } from "../host";
 
@@ -53,11 +53,15 @@ export function Image(props: ImageProps) {
   const status0 = (src: string | undefined): ImageStatus => (!src ? "empty" : images ? "loading" : "error");
   const [status, setStatus] = createSignal<ImageStatus>(status0(untrack(() => props.src)));
   const [natural, setNatural] = createSignal<ImageSize | undefined>();
-  // A new source starts over (read in the compute: an effect's callback does not track).
+  // A new source starts over (read in the compute: an effect's callback does not track). The address
+  // alone: an effect runs again whenever what it reads runs again, even to the same value (a row kept by
+  // its id and handed a new item with the same picture), and an adapter tells a source's load once.
+  // Started over on the same address, the picture would wait for good, all but transparent with `fadeIn`.
+  const src = createMemo(() => props.src);
   createEffect(
-    () => props.src,
-    (src) => {
-      setStatus(status0(src));
+    src,
+    (next) => {
+      setStatus(status0(next));
       setNatural(undefined);
     },
     { defer: true },

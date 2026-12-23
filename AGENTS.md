@@ -1097,6 +1097,13 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   measured by `scripts/size/block-card-shimmer.tsx`; the default is a still fill that costs nothing
   per frame. A block prop must not take a name @solidtv/solid's node props already use
   (`placeholderColor`, `loading`): under `@tv-ui/adapter-solidtv` they merge into `FocusableProps`.
+- A component that starts a picture over when its address changes (`Image`'s status, `HeroLogo`'s
+  size) watches the address through a memo (`createMemo(() => props.src)`), never `() => props.src`
+  in an effect: a Solid 2 effect runs again whenever what it reads runs again, even to the same value
+  (a row kept by its id and handed a new item with the same picture), and an adapter tells a source's
+  load once, so a picture started over on the same address waits for good (all but transparent under
+  `fadeIn`). Specs "the same source read again…" in `packages/base/src/image/Image.test.tsx` and
+  "the same logo handed again…" in `packages/block/src/hero/hero.test.tsx`.
 - A page's first view while its data is on its way is `@tv-ui/block/skeleton` (opt-in, no other block
   imports it): `RailSkeleton`, `GridSkeleton`, `HeroSkeleton`, `TitleDetailSkeleton` (with `TitleDetail`'s narrow layout on a phone held upright: the backdrop across the page's top fading into it, the poster beside the title, the rest across the page; `detailNarrow`, `detailHeroHeight` in `shared/layout.ts`), `SearchSkeleton`
   and their parts, still fills in the skeleton color. A block and its skeleton read the same layout
