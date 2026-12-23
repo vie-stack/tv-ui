@@ -38,8 +38,10 @@ export function restingOffset(list: ElementNode, child: ElementNode, o: Orientat
   const reach = focused instanceof ElementNode ? ((focused as { reach?: number }).reach ?? 0) : 0;
   if (reach && inside(child, focused!)) {
     const from = start + placeOf(focused!, o) - placeOf(child, o);
-    lo = Math.min(lo, from - reach);
-    hi = Math.max(hi, from + ((focused![sizeOf(o)] as number) || 0) + reach);
+    // At most its reach past the child's own box: a node that lies outside it (a child that
+    // overflows its box) is the lists inside the child's to show.
+    lo = Math.min(lo, Math.max(from, start) - reach);
+    hi = Math.max(hi, Math.min(from + ((focused![sizeOf(o)] as number) || 0), start + length) + reach);
   }
   // Its end is the view's less the inset the list keeps there (`trail`), as the keys' end: a tab the
   // row scrolls to rests as far in from the edge as the row starts.

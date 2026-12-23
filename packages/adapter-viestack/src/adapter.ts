@@ -398,8 +398,10 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     if (f && reach && contains(child, f)) {
       const o: Orientation = v ? "vertical" : "horizontal";
       const from = at + placeOf(f, o) - placeOf(child, o);
-      lo = Math.min(lo, from - reach);
-      hi = Math.max(hi, from + sizeOf(f, v) + reach);
+      // At most its reach past the child's own box: a node that lies outside it (a child that
+      // overflows its box) is the lists inside the child's to show.
+      lo = Math.min(lo, Math.max(from, at) - reach);
+      hi = Math.max(hi, Math.min(from + sizeOf(f, v), at + sizeOf(child, v)) + reach);
     }
     return [lo, hi];
   }
