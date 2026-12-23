@@ -7,7 +7,7 @@ import type { Node } from "@js-stack/renderer";
 import type { HostAdapter, HostAdapterExtension } from "@tv-ui/base";
 import { internalOf, metas } from "./kit";
 
-/** Adds `FocusScope`, `viewport`, `activeNode` and `hasFocusable`. */
+/** Adds `FocusScope`, `viewport`, `activeNode`, `hasFocusable` and `isHidden`. */
 export const focusScope: HostAdapterExtension = (adapter) => {
   const k = internalOf(adapter);
   return {
@@ -15,6 +15,7 @@ export const focusScope: HostAdapterExtension = (adapter) => {
     FocusScope: k.boxOf("scope") as HostAdapter["FocusScope"],
     viewport: () => k.viewport(),
     activeNode: () => k.active(),
+    isHidden: (node) => !!(node as Node)._hidden,
     hasFocusable: (node) => {
       const n = node as Node;
       return metas.get(n)?.kind === "overlay" ? n.children.some(k.canTakeFocus) : k.canTakeFocus(n);

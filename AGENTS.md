@@ -327,7 +327,18 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   opened from a scrolled page; a fixed-focus rail keeps its scroll and its mask goes to the item); a
   `returnFocusTo` node (nothing had focus) is brought into view as before. Specs "overlay: a layer that
   closes gives the focus back where it shows…" and "fixedFocus: a layer that closes…" in
-  `test/features.tsx`. `navRail()` gives the page the focus back the same way when it closes (the toggle,
+  `test/features.tsx`. An opener gone or hidden by the time the layer closes (a setting the layer changed
+  made its row again) gives way to `returnFocusTo`, else to `focusFallback(host, focusPath(host,
+  opener))` (`packages/base/src/host/focus-fallback.ts`, read through `parentNode`, `childNodes`,
+  `hasFocusable`, `listState` and the optional `isHidden`, which each adapter's `focusScope` adds): the
+  child that now stands where its branch stood in the nearest node above it still on the stage and
+  shown (then the one before, the one after, …), its first shown focusable, up to the screen's first; `Menu` the same (spec "overlay: a layer whose opener is gone or hidden as it closes…"). And the
+  focus is never lost: `AppFrame` (so `nav.Frame`) runs `keepFocus` (`packages/app/src/focus-keeper.ts`,
+  subpath `@tv-ui/app/focus-keeper`, `keepFocus={false}` turns it off), which gives `focusFallback` of
+  the last focused node's path the focus when `activeNode()` stays null for `FOCUS_GRACE` (250 ms) or a
+  key comes while nothing has it (a window capture listener; the key does nothing more unless it is
+  Back); specs "focus keeper: …" in `test/features.tsx`, `packages/app/src/focus-keeper.test.tsx`. Its
+  cost is in the app-* size apps (about 600 B gzip). `navRail()` gives the page the focus back the same way when it closes (the toggle,
   the scrim, Back, Right): the page the wheel or a finger scrolled stays (it once jumped to its top); spec
   "nav rail: closing it gives the focus back where it shows…". When any `Layer` becomes active (`onLayerOpen` in
   `packages/base/src/overlay/index.tsx`), or when an interactive `Tooltip` trigger (`onPress`) is

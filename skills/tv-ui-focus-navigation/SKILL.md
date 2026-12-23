@@ -163,6 +163,22 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
     `test/features.tsx`. `navRail()` closing gives the page the focus back the same way (`toPage`:
     `focus(page, { scroll: false })`), whether the toggle, the scrim, Back or Right closes it; spec "nav
     rail: closing it gives the focus back where it shows…".
+  - an opener gone or hidden as it closes (a setting the layer changed made its row again: LinkFim's
+    "Watch region" button, gone once a region is chosen) gives way to `returnFocusTo`, else to
+    `focusFallback(host, focusPath(host, opener))` (`packages/base/src/host/focus-fallback.ts`): in the
+    nearest node above the opener that is still on the stage and shown, the child that now stands where
+    the opener's branch stood (`focusPath` keeps each place), then the one before, the one after, and so
+    on, its first shown focusable (a list's remembered child first), up to the screen's first. `stillShown` walks `parentNode` checking
+    each node is among its parent's `childNodes` and none `isHidden` (the host contract's optional
+    `isHidden`, from each adapter's `focusScope`). `Menu` does the same. Spec "overlay: a layer whose
+    opener is gone or hidden as it closes…" in `test/features.tsx`.
+- The focus is never lost (`keepFocus`, `packages/app/src/focus-keeper.ts`, on in `AppFrame` and
+  `nav.Frame`, `keepFocus={false}` turns it off): it keeps the path of the focused node; when
+  `activeNode()` turns null and stays so for `FOCUS_GRACE` (250 ms), or a key comes while nothing has
+  the focus (a window capture listener, before the adapter's: under adapter-solidtv a node taken off the
+  stage reads as null only when asked), the focus goes to `focusFallback` of that path. That key does
+  nothing more, unless it is Back. A screen that gives the focus within the grace wins. Specs "focus
+  keeper: …" in `test/features.tsx` and `packages/app/src/focus-keeper.test.tsx`.
 - Drag to close (`@tv-ui/base/dialog/drag`, opt-in) adds a strip `Focusable` (the pill's row,
   `2.5 × spacing.xs` plus the pill's height, the pill `spacing.xs / 2` above the header so the title sits
   right under it; the panel's width) at the top of a Dialog or Sheet on a touch screen (docked) or with a

@@ -38,6 +38,8 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 import { forgetFocus, useFocusMemory } from "@tv-ui/app/focus-memory";
 import { createNavigation, type NavigationOptions } from "@tv-ui/app/router";
 import { BackButton } from "@tv-ui/app/back-button";
+import { AppFrame } from "@tv-ui/app/frame";
+import { FOCUS_GRACE } from "@tv-ui/app/focus-keeper";
 import { createRouter } from "@solidjs/router";
 import { RankRail, useRankLayout, type RankLayout } from "@tv-ui/block/rank-rail";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
@@ -5735,6 +5737,93 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.wait(400);
       expect(a.focused()).toBe("Trailer");
       expect(page.get().offset).toBe(scrolled);
+      cleanup();
+    });
+
+    spec("overlay: a layer whose opener is gone or hidden as it closes gives the focus to the nearest focusable still shown: the same row, then the page", async () => {
+      // A setting the layer changed made the opener's row again (LinkFim's "Watch region" button, gone once a region is chosen).
+      const [opener, setOpener] = createSignal(true);
+      const [row, setRow] = createSignal(true);
+      const [hide, setHide] = createSignal(false);
+      const [open, setOpen] = createSignal(false);
+      let openerRef: HostNode | undefined;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List orientation="vertical" gap={20} width={1800} height={1000}>
+            <Button label="First" width={300} height={100} />
+            <Show when={row()}>
+              <Box hidden={hide()} width={1800} height={100}>
+                <List orientation="horizontal" gap={20} width={1800} height={100}>
+                  <Show when={opener()}>
+                    <Button ref={(n) => (openerRef = n)} label="Opener" width={300} height={100} onPress={() => setOpen(true)} />
+                  </Show>
+                  <Button label="Beside" width={300} height={100} />
+                </List>
+              </Box>
+            </Show>
+            <Button label="Last" width={300} height={100} />
+          </List>
+          <Show when={open()}>
+            <Layer x={0} y={0} width={1920} height={1080} trap onBack={() => setOpen(false)}>
+              <Button label="Close" width={200} height={100} />
+            </Layer>
+          </Show>
+        </Box>
+      );
+      const a = await mount(ui, ["reveal", "focusScope", "overlay"]);
+      await a.layout();
+      const round = async (change: () => void, expected: string) => {
+        await a.focus(openerRef!);
+        expect(a.focused()).toBe("Opener");
+        setOpen(true);
+        await a.wait(20);
+        expect(a.focused()).toBe("Close");
+        change();
+        await a.wait(20);
+        await a.key("Escape");
+        await a.wait(100);
+        expect(a.focused()).toBe(expected);
+      };
+      // The opener gone: the button beside it in the same row.
+      await round(() => setOpener(false), "Beside");
+      setOpener(true);
+      await a.wait(20);
+      // Its whole row gone: the page's list, on what now stands in the row's place.
+      await round(() => setRow(false), "Last");
+      setRow(true);
+      await a.wait(20);
+      // Its row hidden (a page kept behind another): never into it, the page's first that shows.
+      await round(() => setHide(true), "First");
+      cleanup();
+    });
+
+    spec("focus keeper: a focused node taken off the stage gives the focus to the nearest focusable still shown, and a key that comes while nothing has it lands it first", async () => {
+      const [gone, setGone] = createSignal(false);
+      let card: HostNode | undefined;
+      const ui = () => (
+        <AppFrame keepFocus>
+          <List orientation="vertical" gap={20} width={1800} height={1000}>
+            <Button label="First" width={300} height={100} />
+            <List orientation="horizontal" gap={20} width={1800} height={100}>
+              <Show when={!gone()}>
+                <Button ref={(n) => (card = n)} label="Card" width={300} height={100} />
+              </Show>
+              <Button label="Beside" width={300} height={100} />
+            </List>
+          </List>
+        </AppFrame>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      await a.focus(card!);
+      expect(a.focused()).toBe("Card");
+      setGone(true);
+      await a.wait(FOCUS_GRACE + 50);
+      // Given back after the grace where the adapter tells the loss, else by the next key, which does nothing more.
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Beside");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("First");
       cleanup();
     });
 

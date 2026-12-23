@@ -23,6 +23,10 @@
       "types": "./dist/focus-memory.d.ts",
       "import": "./dist/focus-memory.js"
     },
+    "./focus-keeper": {
+      "types": "./dist/focus-keeper.d.ts",
+      "import": "./dist/focus-keeper.js"
+    },
     "./frame": {
       "types": "./dist/frame.d.ts",
       "import": "./dist/frame.js"

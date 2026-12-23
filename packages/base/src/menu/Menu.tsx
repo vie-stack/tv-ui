@@ -6,7 +6,11 @@ import {
   HostList,
   Overlay,
   Text,
+  focusFallback,
+  focusPath,
+  stillShown,
   useActiveNode,
+  useHost,
   useAnnounce,
   useBounds,
   useFocus,
@@ -212,6 +216,9 @@ function OpenMenu(props: MenuProps): Element {
   const activeNode = useActiveNode();
   // What had focus as the menu opened: where focus goes back to when there is no anchor.
   const opener = untrack(activeNode);
+  const host = useHost();
+  // Where it sat: an opener gone by the time the menu closes gives the focus to the nearest part still shown.
+  const openerPath = opener ? focusPath(host, opener) : undefined;
   // Set once the menu has gone: work queued before (a submenu's first focus) is then skipped.
   let closed = false;
   onCleanup(() => (closed = true));
@@ -331,7 +338,9 @@ function OpenMenu(props: MenuProps): Element {
     return !!current && nodes.some((level) => level?.includes(current));
   };
   const close = (reason: "select" | "key" | "outside") => {
-    const back = props.anchor ?? opener ?? undefined;
+    let back = props.anchor ?? opener ?? undefined;
+    const root = openerPath?.nodes[openerPath.nodes.length - 1];
+    if (back && root && !stillShown(host, back, root)) back = focusFallback(host, openerPath!) ?? undefined;
     // A press outside leaves focus where the pointer puts it, but never on the items about to go:
     // the next OK would choose a hidden item.
     if (back && (reason === "outside" ? focusInside() : props.restoreFocus !== false)) focus(back);

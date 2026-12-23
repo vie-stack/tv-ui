@@ -992,6 +992,12 @@ export interface HostAdapter {
   /** The nodes under `node` in the kit's tree, in order: a list's items, a box's children. Optional, with {@link parentNode}. */
   childNodes?(node: HostNode): readonly HostNode[];
   /**
+   * Whether `node` itself is `hidden` (a page kept behind the one shown). The nodes above it are not
+   * read: walk them with {@link parentNode}. Optional, with it: without it, a focus given back
+   * (`focusFallback`) takes every node as shown.
+   */
+  isHidden?(node: HostNode): boolean;
+  /**
    * Whether the focus look shows now: `false` while the pointer (a mouse, a finger, a pointer remote)
    * is in use, `true` again at the next key. Reactive. The adapter hides the `$focus` style itself;
    * a component that draws a focus look from its own focus state reads this through

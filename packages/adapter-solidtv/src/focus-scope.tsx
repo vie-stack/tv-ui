@@ -66,6 +66,9 @@ export function hasFocusable(node: unknown): boolean {
 /** The node above `node`: @solidtv/solid's tree is the kit's. */
 export const parentNode = (node: unknown) => (node as ElementNode).parent ?? null;
 
+/** Whether the node itself is hidden (`hidden`). */
+export const isHidden = (node: unknown) => !!(node as ElementNode).hidden;
+
 /** The nodes under `node`, in order. */
 export const childNodes = (node: unknown) => (node as ElementNode).children as readonly ElementNode[];
 
@@ -85,5 +88,5 @@ export function focus(node: unknown, options?: FocusOptions): void {
   });
 }
 
-/** Adds `FocusScope`, `viewport`, `activeNode`, `hasFocusable`, `parentNode`, `childNodes`, and `focus` with `instant`. */
-export const focusScope: HostAdapterExtension = (adapter) => ({ ...adapter, FocusScope, viewport, activeNode, hasFocusable, parentNode, childNodes, focus });
+/** Adds `FocusScope`, `viewport`, `activeNode`, `hasFocusable`, `parentNode`, `childNodes`, `isHidden`, and `focus` with `instant`. */
+export const focusScope: HostAdapterExtension = (adapter) => ({ ...adapter, FocusScope, viewport, activeNode, hasFocusable, parentNode, childNodes, isHidden, focus });
