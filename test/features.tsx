@@ -1318,6 +1318,43 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("fit body: without the adapter's scroll the body moves its content itself, so the keys still bring each focused control into view", async () => {
+      const rows: HostNode[] = [];
+      let ok: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open animated={false} title="Settings" width={800} footer={<Button ref={(n) => (ok = n)} label="OK" width={160} height={60} />}>
+              <List orientation="vertical" width={700}>
+                {Array.from({ length: 20 }, (_, i) => (
+                  <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={700} height={100} />
+                ))}
+              </List>
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope"]);
+      await a.wait(50);
+      // Twice: the panel lays out again once it measured its body.
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      expect(a.focused()).toBe("Row 0");
+      const top = a.drawn(rows[0]!).y;
+      const foot = a.host().bounds!(ok!).y;
+      for (let i = 1; i < 20; i++) {
+        await a.key("ArrowDown");
+        await a.wait(400);
+        await a.layout();
+        expect(a.focused()).toBe(`Row ${i}`);
+        const r = a.drawn(rows[i]!);
+        expect(r.y).toBeGreaterThanOrEqual(top - 1);
+        expect(r.y + 100).toBeLessThanOrEqual(foot + 1);
+      }
+      cleanup();
+    });
+
     spec("modal: under an open dialog the pointer reaches nothing behind it: no click, hover, cursor, right click, tap, drag or wheel; the arrows stay in it", async () => {
       const page = { list: undefined as HostNode | undefined, rail: undefined as HostNode | undefined, rows: [] as HostNode[], chips: [] as HostNode[] };
       const pressed = vi.fn();

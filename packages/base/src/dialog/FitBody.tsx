@@ -132,7 +132,7 @@ export function FitBody(props: FitBodyProps): Element {
     <Box direction={over() ? undefined : "column"} width={props.width} height={view()}>
       {/* The List clips (a list inside it with no height is then the List's to scroll, never its own); moved by
           its own y without the adapter's scroll, a box around it clips instead. */}
-      <Box direction="column" x={over() ? -reach() : 0} y={0} width={inner()} height={view()} clip={over() && !scroll}>
+      <Box direction={over() ? undefined : "column"} x={over() ? -reach() : 0} y={0} width={inner()} height={view()} clip={over() && !scroll}>
         <HostList ref={setList} orientation="vertical" scroll="none" width={inner()} height={view()} y={scroll ? 0 : -y()} clip={over() && !!scroll}>
           <FocusScope
             ref={(n: HostNode) => (box = n)}

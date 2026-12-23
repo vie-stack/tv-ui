@@ -593,8 +593,10 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   its rows inside a List with `scroll="none"` (this body, `ScrollBody`), with no clip box between, never
   scrolls itself: its owner moves it (adapter-viestack's `ownedAlong` in `geometry`, adapter-solidtv's
   `ownerLists`/`ownedAlong` in `src/list-hooks.ts`, read by `holdWhileFits` and `listView`), or the two would
-  both scroll for one key. Spec "fit body: a dialog or a sheet taller than the stage fits it…" in
-  `test/features.tsx`; the solidtv harness lays a box it sized out again each pass (`grown`), as the
+  both scroll for one key. Without the adapter's `scroll` it moves that List by its own `y` in a box that
+  stops being a column once the body scrolls (adapter-viestack gives a box whose `direction` goes back to
+  none its children's own `x` and `y` again). Specs "fit body: a dialog or a sheet taller than the stage
+  fits it…" and "fit body: without the adapter's scroll…" in `test/features.tsx`; the solidtv harness lays a box it sized out again each pass (`grown`), as the
   renderer's flex does.
   Focus that lands without a list's own arrows (a key into a rail the pointer scrolled, focus memory
   or `useFocus` to a far row, a row a grid makes as focus comes to it) is brought into view too: after

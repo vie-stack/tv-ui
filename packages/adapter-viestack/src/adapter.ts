@@ -917,7 +917,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         if (content) content[key] = value as number;
         return;
       case "direction":
-        if (!content && value !== undefined) node.layout = value as "row" | "column";
+        // A box that stops being a row or a column places its children by their own x and y again.
+        if (!content) node.layout = (value as "row" | "column" | undefined) ?? null;
         return;
       case "padding":
         if (m.pad) m.pad(padding(value));
