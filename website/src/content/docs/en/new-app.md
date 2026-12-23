@@ -120,7 +120,7 @@ Each default, what it does, and how to turn it off. The adapters columns say whe
 | Wheel | The wheel and the trackpad scroll the canvas, never the page; `preventZoom: true` also blocks browser zoom on `Ctrl+wheel` for canvas zoom. | `setupBrowser` | `browser: { wheel: false }` | yes | yes |
 | DOM coexistence | Leaves the keys, the wheel and the pointer over the page's own elements to them ([DOM beside the canvas](#dom-beside-the-canvas)). | `setupBrowser`, `usePointer`, starts | Off by default; opt in with `ignoreTarget: externalTarget()` | yes | yes |
 | Pointer | The mouse, a pointer remote and a finger: hover, click, wheel. | the start | `pointer: false` | yes | yes |
-| Font | The theme's font, Geist 400 (the docs site's font, SIL Open Font License), loaded before the app draws. The web font (Canvas2D: @js-stack/renderer, the WebGL fallback) holds every Latin letter, Vietnamese with every tone included. The MSDF atlas (WebGL) holds what the app's languages draw ([Fonts](#fonts)): ASCII, the punctuation the kit draws and the Vietnamese keyboard's tone marks by default, Latin-1 for another language than English, the Vietnamese pack for Vietnamese. | the start, the preset | `fonts` (or `fontUrl`) for your own; `tvApp({ font: false })` | yes | yes |
+| Font | The theme's font, Geist 400 (the docs site's font, SIL Open Font License), loaded before the app draws; its 500 and 600 faces with `weights` ([Weights](#weights)). The web font (Canvas2D: @js-stack/renderer, the WebGL fallback) holds every Latin letter, Vietnamese with every tone included. The MSDF atlas (WebGL) holds what the app's languages draw ([Fonts](#fonts)): ASCII, the punctuation the kit draws and the Vietnamese keyboard's tone marks by default, Latin-1 for another language than English, the Vietnamese pack for Vietnamese. | the start, the preset | `fonts` (or `fontUrl`) for your own; `tvApp({ font: false })` | yes | yes |
 | Centered labels | Each text line's capitals sit in the middle of its line, so a label is centered top to bottom in its button, tag or tab, at every size, on both adapters. | the start (`solidTVRendererOptions`: `textBaselineMode: "cap"`); @js-stack/renderer draws so itself | Start @solidtv/solid's renderer yourself with another `textBaselineMode` | yes | yes |
 | Theme and frame | The theme, a box of the stage's size in the theme's background, Back. | `AppFrame`, `nav.Frame` | Pass `theme`; leave `onBack` out | yes | yes |
 | Scroll bars | Every list a block or a screen scrolls draws a bar on a desktop (drags with a press) and on a touch screen (shows while it scrolls); none on a TV. | `AppFrame` with `defaultScrollBar()` | `scrollBar={null}`; `showScrollBars={false}` hides them at runtime (`createScrollBarSetting()` keeps the user's choice) | yes | yes |
@@ -172,6 +172,25 @@ await startSolidTV({ glyphs: "vietnamese" });
 ```
 
 `startVieStack` needs neither: its web font holds every character. `glyphsFor(languages)` and `atlasFile(glyphs)` from `@tv-ui/app` give the same choice to an app that loads the font itself.
+
+### Weights
+
+The kit also ships Geist's medium (500) and semibold (600) faces, each a web font of about 20 KB and three atlases like the regular one's (`Geist-SemiBold`, `Geist-SemiBold-latin`, `Geist-SemiBold-vi`, a few KB larger each). The kit's themes draw titles and headings at 600 (`typography.weight`, see [Theme](/components/theme#font-weights)), so an app that loads the semibold face gets semibold dialog, sheet and page titles and rail headings. An app loads only the faces it asks for, and its build holds only those:
+
+```tsx
+// vite.config.js: the build holds Geist SemiBold beside the regular face.
+export default tvApp({ name: "my-app", fontWeights: [600] });
+
+// main.tsx: loaded with the regular face, before the app draws.
+const { render } = await startSolidTV({
+  languages: ["en", "vi"],
+  weights: [600],
+});
+// or
+const { render } = await startVieStack({ weights: [600] });
+```
+
+`startSolidTV` loads each face's atlas in the glyphs of `languages` (the Vietnamese pack with Vietnamese), `startVieStack` its web font. Without `weights` the app downloads no other face, and a text in a weight not loaded draws regular. `fontFile(weight)` and `atlasFile(glyphs, weight)` give the files' names; an app with its own font gives a face per weight in `fonts`: `fonts: [{}, { url: "/fonts/My-Font-Bold", weight: 700 }]`.
 
 An app that draws another font gives its own: `fonts: [{ url: "/fonts/My-Font" }]` (`My-Font.json`, `.png` and `.woff`) on `startSolidTV`, `fontUrl` on `startVieStack`, and the family in its theme's `typography.fontFamily`. A file of the same name in the app's `public/fonts` wins over the kit's; `tvApp({ font: false })` copies none of them. `scripts/fonts/build-font.py` builds the kit's files from the font's release.
 

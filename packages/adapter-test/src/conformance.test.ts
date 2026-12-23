@@ -1,4 +1,6 @@
 import { flush } from "solid-js";
+import type { FontWeight } from "@tv-ui/core";
+import { faceFamily, fontFace } from "@tv-ui/base";
 import { runConformance } from "../../../test/conformance";
 import { mount, type TestNode } from "./index";
 
@@ -19,6 +21,11 @@ const probeNode = (node: TestNode) => ({
     if (end === undefined || node.props.src) return null;
     const from = String(node.get("color" as never) ?? "#00000000").toLowerCase();
     return { from, to: end.toLowerCase(), direction: (node.props.gradient as "vertical" | "horizontal" | undefined) ?? "vertical" };
+  },
+  // The headless adapter draws no glyphs: the face every renderer is asked for.
+  face: () => {
+    const family = (node.props.fontFamily as string | undefined) ?? "sans-serif";
+    return faceFamily(family, fontFace(family, node.props.fontWeight as FontWeight | undefined));
   },
   node,
 });

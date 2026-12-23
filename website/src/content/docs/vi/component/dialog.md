@@ -409,7 +409,7 @@ Mọi prop của [Dialog base](/base/dialog#props) đều được nhận (`open
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `title` | `string` | | Tiêu đề, theo cỡ chữ `lg` của theme; cũng được đọc lên. Tiêu đề dài xuống dòng trong phần chỗ biểu tượng và nút × chừa lại, không bao giờ nằm dưới nút ×. |
+| `title` | `string` | | Tiêu đề, theo cỡ chữ `lg` và độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó); cũng được đọc lên. Tiêu đề dài xuống dòng trong phần chỗ biểu tượng và nút × chừa lại, không bao giờ nằm dưới nút ×. |
 | `description` | `string` | | Văn bản dưới tiêu đề, màu nhạt; cũng được đọc lên. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
 | `icon` | `Element` | | Trước tiêu đề. |

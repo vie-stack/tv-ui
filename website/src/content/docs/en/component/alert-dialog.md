@@ -161,7 +161,7 @@ Every [Dialog](/components/dialog#props) prop is accepted except `footer` (the b
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `title` | `string` | | Required: the question. |
+| `title` | `string` | | Required: the question. In the theme's title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face). |
 | `description` | `string` | | What happens, in a sentence or two. |
 | `titleAlign` | `"start" \| "center"` | `"center"` | Where the header's title and description sit; `"center"` centers each of their lines across the full header width. |
 | `icon` | `Element` | | Before the title. |

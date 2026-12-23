@@ -96,7 +96,7 @@ export function ProfilePicker(props: ProfilePickerProps) {
   };
   return (
     <Box width={props.width ?? viewport().width} height={props.height ?? viewport().height} direction="column" justify="center" align="center" gap={theme.spacing.xl}>
-      <Text {...textOf(theme, "display")}>{props.title ?? "Who's watching?"}</Text>
+      <Text {...textOf(theme, "display", undefined, "title")}>{props.title ?? "Who's watching?"}</Text>
       <List orientation="horizontal" gap={gap()} width={count() * (size() + 2 * theme.spacing.md) + (count() - 1) * gap()} height={Math.max(tileHeight(), ...props.profiles.map((p) => tileHeight(p.note)))} selected={selected()} autofocus>
         <For each={props.profiles}>
           {(profile) =>

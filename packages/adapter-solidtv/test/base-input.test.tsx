@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { View, type ElementNode } from "@solidtv/solid";
-import { Focusable, Input, type TextField } from "@tv-ui/base";
+import { addFontFace, Focusable, Input, type TextField } from "@tv-ui/base";
 import { Input as StyledInput } from "@tv-ui/component";
 import { measureText, openTextInput, toHostKey } from "../src";
+import { faceOf } from "../src/text";
 import { mountWithPointer } from "./harness";
 
 describe("toHostKey", () => {
@@ -19,6 +20,16 @@ describe("toHostKey", () => {
 test("measureText with no renderer or canvas estimates half the font size per character", () => {
   expect(measureText("", { fontSize: 20 })).toBe(0);
   expect(measureText("abcd", { fontSize: 20 })).toBe(40);
+});
+
+test("a weight is measured and drawn in its loaded face's family, else the regular one", () => {
+  const family = "SolidWeight";
+  expect(faceOf(family, 600)).toBe(family);
+  addFontFace(family, 600);
+  expect(faceOf(family, 600)).toBe("SolidWeight600");
+  expect(faceOf(family, 700)).toBe("SolidWeight600");
+  expect(faceOf(family, 500)).toBe(family);
+  expect(faceOf(family, undefined)).toBe(family);
 });
 
 /** A stand-in for the DOM pieces openTextInput touches. */

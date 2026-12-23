@@ -1,8 +1,10 @@
-"""Builds the kit's app font (Geist 400) from the font's official release: a woff and two MSDF atlases.
+"""Builds a face of the kit's app font (Geist) from the font's official release: a woff and three MSDF atlases.
 
-The kit's text is one weight, 400 (no style of the kit sets another). This script cuts the font's
-static `Geist-Regular.ttf` (from the release's `Geist/ttf/`, SIL Open Font License, `OFL.txt` beside
-it) and writes into each folder given:
+The kit's text is Geist 400 (`Geist-Regular.ttf`); an app that draws its titles semibold, or its
+labels medium, loads `Geist-SemiBold` (600) or `Geist-Medium` (500) too (`weights` of `@tv-ui/app`'s
+starts). This script cuts one of the font's static faces (from the release's `Geist/ttf/`, SIL Open
+Font License, `OFL.txt` beside it) and writes, under the face's own name (`Geist-Regular` below,
+`Geist-SemiBold`, `Geist-Medium`), into each folder given:
 
 - `Geist-Regular.woff`: every character below, the Vietnamese letters included (they add about 2 KB),
   and every other Latin letter the font has, its punctuation and currency signs (`WOFF_EXTRA`), for
@@ -30,6 +32,7 @@ with 255 (the shader reads the three color channels).
 Needs fontTools, zopfli and Pillow (`pip install fonttools zopfli pillow`) and npx (msdf-bmfont-xml).
 Usage: python3 scripts/fonts/build-font.py <Geist-Regular.ttf> packages/app/fonts website/public/fonts=vi
 (a folder followed by `=` and atlases, `basic`, `latin` or `vi`, takes only those, with the woff).
+Run it once per face: `Geist-Regular.ttf`, `Geist-Medium.ttf`, `Geist-SemiBold.ttf`.
 """
 
 import json
@@ -68,8 +71,17 @@ VIETNAMESE = [0x102, 0x103, 0x110, 0x111, 0x128, 0x129, 0x168, 0x169, 0x1A0, 0x1
 # Polish or Turkish), the general punctuation, the currency signs and the combining marks: about
 # 4 KB more than the Vietnamese atlas's characters, and still smaller than the kit's earlier font.
 WOFF_EXTRA = list(range(0x100, 0x250)) + list(range(0x1E00, 0x1F00)) + list(range(0x2000, 0x2070)) + list(range(0x20A0, 0x20C1)) + list(range(0x300, 0x370))
-ATLASES = {"Geist-Regular": BASIC, "Geist-Regular-latin": LATIN, "Geist-Regular-vi": LATIN + VIETNAMESE}
+# The face's files are named after its TTF (`Geist-SemiBold.ttf`: `Geist-SemiBold.woff`, `Geist-SemiBold-vi.json`):
+# set by main from the source.
+ATLASES = {}
 WOFF = "Geist-Regular"
+
+
+def name_files(source):
+    """Names the woff and the atlases after the face's TTF."""
+    global WOFF, ATLASES
+    WOFF = os.path.splitext(os.path.basename(source))[0]
+    ATLASES = {WOFF: BASIC, f"{WOFF}-latin": LATIN, f"{WOFF}-vi": LATIN + VIETNAMESE}
 
 
 def lookups(font, kind):
@@ -159,13 +171,14 @@ def atlas(font, codes, tmp, name):
 
 
 def main(source, targets):
+    name_files(source)
     # A folder, or a folder and the atlases it takes: `website/public/fonts=vi`.
     folders = {}
     for target in targets:
         folder, _, only = target.partition("=")
         folders[folder] = [f"{WOFF}-{a}" if a != "basic" else WOFF for a in only.split(",")] if only else list(ATLASES)
     with tempfile.TemporaryDirectory() as tmp:
-        font = cut(source, ATLASES["Geist-Regular-vi"], WOFF_EXTRA)
+        font = cut(source, ATLASES[f"{WOFF}-vi"], WOFF_EXTRA)
         font.flavor = "woff"
         woff = os.path.join(tmp, f"{WOFF}.woff")
         font.save(woff)

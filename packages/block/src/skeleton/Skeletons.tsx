@@ -105,7 +105,7 @@ function Cards(props: { y?: number; count: number; width: number; gap: number; v
 /** A title the app knows, in its block's place and look. */
 const Title = (props: { theme: ThemeTokens; children?: string }) => (
   <Show when={props.children}>
-    <Text {...textOf(props.theme, "md")}>{props.children}</Text>
+    <Text {...textOf(props.theme, "md", undefined, "heading")}>{props.children}</Text>
   </Show>
 );
 
@@ -381,7 +381,7 @@ export function TitleDetailSkeleton(props: TitleDetailSkeletonProps): Element {
       props.logo ? (
         <Box width={textWidth} height={logo.height} direction="column" justify="end">
           {props.title ? (
-            <Text {...textOf(theme, "display")} width={logo.width} maxLines={2}>
+            <Text {...textOf(theme, "display", undefined, "title")} width={logo.width} maxLines={2}>
               {props.title}
             </Text>
           ) : (
@@ -389,7 +389,7 @@ export function TitleDetailSkeleton(props: TitleDetailSkeletonProps): Element {
           )}
         </Box>
       ) : props.title ? (
-        <Text {...textOf(theme, "display")} width={textWidth} maxLines={lines}>
+        <Text {...textOf(theme, "display", undefined, "title")} width={textWidth} maxLines={lines}>
           {props.title}
         </Text>
       ) : (

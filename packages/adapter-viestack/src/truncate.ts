@@ -7,7 +7,7 @@
 // `render(app, renderer, { extensions: [truncate] })`, from `@tv-ui/adapter-viestack/truncate`;
 // `startVieStack` of `@tv-ui/app` turns it on.
 import { truncateText } from "@tv-ui/core";
-import type { HostAdapterExtension } from "@tv-ui/base";
+import { fontFace, type HostAdapterExtension } from "@tv-ui/base";
 import { internalOf } from "./kit";
 
 /** Cuts text with `maxLines` after the last character that fits before the ellipsis. */
@@ -17,7 +17,10 @@ export const truncate: HostAdapterExtension = (adapter) => {
   const size = k.options.fontSize ?? 30;
   k.cut = (text, props) => {
     if (!props.width || !props.maxLines || props.truncate === "word") return text;
-    const style = { fontFamily: props.fontFamily ?? family, fontSize: props.fontSize ?? size };
+    const fontFamily = props.fontFamily ?? family;
+    // Cut in the face it draws in (the adapter's Text: the loaded face, regular as "normal").
+    const weight = fontFace(fontFamily, props.fontWeight);
+    const style = { fontFamily, fontWeight: weight === 400 ? "normal" : weight, fontSize: props.fontSize ?? size };
     // A line's own width, as the renderer wraps by it (a layout's width is rounded up).
     const measure = (s: string) => (s === "" ? 0 : (k.stage.measureText(s, style).lines[0]?.width ?? 0));
     return truncateText(text, props.width, props.maxLines, measure);

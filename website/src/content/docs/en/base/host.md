@@ -89,9 +89,22 @@ One run of text.
 | `maxLines` | `number` | With `width`, at most this many lines; the last one is cut short with `…`. |
 | `truncate` | `"char" \| "word"` | How the last line is cut, with the adapter's `truncate` extension: `"char"` (its default) keeps every character that fits before `…`, `"word"` ends it after its last whole word. See [Cutting text](#cutting-text). |
 | `fontFamily`, `fontSize`, `lineHeight` | `string`, `number`, `number` | Load the font as your adapter requires. |
+| `fontWeight` | `400 \| 500 \| 600 \| 700` | The face the text draws in: 400 (the default) regular, 500 medium, 600 semibold, 700 bold. See [Font weights](#font-weights). |
 | `color` | `Color` | Text color. |
 | `alpha` | `number` | Opacity. |
 | `children` | `string` | The text. |
+
+### Font weights
+
+A `Text` with a `fontWeight` draws in that face of its family once the app has loaded it, and tells the adapters so with `addFontFace(family, weight)` (`@tv-ui/app`'s starts do it for the faces of `weights`, see [Fonts](/docs/new-app#fonts)). A weight whose face is not loaded draws in the nearest lighter face that is, else the regular one (`fontFace(family, weight)`): the text always shows, in the same face on both adapters, never in a bold the browser makes up from the regular face. `useMeasureText()` takes the same `fontWeight`, and the `truncate` extension cuts a text in the face it draws in, so a semibold title wraps and ends where it shows.
+
+Under `@tv-ui/adapter-solidtv`, @solidtv/renderer knows a font by its family name alone, so a face of another weight is loaded as its own family, the family's name and the weight (`faceFamily("Geist", 600)`: `"Geist600"`, as @solidtv/solid names it), and the adapter gives a text that name. Under `@tv-ui/adapter-viestack`, every face is a web font of the family with its `weight`, and the adapter gives the renderer's Canvas2D text the weight (its text caches are kept by the font, weight included).
+
+```tsx
+<Text fontWeight={600} fontSize={40}>
+  Sonic the Hedgehog 4
+</Text>;
+```
 
 ### Cutting text
 
@@ -143,7 +156,7 @@ A `Box` that takes focus: Enter, or a pointer click, calls `onPress`. [Button](/
 | `useAnnounce()` | Returns `(message, { interrupt? }) => void`, which speaks through the platform's screen reader when one is on. Call it during setup and keep the function. |
 | `useFocus()` | Returns `(node) => void`, which moves focus to a node from a `ref`. |
 | `usePointer(options?)` | Turns on pointer input; see [Pointer](/base/pointer). `ignoreTarget: externalTarget()` leaves the pointer, the wheel and the keys over the page's own DOM elements to them ([DOM beside the canvas](/docs/new-app#dom-beside-the-canvas)). |
-| `useMeasureText()` | Returns `(text, { fontFamily?, fontSize? }) => number`, the width of a run of text as the adapter draws it. |
+| `useMeasureText()` | Returns `(text, { fontFamily?, fontWeight?, fontSize? }) => number`, the width of a run of text as the adapter draws it. |
 | `useTextInput()` | Returns `(session) => handle \| null`, which opens the platform's text entry (the on-screen keyboard, input methods, paste) for a field that starts editing. A session's `rect()` gives the caret's place in the focused component's own pixels: with the adapter's `desktop` extension, an input method's candidates open beside it. See [Input](/base/input#adapters). |
 | `useCursor()` | Returns `(cursor?: string) => void`, holding a CSS cursor on the canvas over hover's cursor (for example `"ew-resize"` while dragging) or releasing it when called with `undefined`. Does nothing without the adapter's `desktop` extension. |
 | `useHost().pointerTarget?.(node, target)` | Makes a box take the pointer where no focusable is under it: `target.onPointerDown(e)` (return `true` to take the press), then `onPointerMove` and `onPointerUp` for that press, and `target.cursor` (read as the mouse moves) over it. A press on a focusable inside it, or on anything with its own press, is that one's. Returns a function that undoes it. Only with the adapter's `pointerTarget` extension; the [dialog's title region](/components/dialog#the-title-region) uses it.

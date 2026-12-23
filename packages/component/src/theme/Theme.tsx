@@ -12,6 +12,8 @@ const shared: Omit<ThemeTokens, "colors"> = {
     sm: { fontSize: 24, lineHeight: 32 },
     md: { fontSize: 30, lineHeight: 40 },
     lg: { fontSize: 40, lineHeight: 52 },
+    // Titles and headings semibold: drawn so once the app loads Geist SemiBold (`weights: [600]`), else regular.
+    weight: { title: 600, heading: 600 },
   },
   // No scale on focus: the ring (outside the control, 3 pixels from its edge; around a picture, no gap) or, on button-like
   // controls, the focus fill shows it. An app that wants focused controls to grow sets `scale` above 1.

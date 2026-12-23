@@ -112,7 +112,7 @@ export function HeroLogo(props: HeroLogoProps) {
     const k = Math.min(b.width / s.width, b.height / s.height);
     return { width: Math.round(s.width * k), height: Math.round(s.height * k) };
   };
-  const display = textOf(theme, "display");
+  const display = textOf(theme, "display", undefined, "title");
   // The title in the logo's box: as many lines as the box holds, resting on its bottom edge.
   const lines = () => Math.max(1, Math.floor(box().height / (display.lineHeight ?? box().height)));
   const standIn = () => (
@@ -129,7 +129,7 @@ export function HeroLogo(props: HeroLogoProps) {
         props.keepBox ? (
           standIn()
         ) : (
-          <Text {...textOf(theme, "display")} width={across()} maxLines={2}>
+          <Text {...display} width={across()} maxLines={2}>
             {props.title}
           </Text>
         )

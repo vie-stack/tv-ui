@@ -7,7 +7,8 @@
 import { Config, activeElement, loadFonts } from "@solidtv/solid";
 import { useFocusManager, type KeyEventTarget } from "@solidtv/solid/primitives";
 import { registerDefaultShaders } from "@solidtv/solid/shaders";
-import { usePointer, type HostAdapterExtension, type ExternalTarget } from "@tv-ui/base";
+import { addFontFace, faceFamily, usePointer, type HostAdapterExtension, type ExternalTarget } from "@tv-ui/base";
+import type { FontWeight } from "@tv-ui/core";
 import { darkTheme } from "@tv-ui/component";
 import { createRendererWith } from "@tv-ui/adapter-solidtv";
 import { focusScope } from "@tv-ui/adapter-solidtv/focus-scope";
@@ -23,7 +24,7 @@ import { overlay } from "@tv-ui/adapter-solidtv/overlay";
 import type { Element } from "solid-js";
 import { appRoot, setupBrowser, type BrowserOptions } from "./browser";
 import { hasTouch, startsWithPointer, stage as defaultStage, type Stage } from "./stage";
-import { APP_FONT, atlasFile, glyphsFor, type AppGlyphs } from "./font";
+import { atlasFile, fontFile, glyphsFor, type AppGlyphs, type AppWeight } from "./font";
 
 export type { AppGlyphs } from "./font";
 import { globalScope } from "@tv-ui/core";
@@ -84,6 +85,12 @@ export interface AppFont {
    * serves and copies into the build.
    */
   url?: string;
+  /**
+   * The face's weight: text with this `fontWeight` draws in it (`addFontFace`). Default 400, the
+   * family's regular face. A face of another weight loads under the family's name and the weight
+   * (`faceFamily`: `"Geist600"`), the name @solidtv/renderer knows it by.
+   */
+  weight?: FontWeight;
 }
 
 export interface SolidTVStartOptions {
@@ -95,6 +102,13 @@ export interface SolidTVStartOptions {
   fonts?: readonly AppFont[];
   /** The URL the app is served from, ending in "/": where the default font is. Default `appRoot()`. */
   root?: string;
+  /**
+   * The default font's other faces to load, by weight: `[600]` Geist SemiBold, the weight the kit's
+   * themes give titles and headings (`typography.weight`), `500` Geist Medium. Each is one more
+   * atlas (in the glyphs of {@link glyphs}) and web font to download; text in a weight not loaded
+   * draws regular. Default none.
+   */
+  weights?: readonly AppWeight[];
   /**
    * The languages the app shows: the one it starts in and every one it can switch to (`["en", "vi"]`).
    * They pick the default font's atlas (`glyphsFor`): the Vietnamese one when one of them is Vietnamese.
@@ -139,14 +153,25 @@ export async function startSolidTV(options: SolidTVStartOptions = {}) {
   const root = options.root ?? appRoot();
   const canvas = "getCapabilities" in renderer && renderer.getCapabilities().renderMode === "canvas";
   // The default font's web font holds every character; its atlas only those the app's languages draw.
-  const atlas = `${root}fonts/${atlasFile(options.glyphs ?? glyphsFor(options.languages ?? document.documentElement.lang))}`;
-  for (const font of options.fonts ?? [{}]) {
-    const fontFamily = font.family ?? family;
-    const woff = `${font.url ?? `${root}fonts/${APP_FONT}`}.woff`;
-    const url = font.url ?? atlas;
-    if (canvas) await (renderer as { loadFont(kind: "canvas", o: object): Promise<void> }).loadFont("canvas", { fontFamily, fontUrl: woff });
-    else await loadFonts([{ type: "msdf", fontFamily, atlasUrl: `${url}.png`, atlasDataUrl: `${url}.json` }]);
-  }
+  const glyphs = options.glyphs ?? glyphsFor(options.languages ?? document.documentElement.lang);
+  const fonts: readonly AppFont[] = [...(options.fonts ?? [{}]), ...(options.weights ?? []).map((weight) => ({ weight }))];
+  // All at once: each face is its own download.
+  await Promise.all(
+    fonts.map((font) => {
+      const weight = font.weight ?? 400;
+      const own = font.family ?? family;
+      const fontFamily = faceFamily(own, weight);
+      const kit = weight === 400 || weight === 500 || weight === 600 ? weight : 400;
+      const woff = `${font.url ?? `${root}fonts/${fontFile(kit)}`}.woff`;
+      const url = font.url ?? `${root}fonts/${atlasFile(glyphs, kit)}`;
+      const loaded = canvas
+        ? (renderer as { loadFont(kind: "canvas", o: object): Promise<void> }).loadFont("canvas", { fontFamily, fontUrl: woff })
+        : loadFonts([{ type: "msdf", fontFamily, atlasUrl: `${url}.png`, atlasDataUrl: `${url}.json` }]);
+      return Promise.resolve(loaded).then(() => {
+        if (weight !== 400) addFontFace(own, weight);
+      });
+    }),
+  );
 
   // For end-to-end checks: the focused node (its `announce` is its label).
   Object.assign(globalScope, { __active: activeElement });

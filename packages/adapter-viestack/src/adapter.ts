@@ -18,6 +18,7 @@ import { easingToFunction, listStep, nextListIndex, type Direction, type Orienta
 import {
   HostProvider,
   extendAdapter,
+  fontFace,
   openTextInput,
   toHostKey,
   type BoxProps,
@@ -31,6 +32,7 @@ import {
   type HostPointerType,
   type KeyLike,
   type StateName,
+  type TextFont,
 } from "@tv-ui/base";
 import {
   Forward,
@@ -150,6 +152,12 @@ function mix(a: number, b: number, k: number): number {
  */
 export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackAdapter {
   const fontFamily = options.fontFamily ?? "sans-serif";
+  // The renderer's weight for a text: its loaded face (`fontFace`), the regular one as "normal", as
+  // the renderer's own default, so a text with no weight keeps its layouts' cache keys.
+  const weightOf = (font: TextFont): number | "normal" => {
+    const w = fontFace(font.fontFamily ?? fontFamily, font.fontWeight);
+    return w === 400 ? "normal" : w;
+  };
   const fontSize = options.fontSize ?? 30;
   const app = new Node();
   const overlayRoot = new Node();
@@ -1012,7 +1020,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
           const c = props.children;
           const text = Array.isArray(c) ? c.join("") : c == null || c === false ? "" : String(c);
           if (internal.cut) {
-            const of = [text, props.width, props.maxLines, props.fontFamily, props.fontSize, props.truncate];
+            const of = [text, props.width, props.maxLines, props.fontFamily, props.fontWeight, props.fontSize, props.truncate];
             if (of.some((v, i) => v !== cutOf[i])) {
               cutOf = of;
               cutText = internal.cut(text, props);
@@ -1026,6 +1034,9 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
             w: props.width,
             maxLines: props.maxLines ?? 0,
             fontFamily: props.fontFamily ?? fontFamily,
+            // The face loaded for the weight, else the nearest lighter one, else regular: never a
+            // weight the browser would make up from the regular face.
+            fontWeight: weightOf(props),
             fontSize: props.fontSize ?? fontSize,
             lineHeight: props.lineHeight ?? 0,
             color: props.color ?? "#ffffffff",
@@ -1166,8 +1177,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     speechSynthesis.speak(new SpeechSynthesisUtterance(message));
   };
 
-  const measure = (text: string, font: { fontFamily?: string; fontSize?: number }): number =>
-    text === "" ? 0 : (stage.measureText(text, { fontFamily: font.fontFamily ?? fontFamily, fontSize: font.fontSize ?? fontSize }) as TextLayout).width;
+  const measure = (text: string, font: TextFont): number =>
+    text === "" ? 0 : (stage.measureText(text, { fontFamily: font.fontFamily ?? fontFamily, fontWeight: weightOf(font), fontSize: font.fontSize ?? fontSize }) as TextLayout).width;
 
   const internal: VieStackInternal = {
     stage,

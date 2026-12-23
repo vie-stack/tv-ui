@@ -109,7 +109,7 @@ export function PlayerControls(props: PlayerControlsProps) {
     <Box width={width()} height={height()} alpha={props.visible === false ? 0 : 1} transition={{ alpha: motionOf(theme) }}>
       <Box width={width()} height={top} color={scrim} />
       <Box x={inset()} y={theme.spacing.lg} direction="column" gap={theme.spacing.xs}>
-        <Text {...textOf(theme, "lg")}>{props.title}</Text>
+        <Text {...textOf(theme, "lg", undefined, "title")}>{props.title}</Text>
         <Show when={props.subtitle}>
           <Text {...textOf(theme, "sm", muted)}>{props.subtitle}</Text>
         </Show>

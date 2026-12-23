@@ -3,9 +3,11 @@
 // nodes back in kit terms. It lives with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
 import { createSignal, flush, untrack, type Element } from "solid-js";
-import type { Direction } from "@tv-ui/core";
+import type { Direction, FontWeight } from "@tv-ui/core";
 import { withAlpha } from "@tv-ui/core";
 import {
+  addFontFace,
+  faceFamily,
   Box,
   Button,
   Image,
@@ -120,6 +122,12 @@ export interface ProbeNode {
   fill(): string;
   /** The gradient the renderer paints the node's fill with (`colorEnd`): its two colors, lowercase `#rrggbbaa`, and its way; `null` for a plain fill. */
   gradient(): ProbeGradient | null;
+  /**
+   * The face the renderer draws a text node in, as the family name and the weight of
+   * `faceFamily` (`"Geist"`, `"Geist600"`): what @solidtv/renderer is given, the family and the canvas
+   * weight @js-stack/renderer is given.
+   */
+  face(): string;
 }
 
 /** A box's gradient fill as the probe reads it. */
@@ -1189,6 +1197,41 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
         expect(Math.abs((band.top + band.bottom) / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(1);
         expect(band.bottom - band.top).toBeGreaterThan(0);
       }
+    });
+
+    spec("a Text's fontWeight draws in its loaded face, else the nearest lighter one, else regular", async () => {
+      // A family of its own: the faces loaded are the page's, for the app's whole life.
+      const family = "WeightSpec";
+      const [weight, setWeight] = createSignal<FontWeight | undefined>(600);
+      const { root, settle } = await mount(() => (
+        <Box direction="column">
+          <Text fontFamily={family} fontWeight={weight()} fontSize={30}>
+            Sonic the Hedgehog 4
+          </Text>
+          <Text fontFamily={family} fontSize={30}>
+            Regular
+          </Text>
+        </Box>
+      ));
+      const [title, body] = root.children();
+      // No face of 600 loaded yet: regular, never a family the renderer has not loaded (it would draw nothing).
+      expect(title!.face()).toBe(family);
+      expect(body!.face()).toBe(family);
+      addFontFace(family, 600);
+      setWeight(700);
+      await settle();
+      // 700 has no face: the nearest lighter one, 600.
+      expect(title!.face()).toBe(faceFamily(family, 600));
+      setWeight(500);
+      await settle();
+      expect(title!.face()).toBe(family);
+      setWeight(600);
+      await settle();
+      expect(title!.face()).toBe(faceFamily(family, 600));
+      setWeight(undefined);
+      await settle();
+      expect(title!.face()).toBe(family);
+      expect(body!.face()).toBe(family);
     });
 
     spec("the styled Switch turns its track on with Enter", async () => {
