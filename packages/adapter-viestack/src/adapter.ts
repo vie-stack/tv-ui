@@ -751,6 +751,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         clientY: e.clientY,
         type,
         id: pe.pointerId,
+        primary: pe.isPrimary,
         button: e.button ?? 0,
         buttons,
         shift: !!e.shiftKey,

@@ -117,7 +117,9 @@ export const touch: HostAdapterExtension = (adapter) => {
   // one that comes down ends the first's press for every layer as a cancel (it presses nothing; a drag
   // lets go there and a list past an end springs back), and until every finger lifts only the layers that
   // hear every finger at once (`multi`: a pinch) hear any of them. So no list follows two fingers or jumps
-  // from one to the other, and no press outlives its finger.
+  // from one to the other, and no press outlives its finger. The fingers come from the page's events,
+  // and an app may keep one's lift to itself (a pinch of its own, in a capturing listener): a finger the
+  // browser calls primary came down on a bare screen, so every finger before it has lifted.
   const fingers = new Map<number, StagePoint>();
   let several = false;
   const multi = (layer: PointerLayer) => layer.multi === true;
@@ -126,6 +128,10 @@ export const touch: HostAdapterExtension = (adapter) => {
     const id = p.id;
     if (p.type === "mouse" || id === undefined) return input?.(kind, p);
     if (kind === "down") {
+      if (p.primary) {
+        fingers.clear();
+        several = false;
+      }
       if (fingers.size > 0 && !several) {
         several = true;
         for (const f of fingers.values()) k.dispatch("up", { ...f, buttons: 0 }, true, (layer) => !multi(layer));

@@ -967,8 +967,12 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   every finger lifts (adapter-solidtv: `e.touches.length === 1` in each extension's `touchstart`;
   adapter-viestack: the `touch` extension's `fingers`, through the core's `hooks.input`, which says which
   layers hear an event: it sends the first finger's `up` as a cancel (`k.dispatch`) and then lets only layers
-  with `multi`, the gestures' pinch, hear the fingers; specs "overscroll: two fingers at
-  once…" and "drag-scroll: two fingers on a rail…");
+  with `multi`, the gestures' pinch, hear the fingers; a finger the browser calls primary (`isPrimary`, the
+  stage point's `primary`) came down on a bare screen, so it forgets every finger before it: an app's own
+  handler may keep a lift from the adapter (a pinch of its own in a capturing listener), and a finger it never
+  heard lift held every later touch from the drags, the presses and the app's own handlers; specs "overscroll:
+  two fingers at once…", "drag-scroll: two fingers on a rail…" and "touch: a finger whose lift the adapter never
+  heard…", the probes' `touchLost`);
   `input: "touch"` leaves a mouse and the wheel at the ends; an app adds it from its start's `add`, on a
   touch device only with `hasTouch()`; the app-* starts do not turn it on. Specs `overscroll:` in
   `test/features.tsx` (the probes' extensions `overscroll` and `overscrollTouch`); unit tests

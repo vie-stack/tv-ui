@@ -271,6 +271,10 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
       flush();
       return e;
     },
+    /** The finger lifts, and an app's own handler keeps the touchend from the adapter: the browser forgets it. */
+    touchLost: (finger: number) => {
+      fingers.delete(finger);
+    },
     /**
      * A finger lifts at (x, y), and the browser follows a tap with the mouse events it makes up
      * (move, down, up, click) unless the touchend was prevented. Returns the touchend.

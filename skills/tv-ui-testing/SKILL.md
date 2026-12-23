@@ -180,7 +180,9 @@ and `touchStart`/`touchMove`/`touchEnd`, stub `Date.now`, `performance.now` and
 optional `finger` (a touch's `identifier`, 1 by default; `touches` lists every finger still down), so a
 spec pinches with two; the feature probes pass it on (`touchStart(x, y, finger)`, `touchMove(x, y, ms,
 finger)`, `touchEnd(x, y, finger, time, ms)`: `ms` after the lift, 600 by default, shorter for swipes that
-follow one another) and add `doubleClick(x, y)`, two clicks as fast as a double click
+follow one another), `touchLost(finger)` (the finger lifts but the adapter never hears it: an app's own
+handler kept the lift; the browser forgets it, and the viestack probe's next touch on a bare screen is
+`isPrimary`, as a browser's) and add `doubleClick(x, y)`, two clicks as fast as a double click
 (each probe's other pointer calls wait 600 ms after a release). As a browser does, the solidtv harness sends
 no tap's mouse events or click for a finger that shared the screen with another. A drag times its samples by each event's
 own `timeStamp` (core's `eventTime`), so the harness stamps every pointer and touch event with the fake

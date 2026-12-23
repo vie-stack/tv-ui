@@ -262,6 +262,10 @@ runFeatures("solidtv", {
         pointer.touchCancel(x, y);
         await wait(32);
       },
+      async touchLost(finger) {
+        pointer.touchLost(finger);
+        await wait(32);
+      },
       cursor: pointer.cursor,
       touchAction: () => win.style.touchAction ?? "",
       async layout() {

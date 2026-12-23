@@ -154,12 +154,24 @@ runFeatures("viestack", {
     await wait(0);
     adapter.flushLayout();
     // Stamped with the time it was made (`timeStamp`, on the page's clock: the frames'), as a browser does: `time`, else now.
-    const pointer = (type: string, x: number, y: number, buttons: number, pointerType = "mouse", pointerId = 1, time?: number) =>
-      canvas.dispatchEvent(
-        Object.defineProperty(Object.assign(new Event(type, { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons, pointerId, pointerType, shiftKey: false }), "timeStamp", {
+    // The fingers on the screen, as the browser knows them: a touch that comes down on a bare screen is
+    // its sequence's primary pointer (`isPrimary`), whatever the page heard before.
+    const down = new Set<number>();
+    const pointer = (type: string, x: number, y: number, buttons: number, pointerType = "mouse", pointerId = 1, time?: number) => {
+      let isPrimary = true;
+      if (pointerType !== "mouse") {
+        if (type === "pointerdown") {
+          isPrimary = down.size === 0 || (down.size === 1 && down.has(pointerId));
+          down.add(pointerId);
+        } else isPrimary = false;
+        if (type === "pointerup" || type === "pointercancel") down.delete(pointerId);
+      }
+      return canvas.dispatchEvent(
+        Object.defineProperty(Object.assign(new Event(type, { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons, pointerId, pointerType, isPrimary, shiftKey: false }), "timeStamp", {
           value: time ?? performance.now(),
         }),
       );
+    };
     return {
       host: () => host,
       focused: () => {
@@ -302,6 +314,10 @@ runFeatures("viestack", {
       },
       async touchCancel(x, y) {
         pointer("pointercancel", x, y, 0, "touch");
+        await wait(32);
+      },
+      async touchLost(finger) {
+        down.delete(finger);
         await wait(32);
       },
       cursor: () => canvas.style.cursor ?? "",

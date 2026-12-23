@@ -206,6 +206,11 @@ export interface StagePoint {
   type: HostPointerType;
   /** The browser's pointer id: tells the fingers of a pinch apart. */
   id?: number;
+  /**
+   * The browser's `isPrimary`: a finger that came down on a bare screen, the first of its touch. The
+   * touch extension then forgets any finger whose lift it never heard (an app's own handler kept it).
+   */
+  primary?: boolean;
   /** Mouse button that triggered a press or release (0 primary, 1 middle, 2 secondary). */
   button?: number;
   /** Buttons held (a move with none is a hover). */

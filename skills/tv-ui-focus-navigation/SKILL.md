@@ -415,7 +415,9 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   each `scrollMetrics`): never stretch a list's end to where it shows past one, or each swipe at the end
   moves the end out. One finger drives a drag at a time: a second ends the first's press as a release that
   presses nothing, and none drags until every finger lifts (adapter-viestack: the `touch` extension's
-  `fingers`, through the core's `hooks.input`; a layer that needs every finger, the gestures' pinch, says `multi`). Specs
+  `fingers`, through the core's `hooks.input`; a layer that needs every finger, the gestures' pinch, says `multi`;
+  a primary finger, `StagePoint.primary`, forgets the fingers before it, whose lift an app's own handler may
+  have kept from the adapter: never trust the page's events to bring every finger's lift). Specs
   `overscroll:` in `test/features.tsx`; math and state in `packages/core/src/overscroll/overscroll.test.ts`.
 - Pull to refresh (`PullToRefresh`, `@tv-ui/base/pull-to-refresh`, styled `@tv-ui/component/pull-to-refresh`)
   is the pointer's alone too: with the adapter's `pullToRefresh({ input })` extension
