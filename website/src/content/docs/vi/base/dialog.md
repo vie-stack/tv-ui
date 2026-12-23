@@ -213,7 +213,7 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 
 ### `FitBody`
 
-`width` (bắt buộc), `room` (chiều cao tối đa; nội dung cao hơn thì cuộn), `gutter` (chỗ bên phải cho thanh cuộn, padding của panel), `gap`, `step` (`80`), `reach` (`8`: khoảng giữ quanh control đang focus, và phần cắt vượt qua hai bên cho vòng focus), `thumbColor`, `scrollBar`, `label` và `readerStyle` (điểm dừng focus của một phần thân chỉ có văn bản), `onReader` và `children`.
+`width` (bắt buộc), `room` (chiều cao tối đa; nội dung cao hơn thì cuộn), `gutter` (chỗ bên phải cho thanh cuộn, padding của panel), `bleed` (`[start, end]`, mặc định `[0, 0]`: khi cuộn, vùng nhìn vươn quá `room` bao nhiêu ở trên và ở dưới, để nội dung chạy qua khoảng cách và padding của panel, và khi cuộn hết thì dừng cách mép đúng chừng đó), `gap`, `step` (`80`), `reach` (`8`: khoảng giữ quanh control đang focus, và phần cắt vượt qua hai bên cho vòng focus), `thumbColor`, `scrollBar`, `label` và `readerStyle` (điểm dừng focus của một phần thân chỉ có văn bản), `onReader` và `children`.
 
 ### `ScrollBody`
 

@@ -212,7 +212,7 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 
 ### `FitBody`
 
-`width` (required), `room` (the most height it takes; taller content scrolls), `gutter` (room at its right for the scroll bar, a panel's padding), `gap`, `step` (`80`), `reach` (`8`: room kept around the focused control, and how far the cut reaches past the sides for its ring), `thumbColor`, `scrollBar`, `label` and `readerStyle` (the focus stop of a body of text), `onReader` and `children`.
+`width` (required), `room` (the most height it takes; taller content scrolls), `gutter` (room at its right for the scroll bar, a panel's padding), `bleed` (`[start, end]`, default `[0, 0]`: how far its view reaches past `room` above and below while it scrolls, so the content scrolls through a panel's gap and padding and rests that far in at its ends), `gap`, `step` (`80`), `reach` (`8`: room kept around the focused control, and how far the cut reaches past the sides for its ring), `thumbColor`, `scrollBar`, `label` and `readerStyle` (the focus stop of a body of text), `onReader` and `children`.
 
 ### `ScrollBody`
 

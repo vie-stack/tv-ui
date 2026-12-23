@@ -132,7 +132,11 @@ export interface PanelProps {
    * their own focus order (`FitBody`).
    */
   bodyHeight?: number;
-  /** The room beside the panel's inner width at its right (its padding), where a fitted body's scroll bar goes. Default 0. */
+  /**
+   * The panel's padding around these sections. A fitted body's scroll bar goes in it at the right, and a
+   * body that scrolls runs through it to the panel's edge below it (no footer) or above it (no header), as
+   * through the gap to the header and the footer, resting that far in at its ends. Default 0.
+   */
   gutter?: number;
   /** What the scrolling body announces when it takes focus. */
   bodyLabel?: string;
@@ -259,6 +263,7 @@ export function Panel(props: PanelProps) {
               width={props.width}
               room={bodyRoom()}
               gutter={props.gutter}
+              bleed={[hasHeader() ? theme.spacing.md : (props.gutter ?? 0), footHeight() > 0 ? Math.max(theme.spacing.md, props.footerGap ?? theme.spacing.md) : (props.gutter ?? 0)]}
               gap={theme.spacing.sm}
               reach={ringReach(theme)}
               label={props.bodyLabel ?? props.title}

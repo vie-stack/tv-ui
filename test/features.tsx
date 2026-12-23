@@ -1257,6 +1257,12 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.wait(50);
       expect(a.focused()).toBe("Row 0");
       const b = (n: HostNode) => a.host().bounds!(n);
+      const up = (n: HostNode): HostNode[] => {
+        const p = a.host().parentNode!(n);
+        return p ? [p, ...up(p)] : [];
+      };
+      // The body's view: the nearest box that clips the rows; the panel: the box that clips it.
+      const cut = (n: HostNode) => up(n).filter((p) => a.clips(p));
       // The footer's OK, with the panel's padding below it, is inside the stage; the rows end above it.
       const foot = b(ok!);
       expect(foot.y + foot.height).toBeLessThanOrEqual(1080 - 48);
@@ -1281,6 +1287,12 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         expect(b(ok!).y).toBe(foot.y);
       }
       expect(a.drawn(rows[0]!).y).toBeLessThan(head.y);
+      // The view runs through the gaps to the header above it and to the footer below it: the rows scroll
+      // under them both, never cut at a box inside the panel's gaps.
+      const shown = b(cut(rows[0]!)[0]!);
+      // (The first row rested the theme's gap below the header: the view starts at the header.)
+      expect(shown.y).toBeCloseTo(top - darkTheme.spacing.md, 0);
+      expect(shown.y + shown.height).toBeCloseTo(foot.y, 0);
       // Down again goes on to the footer; Up comes back to the last row, in view.
       await a.key("ArrowDown");
       await a.wait(400);
@@ -1315,6 +1327,12 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       const last = a.drawn(rows[39]!);
       expect(last.y + 100).toBeLessThanOrEqual(1080);
       expect(last.y).toBeGreaterThanOrEqual(0);
+      // Scrolled to its end, the last row rests the panel's padding above the panel's edge, no more: the
+      // view runs through that padding to the edge.
+      // A sheet from a side spans the stage's height.
+      const sheetView = b(cut(rows[39]!)[0]!);
+      expect(sheetView.y + sheetView.height).toBeCloseTo(1080, 0);
+      expect(1080 - (last.y + 100)).toBeCloseTo(darkTheme.spacing.lg, 0);
       cleanup();
     });
 
@@ -3916,8 +3934,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         const a = await mount(ui, ["overlay", "focusScope"]);
         await a.wait(50);
         // Walk up from bodyNode to the Panel's root FocusScope: bodyNode -> bodyScope -> panelScope.
-        // The body's part holds its FitBody: its box, the clip box, the List and the content's scope.
-        const bodyScope = [1, 2, 3, 4].reduce((n) => a.host().parentNode!(n)!, a.host().parentNode!(bodyNode!)!);
+        // The body's part holds its FitBody: its box, the clip box, the List, the padding box and the content's scope.
+        const bodyScope = [1, 2, 3, 4, 5].reduce((n) => a.host().parentNode!(n)!, a.host().parentNode!(bodyNode!)!);
         const panelScope = a.host().parentNode!(bodyScope)!;
         const headerScope = a.host().childNodes!(panelScope)[0]!;
         const headerBounds = a.host().bounds!(headerScope);
@@ -4001,8 +4019,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       );
       const a = await mount(ui, ["overlay", "focusScope"]);
       await a.wait(50);
-      // The body's part holds its FitBody: its box, the clip box, the List and the content's scope.
-        const bodyScope = [1, 2, 3, 4].reduce((n) => a.host().parentNode!(n)!, a.host().parentNode!(bodyNode!)!);
+      // The body's part holds its FitBody: its box, the clip box, the List, the padding box and the content's scope.
+        const bodyScope = [1, 2, 3, 4, 5].reduce((n) => a.host().parentNode!(n)!, a.host().parentNode!(bodyNode!)!);
       const panelScope = a.host().parentNode!(bodyScope)!;
       const contentBox = a.host().parentNode!(panelScope)!;
       const surface = a.host().parentNode!(contentBox)!;

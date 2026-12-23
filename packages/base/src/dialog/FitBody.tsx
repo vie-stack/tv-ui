@@ -30,6 +30,12 @@ export interface FitBodyProps {
    * bar never lies over the content. Default 0: the bar at the content's edge.
    */
   gutter?: number;
+  /**
+   * How far the view reaches past `room` above and below while it scrolls (`[start, end]`): the panel's gap
+   * above the body and its padding below it, so the content scrolls through them to the header and the
+   * panel's edge, and rests that far in from them at its ends. Default `[0, 0]`.
+   */
+  bleed?: [number, number];
   /** Space between its children. Default 0. */
   gap?: number;
   /** Pixels per Up or Down while a body of text holds the focus. Default 80. */
@@ -79,11 +85,16 @@ export function FitBody(props: FitBodyProps): Element {
   const [list, setList] = createSignal<HostNode | undefined>(undefined, { ownedWrite: true });
   let box: HostNode | undefined;
   const reach = () => props.reach ?? 8;
-  // Once it scrolls, its content takes `reach` more above and below (for the rings at its ends), so it
-  // goes on scrolling: content between `room` less that and `room` stays as it was either way.
+  // Taller than `room`, it scrolls. Its view then reaches `bleed` past the room above and below (the
+  // content scrolls through the panel's gap and padding there) and its content keeps that much room, at
+  // least `reach` (for the rings at its ends), before its first child and after its last.
   const over = () => props.room !== undefined && content() > props.room + 0.5;
-  const view = () => (over() ? props.room : undefined);
-  const max = () => (over() ? Math.max(0, content() - props.room!) : 0);
+  const start = () => (over() ? (props.bleed?.[0] ?? 0) : 0);
+  const end = () => (over() ? (props.bleed?.[1] ?? 0) : 0);
+  const padStart = () => (over() ? Math.max(reach(), start()) : 0);
+  const padEnd = () => (over() ? Math.max(reach(), end()) : 0);
+  const view = () => (over() ? props.room! + start() + end() : undefined);
+  const max = () => (over() ? Math.max(0, padStart() + content() + padEnd() - view()!) : 0);
   const moved = (v: number) => setY(v);
   if (scroll) createEffect(list, (node) => node && scroll.watch(node, "vertical", (m) => m.offset !== untrack(y) && moved(m.offset)));
   const scrollTo = (next: number, smooth?: boolean) => {
@@ -97,19 +108,30 @@ export function FitBody(props: FitBodyProps): Element {
   createEffect(over, (on) => {
     if (!on && untrack(y) !== 0) scrollTo(0);
   });
-  /** Scrolls as little as it takes to show `node` with `reach` around it, when it is in the content. */
+  /**
+   * Scrolls as little as it takes to show `node` with `reach` around it, when it is in the content; and on to
+   * the content's end (or its start) when that still shows it, so the last control brings the rest after it
+   * (a card's bottom edge, a line of text) into view, as the first brings what is before it.
+   */
   const keepInView = (node: HostNode | null) => {
     if (!node || !box || !over()) return;
     const n = bounds(node);
     const c = bounds(box);
     if (!n || !c) return;
-    const top = n.y - c.y;
-    if (top < 0 || top + n.height > c.height + 0.5 || n.x + n.width < c.x || n.x > c.x + c.width) return;
+    const at = n.y - c.y;
+    if (at < 0 || at + n.height > c.height + 0.5 || n.x + n.width < c.x || n.x > c.x + c.width) return;
+    // In the List's coordinates, and the part of the view the room shows (the bleed is for passing through).
+    const top = padStart() + at;
     const room = props.room!;
     const r = reach();
-    const off = y();
-    if (top - r < off || n.height + 2 * r > room) scrollTo(top - r, true);
-    else if (top + n.height + r > off + room) scrollTo(top + n.height + r - room, true);
+    const off = y() + start();
+    if (top - r < off || n.height + 2 * r > room) {
+      const to = top - r - start();
+      scrollTo(top + n.height + r - start() <= room ? 0 : to, true);
+    } else if (top + n.height + r > off + room) {
+      const to = top + n.height + r - room - start();
+      scrollTo(top - r - start() >= max() ? max() : to, true);
+    }
   };
   // After every focus change (the bounds are read once the focus has moved).
   createEffect(active, (node) => {
@@ -124,29 +146,32 @@ export function FitBody(props: FitBodyProps): Element {
   let drag: { from: number; start: number } | null = null;
   const own = !scroll?.drag;
   const inner = () => (over() ? props.width + 2 * reach() : props.width);
-  const thumb = () => (max() > 0 ? Math.max(40, (props.room! * props.room!) / content()) : 0);
+  const slot = () => (over() ? props.room : undefined);
+  const thumb = () => (max() > 0 ? Math.max(40, (props.room! * view()!) / (max() + view()!)) : 0);
   const gutter = () => props.gutter ?? 0;
   return (
     // While it fits, a column that grows with its content; once it scrolls, a box of the view's size
     // whose parts are placed by their own x and y (a flex column moves no child by its x).
-    <Box direction={over() ? undefined : "column"} width={props.width} height={view()}>
+    // It takes `room` in the panel's column; its view reaches `bleed` past that above and below.
+    <Box direction={over() ? undefined : "column"} width={props.width} height={slot()}>
       {/* The List clips (a list inside it with no height is then the List's to scroll, never its own); moved by
           its own y without the adapter's scroll, a box around it clips instead. */}
-      <Box direction={over() ? undefined : "column"} x={over() ? -reach() : 0} y={0} width={inner()} height={view()} clip={over() && !scroll}>
+      <Box direction={over() ? undefined : "column"} x={over() ? -reach() : 0} y={-start()} width={inner()} height={view()} clip={over() && !scroll}>
         <HostList ref={setList} orientation="vertical" scroll="none" width={inner()} height={view()} y={scroll ? 0 : -y()} clip={over() && !!scroll}>
-          <FocusScope
-            ref={(n: HostNode) => (box = n)}
-            direction="column"
-            gap={props.gap}
-            width={inner()}
-            padding={over() ? reach() : 0}
-            onLayout={(l: HostLayout) => {
-              setContent(l.height);
-              if (box) setControls(hasFocusable(box));
-            }}
-          >
-            {props.children}
-          </FocusScope>
+          <Box direction="column" width={inner()} padding={[padStart(), over() ? reach() : 0, padEnd(), over() ? reach() : 0]}>
+            <FocusScope
+              ref={(n: HostNode) => (box = n)}
+              direction="column"
+              gap={props.gap}
+              width={props.width}
+              onLayout={(l: HostLayout) => {
+                setContent(l.height);
+                if (box) setControls(hasFocusable(box));
+              }}
+            >
+              {props.children}
+            </FocusScope>
+          </Box>
         </HostList>
       </Box>
       {/* Over the view: the text's focus stop, the bar or the thumb. */}
