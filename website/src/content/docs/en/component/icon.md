@@ -152,7 +152,7 @@ An [Input](/components/input)'s `prefix` and `suffix` take icons too: `<Input pr
 
 - **Playback:** `play`, `pause`, `skipForward`, `skipBack`, `rewind`, `fastForward`, `square`, `circle`, `volume2`, `volume1`, `volumeX`, `captions`, `repeat`, `shuffle`, `maximize`, `minimize`, `cast`, `headphones`.
 - **Navigation:** `chevronLeft`, `chevronRight`, `chevronUp`, `chevronDown`, `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `house`, `menu`, `ellipsis`, `ellipsisVertical`, `list`, `layoutGrid`, `filter`, `slidersHorizontal`, `search`, `settings`.
-- **Actions:** `check`, `x`, `plus`, `minus`, `pencil`, `trash2`, `download`, `upload`, `share2`, `refreshCw`, `logOut`, `power`.
+- **Actions:** `check`, `x`, `plus`, `minus`, `pencil`, `trash2`, `download`, `upload`, `share2`, `link`, `refreshCw`, `logOut`, `power`.
 - **People and social:** `user`, `users`, `userRound`, `circleUser`, `heart`, `star`, `starHalf`, `thumbsUp`, `thumbsDown`, `bookmark`, `bell`, `mail`, `messageCircle`, `inbox`.
 - **Status:** `info`, `circleAlert`, `triangleAlert`, `circleCheck`, `circleX`, `circleHelp`, `badgeCheck`, `loaderCircle`, `lock`, `lockOpen`, `eye`, `eyeOff`, `shieldCheck`, `wifi`, `wifiOff`, `bluetooth`.
 - **Media and things:** `tv`, `film`, `clapperboard`, `music`, `mic`, `radio`, `gamepad2`, `image`, `camera`, `monitor`, `smartphone`, `globe`, `calendar`, `clock`, `mapPin`, `car`, `tag`, `sun`, `moon`, `flame`, `trophy`, `crown`, `sparkles`, `zap`.
