@@ -35,6 +35,12 @@ export interface HeroPictureProps {
   height: number;
   /** The point kept in view. Default {@link HERO_IMAGE_POSITION}. */
   position?: HeroImagePosition;
+  /**
+   * The picture's shape (`[width, height]`) until its own size is known: a poster's `[2, 3]`. Default 16:9,
+   * a film's still. A renderer that decodes a picture at the size its box draws it decodes it once when this
+   * is right, instead of a second time at its own shape once it is in.
+   */
+  shape?: [number, number];
   /** Hears which `src` shows once it is in, `undefined` (and `true`) when it failed. */
   onShown?: (src: string | undefined, failed?: boolean) => void;
   /** Hears the picture's own size once it is in: what a banner reaching as far down as its picture reads. */
@@ -45,12 +51,16 @@ export interface HeroPictureProps {
   transition?: Motion;
 }
 
+/** The shape a hero's picture is taken to have until its size is known: a film's still. */
+export const HERO_IMAGE_SHAPE: [number, number] = [16, 9];
+
 /**
  * A backdrop picture that covers `width` x `height`, its shape kept. Until its size is known it is
- * taken as 16:9 (a film's still), so the common case is placed right on the first frame.
+ * taken as `shape` (16:9, a film's still, by default), so the common case is placed right on the first frame.
  */
 export function HeroPicture(props: HeroPictureProps): Element {
-  const [size, setSize] = createSignal<[number, number]>([16, 9], { ownedWrite: true });
+  const [known, setSize] = createSignal<[number, number] | undefined>(undefined, { ownedWrite: true });
+  const size = () => known() ?? props.shape ?? HERO_IMAGE_SHAPE;
   const rect = () => coverRect(size()[0], size()[1], props.width, props.height, props.position);
   const image = {
     get src() {
@@ -61,7 +71,7 @@ export function HeroPicture(props: HeroPictureProps): Element {
         const d = e?.dimensions;
         const w = d?.width ?? d?.w;
         const h = d?.height ?? d?.h;
-        if (w && h && w * size()[1] !== h * size()[0]) setSize([w, h]);
+        if (w && h && (!known() || w * size()[1] !== h * size()[0])) setSize([w, h]);
         if (w && h) props.onSize?.(w, h);
         props.onShown?.(props.src);
       },

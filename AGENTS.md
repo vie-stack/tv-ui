@@ -1377,7 +1377,16 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   draws a box of the picture's own shape (`coverRect`, from the `loaded` event's natural size: viestack's
   `dimensions.width`, solidtv's `dimensions.w`, the test adapter's `width`) inside a box that clips, placed by
   `imagePosition` (`HERO_IMAGE_POSITION`, `{ x: 1, y: 0 }`: the top right kept), never the renderer's own fit (
-  @js-stack/renderer's box picture stretches, its cover only centres). Conformance specs "a hero's backdrop keeps its
+  @js-stack/renderer's box picture stretches, its cover only centres). Until its size is known it is taken as its
+  `shape`: 16:9 (`HERO_IMAGE_SHAPE`), or a poster's 2:3 while `heroPortrait()` draws a `portraitImage` (`HeroPortraitParts.shape`,
+  `HeroSlidesContext.shape`), so @js-stack/renderer, which decodes a picture at its box's size, decodes it once (a phone
+  once decoded a poster at a still's size, showed one frame cut wrong, then decoded it again: spec "a narrow banner's poster
+  is laid out at a poster's shape from its first frame…" in `packages/block/src/hero/hero.test.tsx`). With `slides` the
+  first picture fades in under a veil of the backdrop's fill that fades out over the crossfade's time and goes (none
+  under reduced motion, nor for a picture in within `HERO_VEIL_GRACE`, 100 ms: one already decoded, a screen made again
+  on Back, lands as it was; spec "slides: the first picture fades in…"), and `onImageShown(src)` tells the app each picture
+  drawn, so it can hold its other pictures until the first is in. A `HeroLogo` whose title already stood in (no `src` yet)
+  keeps it in its box until the picture is in, with no empty frame between them. Conformance specs "a hero's backdrop keeps its
   shape…" and "a hero's header lies over the banner's top…". `imageFit="width"` (LinkFim's billboard) draws the
   picture whole instead: as wide as the banner, as tall as its shape (`reach` in `HeroBanner.tsx`: at least the
   banner's height, 16:9 until `onSize` reports the picture's own), below the banner's box behind the next row, which

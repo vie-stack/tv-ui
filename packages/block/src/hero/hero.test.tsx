@@ -9,7 +9,7 @@ import { HeroBanner, metaLine } from ".";
 import { HERO_PORTRAIT_SHARE, heroPortrait, heroPortraitHeight } from "./portrait";
 import { HeroButton } from "./button";
 import { HERO_LOGO_WAIT, HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } from "./parts";
-import { heroSlides } from "./slides";
+import { HERO_VEIL_GRACE, heroSlides } from "./slides";
 import { HERO_COMPACT_DELAY, HERO_COMPACT_SCALE, HeroMuteButton, heroVideo, type HeroVideoControl } from "./video";
 
 test("metaLine joins the facts it is given", () => {
@@ -279,6 +279,59 @@ test("a narrow banner draws its portrait picture (its slides' too, crossfaded), 
   setIndex(1);
   await Promise.resolve();
   expect(sources(root)).toEqual(["b1.jpg", "p0.jpg", "w.jpg", "n.jpg"]);
+  vi.useRealTimers();
+});
+
+test("a narrow banner's poster is laid out at a poster's shape from its first frame, so a renderer decodes it once at the size it draws", async () => {
+  vi.useFakeTimers();
+  const { root } = await mount(() => (
+    <List orientation="vertical">
+      <HeroBanner title="Narrow" image="b.jpg" portraitImage="p.jpg" portrait={heroPortrait()} slides={heroSlides()} count={1} imageFit="width" width={960} height={1400} />
+      <HeroBanner title="Wide" image="w.jpg" portraitImage="wp.jpg" portrait={heroPortrait()} slides={heroSlides()} count={1} width={1920} height={860} />
+    </List>
+  ));
+  await Promise.resolve();
+  const box = (src: string) => [...root.walk()].find((n) => n.props.src === src)!;
+  // Before its size is known: 960 x 1440 (2:3) covering the 960 x 1440 banner, not a 16:9 box 2560 wide.
+  expect([box("p.jpg").props.width, box("p.jpg").props.height]).toEqual([960, 1440]);
+  box("p.jpg").load(780, 1170);
+  await Promise.resolve();
+  // Its own size changes nothing: the box it was decoded for stays.
+  expect([box("p.jpg").props.width, box("p.jpg").props.height]).toEqual([960, 1440]);
+  // A wide banner's still keeps the 16:9 guess.
+  expect([box("w.jpg").props.width, box("w.jpg").props.height]).toEqual([1920, 1080]);
+  vi.useRealTimers();
+});
+
+test("slides: the first picture fades in once it is in, under a veil of the backdrop's fill that then goes; under reduced motion, or already decoded, it shows at once", async () => {
+  vi.useFakeTimers();
+  const veil = (root: TestNode) => [...root.walk()].find((n) => n.props.color === darkTheme.colors.surface && n.props.transition !== undefined && n.parent?.props.color === darkTheme.colors.surface);
+  const { root } = await mount(() => <HeroBanner title="Slides" image="b0.jpg" slides={heroSlides()} count={3} width={1920} height={860} />);
+  await Promise.resolve();
+  // While the picture loads, the veil covers its place in the backdrop's fill.
+  expect(veil(root)?.props.alpha).toBe(1);
+  vi.advanceTimersByTime(HERO_VEIL_GRACE);
+  [...root.walk()].find((n) => n.props.src === "b0.jpg")!.load(1280, 720);
+  await Promise.resolve();
+  // In: the veil fades out over the slides' crossfade, one fade, then goes.
+  expect(veil(root)?.props.alpha).toBe(0);
+  expect(veil(root)?.props.transition).toEqual({ alpha: { duration: 2 * darkTheme.motion.duration, easing: darkTheme.motion.easing } });
+  vi.advanceTimersByTime(2 * darkTheme.motion.duration);
+  await Promise.resolve();
+  expect(veil(root)).toBeUndefined();
+  // Reduced motion: no fade, the veil goes as the picture comes.
+  const reduced = await mount(() => <HeroBanner title="Slides" image="r0.jpg" slides={heroSlides()} count={3} width={1920} height={860} />);
+  reduced.host.setReducedMotion(true);
+  await Promise.resolve();
+  [...reduced.root.walk()].find((n) => n.props.src === "r0.jpg")!.load(1280, 720);
+  await Promise.resolve();
+  expect(veil(reduced.root)).toBeUndefined();
+  // A picture already decoded (the screen made again on Back) shows at once, with no fade.
+  const back = await mount(() => <HeroBanner title="Slides" image="k0.jpg" slides={heroSlides()} count={3} width={1920} height={860} />);
+  await Promise.resolve();
+  [...back.root.walk()].find((n) => n.props.src === "k0.jpg")!.load(1280, 720);
+  await Promise.resolve();
+  expect(veil(back.root)).toBeUndefined();
   vi.useRealTimers();
 });
 

@@ -125,6 +125,7 @@ The icons are the kit's own, from `@tv-ui/core/icons` (they draw with the adapte
 | `portraitImage` | `string` | | With `portrait`, the backdrop on a narrow banner (a phone held upright): a portrait picture, a poster, in place of `image`, which still shows where it is not set (see [On a phone held upright](#on-a-phone-held-upright)). |
 | `portrait` | `HeroPortraitFeature` | | `heroPortrait()`: on a phone held upright, `portraitImage` and a tall banner's text at its bottom. Read once. |
 | `imagePosition` | `{ x: number; y: number }` | `{ x: 1, y: 0 }`, `{ x: 0.5, y: 0 }` on a tall banner with `portrait` | Which part of the backdrop stays in view when it is cut: `0` keeps the left (top) edge, `1` the right (bottom), `0.5` the middle. The default keeps the top right, where a billboard's picture puts its subject. |
+| `onImageShown` | `(src: string) => void` | | Hears each picture the backdrop shows once it is drawn: the first one, and with `slides` each slide's (see [The first picture](#the-first-picture)). |
 | `imageFit` | `"cover" \| "width"` | `"cover"` | `"cover"` cuts the `image` at the banner's edges. `"width"` draws it whole, as wide as the banner and as tall as its own shape, reaching below the banner behind the next row (see [A taller backdrop](#a-taller-backdrop)). |
 | `backdrop` | `Element` | | Drawn in place of `image`, under the scrims: a muted trailer, a [LiveTexture](/components/live-texture) of a video. |
 | `header` | `Element` | | Drawn over the banner's top, above the picture and a scrim of its own: the screen's menu bar, so the backdrop runs up under it (see [Under the menu bar](#under-the-menu-bar)). **Up** from the banner's content goes to it, **Down** comes back. |
@@ -196,6 +197,8 @@ const phone = () => isNarrow(theme, stage().width);
 />;
 ```
 
+Until its size is known, a `portraitImage` the banner draws is taken as a poster (2:3), not a still: a renderer that decodes a picture at the size its box draws it (@js-stack/renderer) decodes the poster once, at its own shape, and the first frame it shows is the right one (taken as 16:9, a phone once decoded it at a still's size, showed one frame cut wrong, and decoded it again).
+
 On a narrow banner the backdrop is `portraitImage`, else `image` (a slide without a poster shows its still, cut to cover the banner). A narrow banner at least as tall as it is wide keeps its picture's top quarter clear and rests its text, buttons, thumbnails and dots at its bottom, over a scrim that rises from the background at alpha 0 to the background at 90% by 60% of its height and stays there; the bottom fade then takes it into `colors.background`, in dark and light alike. The picture keeps its top middle in view there (`imagePosition` still wins). Two quads take the place of the wide banner's two: nothing more to draw. On a TV, a desktop or a tablet the banner draws `image` as before. With `slides` the poster crossfades between slides as the still does. A banner without `portrait` ships none of its code.
 
 On a phone held upright (any theme from `narrowTheme`, with or without `portrait`) a `HeroButton` is 36 CSS pixels tall, a finger's size, with `spacing.sm` between its icon and its text; so is a title page's row of actions (`TitleDetail`) and its skeleton. A TV, a desktop and a tablet keep a medium text's line with `spacing.xs` above and below it.
@@ -225,7 +228,7 @@ A small badge in `color` (default `colors.ring`) and a line: `<HeroRank badge="T
 
 ### HeroLogo
 
-The title's art, a picture with a transparent background, fitted in `width` x `height` (default 640, or the text column when narrower, by 200) and resting on the box's bottom left corner. The box keeps its size, so nothing moves when the picture comes; the picture shows once its size is known. While the adapter draws no images and while there is no `src`, it draws `title` as the banner does. A picture that has not come after `HERO_LOGO_WAIT` (800 ms: a slow network, or a TV that never loads it), that fails, or that has no size leaves `title` in its box instead, on the box's bottom edge, in as many lines as the box holds; a logo that comes later takes its place. A logo that comes at once shows no title first. The same address given again (the page's data asked for again: a pull to refresh, a language switch) keeps the logo as it shows: nothing waits or flashes the title; only a new address waits for its picture. An SVG is known by its address (`.svg`, `data:image/svg+xml`); `svg` says so for any other. Given a `width`, the title that stands in wraps at it. With `keepBox` the title stands in the box, on its bottom edge, also with no `src` and where the adapter draws no images, so the box keeps its size whatever comes: a [Title Detail](/blocks/title-detail)'s `logo`, laid out before the page knows whether the title has a logo.
+The title's art, a picture with a transparent background, fitted in `width` x `height` (default 640, or the text column when narrower, by 200) and resting on the box's bottom left corner. The box keeps its size, so nothing moves when the picture comes; the picture shows once its size is known. While the adapter draws no images and while there is no `src`, it draws `title` as the banner does. A picture that has not come after `HERO_LOGO_WAIT` (800 ms: a slow network, or a TV that never loads it), that fails, or that has no size leaves `title` in its box instead, on the box's bottom edge, in as many lines as the box holds; a logo that comes later takes its place. A logo that comes at once shows no title first. A title already shown because there was no `src` yet (the page's data came after the banner) stays in the box until the picture is in: no empty place between the two. The same address given again (the page's data asked for again: a pull to refresh, a language switch) keeps the logo as it shows: nothing waits or flashes the title; only a new address waits for its picture. An SVG is known by its address (`.svg`, `data:image/svg+xml`); `svg` says so for any other. Given a `width`, the title that stands in wraps at it. With `keepBox` the title stands in the box, on its bottom edge, also with no `src` and where the adapter draws no images, so the box keeps its size whatever comes: a [Title Detail](/blocks/title-detail)'s `logo`, laid out before the page knows whether the title has a logo.
 
 ### HeroChip and HeroChips
 
@@ -243,7 +246,28 @@ The end of the actions' row: its children (controls, such as a round mute button
 
 `heroSlides({ swipe, dots, label, crossfade })`: `swipe` (default `true`) turns the slide on a swipe or a drag sideways; `dots` (default `true`) draws one dot per slide, the current one a long pill in `accent`, `spacing.xs` tall, at the banner's left inset; with thumbnails on a TV, a desktop or a tablet they share the line under the actions with the thumbnails, which rest at its right end on the banner's bottom inset, and on a phone held upright (a narrow banner) the thumbnails start at the left inset under the actions and the dots go on a line of their own under them (without thumbnails, the dots are on their own line under the actions at every size); `label(index, count)` is what a thumbnail announces (default "Slide 2 of 5"). `crossfade` is how long the backdrop takes to crossfade to the next slide's picture, in milliseconds (default twice the theme's `motion.duration`, 400 ms, on its `motion.easing`; `0` switches at once).
 
-The backdrop holds at most two pictures. The next slide's picture waits at alpha 0 over the one shown until it is in, then fades in over it, and the one under goes: the one shown stays whole until then, so there is no empty or flashing frame between slides. A slide picked while a fade runs waits for it to end; one picked while the next picture still loads takes its place. Under reduced motion the picture switches at once, as soon as it is in. The first picture, and the picture when the screen comes back, show at once.
+The backdrop holds at most two pictures. The next slide's picture waits at alpha 0 over the one shown until it is in, then fades in over it, and the one under goes: the one shown stays whole until then, so there is no empty or flashing frame between slides. A slide picked while a fade runs waits for it to end; one picked while the next picture still loads takes its place. Under reduced motion the picture switches at once, as soon as it is in. The picture when the screen comes back shows at once; the first one fades in (see [The first picture](#the-first-picture)).
+
+### The first picture
+
+With `slides`, the first picture fades in once it is in: a veil of the backdrop's fill (`colors.surface`) lies over its place while it loads and fades out over the crossfade's time, then goes; under reduced motion, or when the picture is in within `HERO_VEIL_GRACE` (100 ms: already decoded, a screen made again on Back), it goes at once. One fade, never a picture that pops in, and no node left after it. `onImageShown(src)` tells the app when a picture is drawn: an app can hold what would share the network with the first one (the logo, the thumbnails, a screenful of posters) until then, as LinkFim does on a phone.
+
+```tsx
+const [pictureIn, setPictureIn] = createSignal(false);
+
+<HeroBanner
+  image={movie.backdrop}
+  slides={heroSlides()}
+  onImageShown={() => setPictureIn(true)}
+  logo={
+    <HeroLogo
+      src={pictureIn() ? movie.logo : undefined}
+      title={movie.title}
+      keepBox
+    />
+  }
+/>;
+```
 
 ### heroVideo
 
