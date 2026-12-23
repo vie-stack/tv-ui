@@ -1517,6 +1517,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   grows or moves, the ring and a focus mask stay on the poster, and a theme switch recolors it in place. It fades to
   60 % at the foot, less than the digits. `RankRailSkeleton` takes both too. No adapter strokes a text: the `Text`
   fallback (no `image` extension) draws no outline. Spec "numberOutline draws a line inside…" in `rank-rail.test.tsx`.
+  Each digit in `digits.ts` is one silhouette, no contour crossing itself (the font's joins in 3, 5, 6, 8 and 9 doubled back
+  in a short spur, which the outline drew as a seam inside the digit; spec "each digit is one silhouette…"): keep it so
+  when a digit's outline changes.
 - The number and the poster are one focusable, so a press on either opens the title; the ring, the hover look and a
   finger's shade are the poster's alone. The rail wraps the `focusMask` it is given: the list reports the whole item's
   place, and the mask gets the poster's, its right end. A box in the page's color lies behind the poster, so the hover

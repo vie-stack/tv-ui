@@ -169,3 +169,51 @@ test("numberOutline draws a line inside each number's digits, in its color, at t
   const { root: skeleton } = await mount(() => <RankRailSkeleton width={1000} numberOutline="#ffffffff" />);
   expect(svgs(skeleton).filter((s) => s.includes("stroke")).length).toBe(svgs(skeleton).length / 2);
 });
+
+/** A digit's contours as polylines: each quadratic curve cut into 24 straight pieces. */
+function contoursOf(d: string): [number, number][][] {
+  const t = d.match(/[MQLHVZ]|-?\d*\.?\d+/g)!;
+  const out: [number, number][][] = [];
+  let i = 0;
+  let cmd = "";
+  let cur: [number, number] = [0, 0];
+  const num = () => Number(t[i++]);
+  while (i < t.length) {
+    if (/[A-Z]/.test(t[i]!)) cmd = t[i++]!;
+    if (cmd === "Z") continue;
+    if (cmd === "M") {
+      cur = [num(), num()];
+      out.push([cur]);
+      cmd = "L";
+      continue;
+    }
+    const line = out[out.length - 1]!;
+    if (cmd === "Q") {
+      const c = [num(), num()];
+      const p: [number, number] = [num(), num()];
+      for (let k = 1; k <= 24; k++) {
+        const u = k / 24;
+        line.push([0, 1].map((j) => (1 - u) ** 2 * cur[j]! + 2 * (1 - u) * u * c[j]! + u * u * p[j]!) as [number, number]);
+      }
+      cur = p;
+    } else {
+      cur = cmd === "H" ? [num(), cur[1]] : cmd === "V" ? [cur[0], num()] : [num(), num()];
+      line.push(cur);
+    }
+  }
+  return out;
+}
+
+test("each digit is one silhouette: no contour crosses itself or another, so an outline draws no seam inside a digit", () => {
+  const crosses = (a: number[], b: number[], c: number[], d: number[]) => {
+    const side = (p: number[], q: number[], r: number[]) => Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
+    return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+  };
+  DIGITS.forEach(([, d], digit) => {
+    const edges = contoursOf(d).flatMap((line) => line.map((p, k) => [p, line[(k + 1) % line.length]!] as const));
+    const found: string[] = [];
+    for (let a = 0; a < edges.length; a++)
+      for (let b = a + 2; b < edges.length; b++) if (crosses(edges[a]![0], edges[a]![1], edges[b]![0], edges[b]![1])) found.push(`${edges[a]![0]} ${edges[b]![0]}`);
+    expect(found, `digit ${digit}`).toEqual([]);
+  });
+});
