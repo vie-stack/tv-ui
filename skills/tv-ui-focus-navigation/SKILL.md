@@ -674,6 +674,11 @@ it (`onFocusWithin`); choosing another section closes it and leaves the focus fo
 on the toggle that brings the focus into the rail opens it (the turn the focus arrived in), and the scrim's
 `onPointerDown` takes the press, so nothing behind is pressed. Specs: "nav rail: …" in `test/features.tsx`.
 
+- `navRail({ backToMenu: true })`: Back (Escape, Backspace, a remote's Back) that the page leaves gives the focus to
+  the current section's item, opening the rail; Back from a rail opened so goes on to the app's Back (the screen
+  before, the exit question), so Back never turns between the page and the rail. A rail opened by Left or the
+  toggle closes on Back, as before.
+
 ## A menu bar fixed at the top, and a drawer on a phone
 
 `NavLayout` at the top keeps its bar fixed over the page by default (`fixed`; `fixed={false}` makes it the

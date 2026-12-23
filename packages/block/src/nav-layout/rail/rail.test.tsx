@@ -10,11 +10,11 @@ const items = [
   { id: "search", label: "Search" },
 ];
 
-const screen = (onActivate = vi.fn(), onSettings = vi.fn(), backdrop?: typeof Backdrop) =>
+const screen = (onActivate = vi.fn(), onSettings = vi.fn(), backdrop?: typeof Backdrop, backToMenu?: boolean) =>
   mount(() => (
     <NavLayout
       position="left"
-      rail={navRail({ expandLabel: "Open", collapseLabel: "Close", backdrop })}
+      rail={navRail({ expandLabel: "Open", collapseLabel: "Close", backdrop, backToMenu })}
       items={items}
       active="home"
       onActivate={onActivate}
@@ -130,4 +130,36 @@ test("navRail: opens wide enough for its longest label, with room after it; a fi
   expect(label.get("width")).toBe(Math.ceil(measured));
   // The row's room after the label (the rail's width less its sides, the icon's room, the icon, the gap, the label) is as wide as before the icon.
   expect(width - measured).toBeGreaterThan(SIDE_NAV_WIDTH);
+});
+
+test("navRail: with backToMenu, Back from the page opens it on the current item, and Back from there is the app's; a rail opened by Left still closes on Back", async () => {
+  for (const key of ["Back", "Escape", "Backspace"]) {
+    const { root, host, dispose } = await screen(vi.fn(), vi.fn(), undefined, true);
+    await Promise.resolve();
+    host.key("down");
+    expect(host.focused()!.label).toBe("More");
+    // Back the page leaves: the current section's item, the rail open.
+    expect(host.keyDown(key)).toBe(true);
+    expect(host.focused()!.label).toBe("Home, current");
+    expect(panelOf(root).get("width")).toBe(NAV_RAIL_OPEN_WIDTH);
+    // Back again goes on to the app (here nothing takes it): the rail does not hand it back to the page.
+    expect(host.keyDown(key)).toBe(false);
+    expect(host.focused()!.label).toBe("Home, current");
+    // Right closes it back to the page, where the focus was.
+    host.key("right");
+    expect(host.focused()!.label).toBe("More");
+    // Opened by Left, Back closes it as before.
+    host.key("left");
+    expect(host.focused()!.label).toBe("Home, current");
+    expect(host.keyDown(key)).toBe(true);
+    expect(host.focused()!.label).toBe("More");
+    dispose();
+  }
+});
+
+test("navRail: without backToMenu, Back from the page is the app's", async () => {
+  const { host } = await screen();
+  await Promise.resolve();
+  expect(host.keyDown("Back")).toBe(false);
+  expect(host.focused()!.label).toBe("Play");
 });

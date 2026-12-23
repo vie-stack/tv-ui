@@ -8691,6 +8691,30 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBe("Play");
       cleanup();
     });
+    spec("nav rail: with backToMenu, Back from the page (Escape, Backspace, a webOS or a Tizen remote's Back) opens the rail on the current item; Back from there goes on to the app", async () => {
+      const ui = () => (
+        <NavLayout position="left" rail={navRail({ expandLabel: "Open", collapseLabel: "Close", backToMenu: true })} items={[{ id: "home", label: "Home" }, { id: "search", label: "Search" }]} active="search">
+          <Button autofocus label="Row 1" width={400} height={400} />
+          <Button label="Row 2" width={400} height={400} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      for (const key of ["Escape", "Backspace", "GoBack", "XF86Back"]) {
+        await a.key("ArrowDown");
+        expect(a.focused()).toBe("Row 2");
+        await a.key(key);
+        expect(a.focused()).toBe("Search, current");
+        // Back again is the app's: the rail stays as it is (here nothing above takes it).
+        await a.key(key);
+        expect(a.focused()).toBe("Search, current");
+        await a.key("ArrowRight");
+        expect(a.focused()).toBe("Row 2");
+        await a.key("ArrowUp");
+      }
+      cleanup();
+    });
+
     spec("nav rail: closing it gives the focus back where it shows: a page the wheel scrolled stays where it was, whether the toggle, the scrim, Escape or Right closes it", async () => {
       let first: HostNode | undefined;
       const ui = () => (

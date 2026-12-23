@@ -41,6 +41,14 @@ export interface NavRailOptions {
    * slow, the rail is solid and the scrim full. Leave it out on a TV. A rail without it carries none of it.
    */
   backdrop?: (props: NavRailBackdropProps) => Element;
+  /**
+   * Back (Escape, Backspace, a remote's Back) that the page leaves gives the focus to the current
+   * section's item, opening the rail, as Left from the page's first column does; Back again from there
+   * goes on as the app's Back (the screen before, or the exit question on the first screen), so it never
+   * turns back and forth between the page and the rail. A rail opened another way closes on Back, as
+   * without it. A page that takes Back itself (a dialog, a field) keeps it. Default `false`.
+   */
+  backToMenu?: boolean;
 }
 
 /**
@@ -55,7 +63,8 @@ export interface NavRailOptions {
  * focus back to the page where it was, and so close it; so does a click or a tap on the scrim, which
  * presses nothing behind it. Choosing an item closes it: the current section gives the focus back to
  * the page, another one leaves the focus where it is for the screen that section shows (its own
- * `autofocus`). Needs the adapter's `focusScope` extension (`@tv-ui/app`'s starts turn it on).
+ * `autofocus`). With `backToMenu`, Back from the page opens it on the current item too. Needs the
+ * adapter's `focusScope` extension (`@tv-ui/app`'s starts turn it on).
  */
 export function navRail(options: NavRailOptions = {}): NavRailFeature {
   return (slot) => <NavRail slot={slot} options={options} />;
@@ -171,6 +180,9 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
   const open = () => within() && !chosen();
   // Set for the turn in which the focus comes into the rail: a click on the toggle that opens it, not one that closes it.
   let arrived = false;
+  // The rail was opened by Back from the page (`backToMenu`): Back from it is the app's.
+  let byBack = false;
+  const back = (key: string) => isBack(key) || key === "Backspace";
   const pad = sidePad(theme);
   // Every row's width with its whole label, as each reports it: the rail opens as wide as the widest needs.
   const [needs, setNeeds] = createSignal<Accessor<number>[]>([]);
@@ -233,8 +245,10 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
           height={slot.height}
           // An arrow the page did not take: Left from its first column.
           onKeyDown={(k) => {
-            if (k.key !== "ArrowLeft") return false;
+            const toMenu = props.options.backToMenu && back(k.key);
+            if (k.key !== "ArrowLeft" && !toMenu) return false;
             toItem();
+            byBack = !!toMenu;
             return true;
           }}
         >
@@ -266,13 +280,14 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
           onFocusWithin={(has) => {
             setWithin(has);
             setChosen(false);
+            if (!has) byBack = false;
             if (has) {
               arrived = true;
               void Promise.resolve().then(() => (arrived = false));
             }
           }}
           onKeyDown={(k) => {
-            if (k.key !== "ArrowRight" && !isBack(k.key) && k.key !== "Backspace") return false;
+            if (k.key !== "ArrowRight" && (!back(k.key) || byBack)) return false;
             toPage();
             return true;
           }}
