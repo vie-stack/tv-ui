@@ -5,12 +5,12 @@ group: Component
 order: 66
 ---
 
-`Link` is a text that leads somewhere: a path inside the app or a URL out of it. OK, a click or a tap goes there, inside the app through the router (`@tv-ui/app`'s `nav.Frame` sets it up). It draws its text over a line in `colors.foreground`, and shows focus with the theme's outer ring. It is built on the base [Link](/base/link), which describes the `links` extension (new tabs and windows from the pointer, OK held), the menu and the chip in full.
+`Link` is a text that leads somewhere: a path inside the app or a URL out of it. OK, a click or a tap goes there, inside the app through the router (`@tv-ui/app`'s `nav.Frame` sets it up). It draws its text over a line in `colors.foreground`, in a box as wide as its text, so the text lines up with the text around it; its hover fill and its focus ring reach outward past the text. It is built on the base [Link](/base/link), which describes the `links` extension (new tabs and windows from the pointer, OK held), the menu and the chip in full.
 
 ## Import
 
 ```tsx
-import { Link } from "@tv-ui/component";
+import { Link, linkBleed, linkReach } from "@tv-ui/component";
 import { linkMenu } from "@tv-ui/component/link/menu";
 import { LinkStatus } from "@tv-ui/component/link/status";
 ```
@@ -47,6 +47,25 @@ The text is what is announced (followed by ", link") and what "Copy link text" c
   </Link>
 </List>;
 ```
+
+### In a paragraph
+
+<tv-preview name="component/link/text"></tv-preview>
+
+```tsx
+<Box direction="column" gap={theme.spacing.sm} align="start">
+  <Text fontSize={theme.typography.sm.fontSize}>
+    The text above starts on the same edge as the link below.
+  </Text>
+  <Link size="sm" href="/components/link">
+    Read about links
+  </Link>
+</Box>;
+```
+
+The link has no padding: its box is its text's, so its first letter is where the first letter of the line above is, and a link in a row of text keeps the row's rhythm. Its hover fill (and a finger's press) is a box `linkBleed(theme)` (`spacing.xs`) wider on each side, behind the text, and the focus ring is drawn outside that box, `focus.ringOffset` away. Both reach past the text and move nothing.
+
+A parent that clips (a scroll box, a card) cuts what reaches past its edge. When a link starts at a clipping parent's edge, put it `linkReach(theme)` in (the bleed, the ring's offset and its width), or give the parent that much room, so its ring shows whole. Links side by side in a row take a gap of at least `2 * linkBleed(theme)`, so their fills do not touch.
 
 ### Its own menu
 
@@ -104,13 +123,20 @@ Every [base Link](/base/link#props) prop except `children`, plus:
 | `disabled` | `boolean` | `false` | 40% opacity, skipped by navigation and the pointer. |
 | `label` | `string` | the text | What is announced, followed by ", link". |
 
+## Helpers
+
+| Name | Returns |
+| --- | --- |
+| `linkBleed(theme)` | How far the hover fill reaches past the text on each side: `spacing.xs`. |
+| `linkReach(theme)` | How far the focus ring reaches past the text on each side: the bleed, `focus.ringOffset` and `focus.ringWidth`. The room a clipping parent leaves. |
+
 ## States
 
 | State | Look |
 | --- | --- |
-| idle | The text and its line in `colors.foreground`, no fill. |
-| `$focus` | The `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge, its corners `radius.sm`. No scale: nothing around it moves. |
-| `$hover` | The shared hover look: no fill, so a faint `colors.foreground` tint, never a ring. |
+| idle | The text and its line in `colors.foreground`, no fill. The link's box is its text's. |
+| `$focus` | The `focus.ringWidth` ring in `colors.ring`, `focus.ringOffset` outside the box behind the text (`linkBleed` wider than the text on each side), its corners `radius.sm`. No scale: nothing around it moves. |
+| `$hover` | The shared hover look on the box behind the text: no fill, so a faint `colors.foreground` tint reaching `linkBleed` past the text on each side, never a ring (with `focus.hover: hoverOutline`, the hover ring around that box). |
 | `$disabled` | 40% opacity. |
 
 ## Focus and remote keys

@@ -227,6 +227,10 @@ moves the ring inside; `focus.buttons: "ring"` or `focusStyle="ring"` gives a bu
 styled AlertDialog's Cancel and main action do, by the owner's choice: their gray and white fills
 tell them apart, so the focus fill would hide which is which; the exit question is that dialog). An
 outer ring takes no space but a clipping list cuts it: leave `ringReach(theme)` of room.
+A text link (the styled Link) has no padding: its box is its text's, so it lines up with the text
+around it, and its hover fill and ring are drawn on a box behind it `linkBleed(theme)` wider on each
+side (`forwardStates`); a clipping parent leaves `linkReach(theme)` of room. An inline text action of
+your own does the same: never pad the text to make room for its look.
 `focus.scale` is 1 in `darkTheme` and `lightTheme`: focused items never scale (owner rule 3 in
 `AGENTS.md`), and the ring (or outline) with a fill or brightness change shows focus without moving
 anything. Components, blocks, previews and apps never hard-code a focus scale or raise
