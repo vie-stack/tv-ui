@@ -31,19 +31,42 @@ export function restingOffset(list: ElementNode, child: ElementNode, o: Orientat
   const metrics = restingMetrics(list, o);
   const start = (child[axisOf(o)] as number) || 0;
   const length = (child[sizeOf(o)] as number) || 0;
+  // The focused node inside the child with its `reach` (its ring) on each side, which must show whole.
+  let lo = start;
+  let hi = start + length;
+  const focused = activeElement() as ElementNode | undefined;
+  const reach = focused instanceof ElementNode ? ((focused as { reach?: number }).reach ?? 0) : 0;
+  if (reach && inside(child, focused!)) {
+    const from = start + placeOf(focused!, o) - placeOf(child, o);
+    // At most its reach past the child's own box: a node that lies outside it (a child that
+    // overflows its box) is the lists inside the child's to show.
+    lo = Math.min(lo, Math.max(from, start) - reach);
+    hi = Math.max(hi, Math.min(from + ((focused![sizeOf(o)] as number) || 0), start + length) + reach);
+  }
   // Its end is the view's less the inset the list keeps there (`trail`), as the keys' end: a tab the
   // row scrolls to rests as far in from the edge as the row starts.
   const view = metrics.viewport - metrics.trail;
-  if (start >= metrics.offset - 0.5 && start + length <= metrics.offset + view + 0.5) return null;
-  const max = Math.max(0, metrics.content - metrics.viewport);
+  if (lo >= metrics.offset - 0.5 && hi <= metrics.offset + view + 0.5) return null;
+  // A ring that reaches past the list's end still shows whole: the list goes that much further.
+  const max = Math.max(0, metrics.content - metrics.viewport, hi - view);
   const clamp = (v: number) => Math.min(max, Math.max(0, v));
   if (mode === "auto" || mode === "always") return clamp(start);
   if (mode === "center") return clamp(start + length / 2 - metrics.viewport / 2);
-  // As little as it takes, with the list's gap around the child: to its start from before, to its end from after.
+  // As little as it takes, with the list's gap around the child: to its start from before, to its end
+  // from after; the last child rests the list at its end.
   const margin = (list.gap as number) || 0;
-  const next = clamp(start < metrics.offset || length + 2 * margin > view ? start - margin : start + length + margin - view);
+  const last = child === list.children[list.children.length - 1];
+  const before = Math.min(start - margin, lo);
+  const after = Math.max(start + length + margin, hi);
+  const next = clamp(lo < metrics.offset || after - before > view ? before : last ? max : after - view);
   return Math.abs(next - metrics.offset) < 0.5 ? null : next;
 }
+
+/** Whether `node` is `child` or lies inside it. */
+const inside = (child: ElementNode, node: ElementNode) => {
+  for (let n: ElementNode | undefined = node; n; n = n.parent) if (n === child) return true;
+  return false;
+};
 
 /**
  * Before a list's eased scroll goes on to `next` along `axis`, brings it within SCROLL_LAG steps of

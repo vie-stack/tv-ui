@@ -19,8 +19,12 @@ import { type OmitProps,
   Box,
   FocusScope,
   Overlay,
+  focusFallback,
+  focusPath,
+  stillShown,
   useActiveNode,
   useAnnounce,
+  useHost,
   useFocus,
   useViewport,
   type FocusScopeProps,
@@ -171,13 +175,17 @@ export interface LayerProps extends OmitProps<FocusScopeProps, "x" | "y" | "widt
   /**
    * Gives focus back to the node that had it when the layer opened, once it closes, where it shows: no
    * list moves (`focus(node, { scroll: false })`), so a page the wheel or a finger scrolled before the
-   * layer opened stays where it was. Default `true`.
+   * layer opened stays where it was. When that node is gone or hidden by then (a setting the layer changed
+   * made its row again), `returnFocusTo`'s node takes it, else the nearest focusable still shown where the
+   * opener was (`focusFallback`: the same row or list, then the parts around it, up to the screen's
+   * first): the focus never lands on nothing. Default `true`.
    */
   restoreFocus?: boolean;
   /**
-   * Where focus goes back to when nothing had focus as the layer opened: one opened with the screen
-   * (`defaultOpen`), before anything took focus. Dialog, AlertDialog and Sheet give their trigger,
-   * Popover its anchor or trigger. Without either, focus stays where it is.
+   * Where focus goes back to when nothing had focus as the layer opened (one opened with the screen,
+   * `defaultOpen`, before anything took focus), or when the node that had it is gone or hidden as it
+   * closes. Dialog, AlertDialog and Sheet give their trigger, Popover its anchor or trigger. Without
+   * either, focus goes to the nearest focusable still shown where the opener was.
    */
   returnFocusTo?: () => HostNode | null | undefined;
   /** Stacking among overlays (see {@link OverlayProps.layer}). */
@@ -214,10 +222,14 @@ const notifyLayerOpen = () => {
  */
 export function Layer(props: LayerProps): Element {
   const focus = useFocus();
+  const host = useHost();
   const activeNode = useActiveNode();
   const viewport = useViewport();
   const announce = useAnnounce();
   const opener = untrack(activeNode);
+  // Where the opener sat, read now: once it is gone (a setting the layer changed made its row again), the
+  // focus goes back to the nearest part of the screen still there.
+  const path = opener ? focusPath(host, opener) : undefined;
   let scope: HostNode | undefined;
   let within = false;
   let restored = false;
@@ -225,14 +237,21 @@ export function Layer(props: LayerProps): Element {
 
   const restore = () => {
     if (restored || !within || props.restoreFocus === false) return;
-    const target = opener ?? props.returnFocusTo?.();
-    if (!target) return;
+    if (!opener && !props.returnFocusTo) return;
     restored = true;
-    // The opener goes back to where it shows, and no list moves: the page stays where the user left it
-    // (scrolled by the wheel or a finger while the opener stayed focused), as nothing behind a layer
-    // scrolls while it is open. A `returnFocusTo` node (nothing had focus) is brought into view.
-    const still = target === opener;
-    microtask(() => focus(target, still ? { scroll: false } : undefined));
+    microtask(() => {
+      const root = path?.nodes[path.nodes.length - 1];
+      // The opener goes back to where it shows, and no list moves: the page stays where the user left it
+      // (scrolled by the wheel or a finger while the opener stayed focused), as nothing behind a layer
+      // scrolls while it is open.
+      if (opener && (!root || stillShown(host, opener, root))) return focus(opener, { scroll: false });
+      // Gone, or nothing had focus: the `returnFocusTo` node (a dialog's trigger), brought into view, then
+      // the nearest focusable still shown where the opener was, up to the screen's first.
+      const back = props.returnFocusTo?.();
+      if (back && (!root || stillShown(host, back, root))) return focus(back);
+      const near = path && focusFallback(host, path);
+      if (near) focus(near);
+    });
   };
   createEffect(active, (on, previous) => {
     if (on) notifyLayerOpen();

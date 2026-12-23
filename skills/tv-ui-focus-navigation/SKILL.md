@@ -34,6 +34,12 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   `website/src/content/docs/en/getting-started.md`).
 - A key a list cannot use (Up in a horizontal list, Right past the end without `wrap`) bubbles to
   the enclosing list. Do not write arrow handling that the list already does.
+- A held arrow stops at its list's end: its repeats (`keyHeld()`, `@tv-ui/base`: `repeat`, or the same key
+  within 250 ms with no keyup, or 60 ms after one) go on only to a list along the same axis with no list
+  across on the way (a grid's last row to the page's next row), never into a list across it (a rail's first
+  card into the menu beside the page) nor past a `FocusScope` (the page's top into a fixed bar). A new press
+  leaves as before. Both adapters do it; an app writes nothing for it. A screen whose parts should stop a held
+  key between them puts a `FocusScope` around each part (`NavLayout` does).
 - `selected` and `onSelectedChange` keep the focused index; `wrap` continues past the ends;
   `scroll` (`"auto" | "edge" | "always" | "none"`) keeps the focused child in view. A list whose
   children fit where it shows (its clipping parent, else the stage) never scrolls by focus: the
@@ -163,6 +169,22 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
     `test/features.tsx`. `navRail()` closing gives the page the focus back the same way (`toPage`:
     `focus(page, { scroll: false })`), whether the toggle, the scrim, Back or Right closes it; spec "nav
     rail: closing it gives the focus back where it shows…".
+  - an opener gone or hidden as it closes (a setting the layer changed made its row again: LinkFim's
+    "Watch region" button, gone once a region is chosen) gives way to `returnFocusTo`, else to
+    `focusFallback(host, focusPath(host, opener))` (`packages/base/src/host/focus-fallback.ts`): in the
+    nearest node above the opener that is still on the stage and shown, the child that now stands where
+    the opener's branch stood (`focusPath` keeps each place), then the one before, the one after, and so
+    on, its first shown focusable (a list's remembered child first), up to the screen's first. `stillShown` walks `parentNode` checking
+    each node is among its parent's `childNodes` and none `isHidden` (the host contract's optional
+    `isHidden`, from each adapter's `focusScope`). `Menu` does the same. Spec "overlay: a layer whose
+    opener is gone or hidden as it closes…" in `test/features.tsx`.
+- The focus is never lost (`keepFocus`, `packages/app/src/focus-keeper.ts`, on in `AppFrame` and
+  `nav.Frame`, `keepFocus={false}` turns it off): it keeps the path of the focused node; when
+  `activeNode()` turns null and stays so for `FOCUS_GRACE` (250 ms), or a key comes while nothing has
+  the focus (a window capture listener, before the adapter's: under adapter-solidtv a node taken off the
+  stage reads as null only when asked), the focus goes to `focusFallback` of that path. That key does
+  nothing more, unless it is Back. A screen that gives the focus within the grace wins. Specs "focus
+  keeper: …" in `test/features.tsx` and `packages/app/src/focus-keeper.test.tsx`.
 - Drag to close (`@tv-ui/base/dialog/drag`, opt-in) adds a strip `Focusable` (the pill's row,
   `2.5 × spacing.xs` plus the pill's height, the pill `spacing.xs / 2` above the header so the title sits
   right under it; the panel's width) at the top of a Dialog or Sheet on a touch screen (docked) or with a
@@ -227,6 +249,10 @@ moves the ring inside; `focus.buttons: "ring"` or `focusStyle="ring"` gives a bu
 styled AlertDialog's Cancel and main action do, by the owner's choice: their gray and white fills
 tell them apart, so the focus fill would hide which is which; the exit question is that dialog). An
 outer ring takes no space but a clipping list cuts it: leave `ringReach(theme)` of room.
+The keys' scroll keeps it whole by itself: a focused node's `reach` (base `Focusable` under a theme:
+`revealReach(theme)`, its ring and `REVEAL_MARGIN`; the styled Link: `linkReach(theme) + REVEAL_MARGIN`)
+is room every `edge` list around it keeps, the last child resting the list at its end and past it when
+its ring reaches further. A focusable that draws its own look outside its box gives its own `reach`.
 A text link (the styled Link) has no padding: its box is its text's, so it lines up with the text
 around it, and its hover fill and ring are drawn on a box behind it `linkBleed(theme)` wider on each
 side (`forwardStates`); a clipping parent leaves `linkReach(theme)` of room. An inline text action of
@@ -655,6 +681,11 @@ under @solidtv/solid): the logo with the items' List, which scrolls itself in a 
 explicit `y`), then `end`, then the toggle, so the logo, `end` and the toggle never scroll away; the items'
 `selected` is the item focused last while the focus is in the rail, so Up from `end` lands on the last item.
 Specs: "nav rail: …" in `test/features.tsx`.
+
+- `navRail({ backToMenu: true })`: Back (Escape, Backspace, a remote's Back) that the page leaves gives the focus to
+  the current section's item, opening the rail; Back from a rail opened so goes on to the app's Back (the screen
+  before, the exit question), so Back never turns between the page and the rail. A rail opened by Left or the
+  toggle closes on Back, as before.
 
 ## A menu bar fixed at the top, and a drawer on a phone
 

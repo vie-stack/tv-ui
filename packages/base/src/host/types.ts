@@ -342,6 +342,12 @@ export interface FocusableProps extends BoxProps {
   label?: string;
   /** Takes focus when it mounts. */
   autofocus?: boolean;
+  /**
+   * How far its focus look (an outer ring) reaches out of its box on each side, in stage pixels: a
+   * list the keys scroll to it keeps that much room around it, so the whole ring shows. Under a theme
+   * base `Focusable` gives a styled one `revealReach(theme)`, its ring and a small margin.
+   */
+  reach?: number;
   /** Called with `true` when it receives focus and `false` when it loses it. */
   onFocusChange?: (focused: boolean) => void;
   /**
@@ -999,6 +1005,12 @@ export interface HostAdapter {
   parentNode?(node: HostNode): HostNode | null;
   /** The nodes under `node` in the kit's tree, in order: a list's items, a box's children. Optional, with {@link parentNode}. */
   childNodes?(node: HostNode): readonly HostNode[];
+  /**
+   * Whether `node` itself is `hidden` (a page kept behind the one shown). The nodes above it are not
+   * read: walk them with {@link parentNode}. Optional, with it: without it, a focus given back
+   * (`focusFallback`) takes every node as shown.
+   */
+  isHidden?(node: HostNode): boolean;
   /**
    * Whether the focus look shows now: `false` while the pointer (a mouse, a finger, a pointer remote)
    * is in use, `true` again at the next key. Reactive. The adapter hides the `$focus` style itself;

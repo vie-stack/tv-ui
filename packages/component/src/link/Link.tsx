@@ -1,4 +1,4 @@
-import { focusRing, noRing, type ThemeTokens } from "@tv-ui/core";
+import { REVEAL_MARGIN, focusRing, noRing, type ThemeTokens } from "@tv-ui/core";
 import { createMemo, omit, type Element } from "solid-js";
 import { Box, Link as BaseLink, Text, useHost, useMeasureText, withHoverLook, type BoxStyleSheet, type LinkProps as BaseLinkProps, type OmitProps } from "@tv-ui/base";
 import { useTheme } from "../theme";
@@ -70,6 +70,7 @@ export function Link(props: LinkProps): Element {
       {...({ forwardStates: true } as object)}
       label={props.label ?? props.children}
       text={props.text ?? props.children}
+      reach={linkReach(theme) + REVEAL_MARGIN}
       {...rest}
     >
       <Box x={-linkBleed(theme)} width={textWidth() + 2 * linkBleed(theme)} height={height()} style={bleed()} />

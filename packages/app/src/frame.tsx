@@ -1,11 +1,12 @@
 // The app's frame: the theme, the default scroll bars and one box of the stage's size that hears the
 // Back key no screen took. Renderer-agnostic: it draws through the adapter's FocusScope (a Box under
 // an adapter without one, which then hears no keys).
-import { omit, type Element } from "solid-js";
+import { omit, untrack, type Element } from "solid-js";
 import { FocusScope, useViewport, type HostKeyEvent, type HostRef, type ScrollBarFeature } from "@tv-ui/base";
 import { ThemeProvider, darkTheme, type ThemeTokens } from "@tv-ui/component";
 import { ScrollBarProvider } from "@tv-ui/component/scroll-bar";
 import { defaultScrollBar } from "./scroll-bars";
+import { keepFocus } from "./focus-keeper";
 
 /** The keys that go back: a remote's Back (webOS GoBack, Tizen XF86Back), Escape, and Backspace on a keyboard. */
 export const isAppBackKey = (e: HostKeyEvent): boolean => e.key === "Back" || e.key === "Escape" || e.key === "Backspace";
@@ -39,6 +40,12 @@ export interface AppFrameProps {
    * Default `false`: a box of the stage's size in the theme's background color.
    */
   seeThrough?: boolean;
+  /**
+   * Keeps the focus on something that shows (`keepFocus`, `./focus-keeper`): when the focused node goes
+   * and nothing takes the focus, or a key comes while nothing has it, the nearest focusable still shown
+   * where it was takes it. Read once. Default `true`.
+   */
+  keepFocus?: boolean;
   /** The frame's node, for the focus memory's root. */
   ref?: HostRef;
   children?: Element;
@@ -53,7 +60,8 @@ export function AppFrame(props: AppFrameProps): Element {
   const viewport = useViewport();
   const bar = props.scrollBar === undefined ? defaultScrollBar() : (props.scrollBar ?? undefined);
   const theme = () => props.theme ?? darkTheme;
-  const rest = omit(props, "theme", "scrollBar", "showScrollBars", "onBack", "seeThrough", "children");
+  const rest = omit(props, "theme", "scrollBar", "showScrollBars", "onBack", "seeThrough", "keepFocus", "children");
+  if (untrack(() => props.keepFocus) !== false) keepFocus();
   const onKeyDown = (e: HostKeyEvent) => !!props.onBack && isAppBackKey(e) && props.onBack() !== false;
   return (
     <ThemeProvider theme={theme()}>

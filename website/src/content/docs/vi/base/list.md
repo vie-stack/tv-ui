@@ -85,6 +85,7 @@ Với `@tv-ui/adapter-solidtv`, các props còn lại của `Row` và `Column` t
 - **Ngang:** Left và Right chuyển focus tới phần tử con trước và sau. **Dọc:** Up và Down.
 - Các phần tử con bị vô hiệu hóa (ví dụ một [Button](/base/button) có `disabled`) sẽ bị bỏ qua.
 - Phím mà danh sách không dùng được (Left ở mục đầu tiên khi không có `wrap`, hoặc Up trong danh sách ngang) sẽ được chuyển lên phần tử cha, nên các danh sách lồng nhau điều hướng một cách tự nhiên.
+- Giữ phím mũi tên thì focus dừng ở đầu hoặc cuối danh sách: khi phím lặp tới mục đầu hay mục cuối mà bước tiếp theo sẽ rời phần này của màn hình (sang một danh sách theo trục khác, như menu bên cạnh trang, hoặc ra ngoài một focus scope (`FocusScope`), như thanh cố định phía trên trang), focus đứng yên. Thả phím rồi bấm lại thì rời danh sách như một lần bấm. Danh sách cùng trục mà không qua danh sách nào theo trục khác thì vẫn đi tiếp: giữ Down qua hàng cuối của lưới sẽ tới hàng kế tiếp của trang. Một phím được tính là đang giữ khi `repeat` được đặt, hoặc trên TV không đặt cờ đó, khi cùng phím đến lại trong vòng 250 ms mà không có keyup, hay trong vòng 60 ms sau keyup (`keyHeld` trong `@tv-ui/base`). Cả hai adapter đều làm vậy.
 - Với `@tv-ui/adapter-solidtv`, các hàm `onLeft`, `onRight`, `onUp` và `onDown` bạn truyền vào chạy trước phần điều hướng của danh sách; trả về `true` từ một hàm trong số đó để danh sách không di chuyển.
 
 ### Chỗ cuộn dừng lại

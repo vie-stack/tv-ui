@@ -116,6 +116,7 @@ const rail = navRail({
 | `expandLabel` | `string` | `"Expand menu"` | Nhãn nút thu/mở khi thu gọn (hiện khi mở, được đọc lên). Một getter theo kịp việc đổi ngôn ngữ. |
 | `collapseLabel` | `string` | `"Collapse menu"` | Nhãn nút thu/mở khi mở, và của lớp phủ. |
 | `backdrop` | `(props) => Element` | | `Backdrop`: rail dạng kính mờ (ở trên). |
+| `backToMenu` | `boolean` | `false` | Back (Escape, Backspace, phím Back của remote) mà trang không dùng sẽ mở rail ở mục của mục hiện tại, như Left từ cột đầu tiên; bấm Back lần nữa từ đó thì chuyển cho Back của app (màn hình trước, hoặc câu hỏi thoát), nên không bao giờ qua lại giữa trang và rail. Rail mở bằng cách khác thì Back đóng nó. |
 
 ## Thanh cố định
 

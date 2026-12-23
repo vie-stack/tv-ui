@@ -62,6 +62,12 @@ export const focusFill = (theme: ThemeTokens): { fill: Color; ink: Color } => ({
 /** How far the theme's focus ring reaches past a control's edge: `ringOffset + ringWidth` outside, 0 inside. Room a clipping list leaves around its items. */
 export const ringReach = (theme: ThemeTokens): number => (theme.focus.ring === "inner" ? 0 : (theme.focus.ringOffset ?? DEFAULT_RING_OFFSET) + theme.focus.ringWidth);
 
+/** The room a list's reveal keeps past a focused node's ring, so the ring never touches the view's edge. */
+export const REVEAL_MARGIN = 4;
+
+/** How far a focused control's look reaches out of its box, plus {@link REVEAL_MARGIN}: its `reach`. */
+export const revealReach = (theme: ThemeTokens): number => ringReach(theme) + REVEAL_MARGIN;
+
 /** The theme's frame border width: `borderWidth`, else 2. */
 export const borderWidth = (theme: ThemeTokens): number => theme.borderWidth ?? 2;
 

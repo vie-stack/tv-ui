@@ -38,13 +38,15 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 import { forgetFocus, useFocusMemory } from "@tv-ui/app/focus-memory";
 import { createNavigation, type NavigationOptions } from "@tv-ui/app/router";
 import { BackButton } from "@tv-ui/app/back-button";
+import { AppFrame } from "@tv-ui/app/frame";
+import { FOCUS_GRACE } from "@tv-ui/app/focus-keeper";
 import { createRouter } from "@solidjs/router";
 import { RankRail, useRankLayout, type RankLayout } from "@tv-ui/block/rank-rail";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
 import { Link as StyledLink, linkBleed, linkReach } from "@tv-ui/component/link";
 import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as StyledBadge, Dialog as StyledDialog, Menu as StyledMenu, Popover as StyledPopover, Progress as StyledProgress, Select as StyledSelect, Sheet as StyledSheet, Slider as StyledSlider, Spinner as StyledSpinner, Switch as StyledSwitch, ThemeProvider } from "@tv-ui/component";
 import { dragToClose as styledDragToClose } from "@tv-ui/component/dialog/drag";
-import { ELLIPSIS, PRESS_DELAY, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
+import { ELLIPSIS, PRESS_DELAY, focusRing, noRing, revealReach, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
 import { Select as SelectField } from "@tv-ui/component";
 
 /** The address the links specs lead to. */
@@ -1101,6 +1103,119 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(v.end).toBeGreaterThanOrEqual(400);
       expect(heard).toHaveBeenCalled();
       stop();
+      cleanup();
+    });
+
+    spec("reveal: the keys bring a focused node's whole ring into view, with a margin: a link at the page's very bottom, past its end, and a rail's last card", async () => {
+      const refs = { page: undefined as HostNode | undefined, link: undefined as HostNode | undefined, rail: undefined as HostNode | undefined, cards: [] as HostNode[], rows: [] as HostNode[] };
+      const ring = { radius: 8, border: noRing(darkTheme), $focus: { border: focusRing(darkTheme) } };
+      // A rail of cards to the stage's right edge, rows, and last a footer
+      // whose link sits at its very bottom: no padding after it, so its ring lies past the page's end.
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <List ref={(n) => (refs.page = n)} orientation="vertical" y={0} gap={0} width={1920} height={1600} scroll="edge">
+              <Box width={1920} height={300}>
+                <List ref={(n) => (refs.rail = n)} x={0} gap={24} width={1920} height={300} scroll="edge">
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+                    <Focusable ref={(n) => (refs.cards[i] = n)} label={`Card ${i}`} width={300} height={300} style={ring} />
+                  ))}
+                </List>
+              </Box>
+              {[0, 1, 2].map((i) => (
+                <Focusable ref={(n) => (refs.rows[i] = n)} label={`Row ${i}`} y={300 + i * 400} width={1800} height={400} style={ring} />
+              ))}
+              <Box y={1500} width={1800} height={100}>
+                <Focusable ref={(n) => (refs.link = n)} label="Get the apps" y={60} width={200} height={40} style={ring} />
+              </Box>
+            </List>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["scroll"]);
+      const reach = revealReach(darkTheme);
+      await a.layout();
+      await a.focus(refs.cards[0]!);
+      const page = metricsOf(a, refs.page!);
+      const rail = metricsOf(a, refs.rail!, "horizontal");
+      for (let i = 0; i < 9; i++) await a.key("ArrowRight");
+      expect(a.focused()).toBe("Card 9");
+      await a.wait(1000);
+      // Card 9 ends at 9 * 324 + 300 in the rail: its ring and margin end at the stage's right edge.
+      const end = 9 * 324 + 300 + reach - rail.get().offset;
+      expect(end).toBeLessThanOrEqual(1920 + 0.5);
+      expect(end).toBeGreaterThan(1920 - 0.5 - 24);
+      for (let i = 0; i < 4; i++) await a.key("ArrowDown");
+      expect(a.focused()).toBe("Get the apps");
+      await a.wait(1000);
+      // The link ends at 1600, the page's own end: the page goes past it for the ring and margin.
+      const bottom = 1600 + reach - page.get().offset;
+      expect(bottom).toBeLessThanOrEqual(1080 + 0.5);
+      expect(bottom).toBeGreaterThan(1080 - 0.5 - 8);
+      // Back up to the rail: the page rests at its start.
+      for (let i = 0; i < 4; i++) await a.key("ArrowUp");
+      expect(a.focused()).toBe("Card 9");
+      await a.wait(1000);
+      expect(page.get().offset).toBeCloseTo(0, 0);
+      cleanup();
+    });
+
+    spec("held key: a held arrow stops at its list's end; only a new press leaves it for the menu beside the page or the bar above it, and a grid's end goes on to the page's next row", async () => {
+      const refs = { cards: [] as HostNode[], grid: [] as HostNode[] };
+      const card = (label: string, i: number, into: HostNode[]) => <Focusable ref={(n) => (into[i] = n)} label={label} width={200} height={200} />;
+      // A menu beside the page, a bar above it, and the page in a focus scope: a rail, a grid of
+      // two rows, and a row after it.
+      const ui = () => (
+        <List x={0} y={0} gap={20} width={1920} height={1080}>
+          <Focusable label="Menu" width={100} height={100} />
+          <List orientation="vertical" x={0} y={0} gap={20} width={1700} height={1080}>
+            <Focusable label="Top" width={300} height={80} />
+            <FocusScope width={1700} height={980}>
+              <List orientation="vertical" x={0} y={0} gap={20} width={1700} height={980}>
+                <Box width={1700} height={200}>
+                  <List x={0} y={0} gap={20} width={1700} height={200}>
+                    {[0, 1, 2].map((i) => card(`Card ${i}`, i, refs.cards))}
+                  </List>
+                </Box>
+                <List orientation="vertical" x={0} y={0} gap={20} width={1700} height={420}>
+                  {[0, 1].map((r) => (
+                    <Box width={1700} height={200}>
+                      <List x={0} y={0} gap={20} width={1700} height={200}>
+                        {[0, 1].map((c) => card(`Grid ${r * 2 + c}`, r * 2 + c, refs.grid))}
+                      </List>
+                    </Box>
+                  ))}
+                </List>
+                <Focusable label="After" width={300} height={80} />
+              </List>
+            </FocusScope>
+          </List>
+        </List>
+      );
+      const a = await mount(ui, ["focusScope"]);
+      await a.layout();
+      await a.focus(refs.cards[1]!);
+      // Held Left (a press, then its repeats): to the rail's first card, then no further.
+      await a.hold("ArrowLeft", 300);
+      expect(a.focused()).toBe("Card 0");
+      // Let go, then a new press: into the menu.
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Menu");
+      // Held Up from the grid to the rail stays in the page; a new press reaches the bar.
+      await a.focus(refs.grid[0]!);
+      await a.hold("ArrowUp", 300);
+      expect(a.focused()).toBe("Card 0");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Top");
+      // Held Down through the grid goes on to the page's next row (the same axis, nothing across),
+      // and stops at the page's end.
+      await a.focus(refs.grid[0]!);
+      await a.hold("ArrowDown", 300);
+      expect(a.focused()).toBe("After");
+      // Held Right at a grid row's end stops there; a single press does too (nothing to its right).
+      await a.focus(refs.grid[0]!);
+      await a.hold("ArrowRight", 300);
+      expect(a.focused()).toBe("Grid 1");
       cleanup();
     });
 
@@ -5997,6 +6112,93 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("overlay: a layer whose opener is gone or hidden as it closes gives the focus to the nearest focusable still shown: the same row, then the page", async () => {
+      // A setting the layer changed made the opener's row again (LinkFim's "Watch region" button, gone once a region is chosen).
+      const [opener, setOpener] = createSignal(true);
+      const [row, setRow] = createSignal(true);
+      const [hide, setHide] = createSignal(false);
+      const [open, setOpen] = createSignal(false);
+      let openerRef: HostNode | undefined;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List orientation="vertical" gap={20} width={1800} height={1000}>
+            <Button label="First" width={300} height={100} />
+            <Show when={row()}>
+              <Box hidden={hide()} width={1800} height={100}>
+                <List orientation="horizontal" gap={20} width={1800} height={100}>
+                  <Show when={opener()}>
+                    <Button ref={(n) => (openerRef = n)} label="Opener" width={300} height={100} onPress={() => setOpen(true)} />
+                  </Show>
+                  <Button label="Beside" width={300} height={100} />
+                </List>
+              </Box>
+            </Show>
+            <Button label="Last" width={300} height={100} />
+          </List>
+          <Show when={open()}>
+            <Layer x={0} y={0} width={1920} height={1080} trap onBack={() => setOpen(false)}>
+              <Button label="Close" width={200} height={100} />
+            </Layer>
+          </Show>
+        </Box>
+      );
+      const a = await mount(ui, ["reveal", "focusScope", "overlay"]);
+      await a.layout();
+      const round = async (change: () => void, expected: string) => {
+        await a.focus(openerRef!);
+        expect(a.focused()).toBe("Opener");
+        setOpen(true);
+        await a.wait(20);
+        expect(a.focused()).toBe("Close");
+        change();
+        await a.wait(20);
+        await a.key("Escape");
+        await a.wait(100);
+        expect(a.focused()).toBe(expected);
+      };
+      // The opener gone: the button beside it in the same row.
+      await round(() => setOpener(false), "Beside");
+      setOpener(true);
+      await a.wait(20);
+      // Its whole row gone: the page's list, on what now stands in the row's place.
+      await round(() => setRow(false), "Last");
+      setRow(true);
+      await a.wait(20);
+      // Its row hidden (a page kept behind another): never into it, the page's first that shows.
+      await round(() => setHide(true), "First");
+      cleanup();
+    });
+
+    spec("focus keeper: a focused node taken off the stage gives the focus to the nearest focusable still shown, and a key that comes while nothing has it lands it first", async () => {
+      const [gone, setGone] = createSignal(false);
+      let card: HostNode | undefined;
+      const ui = () => (
+        <AppFrame keepFocus>
+          <List orientation="vertical" gap={20} width={1800} height={1000}>
+            <Button label="First" width={300} height={100} />
+            <List orientation="horizontal" gap={20} width={1800} height={100}>
+              <Show when={!gone()}>
+                <Button ref={(n) => (card = n)} label="Card" width={300} height={100} />
+              </Show>
+              <Button label="Beside" width={300} height={100} />
+            </List>
+          </List>
+        </AppFrame>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      await a.focus(card!);
+      expect(a.focused()).toBe("Card");
+      setGone(true);
+      await a.wait(FOCUS_GRACE + 50);
+      // Given back after the grace where the adapter tells the loss, else by the next key, which does nothing more.
+      await a.key("ArrowLeft");
+      expect(a.focused()).toBe("Beside");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("First");
+      cleanup();
+    });
+
     // A page of 20 rows, 300 tall, whose margins rest each focused row at the top: each key is a 300 px step.
     const springPage = (springScroll?: boolean | number, margin: ScrollMargin = { start: 0, end: 780 }) => {
       const refs = { list: undefined as HostNode | undefined, rows: [] as HostNode[] };
@@ -8763,6 +8965,30 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBe("Play");
       cleanup();
     });
+    spec("nav rail: with backToMenu, Back from the page (Escape, Backspace, a webOS or a Tizen remote's Back) opens the rail on the current item; Back from there goes on to the app", async () => {
+      const ui = () => (
+        <NavLayout position="left" rail={navRail({ expandLabel: "Open", collapseLabel: "Close", backToMenu: true })} items={[{ id: "home", label: "Home" }, { id: "search", label: "Search" }]} active="search">
+          <Button autofocus label="Row 1" width={400} height={400} />
+          <Button label="Row 2" width={400} height={400} />
+        </NavLayout>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      for (const key of ["Escape", "Backspace", "GoBack", "XF86Back"]) {
+        await a.key("ArrowDown");
+        expect(a.focused()).toBe("Row 2");
+        await a.key(key);
+        expect(a.focused()).toBe("Search, current");
+        // Back again is the app's: the rail stays as it is (here nothing above takes it).
+        await a.key(key);
+        expect(a.focused()).toBe("Search, current");
+        await a.key("ArrowRight");
+        expect(a.focused()).toBe("Row 2");
+        await a.key("ArrowUp");
+      }
+      cleanup();
+    });
+
     spec("nav rail: closing it gives the focus back where it shows: a page the wheel scrolled stays where it was, whether the toggle, the scrim, Escape or Right closes it", async () => {
       let first: HostNode | undefined;
       const ui = () => (

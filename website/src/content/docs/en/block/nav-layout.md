@@ -120,6 +120,7 @@ const rail = navRail({
 | `expandLabel` | `string` | `"Expand menu"` | The toggle's label while collapsed (shown when open, spoken). A getter follows a language switch. |
 | `collapseLabel` | `string` | `"Collapse menu"` | The toggle's label while open, and the scrim's. |
 | `backdrop` | `(props) => Element` | | `Backdrop`: a frosted rail (above). |
+| `backToMenu` | `boolean` | `false` | Back (Escape, Backspace, a remote's Back) that the page leaves opens the rail on the current section's item, as Left from the first column does; Back again from there goes on to the app's Back (the screen before, or the exit question), so it never turns back and forth. A rail opened another way closes on Back. |
 
 ## Fixed bar
 

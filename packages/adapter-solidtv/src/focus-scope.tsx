@@ -13,6 +13,7 @@ import { toHostKey, type KeyLike } from "./text";
 import { viewport } from "./viewport";
 import { instantly } from "./instant";
 import { listHooks } from "./list-hooks";
+import { SCOPE } from "./held-edge";
 
 export { viewport };
 
@@ -26,17 +27,22 @@ const ARROWS = new Set(["Left", "Right", "Up", "Down"]);
  */
 export function FocusScope(props: FocusScopeProps): Element {
   const rest = omit(props, "trap", "onKeyDown", "onFocusWithin", "onKeyPress", "onFocusChanged");
+  const onKeyPress = Object.assign(
+    function (this: ElementNode, e: unknown, mapped?: string, ...args: unknown[]) {
+      if ((props.onKeyPress as Function | undefined)?.call(this, e, mapped, ...args)) return true;
+      if (props.onKeyDown && e && runWithOwner(null, () => props.onKeyDown!(toHostKey(e as KeyLike))) === true) {
+        (e as { preventDefault?: () => void }).preventDefault?.();
+        return true;
+      }
+      return !!props.trap && ARROWS.has(mapped ?? "");
+    },
+    // Where a part of the screen begins: a held arrow at a list's end inside stops here.
+    { [SCOPE]: true },
+  );
   return (
     <Box
       {...rest}
-      onKeyPress={function (this: ElementNode, e: unknown, mapped?: string, ...args: unknown[]) {
-        if ((props.onKeyPress as Function | undefined)?.call(this, e, mapped, ...args)) return true;
-        if (props.onKeyDown && e && runWithOwner(null, () => props.onKeyDown!(toHostKey(e as KeyLike))) === true) {
-          (e as { preventDefault?: () => void }).preventDefault?.();
-          return true;
-        }
-        return !!props.trap && ARROWS.has(mapped ?? "");
-      }}
+      onKeyPress={onKeyPress}
       onFocusChanged={function (this: ElementNode, hasFocus: boolean, ...args: unknown[]) {
         (props.onFocusChanged as Function | undefined)?.call(this, hasFocus, ...args);
         if (props.onFocusWithin) runWithOwner(null, () => props.onFocusWithin!(hasFocus));
@@ -66,6 +72,9 @@ export function hasFocusable(node: unknown): boolean {
 /** The node above `node`: @solidtv/solid's tree is the kit's. */
 export const parentNode = (node: unknown) => (node as ElementNode).parent ?? null;
 
+/** Whether the node itself is hidden (`hidden`). */
+export const isHidden = (node: unknown) => !!(node as ElementNode).hidden;
+
 /** The nodes under `node`, in order. */
 export const childNodes = (node: unknown) => (node as ElementNode).children as readonly ElementNode[];
 
@@ -85,5 +94,5 @@ export function focus(node: unknown, options?: FocusOptions): void {
   });
 }
 
-/** Adds `FocusScope`, `viewport`, `activeNode`, `hasFocusable`, `parentNode`, `childNodes`, and `focus` with `instant`. */
-export const focusScope: HostAdapterExtension = (adapter) => ({ ...adapter, FocusScope, viewport, activeNode, hasFocusable, parentNode, childNodes, focus });
+/** Adds `FocusScope`, `viewport`, `activeNode`, `hasFocusable`, `parentNode`, `childNodes`, `isHidden`, and `focus` with `instant`. */
+export const focusScope: HostAdapterExtension = (adapter) => ({ ...adapter, FocusScope, viewport, activeNode, hasFocusable, parentNode, childNodes, isHidden, focus });

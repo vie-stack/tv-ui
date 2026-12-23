@@ -217,6 +217,7 @@ export function createTestHost(): TestHost {
     hasFocusable: (node) => (node as TestNode).hasFocusable(),
     parentNode: (node) => (node as TestNode).parent,
     childNodes: (node) => (node as TestNode).children,
+    isHidden: (node) => !!(node as TestNode).props.hidden,
     onScroll(callback) {
       scrollListeners.add(callback as (lists?: readonly TestNode[]) => void);
       return () => void scrollListeners.delete(callback as (lists?: readonly TestNode[]) => void);

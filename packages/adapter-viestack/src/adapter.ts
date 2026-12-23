@@ -18,8 +18,10 @@ import { easingToFunction, listStep, nextListIndex, type Direction, type Orienta
 import {
   HostProvider,
   extendAdapter,
+  keyHeld,
   fontFace,
   openTextInput,
+  watchKeyHold,
   toHostKey,
   type BoxProps,
   type BoxStyle,
@@ -406,21 +408,48 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     return hooks.geometry ? hooks.geometry(list, g) : g;
   }
 
+  /**
+   * The part of `child` a list keeps in view for the focus, along the list's axis, in its content's
+   * coordinates: the child's own box, and the focused node inside it with its `reach` (its ring) on
+   * each side, so the whole ring shows.
+   */
+  function extentOf(list: Node, m: Meta, child: Node): [number, number] {
+    const v = m.vertical;
+    const at = startOf(child, v);
+    let lo = at;
+    let hi = at + sizeOf(child, v);
+    const f = focused;
+    const reach = f ? (metas.get(f)?.props.reach as number | undefined) : undefined;
+    if (f && reach && contains(child, f)) {
+      const o: Orientation = v ? "vertical" : "horizontal";
+      const from = at + placeOf(f, o) - placeOf(child, o);
+      // At most its reach past the child's own box: a node that lies outside it (a child that
+      // overflows its box) is the lists inside the child's to show.
+      lo = Math.min(lo, Math.max(from, at) - reach);
+      hi = Math.max(hi, Math.min(from + sizeOf(f, v), at + sizeOf(child, v)) + reach);
+    }
+    return [lo, hi];
+  }
+
   /** Where `list` scrolls when its arrows move to `child`, as its `scroll` says; null when it does not scroll. */
   function offsetFor(list: Node, m: Meta, child: Node): number | null {
     const mode = m.props.scroll ?? "auto";
     if (mode === "none") return null;
     const g = geometry(list);
     if (g.view <= 0) return null;
-    if (g.length <= g.view + 0.5) return 0;
     const v = m.vertical;
+    const [lo, hi] = extentOf(list, m, child);
+    if (g.length <= g.view + 0.5 && hi <= g.view + 0.5) return 0;
     const at = startOf(child, v);
-    const size = sizeOf(child, v);
+    const kids = m.content!.children;
     let offset = m.offset;
     if (mode === "edge") {
-      if (at < offset) offset = child === m.content!.children[0] ? 0 : at;
-      else if (at + size > offset + g.view) offset = at + size - g.view;
-      return Math.min(Math.max(0, offset), g.max);
+      // The first child rests the list at its start, the last at its end (its end padding after it);
+      // a focus ring that reaches past that end still shows whole, the list going that much further.
+      const most = Math.max(g.max, hi - g.view);
+      if (lo < offset) offset = child === kids[0] ? 0 : lo;
+      else if (hi > offset + g.view) offset = child === kids[kids.length - 1] ? most : hi - g.view;
+      return Math.min(Math.max(0, offset), most);
     }
     offset = at - g.start;
     return mode === "auto" ? Math.min(Math.max(0, offset), g.max) : offset;
@@ -431,8 +460,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const m = metas.get(list)!;
     if ((m.props.scroll ?? "auto") === "none") return null;
     const g = geometry(list);
-    const at = startOf(child, m.vertical);
-    if (at >= m.offset - 0.5 && at + sizeOf(child, m.vertical) <= m.offset + g.view + 0.5) return null;
+    const [lo, hi] = extentOf(list, m, child);
+    if (lo >= m.offset - 0.5 && hi <= m.offset + g.view + 0.5) return null;
     const next = offsetFor(list, m, child);
     return next === null || Math.abs(next - m.offset) < 0.5 ? null : next;
   }
@@ -471,11 +500,25 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     } else if (!handled) {
       // Up the tree: a list moves along its axis, a focus scope hears what is left (and with `trap`
       // keeps the arrows), and an overlay's content ends there.
+      // A held arrow that reached the end of its list (`edge`) goes on only to a list along the same
+      // axis with no list across it on the way (`crossed`: a grid's last row on to the page's next
+      // row); it stops before a focus scope or such a list (a rail's first card into the menu beside
+      // the page, a page's top into a fixed bar). A new press goes on as before.
       const direction = DIRECTIONS[event.key];
+      const held = !!direction && keyHeld();
+      let edge = false;
+      let crossed = false;
       for (let n = kitParent(current); n && !handled; n = kitParent(n)) {
         const p = metas.get(n)!;
-        if (direction && p.content && move(n, direction)) handled = true;
-        else if (p.kind === "scope") handled = call(() => p.props.onKeyDown?.(event)) === true || (!!direction && !!p.props.trap);
+        if (direction && p.content) {
+          const along = listStep(p.vertical ? "vertical" : "horizontal", direction) !== 0;
+          if (edge && along && crossed) handled = true;
+          else if (move(n, direction)) handled = true;
+          else if (held && along) edge = true;
+          else if (edge) crossed = true;
+        } else if (p.kind === "scope") {
+          handled = edge || call(() => p.props.onKeyDown?.(event)) === true || (!!direction && !!p.props.trap);
+        }
         if (p.kind === "overlay") break;
       }
     }
@@ -1313,6 +1356,7 @@ export function render(code: () => Element, renderer: Stage, options?: VieStackO
     if (options?.ignoreTarget?.(e.target)) return;
     if (adapter.handleKey(e as KeyLike & DomKey)) e.preventDefault();
   };
+  watchKeyHold(document);
   document.addEventListener("keydown", onKey);
   return Object.assign(adapter, {
     dispose() {

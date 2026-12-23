@@ -2,13 +2,14 @@
 import { createRenderEffect, omit, runWithOwner, untrack, type Element } from "solid-js";
 import { Config, ElementNode, isFocused } from "@solidtv/solid";
 import { Column, Row, VirtualColumn, VirtualRow } from "@solidtv/solid/primitives";
-import type { BoxProps, FocusableProps, ListProps, TextProps, VirtualListProps } from "@tv-ui/base";
+import { watchKeyHold, type BoxProps, type FocusableProps, type ListProps, type TextProps, type VirtualListProps } from "@tv-ui/base";
+import { AXIS, heldStop } from "./held-edge";
 import { placeChildren, restyle, toNodeProps } from "./translate";
 import { faceOf, toHostKey, type KeyLike } from "./text";
 import { textHooks } from "./text-hooks";
 import { modsOf, setPressTarget, takeOffered, type PressTarget } from "./press";
 import { appSelected, listHooks, ownedAlong, ownerLists } from "./list-hooks";
-import { microtask } from "@tv-ui/core";
+import { globalScope, microtask } from "@tv-ui/core";
 
 // A later state wins, as under every adapter: the press over the hover look, the focus look over both (a
 // focused control keeps its focus fill and takes the press's fade), disabled over everything.
@@ -288,13 +289,25 @@ export function List(props: ListProps): Element {
   const sets = untrack(() => props.selected !== undefined);
   const ref = (node: ElementNode) => {
     if (sets) appSelected.add(node);
+    (node as unknown as Record<string, unknown>)[AXIS] = vertical ? "v" : "h";
     if (untrack(() => props.scroll) === "none") ownerLists.add(node);
     relayout(node);
   };
+  // A held arrow at the list's end stops there when the way on leaves this part of the screen; the
+  // app's own onLeft/onRight (onUp/onDown) still run first.
+  const own = native as Record<string, Function | undefined>;
+  const [backKey, forwardKey] = vertical ? ["onUp", "onDown"] : ["onLeft", "onRight"];
+  const back = function (this: ElementNode, ...args: unknown[]) {
+    return own[backKey!]?.apply(this, args) === true || heldStop(this, -1);
+  };
+  const forward = function (this: ElementNode, ...args: unknown[]) {
+    return own[forwardKey!]?.apply(this, args) === true || heldStop(this, 1);
+  };
+  watchKeyHold(globalScope.window);
   return vertical ? (
-    <Column {...native} ref={ref} onLayout={onLayout} onSelectedChanged={onSelectedChanged} onFocusChanged={onFocusChanged} />
+    <Column {...native} ref={ref} onUp={back} onDown={forward} onLayout={onLayout} onSelectedChanged={onSelectedChanged} onFocusChanged={onFocusChanged} />
   ) : (
-    <Row {...native} ref={ref} onLayout={onLayout} onSelectedChanged={onSelectedChanged} onFocusChanged={onFocusChanged} />
+    <Row {...native} ref={ref} onLeft={back} onRight={forward} onLayout={onLayout} onSelectedChanged={onSelectedChanged} onFocusChanged={onFocusChanged} />
   );
 }
 
