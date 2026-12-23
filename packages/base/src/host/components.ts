@@ -1,5 +1,5 @@
 import { createComponent, merge, untrack, type Component, type Element } from "solid-js";
-import { HOVER_FILL_TINT, hoverFill, type ThemeTokens } from "@tv-ui/core";
+import { HOVER_FILL_TINT, hoverFill, revealReach, type ThemeTokens } from "@tv-ui/core";
 import { useProvidedTheme } from "../theme/Theme";
 import { useHost } from "./context";
 import { isEditingText } from "./dom";
@@ -90,6 +90,10 @@ export function Focusable(props: FocusableProps): Element {
         let style = props.style;
         if (style && pointerLook && !style.$hover) style = pointerLook(style, theme);
         return style && press && !style.$active ? press(style, theme, props.alpha as number | undefined) : style;
+      },
+      // The room the keys' scroll keeps around it, for its ring.
+      get reach() {
+        return props.reach ?? revealReach(theme);
       },
     }),
   );

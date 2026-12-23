@@ -336,6 +336,12 @@ export interface FocusableProps extends BoxProps {
   label?: string;
   /** Takes focus when it mounts. */
   autofocus?: boolean;
+  /**
+   * How far its focus look (an outer ring) reaches out of its box on each side, in stage pixels: a
+   * list the keys scroll to it keeps that much room around it, so the whole ring shows. Under a theme
+   * base `Focusable` gives a styled one `revealReach(theme)`, its ring and a small margin.
+   */
+  reach?: number;
   /** Called with `true` when it receives focus and `false` when it loses it. */
   onFocusChange?: (focused: boolean) => void;
   /**

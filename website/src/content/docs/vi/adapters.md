@@ -61,7 +61,7 @@ interface HostAdapter {
 }
 ```
 
-- `Focusable` là một `Box` có thể nhận focus: Enter, một cú click hoặc chạm sẽ gọi `onPress`; nó bị bỏ qua khi `disabled`; `label` là nội dung trình đọc màn hình đọc lên; `onFocusChange` báo khi focus thay đổi.
+- `Focusable` là một `Box` có thể nhận focus: Enter, một cú click hoặc chạm sẽ gọi `onPress`; nó bị bỏ qua khi `disabled`; `label` là nội dung trình đọc màn hình đọc lên; `onFocusChange` báo khi focus thay đổi; `reach` là khoảng vòng focus của nó vượt ra ngoài hộp, khoảng một danh sách cuộn bằng phím giữ quanh nó (một Focusable có style dưới theme nhận khoảng của vòng focus cộng một lề nhỏ).
 - `List` di chuyển focus giữa các phần tử con bằng các phím mũi tên theo `orientation` của nó, bỏ qua các phần tử con bị vô hiệu hóa, và báo `onSelectedChange`. Focus đến mà không qua các phím mũi tên của nó (một lệnh `focus` vào sâu bên trong, một phím đi vào danh sách mà con trỏ đã cuộn) sẽ chọn phần tử con đang giữ focus, để phím mũi tên kế tiếp đi tiếp từ đó, và cuộn nó vào tầm nhìn đúng chỗ các phím mũi tên lẽ ra để nó. `VirtualList` làm điều tương tự nhưng chỉ render các mục ở gần mục đang chọn.
 - `announce` đọc một thông báo qua trình đọc màn hình của nền tảng; `focus` chuyển focus tới một node, và với `instant` thì đặt ngay các danh sách quanh nó, không có chuyển động cuộn hay chuyển động focus (focus trả lại khi bấm Back).
 - `Focusable` đưa mọi phím tới `onKeyDown` trước, và mọi lần nhấn, theo tọa độ của chính node, tới `onPointerDown`; lần nhấn mà nó nhận được theo sau bởi `onPointerMove` và `onPointerUp`, bằng chuột và bằng cảm ứng; một `Box` báo kích thước của nó qua `onLayout`.

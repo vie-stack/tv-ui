@@ -46,7 +46,7 @@ import { focusMask } from "@tv-ui/component/list/focus-mask";
 import { Link as StyledLink, linkBleed, linkReach } from "@tv-ui/component/link";
 import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as StyledBadge, Dialog as StyledDialog, Menu as StyledMenu, Popover as StyledPopover, Progress as StyledProgress, Select as StyledSelect, Sheet as StyledSheet, Slider as StyledSlider, Spinner as StyledSpinner, Switch as StyledSwitch, ThemeProvider } from "@tv-ui/component";
 import { dragToClose as styledDragToClose } from "@tv-ui/component/dialog/drag";
-import { ELLIPSIS, PRESS_DELAY, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
+import { ELLIPSIS, PRESS_DELAY, focusRing, noRing, revealReach, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
 import { Select as SelectField } from "@tv-ui/component";
 
 /** The address the links specs lead to. */
@@ -1103,6 +1103,60 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(v.end).toBeGreaterThanOrEqual(400);
       expect(heard).toHaveBeenCalled();
       stop();
+      cleanup();
+    });
+
+    spec("reveal: the keys bring a focused node's whole ring into view, with a margin: a link at the page's very bottom, past its end, and a rail's last card", async () => {
+      const refs = { page: undefined as HostNode | undefined, link: undefined as HostNode | undefined, rail: undefined as HostNode | undefined, cards: [] as HostNode[], rows: [] as HostNode[] };
+      const ring = { radius: 8, border: noRing(darkTheme), $focus: { border: focusRing(darkTheme) } };
+      // A rail of cards to the stage's right edge, rows, and last a footer
+      // whose link sits at its very bottom: no padding after it, so its ring lies past the page's end.
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <List ref={(n) => (refs.page = n)} orientation="vertical" y={0} gap={0} width={1920} height={1600} scroll="edge">
+              <Box width={1920} height={300}>
+                <List ref={(n) => (refs.rail = n)} x={0} gap={24} width={1920} height={300} scroll="edge">
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+                    <Focusable ref={(n) => (refs.cards[i] = n)} label={`Card ${i}`} width={300} height={300} style={ring} />
+                  ))}
+                </List>
+              </Box>
+              {[0, 1, 2].map((i) => (
+                <Focusable ref={(n) => (refs.rows[i] = n)} label={`Row ${i}`} y={300 + i * 400} width={1800} height={400} style={ring} />
+              ))}
+              <Box y={1500} width={1800} height={100}>
+                <Focusable ref={(n) => (refs.link = n)} label="Get the apps" y={60} width={200} height={40} style={ring} />
+              </Box>
+            </List>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["scroll"]);
+      const reach = revealReach(darkTheme);
+      await a.layout();
+      await a.focus(refs.cards[0]!);
+      const page = metricsOf(a, refs.page!);
+      const rail = metricsOf(a, refs.rail!, "horizontal");
+      for (let i = 0; i < 9; i++) await a.key("ArrowRight");
+      expect(a.focused()).toBe("Card 9");
+      await a.wait(1000);
+      // Card 9 ends at 9 * 324 + 300 in the rail: its ring and margin end at the stage's right edge.
+      const end = 9 * 324 + 300 + reach - rail.get().offset;
+      expect(end).toBeLessThanOrEqual(1920 + 0.5);
+      expect(end).toBeGreaterThan(1920 - 0.5 - 24);
+      for (let i = 0; i < 4; i++) await a.key("ArrowDown");
+      expect(a.focused()).toBe("Get the apps");
+      await a.wait(1000);
+      // The link ends at 1600, the page's own end: the page goes past it for the ring and margin.
+      const bottom = 1600 + reach - page.get().offset;
+      expect(bottom).toBeLessThanOrEqual(1080 + 0.5);
+      expect(bottom).toBeGreaterThan(1080 - 0.5 - 8);
+      // Back up to the rail: the page rests at its start.
+      for (let i = 0; i < 4; i++) await a.key("ArrowUp");
+      expect(a.focused()).toBe("Card 9");
+      await a.wait(1000);
+      expect(page.get().offset).toBeCloseTo(0, 0);
       cleanup();
     });
 

@@ -61,7 +61,7 @@ interface HostAdapter {
 }
 ```
 
-- `Focusable` is a `Box` that can take focus: Enter, a click or a tap calls `onPress`; it is skipped while `disabled`; `label` is what a screen reader says; `onFocusChange` reports focus.
+- `Focusable` is a `Box` that can take focus: Enter, a click or a tap calls `onPress`; it is skipped while `disabled`; `label` is what a screen reader says; `onFocusChange` reports focus; `reach` is how far its focus look lies outside its box, room a list the keys scroll keeps around it (a styled one under a theme gets its ring's reach and a small margin).
 - `List` moves focus between its children with the arrow keys of its `orientation`, skips disabled children, and reports `onSelectedChange`. Focus that arrives without its arrows (a `focus` given deep inside, a key into a list the pointer scrolled) selects the child that holds it, so the next arrow goes on from there, and scrolls it into view where the arrows would have left it. `VirtualList` does the same while only rendering the items near the selection.
 - `announce` speaks a message through the platform's screen reader; `focus` moves focus to a node, and with `instant` places the lists around it at once, with no scroll or focus animation (focus given back on Back).
 - `Focusable` hands every key to `onKeyDown` first, and every press, in the node's own coordinates, to `onPointerDown`; a press it takes is followed by `onPointerMove` and `onPointerUp`, by mouse and by touch; a `Box` reports its size to `onLayout`.

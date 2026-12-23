@@ -243,6 +243,10 @@ moves the ring inside; `focus.buttons: "ring"` or `focusStyle="ring"` gives a bu
 styled AlertDialog's Cancel and main action do, by the owner's choice: their gray and white fills
 tell them apart, so the focus fill would hide which is which; the exit question is that dialog). An
 outer ring takes no space but a clipping list cuts it: leave `ringReach(theme)` of room.
+The keys' scroll keeps it whole by itself: a focused node's `reach` (base `Focusable` under a theme:
+`revealReach(theme)`, its ring and `REVEAL_MARGIN`; the styled Link: `linkReach(theme) + REVEAL_MARGIN`)
+is room every `edge` list around it keeps, the last child resting the list at its end and past it when
+its ring reaches further. A focusable that draws its own look outside its box gives its own `reach`.
 A text link (the styled Link) has no padding: its box is its text's, so it lines up with the text
 around it, and its hover fill and ring are drawn on a box behind it `linkBleed(theme)` wider on each
 side (`forwardStates`); a clipping parent leaves `linkReach(theme)` of room. An inline text action of

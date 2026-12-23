@@ -592,6 +592,17 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `scrollBar`, else the app's default from `useScrollBar`), a drag and a swipe scroll it as any list;
   without `scroll` it moves the List itself. Spec "scroll: a dialog's scrolling body…" in
   `test/features.tsx`.
+  The keys' scroll shows the focus look whole: a focused node's `reach` (`FocusableProps.reach`: how
+  far its ring lies out of its box; base `Focusable` gives a styled one under a theme
+  `revealReach(theme)`, `ringReach` plus `REVEAL_MARGIN` (4), core `focus-look.ts`; the styled Link
+  `linkReach(theme) + REVEAL_MARGIN`) is room every `edge` list around it keeps on both sides, along
+  either axis and through nested lists; the last child rests the list at its end (its end padding after
+  it), and a ring that reaches past that end still shows whole, the list going that much further
+  (adapter-viestack `extentOf` in `src/adapter.ts`, read by `offsetFor` and `restingOffset`;
+  adapter-solidtv `restingOffset` in `src/reveal.ts`, which `revealNode` runs after each focus change).
+  Spec "reveal: the keys bring a focused node's whole ring into view…" in `test/features.tsx` (a link at
+  a page's very bottom, a rail's last card). It costs about 30 B gzip in base and 140 B in
+  adapter-viestack's core.
   Focus that lands without a list's own arrows (a key into a rail the pointer scrolled, focus memory
   or `useFocus` to a far row, a row a grid makes as focus comes to it) is brought into view too: after
   each focus change, every list around the focused node that leaves it fully or partly hidden scrolls

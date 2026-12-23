@@ -383,21 +383,46 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     return hooks.geometry ? hooks.geometry(list, g) : g;
   }
 
+  /**
+   * The part of `child` a list keeps in view for the focus, along the list's axis, in its content's
+   * coordinates: the child's own box, and the focused node inside it with its `reach` (its ring) on
+   * each side, so the whole ring shows.
+   */
+  function extentOf(list: Node, m: Meta, child: Node): [number, number] {
+    const v = m.vertical;
+    const at = startOf(child, v);
+    let lo = at;
+    let hi = at + sizeOf(child, v);
+    const f = focused;
+    const reach = f ? (metas.get(f)?.props.reach as number | undefined) : undefined;
+    if (f && reach && contains(child, f)) {
+      const o: Orientation = v ? "vertical" : "horizontal";
+      const from = at + placeOf(f, o) - placeOf(child, o);
+      lo = Math.min(lo, from - reach);
+      hi = Math.max(hi, from + sizeOf(f, v) + reach);
+    }
+    return [lo, hi];
+  }
+
   /** Where `list` scrolls when its arrows move to `child`, as its `scroll` says; null when it does not scroll. */
   function offsetFor(list: Node, m: Meta, child: Node): number | null {
     const mode = m.props.scroll ?? "auto";
     if (mode === "none") return null;
     const g = geometry(list);
     if (g.view <= 0) return null;
-    if (g.length <= g.view + 0.5) return 0;
     const v = m.vertical;
+    const [lo, hi] = extentOf(list, m, child);
+    if (g.length <= g.view + 0.5 && hi <= g.view + 0.5) return 0;
     const at = startOf(child, v);
-    const size = sizeOf(child, v);
+    const kids = m.content!.children;
     let offset = m.offset;
     if (mode === "edge") {
-      if (at < offset) offset = child === m.content!.children[0] ? 0 : at;
-      else if (at + size > offset + g.view) offset = at + size - g.view;
-      return Math.min(Math.max(0, offset), g.max);
+      // The first child rests the list at its start, the last at its end (its end padding after it);
+      // a focus ring that reaches past that end still shows whole, the list going that much further.
+      const most = Math.max(g.max, hi - g.view);
+      if (lo < offset) offset = child === kids[0] ? 0 : lo;
+      else if (hi > offset + g.view) offset = child === kids[kids.length - 1] ? most : hi - g.view;
+      return Math.min(Math.max(0, offset), most);
     }
     offset = at - g.start;
     return mode === "auto" ? Math.min(Math.max(0, offset), g.max) : offset;
@@ -408,8 +433,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const m = metas.get(list)!;
     if ((m.props.scroll ?? "auto") === "none") return null;
     const g = geometry(list);
-    const at = startOf(child, m.vertical);
-    if (at >= m.offset - 0.5 && at + sizeOf(child, m.vertical) <= m.offset + g.view + 0.5) return null;
+    const [lo, hi] = extentOf(list, m, child);
+    if (lo >= m.offset - 0.5 && hi <= m.offset + g.view + 0.5) return null;
     const next = offsetFor(list, m, child);
     return next === null || Math.abs(next - m.offset) < 0.5 ? null : next;
   }
