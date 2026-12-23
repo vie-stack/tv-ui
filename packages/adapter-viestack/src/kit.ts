@@ -229,6 +229,11 @@ export interface StagePoint {
  */
 export interface PointerLayer {
   order: number;
+  /**
+   * Hears every finger at once (a pinch: ./gestures). The others hear one: a finger that comes down while
+   * another is down ends that one's press for them as a cancel, and until every finger lifts they hear none.
+   */
+  multi?: boolean;
   down?(p: StagePoint): boolean | void;
   move?(p: StagePoint): boolean | void;
   up?(p: StagePoint, canceled: boolean): boolean | void;
@@ -295,6 +300,11 @@ export interface VieStackInternal {
    * The pointer's scrolling (the wheel, a drag, a glide, a bar) reads it, so it stops before (./scroll).
    */
   ownGeometry?(list: Node): ListGeometry;
+  /**
+   * Set by overscroll: whether `list` is past an end now (pulled, held or springing back). Its offset
+   * there is no place the keys took it, so the pointer's metrics do not stretch its end to it (./scroll).
+   */
+  overscrolled?(list: Node): boolean;
   /** Set by spring-scroll: the spring that moves a list's `content` now, if one does (./mask-slide). */
   spring?(content: Node): SpringOptions | undefined;
   /** Set by truncate: a Text's text as it shows; with a `width` and `maxLines`, cut to its lines (./truncate). */
@@ -336,6 +346,11 @@ export interface VieStackInternal {
   /** The node's box on the stage, laid out now. */
   rect(node: Node): { x: number; y: number; w: number; h: number };
   // --- input ---
+  /**
+   * Sends a pointer event to the layers in order (`only` those it allows; else those `hooks.input` allows),
+   * until one takes it: `extra` is an `up`'s `canceled`, a `wheel`'s event.
+   */
+  dispatch<K extends "down" | "move" | "up" | "wheel" | "menu">(kind: K, p: StagePoint, extra?: unknown, only?: (layer: PointerLayer) => boolean): boolean;
   addLayer(layer: PointerLayer): () => void;
   /** A key layer: runs before the focus engine on each real key. True keeps the key from the focus engine. */
   addKeyLayer(fn: (e: DomKey) => boolean | void): () => void;
@@ -374,6 +389,8 @@ export interface VieStackInternal {
     focused?(node: Node | null, byPointer: boolean, instant?: boolean): void;
     /** The pointer's `usePointer` started, with its options. */
     pointer?(options: PointerOptions): void;
+    /** A pointer event is about to go to the layers: what it returns says which hear it (./touch: one finger at a time). */
+    input?(kind: string, p: StagePoint): ((layer: PointerLayer) => boolean) | void;
     /**
      * A focus change is about to ease a list's content (`content`) along `axis` from where it draws to
      * `next`; `previous` is its target before the change. An extension may move where it starts (the

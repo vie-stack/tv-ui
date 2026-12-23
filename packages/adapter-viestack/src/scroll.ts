@@ -31,7 +31,11 @@ export function scrollMetrics(k: VieStackInternal, list: Node): HostScrollMetric
   const viewport = g.cut ? g.end - g.origin : g.view;
   let content = g.cut ? g.length + g.trail : Math.max(g.length, g.view);
   if (g.length > viewport) content = Math.max(content, rowReach(list, g));
-  return { content: k.ownGeometry ? Math.max(content, viewport + offset) : content, viewport, offset };
+  // A list the keys ran on past its end (`scrollPastEnd`) ends where they left it for the pointer, so it
+  // goes back toward the start but no further on. Only such a list, and never where the overscroll's
+  // rubber band holds it: that is no place the keys took it, and each pull would move its end out.
+  if (k.ownGeometry && offset > g.max && !k.overscrolled?.(list) && k.geometry(list).max > g.max) content = Math.max(content, viewport + offset);
+  return { content, viewport, offset };
 }
 
 /**

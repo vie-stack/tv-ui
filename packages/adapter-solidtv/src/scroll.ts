@@ -41,7 +41,8 @@ export function scrollMetrics(node: ElementNode, o: Orientation): HostScrollMetr
   let content = contentOf(list, o) - past;
   if (content > viewport) content = row ? Math.max(content + row.trail, row.reach) : content + view.trail;
   const offset = restOf(list, o) - position;
-  if (past > 0) content = Math.max(content, viewport + offset);
+  // Never where the overscroll's rubber band holds it: each pull would move its end out.
+  if (past > 0 && !listHooks.overscrolled?.(list)) content = Math.max(content, viewport + offset);
   return { content, viewport, offset };
 }
 

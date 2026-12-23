@@ -296,9 +296,9 @@ runFeatures("viestack", {
         pointer("pointermove", x, y, 1, "touch", finger, time);
         await wait(ms);
       },
-      async touchEnd(x, y, finger = 1, time) {
+      async touchEnd(x, y, finger = 1, time, ms = 600) {
         pointer("pointerup", x, y, 0, "touch", finger, time);
-        await wait(600);
+        await wait(ms);
       },
       async touchCancel(x, y) {
         pointer("pointercancel", x, y, 0, "touch");

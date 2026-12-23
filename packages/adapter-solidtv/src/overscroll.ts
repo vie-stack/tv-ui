@@ -15,6 +15,7 @@ import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
 import { canScroll, dragAxis, eventTime, isDrag, maxScroll, TOUCH_SLOP, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll, PointerOptions, TargetFilter } from "@tv-ui/base";
 import { inTopLayer } from "./layer";
+import { listHooks } from "./list-hooks";
 import { pullHooks } from "./pull-hooks";
 import { animationFrames, prefersReducedMotion } from "./motion";
 import { barAt, inside, ratio, scroll, scrollListTo, scrollMetrics, shown } from "./scroll";
@@ -62,6 +63,8 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       frames: animationFrames,
       limit,
     });
+    // Where it holds a list past an end, the list's metrics keep its own end (./scroll).
+    listHooks.overscrolled = (list) => os.active(list);
     const on = (list: ElementNode, touch: boolean) => {
       const own = (list as { overscroll?: boolean }).overscroll;
       return own !== false && (own === true || all) && (input === "any" || touch) && !prefersReducedMotion();
