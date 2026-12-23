@@ -132,3 +132,88 @@ test("the skeleton is as tall as the rail, its numbers and posters where the rai
   expect(posters.map((n) => n.get("x"))).toEqual(shown.map((r) => at.left(Number(r)) + at.room(Number(r))));
   expect(numbers(rest)).toEqual(["5", "6", "7", "8", "9", "10"]);
 });
+
+test("numberOutline draws a line inside each number's digits, in its color, at the number's place and size; none by default", async () => {
+  const at = await layoutOf();
+  const svgs = (root: TestNode) => numberNodes(root).map((n) => decodeURIComponent(String(n.props.src)));
+  const { root: plain } = await mount(() => <RankRail items={items} />);
+  expect(svgs(plain).some((s) => s.includes("stroke"))).toBe(false);
+
+  const [color, setColor] = createSignal<Color>("#ffffffff");
+  const { root } = await mount(() => <RankRail items={items} numberOutline={color()} />);
+  cards(root).forEach((card, i) => {
+    const [number, outline, poster] = card.children as [TestNode, TestNode, TestNode];
+    expect(String(outline.props.src)).toContain(encodeURIComponent("stroke"));
+    // On the digits, as large: nothing grows or moves.
+    for (const key of ["x", "y", "width", "height"] as const) expect(outline.get(key)).toBe(number.get(key));
+    expect(number.get("width")).toBe(at.numberWidth(i + 1));
+    expect(outline.get("color")).toBe("#ffffffff");
+    expect(poster.get("x")).toBe(at.room(i + 1));
+  });
+  // Cut to the digits' ink: the line lies inside them. 3 stage pixels by default on a 240 poster: 6 units stroked, half of it cut.
+  const svg = svgs(root)[1]!;
+  expect(svg).toContain('clip-path="url(#c)"');
+  const units = Number(/stroke-width="([\d.]+)"/.exec(svg)![1]);
+  expect((units / 2) * (at.numberHeight / 100)).toBeCloseTo(3, 1);
+  // A new color recolors it in place.
+  const node = cards(root)[0]!.children[1];
+  setColor("#000000ff");
+  flush();
+  expect(cards(root)[0]!.children[1]).toBe(node);
+  expect((node as TestNode).get("color")).toBe("#000000ff");
+
+  const { root: wide } = await mount(() => <RankRail items={items} numberOutline="#ffffffff" numberOutlineWidth={6} />);
+  const wider = Number(/stroke-width="([\d.]+)"/.exec(svgs(wide)[1]!)![1]);
+  expect((wider / 2) * (at.numberHeight / 100)).toBeCloseTo(6, 1);
+
+  const { root: skeleton } = await mount(() => <RankRailSkeleton width={1000} numberOutline="#ffffffff" />);
+  expect(svgs(skeleton).filter((s) => s.includes("stroke")).length).toBe(svgs(skeleton).length / 2);
+});
+
+/** A digit's contours as polylines: each quadratic curve cut into 24 straight pieces. */
+function contoursOf(d: string): [number, number][][] {
+  const t = d.match(/[MQLHVZ]|-?\d*\.?\d+/g)!;
+  const out: [number, number][][] = [];
+  let i = 0;
+  let cmd = "";
+  let cur: [number, number] = [0, 0];
+  const num = () => Number(t[i++]);
+  while (i < t.length) {
+    if (/[A-Z]/.test(t[i]!)) cmd = t[i++]!;
+    if (cmd === "Z") continue;
+    if (cmd === "M") {
+      cur = [num(), num()];
+      out.push([cur]);
+      cmd = "L";
+      continue;
+    }
+    const line = out[out.length - 1]!;
+    if (cmd === "Q") {
+      const c = [num(), num()];
+      const p: [number, number] = [num(), num()];
+      for (let k = 1; k <= 24; k++) {
+        const u = k / 24;
+        line.push([0, 1].map((j) => (1 - u) ** 2 * cur[j]! + 2 * (1 - u) * u * c[j]! + u * u * p[j]!) as [number, number]);
+      }
+      cur = p;
+    } else {
+      cur = cmd === "H" ? [num(), cur[1]] : cmd === "V" ? [cur[0], num()] : [num(), num()];
+      line.push(cur);
+    }
+  }
+  return out;
+}
+
+test("each digit is one silhouette: no contour crosses itself or another, so an outline draws no seam inside a digit", () => {
+  const crosses = (a: number[], b: number[], c: number[], d: number[]) => {
+    const side = (p: number[], q: number[], r: number[]) => Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
+    return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+  };
+  DIGITS.forEach(([, d], digit) => {
+    const edges = contoursOf(d).flatMap((line) => line.map((p, k) => [p, line[(k + 1) % line.length]!] as const));
+    const found: string[] = [];
+    for (let a = 0; a < edges.length; a++)
+      for (let b = a + 2; b < edges.length; b++) if (crosses(edges[a]![0], edges[a]![1], edges[b]![0], edges[b]![1])) found.push(`${edges[a]![0]} ${edges[b]![0]}`);
+    expect(found, `digit ${digit}`).toEqual([]);
+  });
+});

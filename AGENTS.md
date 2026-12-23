@@ -1511,6 +1511,15 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   same place (the poster's box has a `zIndex`, or @solidtv/renderer, which draws its texts after its boxes, puts the text
   over it). `useRankLayout(cardWidth)` gives those places; the rail, `RankRailSkeleton` (the numbers drawn, the posters'
   places filled) and an app's own `CardPlace` all read it, never a second copy.
+- `numberOutline` (a `Color`; none by default) outlines the numbers: a second white SVG over the digits, tinted the
+  same way (`outlineSvg`: the digits' edges stroked at twice `numberOutlineWidth`, default 1.4 % of the numbers' height,
+  3 stage pixels on a 240 poster, and cut to their ink with a `clipPath`), so the line lies inside the digits, no number
+  grows or moves, the ring and a focus mask stay on the poster, and a theme switch recolors it in place. It fades to
+  60 % at the foot, less than the digits. `RankRailSkeleton` takes both too. No adapter strokes a text: the `Text`
+  fallback (no `image` extension) draws no outline. Spec "numberOutline draws a line inside…" in `rank-rail.test.tsx`.
+  Each digit in `digits.ts` is one silhouette, no contour crossing itself (the font's joins in 3, 5, 6, 8 and 9 doubled back
+  in a short spur, which the outline drew as a seam inside the digit; spec "each digit is one silhouette…"): keep it so
+  when a digit's outline changes.
 - The number and the poster are one focusable, so a press on either opens the title; the ring, the hover look and a
   finger's shade are the poster's alone. The rail wraps the `focusMask` it is given: the list reports the whole item's
   place, and the mask gets the poster's, its right end. A box in the page's color lies behind the poster, so the hover

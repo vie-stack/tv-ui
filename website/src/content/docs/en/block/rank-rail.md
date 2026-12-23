@@ -48,6 +48,23 @@ import { focusMask } from "@tv-ui/component/list/focus-mask";
 />;
 ```
 
+## Outlined numbers
+
+<tv-preview name="block/rank-rail/outline"></tv-preview>
+
+`numberOutline` draws a line around each number's digits, inside their edges: the numbers keep their size and place, and the ring stays on the poster. Digits in a quiet color with an outline in the text's color read on any page, light or dark.
+
+```tsx
+const theme = useTheme();
+
+<RankRail
+  title="Top 10 this week"
+  items={top}
+  numberColor={theme.colors.muted}
+  numberOutline={theme.colors.foreground}
+/>;
+```
+
 ## While it loads
 
 <tv-preview name="block/rank-rail/skeleton"></tv-preview>
@@ -69,12 +86,14 @@ Every [ContentRail](/blocks/rail#props) prop except `variant` (always `poster`),
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `numberColor` | `Color` | `colors.mutedForeground` | The numbers' color at the top; they fade to 30% of it at the bottom. |
+| `numberOutline` | `Color` | none | An outline around the numbers' digits, drawn inside their edges; it fades to 60% at the bottom. |
+| `numberOutlineWidth` | `number` | 1.4% of the numbers' height | The outline's width in stage pixels: 3 on a 240 poster. |
 
 The numbers follow `cardWidth`: their digits are 0.64 of the poster's height.
 
-They are drawn as vector images, so they need the adapter's `image` extension. Without it they are plain text in the theme's font, in the same place.
+They are drawn as vector images, so they need the adapter's `image` extension. Without it they are plain text in the theme's font, in the same place, with no outline.
 
-`RankRailSkeleton` takes `x`, `y`, `width`, `title`, `cardWidth`, `numberColor`, `from` (the first rank it draws, in its own place, for a rail whose first cards are made; default 1) and `count` (the last rank; default 10).
+`RankRailSkeleton` takes `x`, `y`, `width`, `title`, `cardWidth`, `numberColor`, `numberOutline`, `numberOutlineWidth`, `from` (the first rank it draws, in its own place, for a rail whose first cards are made; default 1) and `count` (the last rank; default 10).
 
 `rankRailHeight(theme, { title, cardWidth })` is the rail's height, and `useRankLayout(() => cardWidth)` gives the places of its numbers and posters, for a placeholder of your own.
 
