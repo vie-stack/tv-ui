@@ -50,3 +50,10 @@ export function clearCursor(): void {
  * (drag-scroll's `grab` over a list that drags); "" for none.
  */
 export const cursorArea: { at?: (x: number, y: number) => string } = {};
+
+/**
+ * The wheel over a gesture target, asked before the lists' wheel (./scroll) reads an event: the gestures
+ * extension sets it, and it returns true when a target took the event. The target lies over the lists under
+ * it, and every extension's window listener hears the wheel in the order the extensions were added.
+ */
+export const wheelFirst: { take?: (e: WheelEvent) => boolean } = {};

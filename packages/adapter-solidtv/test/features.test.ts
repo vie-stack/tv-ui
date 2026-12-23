@@ -81,12 +81,7 @@ function labels(node: ElementNode, out: string[] = []): string[] {
 }
 
 // Fixed on main by the CardGrid change (the focus manager drops a node taken off the stage); this branch predates it.
-const SKIP = [
-  "a focused node taken off the stage leaves nothing focused: activeNode is null",
-  // The scroll extension's window listener hears the wheel before the gestures' (both capture, in the order the
-  // extensions were added): a list under a target takes it. Fixed under adapter-viestack (its layers' order).
-  "gestures: the wheel over a target is the target's, even over a list that scrolls the same way; beside it the list scrolls",
-];
+const SKIP = ["a focused node taken off the stage leaves nothing focused: activeNode is null"];
 
 runFeatures("solidtv", {
   extensions,

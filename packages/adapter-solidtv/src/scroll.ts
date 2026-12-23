@@ -7,7 +7,7 @@ import { Config, ElementNode, activeElement } from "@solidtv/solid";
 import { smoothScrollAt, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll, HostScrollBarInput, HostScrollMetrics, HostWheelEvent, PointerOptions, TargetFilter } from "@tv-ui/base";
 import type { Orientation } from "@tv-ui/core";
-import { clearCursor, holdCursor } from "./cursor";
+import { clearCursor, holdCursor, wheelFirst } from "./cursor";
 import { inTopLayer } from "./layer";
 import { listHooks } from "./list-hooks";
 import { animationFrames, prefersReducedMotion } from "./motion";
@@ -307,6 +307,11 @@ function listen(ignoreTarget?: TargetFilter): () => void {
   };
   const onWheel = (e: WheelEvent) => {
     if (ignoreTarget?.(e.target)) return;
+    // A gesture target under the pointer takes the wheel before the lists under it (./gestures).
+    if (wheelFirst.take?.(e)) {
+      e.stopImmediatePropagation();
+      return;
+    }
     usePointerMode();
     const ctrl = !!e.ctrlKey;
     const [x, y] = stagePoint(e);

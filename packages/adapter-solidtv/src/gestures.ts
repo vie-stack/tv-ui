@@ -7,7 +7,7 @@
 import { runWithOwner } from "solid-js";
 import { Config, type ElementNode } from "@solidtv/solid";
 import type { HostAdapterExtension, HostGesturePointer, HostGestureTarget, HostNode, HostPointerType } from "@tv-ui/base";
-import { cursorArea } from "./cursor";
+import { cursorArea, wheelFirst } from "./cursor";
 import { pointerExtension } from "./pointer-extension";
 import { hitPath, pressTarget } from "./press";
 
@@ -124,13 +124,16 @@ const listen = pointerExtension((root, options) => {
   const onGesture = (e: Event) => {
     if (held && e.cancelable) e.preventDefault();
   };
-  const onWheel = (e: WheelEvent) => {
-    if (options.ignoreTarget?.(e.target)) return;
+  // The wheel events a target took already, through ./scroll's `wheelFirst`, are not taken twice.
+  const taken = new WeakSet<WheelEvent>();
+  const takeWheel = (e: WheelEvent): boolean => {
+    if (taken.has(e)) return true;
+    if (options.ignoreTarget?.(e.target)) return false;
     const x = e.clientX / ratio();
     const y = e.clientY / ratio();
     const node = held?.node ?? targetAt(root, x, y);
     const target = node && targets.get(node);
-    if (!node || !target?.onWheel) return;
+    if (!node || !target?.onWheel) return false;
     const event = {
       x: x - ((node.lng.absX as number) || 0),
       y: y - ((node.lng.absY as number) || 0),
@@ -141,10 +144,16 @@ const listen = pointerExtension((root, options) => {
       meta: !!e.metaKey,
       shift: !!e.shiftKey,
     };
-    if (runWithOwner(null, () => target.onWheel!(event)) !== true) return;
-    e.stopImmediatePropagation();
+    if (runWithOwner(null, () => target.onWheel!(event)) !== true) return false;
+    taken.add(e);
     if (e.cancelable) e.preventDefault();
+    return true;
   };
+  const onWheel = (e: WheelEvent) => {
+    if (takeWheel(e)) e.stopImmediatePropagation();
+  };
+  const wheelBefore = wheelFirst.take;
+  wheelFirst.take = (e) => takeWheel(e) || (wheelBefore?.(e) ?? false);
   // Hover's cursor over a point no pressable covers: the target's, else what was there before.
   const before = cursorArea.at;
   cursorArea.at = (x, y) => {
@@ -167,6 +176,7 @@ const listen = pointerExtension((root, options) => {
   for (const [type, fn, o] of on) window.addEventListener(type, fn, o);
   return () => {
     cursorArea.at = before;
+    wheelFirst.take = wheelBefore;
     held = null;
     for (const [type, fn, o] of on) window.removeEventListener(type, fn, o);
   };
