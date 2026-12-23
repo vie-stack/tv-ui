@@ -6,7 +6,7 @@
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
 import { createSignal, Show, type Element } from "solid-js";
-import { Box, Button, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Tooltip, createMarqueeTrigger, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
+import { Box, Button, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Tooltip, createMarqueeTrigger, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
 import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
@@ -80,6 +80,7 @@ export const FEATURES = [
   "desktop",
   "pointerTarget",
   "gestures",
+  "pagePlace",
 ] as const;
 export type FeatureName = (typeof FEATURES)[number];
 
@@ -114,6 +115,7 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   desktop: "desktop",
   pointerTarget: "pointer-target",
   gestures: "gestures",
+  pagePlace: "page-place",
 };
 
 /** A mounted app, driven as a browser drives it. Points are stage pixels. */
@@ -8562,6 +8564,72 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.wait(400);
       expect(genres()).toBe(false);
       expect(pressed).toEqual(["genres"]);
+      cleanup();
+    });
+    spec("pagePlace: a node's place on the page follows its list's scroll, cut by the box that clips it, null off the stage or under a layer above it, and stops when asked", async () => {
+      const refs = { list: undefined as HostNode | undefined, rows: [] as HostNode[] };
+      const [layer, setLayer] = createSignal<"none" | "corner" | "full">("none");
+      const app = () => (
+        <Box width={1920} height={1080}>
+          <Box y={100} width={1920} height={600} clip>
+            <List ref={(n) => (refs.list = n)} orientation="vertical" gap={0} width={1800} height={2000} scroll="edge">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Button ref={(n) => (refs.rows[i] = n)} label={`Row ${i}`} y={i * 400} width={1800} height={400} />
+              ))}
+            </List>
+            <ScrollBar target={() => refs.list} x={1904} y={0} height={600} show="always" />
+          </Box>
+          <Show when={layer() !== "none"}>
+            <Layer x={0} y={0} width={layer() === "full" ? 1920 : 200} height={layer() === "full" ? 1080 : 100} onBack={() => setLayer("none")}>
+              <Button label="Close" width={200} height={100} />
+            </Layer>
+          </Show>
+        </Box>
+      );
+      const a = await mount(app, ["pagePlace", "scroll", "focusScope", "overlay"]);
+      await a.layout();
+      const host = a.host();
+      const seen: (HostPagePlace | null)[] = [];
+      const off: (HostPagePlace | null)[] = [];
+      const stop = host.pagePlace!(refs.rows[1]!, (p) => seen.push(p));
+      stops.push(stop);
+      stops.push(host.pagePlace!(refs.rows[4]!, (p) => off.push(p)));
+      const last = () => seen[seen.length - 1];
+      // Row 1 starts at 500 in a box that clips at 700: its whole box, and the part that shows.
+      expect(last()).toEqual({ box: { x: 0, y: 500, width: 1800, height: 400 }, clip: { x: 0, y: 500, width: 1800, height: 200 } });
+      // Row 4 lies below the clipping box: it shows nothing.
+      expect(off).toEqual([null]);
+      const calls = seen.length;
+      await a.wait(50);
+      // Nothing moved: nothing is called again.
+      expect(seen.length).toBe(calls);
+      // The wheel scrolls the list 300 up: the place follows, now whole inside the box.
+      await a.mouseMove(500, 300);
+      await a.wheel(500, 300, 0, 300);
+      await a.wait(400);
+      await a.layout();
+      await a.wait(50);
+      expect(last()).toEqual({ box: { x: 0, y: 200, width: 1800, height: 400 }, clip: { x: 0, y: 200, width: 1800, height: 400 } });
+      // A layer in the corner, away from the row, hides nothing; one over the row hides it.
+      setLayer("corner");
+      await a.wait(50);
+      expect(last()).not.toBeNull();
+      setLayer("none");
+      await a.wait(50);
+      setLayer("full");
+      await a.wait(50);
+      expect(last()).toBeNull();
+      setLayer("none");
+      await a.wait(50);
+      expect(last()).toEqual({ box: { x: 0, y: 200, width: 1800, height: 400 }, clip: { x: 0, y: 200, width: 1800, height: 400 } });
+      // Stopped, it is called no more, whatever moves.
+      stop();
+      const stopped = seen.length;
+      await a.wheel(500, 300, 0, -300);
+      await a.wait(400);
+      await a.layout();
+      await a.wait(50);
+      expect(seen.length).toBe(stopped);
       cleanup();
     });
   });

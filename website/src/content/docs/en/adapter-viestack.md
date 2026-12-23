@@ -139,6 +139,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | `setCursor`, the input method beside the caret, `FocusScope`'s `global`, `ignoreWhileEditing` and `onHoverWithin` | `@tv-ui/adapter-solidtv/desktop` | `@tv-ui/adapter-viestack/desktop` |
 | `pointerTarget` (a box that takes the pointer where no focusable is: a dialog's title region) | `@tv-ui/adapter-solidtv/pointer-target` | `@tv-ui/adapter-viestack/pointer-target` |
 | `gestures` (a box that takes every finger of a pinch, the mouse and the wheel where no focusable is: the Picture Viewer) | `@tv-ui/adapter-solidtv/gestures` | `@tv-ui/adapter-viestack/gestures` |
+| `pagePlace` (where a node shows on the page, frame by frame, for a DOM element laid over the canvas: an [Ad Slot](/components/ad-slot)) | `@tv-ui/adapter-solidtv/page-place`: the renderer's absolute place, cut by each `clipping` box | `@tv-ui/adapter-viestack/page-place`: the node's live rect, cut by each `clip` box |
 | `ref` | an `ElementNode` | a `Node` of @js-stack/renderer |
 | Library props on kit boxes | @solidtv/solid's, by declaration merging | none, except the three the blocks use (below) |
 
