@@ -409,7 +409,7 @@ Every [base Dialog](/base/dialog#props) prop is accepted (`open`, `defaultOpen`,
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `title` | `string` | | The heading, in the theme's `lg` type; also announced. A long one wraps in the room the icon and the × leave, never under the ×. |
+| `title` | `string` | | The heading, in the theme's `lg` type and title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face); also announced. A long one wraps in the room the icon and the × leave, never under the ×. |
 | `description` | `string` | | Text under the title, muted; also announced. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Where the header's title and description sit; `"center"` centers them across the full header width. |
 | `icon` | `Element` | | Before the title. |

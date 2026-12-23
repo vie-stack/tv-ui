@@ -15,13 +15,13 @@ import { createFocusVisible } from "@tv-ui/adapter-viestack/focus-visible";
 import { touch } from "@tv-ui/adapter-viestack/touch";
 import { truncate } from "@tv-ui/adapter-viestack/truncate";
 import { overlay } from "@tv-ui/adapter-viestack/overlay";
-import { usePointer, type HostAdapterExtension, type ExternalTarget } from "@tv-ui/base";
+import { addFontFace, usePointer, type HostAdapterExtension, type ExternalTarget } from "@tv-ui/base";
 import { darkTheme } from "@tv-ui/component";
 import type { Element } from "solid-js";
 import { appRoot, setupBrowser, type BrowserOptions } from "./browser";
 import { hasTouch, startsWithPointer, stage as defaultStage, type Stage } from "./stage";
 import { touchRendererOptions } from "./touch-renderer";
-import { APP_FONT } from "./font";
+import { fontFile, type AppWeight } from "./font";
 
 export { PHONE_UPLOAD_BYTES, touchRendererOptions } from "./touch-renderer";
 import { globalScope } from "@tv-ui/core";
@@ -63,6 +63,13 @@ export interface VieStackStartOptions {
   fontUrl?: string;
   /** The URL the app is served from, ending in "/": where the default font is. Default `appRoot()`. */
   root?: string;
+  /**
+   * The kit font's other faces to load, by weight: `[600]` Geist SemiBold, the weight the kit's
+   * themes give titles and headings (`typography.weight`), `500` Geist Medium. Each is one more web
+   * font to download (about 20 KB); text in a weight not loaded draws regular, never a bold the
+   * browser makes up. Default none.
+   */
+  weights?: readonly AppWeight[];
   /** Default extensions to leave out, by name: `off: ["touch", "focusVisible"]`. Their code stays in the bundle. */
   off?: readonly VieStackDefault[];
   /** Replaces the default extensions (see {@link vieStackDefaults}): only these apply. */
@@ -107,9 +114,17 @@ export async function startVieStack(options: VieStackStartOptions = {}) {
   const stage = options.stage ?? defaultStage;
   const theme = options.theme ?? darkTheme;
   const family = theme.typography.fontFamily;
-  const fontUrl = options.fontUrl ?? `${options.root ?? appRoot()}fonts/${APP_FONT}.woff`;
-  const font = new FontFace(family, `url(${fontUrl})`);
-  document.fonts.add(await font.load());
+  const root = options.root ?? appRoot();
+  const weights = options.weights ?? [];
+  // The regular face and each weight asked for, all at once, under the family's name: the browser
+  // picks a face by the weight Canvas2D asks for (`fontFace`, so only a loaded one).
+  const faces = [400, ...weights].map((weight) =>
+    new FontFace(family, `url(${weight === 400 ? (options.fontUrl ?? `${root}fonts/${fontFile()}.woff`) : `${root}fonts/${fontFile(weight as AppWeight)}.woff`})`, {
+      weight: String(weight),
+    }).load(),
+  );
+  for (const face of await Promise.all(faces)) document.fonts.add(face);
+  for (const weight of weights) addFontFace(family, weight);
 
   const target = typeof options.target === "string" ? document.getElementById(options.target) : (options.target ?? document.getElementById("app"));
   const renderer: Renderer = createRenderer({

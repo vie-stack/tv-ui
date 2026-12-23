@@ -46,7 +46,7 @@ Use `onFocusItem` to follow the focus, for example to show the focused title in 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `items` | `readonly T[]` (`T extends CardItem`) | required | The cards. |
-| `title` | `string` | | Heading above the row. |
+| `title` | `string` | | Heading above the row. In the theme's heading weight (`typography.weight.heading`). |
 | `variant` | `"poster" \| "landscape" \| "square"` | `"poster"` | Card shape. |
 | `cardWidth` | `number` | the variant's | Artwork width of each card. |
 | `showText` | `boolean` | the variant's | Titles under the cards. |

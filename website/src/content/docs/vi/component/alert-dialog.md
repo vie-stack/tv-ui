@@ -161,7 +161,7 @@ Mọi prop của [Dialog](/components/dialog#props) đều được nhận trừ
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
-| `title` | `string` | | Bắt buộc: câu hỏi. |
+| `title` | `string` | | Bắt buộc: câu hỏi. Theo độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó). |
 | `description` | `string` | | Điều sẽ xảy ra, trong một hai câu. |
 | `titleAlign` | `"start" \| "center"` | `"center"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa từng dòng của chúng theo toàn bộ chiều rộng phần đầu. |
 | `icon` | `Element` | | Trước tiêu đề. |

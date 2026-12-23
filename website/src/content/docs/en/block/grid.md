@@ -122,7 +122,7 @@ There is no prop to set, and a short grid that fits makes all its rows. It needs
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `items` | `readonly T[]` (`T extends CardItem`) | required | The cards, row by row. |
-| `title` | `string` | | Heading above the grid. |
+| `title` | `string` | | Heading above the grid. In the theme's heading weight (`typography.weight.heading`). |
 | `columns` | `number` | as many as fit in `width`; else `6` (poster), `4` (landscape) | Cards per row. With a `width`, as many cards of `cardWidth` as fit with the theme's `spacing.md` between them. |
 | `variant` | `"poster" \| "landscape" \| "square"` | `"poster"` | Card shape. |
 | `cardWidth` | `number` | the variant's | Artwork width. With a `width`, the least: the cards grow, keeping their shape, so the columns fill the width exactly (see [Equal margins](#equal-margins)). |

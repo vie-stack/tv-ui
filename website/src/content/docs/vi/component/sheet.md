@@ -284,7 +284,7 @@ Mọi prop của [Sheet base](/base/sheet#props) đều được nhận (`side`,
 | --- | --- | --- | --- |
 | `side` | `"left" \| "right" \| "top" \| "bottom"` | `"right"` | Cạnh mà nó trượt vào. |
 | `size` | `number` | `640`, `400` | Chiều rộng (trái, phải) hoặc chiều cao (trên, dưới). |
-| `title` | `string` | | Tiêu đề; cũng được đọc lên. |
+| `title` | `string` | | Tiêu đề; cũng được đọc lên. Theo độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó). |
 | `description` | `string` | | Văn bản dưới tiêu đề; cũng được đọc lên. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
 | `icon` | `Element` | | Trước tiêu đề. |

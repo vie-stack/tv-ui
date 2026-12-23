@@ -112,6 +112,7 @@ Both themes share everything except colors.
 | `spacing` | `xs` 8, `sm` 16, `md` 24, `lg` 40, `xl` 64 |
 | `typography.fontFamily` | `"Geist"` (Geist 400, the docs site's font; `startSolidTV` and `startVieStack` load it, see [New app](/docs/new-app#fonts); started another way, load it as your adapter requires: with adapter-solidtv, @solidtv/solid's `loadFonts`) |
 | `typography.sm` / `md` / `lg` | 24/32, 30/40, 40/52 (font size / line height) |
+| `typography.weight` | `title` 600, `heading` 600: a dialog's, a sheet's, an alert dialog's, an empty state's and a page's title (a title page's, a hero's without its logo, a player's), and a rail's, a grid's, a search's results and an alert's title draw semibold. An app draws them so once it loads Geist SemiBold (`weights: [600]` on its start, see [Fonts](/docs/new-app#fonts)); without it they draw regular, as before. Set `weight: {}` for regular titles, or other weights per role. |
 | `typography.display` | not set: a hero's or a page's title is `lg` times 1.6. `narrowTheme` sets it on a phone held upright ([New app](/docs/new-app#phones-held-upright)). |
 | `spacing.narrow` | not set: a phone held upright keeps `spacing.md` at its sides. `narrowTheme` sets it to 16 CSS pixels in stage pixels ([New app](/docs/new-app#phones-held-upright)). |
 | `focus` | `ringWidth` 4, `ring` `"outer"`, `ringOffset` 3, `buttons` `"fill"`, `scale` 1 (no scale on focus) |
@@ -147,6 +148,25 @@ Both themes share everything except colors.
 | `sheetOverlay` | not set | not set |
 
 `overlay` is the scrim behind a [Dialog](/components/dialog) and an [Alert Dialog](/components/alert-dialog) (and a sheet docked at the bottom), black at 80% when the theme leaves it unset; `sheetOverlay` the lighter one behind a [Sheet](/components/sheet) from a side, so the app beside it still reads: `overlay` when only that is set, else black at 60%. The desktop themes set both to black at 70%.
+
+## Font weights
+
+Text takes a weight through `Text`'s `fontWeight` (400 regular, 500 medium, 600 semibold, 700 bold), and the styled components and blocks take theirs from `typography.weight`. The kit ships Geist's 400, 500 and 600 faces; an app loads the ones it draws (`weights` on its start), and a weight whose face is not loaded draws in the nearest lighter one that is, else regular: never with no text, and never a bold the browser makes up. A text is measured, wrapped and cut in the face it draws in. Each line below is drawn by the library, in the face named before it; the panel is a title in the theme's title weight over its description:
+
+<tv-preview name="component/theme/weights"></tv-preview>
+
+```tsx
+const theme = useTheme();
+const type = theme.typography;
+<Text
+  fontFamily={type.fontFamily}
+  fontWeight={type.weight?.title}
+  fontSize={type.lg.fontSize}
+  lineHeight={type.lg.lineHeight}
+>
+  Sonic the Hedgehog 4
+</Text>;
+```
 
 ## Focus and remote keys
 

@@ -104,8 +104,9 @@ display-only component); never rename one.
   light: call them inside the preview component, never at module level. Type no text, fill or
   surface color as a literal in a base preview; a status color that reads on both (a red count, a
   green dot) may stay. `theme.tsx`, which shows a custom theme, is the one exception.
-- Preview text is drawn from the MSDF font atlas in `website/public/fonts` (Geist 400, the
-  Vietnamese pack), which holds only the characters listed in `website/src/previews/FONTS.md`. A
+- Preview text is drawn from the MSDF font atlases in `website/public/fonts` (Geist 400, and its
+  500 and 600 faces, which the preview stage loads, so titles show semibold as in an app that loads
+  them; each the Vietnamese pack), which hold only the characters listed in `website/src/previews/FONTS.md`. A
   character outside it (a new symbol, a letter of another script) draws nothing: add it to
   `scripts/fonts/build-font.py` and rebuild the atlases as FONTS.md says.
 - The code block under a preview shows what the preview does, written as an app would write it

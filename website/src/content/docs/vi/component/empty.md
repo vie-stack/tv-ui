@@ -111,7 +111,7 @@ Mọi prop của [Empty base](/base/empty#props) trừ `media`, `title`, `descri
 | --- | --- | --- | --- |
 | `icon` | `string \| Element` | | Một ký tự trong vòng tròn mờ, hoặc bất kỳ phần tử nào. |
 | `media` | `Element` | | Media của riêng bạn, không có vòng tròn. Ưu tiên hơn `icon`. |
-| `title` | `string` | | Thứ đang thiếu. |
+| `title` | `string` | | Thứ đang thiếu. Theo độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó). |
 | `description` | `string` | | Vì sao, và nên làm gì tiếp. Xuống dòng trong chiều rộng. |
 | `actions` | `{ label, onPress?, variant? }[] \| Element` | | Các nút (nút đầu là primary), hoặc một phần tử. |
 | `children` | `Element` | | Mọi thứ sau các action. |

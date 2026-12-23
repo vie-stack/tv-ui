@@ -1,5 +1,5 @@
 import { For, createMemo, omit, type Element } from "solid-js";
-import { emptyLabel, borderWidth } from "@tv-ui/core";
+import { emptyLabel, borderWidth, type FontWeight } from "@tv-ui/core";
 import { Box, Empty as BaseEmpty, Text, useMeasureText, type EmptyProps as BaseEmptyProps, type OmitProps } from "@tv-ui/base";
 import { Button, type ButtonVariant } from "../button";
 import { useTheme } from "../theme";
@@ -56,9 +56,11 @@ export function Empty(props: EmptyProps): Element {
   const pad = () => (framed() ? (size() === "sm" ? theme.spacing.md : theme.spacing.xl) : 0);
   const width = () => props.width ?? 960;
   const textWidth = () => width() - 2 * pad();
-  const font = (t: { fontSize: number }) => ({ fontFamily: theme.typography.fontFamily, fontSize: t.fontSize });
+  // The title in the theme's title weight, measured in it.
+  const titleWeight = () => theme.typography.weight?.title;
+  const font = (t: { fontSize: number }, fontWeight?: FontWeight) => ({ fontFamily: theme.typography.fontFamily, fontWeight, fontSize: t.fontSize });
   // A line that fits is drawn at its own width, so the column centers it; a longer one wraps.
-  const fit = (text: string, t: { fontSize: number }) => (measure(text, font(t)) > textWidth() ? textWidth() : undefined);
+  const fit = (text: string, t: { fontSize: number }, fontWeight?: FontWeight) => (measure(text, font(t, fontWeight)) > textWidth() ? textWidth() : undefined);
 
   // The icon sits in a box as high as the icon size, plus a little room before the title. Media of
   // your own is drawn as it is.
@@ -108,7 +110,14 @@ export function Empty(props: EmptyProps): Element {
       media={props.media ?? (props.icon === undefined ? undefined : icon())}
       title={
         props.title ? (
-          <Text fontFamily={theme.typography.fontFamily} fontSize={titleType().fontSize} lineHeight={titleType().lineHeight} width={fit(props.title, titleType())} color={c.foreground}>
+          <Text
+            fontFamily={theme.typography.fontFamily}
+            fontWeight={titleWeight()}
+            fontSize={titleType().fontSize}
+            lineHeight={titleType().lineHeight}
+            width={fit(props.title, titleType(), titleWeight())}
+            color={c.foreground}
+          >
             {props.title}
           </Text>
         ) : undefined

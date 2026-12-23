@@ -16,7 +16,7 @@ export const truncate: HostAdapterExtension = (adapter) => {
   textHooks.cut = (props) => {
     const c = props.children;
     if (!props.width || !props.maxLines || props.truncate === "word" || (typeof c !== "string" && typeof c !== "number")) return c;
-    const font = { fontFamily: props.fontFamily, fontSize: props.fontSize };
+    const font = { fontFamily: props.fontFamily, fontWeight: props.fontWeight, fontSize: props.fontSize };
     return truncateText(String(c), props.width, props.maxLines, (s) => measureText(s, font));
   };
   return adapter;

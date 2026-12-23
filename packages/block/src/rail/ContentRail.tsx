@@ -139,7 +139,7 @@ export function ContentRail<T extends CardItem = CardItem>(props: ContentRailPro
   const rail = (x: number | undefined, y: number | undefined) => (
     <Box direction="column" gap={theme.spacing.xs} x={x} y={y} width={props.width} height={titleHeight() + rowHeight()}>
       <Show when={props.title}>
-        <Text {...textOf(theme, "md")}>{props.title}</Text>
+        <Text {...textOf(theme, "md", undefined, "heading")}>{props.title}</Text>
       </Show>
       {/* No width on the list: it scrolls by its own length against the screen (or a clipping parent). */}
       {mask

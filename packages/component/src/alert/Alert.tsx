@@ -222,7 +222,13 @@ export function Alert(props: AlertProps): Element {
         <>
           <Box direction="column" gap={theme.spacing.xs} width={contentWidth()}>
             {props.title ? (
-              <Text fontFamily={theme.typography.fontFamily} fontSize={titleType().fontSize} lineHeight={titleType().lineHeight} color={c.foreground}>
+              <Text
+                fontFamily={theme.typography.fontFamily}
+                fontWeight={theme.typography.weight?.heading}
+                fontSize={titleType().fontSize}
+                lineHeight={titleType().lineHeight}
+                color={c.foreground}
+              >
                 {props.title}
               </Text>
             ) : null}

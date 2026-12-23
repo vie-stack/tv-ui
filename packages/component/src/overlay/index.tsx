@@ -21,7 +21,7 @@ import {
   type HostLayout,
   type HostNode,
 } from "@tv-ui/base";
-import type { Color, ThemeTokens } from "@tv-ui/core";
+import type { Color, FontWeight, ThemeTokens } from "@tv-ui/core";
 import { useTheme } from "../theme";
 
 /** The scrim's color: the theme's `colors.overlay`, else black at 80%. */
@@ -149,9 +149,12 @@ export function Panel(props: PanelProps) {
     Math.max(0, props.width - closeSize() - (balanceClose() ? closeSize() : icon() ? iconWidth() + theme.spacing.sm : 0));
   // Centered text is laid out a line at a time, each line its own width, so the column centers every
   // line (a wrapped description too). A text box centers no line itself.
-  const lines = (text: string, t: { fontSize: number }) => wrapText(text, textWidth(), (line) => measure(line, { fontFamily: type.fontFamily, fontSize: t.fontSize }));
-  const line = (text: string, t: { fontSize: number; lineHeight: number }, color: Color) => (
-    <Text fontFamily={type.fontFamily} fontSize={t.fontSize} lineHeight={t.lineHeight} color={color}>
+  // The title in the theme's title weight (`typography.weight.title`), measured in it.
+  const titleWeight = () => type.weight?.title;
+  const lines = (text: string, t: { fontSize: number }, fontWeight?: FontWeight) =>
+    wrapText(text, textWidth(), (line) => measure(line, { fontFamily: type.fontFamily, fontWeight, fontSize: t.fontSize }));
+  const line = (text: string, t: { fontSize: number; lineHeight: number }, color: Color, fontWeight?: FontWeight) => (
+    <Text fontFamily={type.fontFamily} fontWeight={fontWeight} fontSize={t.fontSize} lineHeight={t.lineHeight} color={color}>
       {text}
     </Text>
   );
@@ -165,10 +168,17 @@ export function Panel(props: PanelProps) {
             {props.title &&
               (centered() ? (
                 <Box direction="column" align="center" width={textWidth()}>
-                  {lines(props.title, type.lg).map((l) => line(l, type.lg, theme.colors.surfaceForeground))}
+                  {lines(props.title, type.lg, titleWeight()).map((l) => line(l, type.lg, theme.colors.surfaceForeground, titleWeight()))}
                 </Box>
               ) : (
-                <Text fontFamily={type.fontFamily} fontSize={type.lg.fontSize} lineHeight={type.lg.lineHeight} color={theme.colors.surfaceForeground} width={textWidth()}>
+                <Text
+                  fontFamily={type.fontFamily}
+                  fontWeight={titleWeight()}
+                  fontSize={type.lg.fontSize}
+                  lineHeight={type.lg.lineHeight}
+                  color={theme.colors.surfaceForeground}
+                  width={textWidth()}
+                >
                   {props.title}
                 </Text>
               ))}

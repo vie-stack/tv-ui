@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { keyLabel, type KeyboardLayout } from "@tv-ui/core";
 import { compactAccentsLayout, compactVietnameseLayouts, germanLayout, spanishLayout, vietnameseLayout } from "@tv-ui/core/keyboard-layouts";
-import { atlasFile, glyphsFor } from "./font";
+import { atlasFile, fontFile, glyphsFor } from "./font";
 
 interface AtlasChar {
   id: number;
@@ -14,8 +14,11 @@ interface AtlasChar {
 }
 
 const atlas = (path: string): AtlasChar[] => JSON.parse(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")).chars;
-const APP = ["../fonts/Geist-Regular.json", "../fonts/Geist-Regular-latin.json", "../fonts/Geist-Regular-vi.json"];
-const PREVIEWS = "../../../website/public/fonts/Geist-Regular-vi.json";
+// Every face the kit ships: the regular one, and the medium and semibold ones an app opts into.
+const FACES = ["Geist-Regular", "Geist-Medium", "Geist-SemiBold"];
+const facesOf = (face: string) => [`../fonts/${face}.json`, `../fonts/${face}-latin.json`, `../fonts/${face}-vi.json`];
+const ALL = FACES.flatMap(facesOf);
+const PREVIEW_FACES = FACES.map((face) => `../../../website/public/fonts/${face}-vi.json`);
 const MARKS = [0x300, 0x301, 0x303, 0x309, 0x323];
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const ASCII = range(0x20, 0x7e);
@@ -30,7 +33,7 @@ test("the app's and the previews' MSDF atlases hold the dotted circle and the fi
   const tones = [vietnameseLayout, compactAccentsLayout].flatMap((layout) => layout.rows.flat().filter((k) => k.action.type === "mark" && k.action.tone));
   const labels = new Set(tones.flatMap((k) => Array.from(keyLabel(k)).map((c) => c.codePointAt(0)!)));
   expect([...labels].sort((a, b) => a - b)).toEqual([...MARKS, 0x25cc]);
-  for (const path of [...APP, PREVIEWS]) {
+  for (const path of [...ALL, ...PREVIEW_FACES]) {
     const chars = atlas(path);
     const of = (id: number) => chars.find((c) => c.id === id)!;
     const circle = of(0x25cc);
@@ -49,14 +52,16 @@ test("the app's and the previews' MSDF atlases hold the dotted circle and the fi
 });
 
 test("each atlas holds its characters: ASCII; Latin-1 and the Spanish and German keyboards; every Vietnamese letter and the Vietnamese keyboards", () => {
-  const [basic, latin, vi] = APP.map(atlas);
-  expect(missing(basic, ASCII)).toEqual([]);
-  expect(missing(latin, [...ASCII, ...LATIN1, ...shown([spanishLayout, germanLayout])])).toEqual([]);
-  for (const chars of [vi, atlas(PREVIEWS)]) {
-    expect(missing(chars, [...ASCII, ...LATIN1, ...VIETNAMESE, ...shown([vietnameseLayout, compactAccentsLayout, ...compactVietnameseLayouts])])).toEqual([]);
+  for (const [i, face] of FACES.entries()) {
+    const [basic, latin, vi] = facesOf(face).map(atlas);
+    expect(missing(basic!, ASCII)).toEqual([]);
+    expect(missing(latin!, [...ASCII, ...LATIN1, ...shown([spanishLayout, germanLayout])])).toEqual([]);
+    for (const chars of [vi!, atlas(PREVIEW_FACES[i]!)]) {
+      expect(missing(chars, [...ASCII, ...LATIN1, ...VIETNAMESE, ...shown([vietnameseLayout, compactAccentsLayout, ...compactVietnameseLayouts])])).toEqual([]);
+    }
+    // The basic atlas holds no Vietnamese letter: an app without Vietnamese does not download them.
+    expect(missing(basic!, VIETNAMESE)).toHaveLength(VIETNAMESE.length);
   }
-  // The basic atlas holds no Vietnamese letter: an app without Vietnamese does not download them.
-  expect(missing(basic, VIETNAMESE)).toHaveLength(VIETNAMESE.length);
 });
 
 test("the app's languages pick the atlas: Vietnamese among them the Vietnamese pack, another than English Latin-1", () => {
@@ -68,4 +73,7 @@ test("the app's languages pick the atlas: Vietnamese among them the Vietnamese p
   expect(atlasFile("basic")).toBe("Geist-Regular");
   expect(atlasFile("latin")).toBe("Geist-Regular-latin");
   expect(atlasFile("vietnamese")).toBe("Geist-Regular-vi");
+  expect(atlasFile("vietnamese", 600)).toBe("Geist-SemiBold-vi");
+  expect(atlasFile("basic", 500)).toBe("Geist-Medium");
+  expect(fontFile(600)).toBe("Geist-SemiBold");
 });

@@ -172,7 +172,7 @@ export function SearchPanel<T extends CardItem = CardItem>(props: SearchPanelPro
       <FocusScope width={resultsWidth()} height={height()} onKeyDown={toKeyboard}>
       {filters ? (
         <Box width={resultsWidth()} height={height()}>
-          <Text {...textOf(theme, "md")}>{title()}</Text>
+          <Text {...textOf(theme, "md", undefined, "heading")}>{title()}</Text>
           <List orientation="vertical" y={gridTop(theme, title())} gap={searchFiltersBelow(theme)} width={resultsWidth()} scroll="none">
             <Box height={searchFiltersHeight(theme)} width={resultsWidth()}>
               {filters}

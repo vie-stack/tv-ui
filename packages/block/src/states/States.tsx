@@ -140,7 +140,7 @@ function Message(props: MessageProps & { children?: Element }) {
   const textWidth = () => Math.min(width(), 1000);
   return (
     <Box width={width()} height={props.height ?? 600} direction="column" justify="center" align="center" gap={theme.spacing.md}>
-      <Text {...textOf(theme, "lg")} width={textWidth()} maxLines={2}>
+      <Text {...textOf(theme, "lg", undefined, "title")} width={textWidth()} maxLines={2}>
         {props.title}
       </Text>
       <Show when={props.message}>

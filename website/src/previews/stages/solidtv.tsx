@@ -26,7 +26,7 @@ import { desktop } from "@tv-ui/adapter-solidtv/desktop";
 import { liveViewport } from "@tv-ui/adapter-solidtv/live-viewport";
 import { gestures } from "@tv-ui/adapter-solidtv/gestures";
 import { readPixelRatio, watchPixelRatio, zoomedPixelRatio } from "@tv-ui/app/pixel-ratio";
-import { useHost } from "@tv-ui/base";
+import { addFontFace, faceFamily, useHost } from "@tv-ui/base";
 import { usePointer } from "@tv-ui/component";
 import { onCleanup } from "solid-js";
 import { Frame, type StageFactory } from "../frame";
@@ -71,14 +71,25 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
   registerDefaultShaders(renderer as Parameters<typeof registerDefaultShaders>[0]);
 
   // The theme's font, from public/fonts (see FONTS.md): the web font for Canvas2D, and for WebGL the
-  // MSDF atlas with the Vietnamese pack, since the pages show Vietnamese and every keyboard layout.
-  const fonts = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/fonts/Geist-Regular`;
+  // MSDF atlas with the Vietnamese pack, since the pages show Vietnamese and every keyboard layout. Its
+  // medium and semibold faces too, as an app loads them (`weights`): the themes' titles and headings
+  // are semibold, and the Text page shows every weight.
+  const fonts = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/fonts/`;
   const family = theme.typography.fontFamily;
-  if ("getCapabilities" in renderer && renderer.getCapabilities().renderMode === "canvas") {
-    await renderer.loadFont("canvas", { fontFamily: family, fontUrl: `${fonts}.woff` });
-  } else {
-    await loadFonts([{ type: "msdf", fontFamily: family, atlasUrl: `${fonts}-vi.png`, atlasDataUrl: `${fonts}-vi.json` }]);
-  }
+  const canvas = "getCapabilities" in renderer && renderer.getCapabilities().renderMode === "canvas";
+  const faces = [
+    [400, "Geist-Regular"],
+    [500, "Geist-Medium"],
+    [600, "Geist-SemiBold"],
+  ] as const;
+  await Promise.all(
+    faces.map(async ([weight, file]) => {
+      const fontFamily = faceFamily(family, weight);
+      if (canvas) await renderer.loadFont("canvas", { fontFamily, fontUrl: `${fonts}${file}.woff` });
+      else await loadFonts([{ type: "msdf", fontFamily, atlasUrl: `${fonts}${file}-vi.png`, atlasDataUrl: `${fonts}${file}-vi.json` }]);
+      if (weight !== 400) addFontFace(family, weight);
+    }),
+  );
 
   render(() => {
     useFocusManager();

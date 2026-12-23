@@ -4,7 +4,7 @@ import { Config, ElementNode, isFocused } from "@solidtv/solid";
 import { Column, Row, VirtualColumn, VirtualRow } from "@solidtv/solid/primitives";
 import type { BoxProps, FocusableProps, ListProps, TextProps, VirtualListProps } from "@tv-ui/base";
 import { placeChildren, restyle, toNodeProps } from "./translate";
-import { toHostKey, type KeyLike } from "./text";
+import { faceOf, toHostKey, type KeyLike } from "./text";
 import { textHooks } from "./text-hooks";
 import { modsOf, setPressTarget, takeOffered, type PressTarget } from "./press";
 import { appSelected, listHooks } from "./list-hooks";
@@ -105,9 +105,12 @@ function followFocus(this: ElementNode, hasFocus: boolean, focused: ElementNode 
  * text cut by `maxLines` is cut by it (`textHooks.cut`) and the renderer gets lines that each fit.
  */
 export function Text(props: TextProps): Element {
-  const rest = omit(props as TextProps & { maxWidth?: number }, "width", "children", "truncate");
+  const rest = omit(props as TextProps & { maxWidth?: number }, "width", "children", "truncate", "fontWeight", "fontFamily");
   return (
-    <text {...(rest as object)} maxWidth={props.width} contain={props.width === undefined ? undefined : "width"}>
+    <text
+      {...(rest as object)}
+      fontFamily={faceOf(props.fontFamily, props.fontWeight)}
+      maxWidth={props.width} contain={props.width === undefined ? undefined : "width"}>
       {(textHooks.cut ? textHooks.cut(props) : props.children) as string}
     </text>
   );

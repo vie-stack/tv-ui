@@ -120,7 +120,7 @@ The icons are the kit's own, from `@tv-ui/core/icons` (they draw with the adapte
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `title` | `string` | required | The big title (up to two lines), unless `logo` is set. |
+| `title` | `string` | required | The big title (up to two lines), unless `logo` is set. In the theme's title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face). |
 | `image` | `string` | | Backdrop URL. It covers the banner with its own shape kept, never stretched: scaled until it fills both ways, then cut where it overflows, at every stage size. |
 | `portraitImage` | `string` | | With `portrait`, the backdrop on a narrow banner (a phone held upright): a portrait picture, a poster, in place of `image`, which still shows where it is not set (see [On a phone held upright](#on-a-phone-held-upright)). |
 | `portrait` | `HeroPortraitFeature` | | `heroPortrait()`: on a phone held upright, `portraitImage` and a tall banner's text at its bottom. Read once. |

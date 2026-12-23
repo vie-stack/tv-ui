@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { createSignal, flush } from "solid-js";
 import { hoverTint, PRESS_DELAY, PRESS_FADE } from "@tv-ui/core";
-import { Box, Focusable, HOVER_TINT, HostImage, Image, List, Text, Button, Icon, usePointer, type HostLayout } from "@tv-ui/base";
+import { addFontFace, Box, Focusable, HOVER_TINT, HostImage, Image, List, Text, Button, Icon, usePointer, type HostLayout } from "@tv-ui/base";
 import { Checkbox, Radio, RadioGroup, Switch, ThemeProvider, darkTheme } from "@tv-ui/component";
 import { toRgba, type Node } from "@js-stack/renderer";
 import { kitChildren, metaOf } from "../src";
@@ -146,6 +146,47 @@ describe("adapter-viestack", () => {
     expect(text.text).toBe("Short");
     expect(measure).toHaveBeenCalled();
     dispose();
+  });
+
+  test("a text in a weight is drawn, measured and cut in its loaded face, else regular", async () => {
+    const family = "MeasureWeight";
+    const { adapter, root, stage, dispose } = await mount(
+      () => (
+        <Box width={300} height={100}>
+          <Text fontFamily={family} fontWeight={600} width={200} maxLines={1}>
+            A Charlie Brown Christmas Special
+          </Text>
+        </Box>
+      ),
+      { extensions: [truncate] },
+    );
+    const text = kitChildren(root)[0]!;
+    // No face of 600 loaded: regular, never a bold the browser would make up.
+    expect(text._fontWeight).toBe("normal");
+    addFontFace(family, 600);
+    const measure = vi.spyOn(stage, "measureText");
+    adapter.measureText!("Title", { fontFamily: family, fontWeight: 600 });
+    expect(measure).toHaveBeenLastCalledWith("Title", expect.objectContaining({ fontFamily: family, fontWeight: 600 }));
+    adapter.measureText!("Body", { fontFamily: family });
+    expect(measure).toHaveBeenLastCalledWith("Body", expect.objectContaining({ fontWeight: "normal" }));
+    dispose();
+    const again = await mount(
+      () => (
+        <Box width={300} height={100}>
+          <Text fontFamily={family} fontWeight={700} width={200} maxLines={1}>
+            A Charlie Brown Christmas Special
+          </Text>
+        </Box>
+      ),
+      { extensions: [truncate] },
+    );
+    const bold = kitChildren(again.root)[0]!;
+    // 700 has no face: the nearest lighter one, which the cut is measured in too.
+    expect(bold._fontWeight).toBe("600");
+    const cut = vi.spyOn(again.stage, "measureText");
+    again.adapter.measureText!("x", { fontFamily: family, fontWeight: 700 });
+    expect(cut).toHaveBeenLastCalledWith("x", expect.objectContaining({ fontWeight: 600 }));
+    again.dispose();
   });
 
   test("leaving a state restores the base look; a border not in the base goes away", async () => {
