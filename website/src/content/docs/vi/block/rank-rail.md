@@ -48,6 +48,23 @@ import { focusMask } from "@tv-ui/component/list/focus-mask";
 />;
 ```
 
+## Số có viền
+
+<tv-preview name="block/rank-rail/outline"></tv-preview>
+
+`numberOutline` vẽ một đường viền quanh các chữ số, nằm bên trong mép của chúng: con số giữ nguyên cỡ và chỗ, vòng focus vẫn ôm poster. Chữ số màu dịu với viền màu chữ thì đọc rõ trên mọi nền, sáng hay tối.
+
+```tsx
+const theme = useTheme();
+
+<RankRail
+  title="Top 10 this week"
+  items={top}
+  numberColor={theme.colors.muted}
+  numberOutline={theme.colors.foreground}
+/>;
+```
+
 ## Khi đang tải
 
 <tv-preview name="block/rank-rail/skeleton"></tv-preview>
@@ -69,12 +86,14 @@ Mọi prop của [ContentRail](/blocks/rail#props) trừ `variant` (luôn là `p
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `numberColor` | `Color` | `colors.mutedForeground` | Màu của các con số ở phía trên; xuống đến chân số còn 30%. |
+| `numberOutline` | `Color` | không có | Đường viền quanh các chữ số, vẽ bên trong mép của chúng; xuống đến chân số còn 60%. |
+| `numberOutlineWidth` | `number` | 1,4% chiều cao con số | Độ dày đường viền, tính bằng pixel của stage: 3 với poster rộng 240. |
 
 Các con số theo `cardWidth`: chữ số cao bằng 0,64 chiều cao poster.
 
-Chúng được vẽ bằng hình vector, nên cần extension `image` của adapter. Không có nó, con số là chữ thường bằng phông của theme, ở cùng chỗ.
+Chúng được vẽ bằng hình vector, nên cần extension `image` của adapter. Không có nó, con số là chữ thường bằng phông của theme, ở cùng chỗ, không có viền.
 
-`RankRailSkeleton` nhận `x`, `y`, `width`, `title`, `cardWidth`, `numberColor`, `from` (thứ hạng đầu tiên nó vẽ, ở đúng chỗ của thứ hạng ấy, cho một rail đã tạo xong các thẻ đầu; mặc định 1) và `count` (thứ hạng cuối; mặc định 10).
+`RankRailSkeleton` nhận `x`, `y`, `width`, `title`, `cardWidth`, `numberColor`, `numberOutline`, `numberOutlineWidth`, `from` (thứ hạng đầu tiên nó vẽ, ở đúng chỗ của thứ hạng ấy, cho một rail đã tạo xong các thẻ đầu; mặc định 1) và `count` (thứ hạng cuối; mặc định 10).
 
 `rankRailHeight(theme, { title, cardWidth })` là chiều cao của rail, còn `useRankLayout(() => cardWidth)` cho biết chỗ của các con số và poster, để bạn tự vẽ khung chờ.
 

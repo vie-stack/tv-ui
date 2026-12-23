@@ -1,5 +1,5 @@
 // Live versions of the examples on docs/block/rank-rail.
-import { List } from "@tv-ui/component";
+import { List, useTheme } from "@tv-ui/component";
 import { RankRail, RankRailSkeleton } from "@tv-ui/block/rank-rail";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
 import { posters } from "./data";
@@ -13,3 +13,8 @@ export const focusMaskRail = () => (
 );
 
 export const skeleton = () => <RankRailSkeleton title="Top 10 this week" width={1600} />;
+
+export const outline = () => {
+  const theme = useTheme();
+  return <RankRail autofocus title="Top 10 this week" items={posters} width={1600} numberColor={theme.colors.muted} numberOutline={theme.colors.foreground} />;
+};
