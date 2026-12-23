@@ -40,7 +40,10 @@ export function keyHoldEvent(e: KeyHoldEvent, time: number = performance.now()):
   last = e;
   const id = e.key + ":" + e.keyCode;
   if (e.type === "keyup") {
-    if (id === lastKey) (up = true), (at = time);
+    if (id === lastKey) {
+      up = true;
+      at = time;
+    }
     held = false;
   } else {
     held = !!e.repeat || (id === lastKey && time - at < (up ? RELEASE_GAP : HELD_GAP));
