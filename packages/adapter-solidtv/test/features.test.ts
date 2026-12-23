@@ -189,9 +189,9 @@ runFeatures("solidtv", {
       async mouseDown(x, y, time) {
         pointer.mouseDown(x, y, {}, time);
       },
-      async mouseDrag(x, y, time) {
+      async mouseDrag(x, y, time, ms = 32) {
         pointer.mouseMove(x, y, time);
-        await wait(32);
+        await wait(ms);
       },
       mouseUp: (x, y, time) => pointer.mouseUp(x, y, time),
       async click(x, y, options = {}) {

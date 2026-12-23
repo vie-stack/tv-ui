@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DRAG_THRESHOLD, EVENT_AGE, INERTIA_SETTLE, INERTIA_TIME, RESAMPLE_AHEAD, RESAMPLE_DELAY, TRACK_SAMPLES, dragAxis, dragOffset, eventTime, inertia, isDrag, releaseVelocity, resample, snapScroll, trackSample, type DragSample } from ".";
+import { DRAG_THRESHOLD, EVENT_AGE, INERTIA_SETTLE, INERTIA_TIME, LATE_EASE, RESAMPLE_AHEAD, RESAMPLE_DELAY, RESAMPLE_LATE, TRACK_SAMPLES, dragAxis, dragOffset, eventTime, inertia, isDrag, releaseVelocity, resample, snapScroll, trackSample, type DragSample } from ".";
 
 const m = (offset: number) => ({ content: 2000, viewport: 1000, offset });
 
@@ -108,27 +108,52 @@ test("touches the page got late, together, are read further back: a frame still 
   // frame, at 68 ms: 20 and 4 ms after they were made.
   const track: DragSample[] = [];
   for (const time of [0, 16, 32, 48, 64]) trackSample(track, time, time, time >= 48 ? 68 : time);
-  // Read 16 + 20 ms back, at most RESAMPLE_DELAY: between two samples, not past the newest.
-  expect(resample(track, 96)).toBeCloseTo(96 - RESAMPLE_DELAY);
-  expect(96 - RESAMPLE_DELAY).toBeLessThan(64);
+  // Read 16 ms and the 20 ms (eased to 18.4 by the newest) back: between two samples, not past the newest.
+  expect(resample(track, 96)).toBeCloseTo(96 - 16 - 18.4);
+  expect(96 - 16 - 18.4).toBeLessThan(64);
   // None late: one interval back, past the newest sample (it goes on RESAMPLE_AHEAD ms, then waits).
   expect(resample(track.map((s) => ({ time: s.time, at: s.at })), 96)).toBeCloseTo(64 + RESAMPLE_AHEAD);
 });
 
-test("a drag's track keeps its latest samples and the most they were late, so the delay it reads at never goes down", () => {
+test("a drag's track keeps its latest samples and how late they came, risen at once and eased down, so each frame reads a later time", () => {
   const track: DragSample[] = [];
   trackSample(track, 0, 0, 2);
   trackSample(track, 16, 16, 40);
   for (let time = 32; time < 32 + 16 * TRACK_SAMPLES; time += 16) trackSample(track, time, time, time + 1);
   expect(track.length).toBe(TRACK_SAMPLES);
-  expect(track.map((s) => s.late)).toEqual(Array.from({ length: TRACK_SAMPLES }, () => 24));
+  // 24 ms late at 16 ms, then LATE_EASE of each 16 ms less: 1.6 a sample, never below how late each came.
+  // The track holds the samples at 32 ms on (the third on): the k-th is 16 * (k - 1) ms after the 24.
+  track.forEach((s, i) => expect(s.late).toBeCloseTo(Math.max(1, 24 - 16 * LATE_EASE * (i + 1))));
   // Each frame reads a later time than the one before: the list never stands still or steps back.
   let before = -Infinity;
-  for (let frame = 100; frame < 160; frame += 16.7) {
-    const at = resample(track, frame)!;
+  for (let frame = 100; frame < 200; frame += 16.7) {
+    const t = track.filter((s) => s.time <= frame - 16);
+    const at = resample(t, frame)!;
     expect(at).toBeGreaterThanOrEqual(before);
     before = at;
   }
+});
+
+test("moves a browser hands over a frame or more late keep a frame's place between two of them: even steps", () => {
+  // A pointer at 1 px/ms whose moves are made 33 ms apart and each reach the page 40 ms after it was
+  // made (a browser that hands them over before a frame, later than the frame's own work).
+  const made = (j: number) => j * 33;
+  const steps: number[] = [];
+  let before: number | undefined;
+  for (let frame = 200; frame < 400; frame += 16.7) {
+    const track: DragSample[] = [];
+    for (let j = 0; made(j) + 40 <= frame; j++) trackSample(track, made(j), made(j), made(j) + 40);
+    const at = resample(track, frame)!;
+    if (before !== undefined) steps.push(at - before);
+    before = at;
+  }
+  // Read 40 + 33 ms back, between two moves: the pointer's 16.7 px each frame, none still, none twice.
+  for (const step of steps) expect(step).toBeCloseTo(16.7, 0);
+  // Never more than RESAMPLE_LATE + RESAMPLE_DELAY behind.
+  const far: DragSample[] = [];
+  for (let j = 0; j < 8; j++) trackSample(far, j * 16, j * 16, j * 16 + 500);
+  expect(resample(far, 1000)).toBeCloseTo(far[far.length - 1]!.at + RESAMPLE_AHEAD);
+  expect(RESAMPLE_LATE + RESAMPLE_DELAY).toBeLessThan(120);
 });
 
 test("an event's own time is taken when it is on the page's clock, else now", () => {

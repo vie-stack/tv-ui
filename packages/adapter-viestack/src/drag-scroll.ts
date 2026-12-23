@@ -117,9 +117,11 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
   };
 
   /**
-   * Moves the list a finger drags once a frame to where the finger was a sample interval ago
-   * (`resample`), never on its own events: a phone's browser sends its touches on no frame's beat, so a
-   * list moved on each one moves unevenly (0, 2, 1 steps a frame while the finger moves 1). It stops once the list is where the newest sample says.
+   * Moves the list a finger or the mouse drags once a frame to where the pointer was a sample interval
+   * ago (`resample`), never on its own events: a phone's browser sends its touches, and a desktop's
+   * browser may send the mouse's moves, on no frame's beat, so a list moved on each one moves unevenly
+   * (0, 2, 1 steps a frame while the pointer moves 1), and a frame where it stood still between two
+   * that moved shows it shake. It stops once the list is where the newest sample says.
    */
   const follow = (d: NonNullable<typeof drag>) => (time: number) => {
     const at = resample(d.track, time)!;
@@ -148,13 +150,14 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
     // The pointer moved one way, the content the other.
     const velocity = -releaseVelocity(d.samples);
     const { area, tau } = d;
-    // A finger that rested: the list goes where it let go (the frames follow it a moment behind).
+    // A pointer that rested: the list goes where it let go (the frames follow it a moment behind).
     if (velocity === 0 && !area.snap) {
       const rest = dragOffset(d.start, lastAt);
       if (rest !== d.sent && call(() => area.onDrag(rest - d.sent, false)) === true) d.sent = rest;
     }
     if (area.snap) {
-      const target = snapScroll({ ...d.start, offset: d.sent }, startsOf(area), velocity, tau);
+      // From where the pointer let go: the frames follow it a moment behind.
+      const target = snapScroll({ ...d.start, offset: dragOffset(d.start, lastAt) }, startsOf(area), velocity, tau);
       if (Math.abs(target - d.sent) >= 0.5) call(() => area.onDrag(target - d.sent, true));
     } else if (velocity !== 0 && !k.reduced()) {
       // It slows down and comes to rest on a whole pixel, its speed falling smoothly to 0.
@@ -232,13 +235,11 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
       drag.samples.push({ time, at: along });
       if (drag.samples.length > 32) drag.samples.shift();
       trackSample(drag.track, time, along, performance.now());
-      // A finger's list moves on the frames, to where the finger was then; a mouse's at once (its
-      // moves come on the frames' beat).
-      if (press.touch) drag.follow ??= k.frames(follow(drag));
-      else {
-        const next = dragOffset(drag.start, along);
-        if (next !== drag.sent && call(() => drag!.area.onDrag(next - drag!.sent, false)) === true) drag.sent = next;
-      }
+      // The list moves on the frames, to where the pointer was then: a finger's touches, and a mouse's
+      // moves too, come on no frame's beat in every browser (two in one frame, none in the next), and
+      // the renderer puts a layer that stood still for a frame on whole pixels: moved on each event,
+      // the list shook.
+      drag.follow ??= k.frames(follow(drag));
       return true;
     },
     up(p) {

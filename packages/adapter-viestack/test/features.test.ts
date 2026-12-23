@@ -233,9 +233,9 @@ runFeatures("viestack", {
         pointer("pointerdown", x, y, 1, "mouse", 1, time);
         flush();
       },
-      async mouseDrag(x, y, time) {
+      async mouseDrag(x, y, time, ms = 32) {
         pointer("pointermove", x, y, 1, "mouse", 1, time);
-        await wait(32);
+        await wait(ms);
       },
       async mouseUp(x, y, time) {
         pointer("pointerup", x, y, 0, "mouse", 1, time);
