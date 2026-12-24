@@ -213,6 +213,7 @@ Mọi prop của [Focusable](/base/host#focusable) trừ `onPress` và `label`, 
 | `gap` | `number` | `0` | Khoảng cách giữa các mục. |
 | `align` | `"start" \| "center"` | `"start"` | Vị trí của mục đang chọn. |
 | `motion` | `Motion \| false` | 300 ms | Cách dải mục trượt; `false` thì nhảy luôn. |
+| `onDragChange` | `(dragging: boolean) => void` | | Nhận `true` khi một lần nhấn bắt đầu kéo dải mục và `false` khi thả ra, trước khi mục thay đổi. Không gọi khi chỉ chạm. |
 
 ### CarouselItem
 
@@ -268,7 +269,7 @@ Mọi prop của [Box](/base/host#box) trừ `children`, cộng thêm:
 
 ## Chuột và con trỏ
 
-- **Kéo hoặc vuốt** viewport để trượt dải mục. Khi thả, nó dừng ở mục gần nhất; một cú hất, hoặc kéo quá một phần năm mục, đi ít nhất một mục.
+- **Kéo hoặc vuốt** viewport để trượt dải mục. Khi thả, nó dừng ở mục gần nhất; một cú hất, hoặc kéo quá một phần năm mục, đi ít nhất một mục. Ngón tay di chuyển tới 10 pixel CSS vẫn là chạm.
 - **Chạm** một mục để chọn nó; chạm mục đang chọn để bấm nó.
 - Một cử động chủ yếu vuông góc với carousel được để lại cho trang, nên chạm vẫn cuộn được trang.
 - **Nút trước, sau và các chấm** được bấm bằng một cú click.

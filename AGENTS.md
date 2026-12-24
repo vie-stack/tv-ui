@@ -485,6 +485,11 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   release after one (`taken.handed`), and `dragScroll` records each press's start in an order-19 layer
   (`begun`) and takes the press over at the first move that reaches it. Spec "hero slides: a finger's
   vertical drag over the banner scrolls the page…" in `test/features.tsx`.
+- A `CarouselContent`'s press by a finger is a tap until it moved `TOUCH_SLOP` CSS pixels, then a drag of the
+  track when it went the track's way (`VERTICAL_BIAS`), else the page's swipe and no tap; a mouse's drags after 10
+  stage pixels along the track. `onDragChange` says when a drag begins and ends (false comes before the
+  `onSelectedChange` of a drag that changed the item): an app that acts on a drag reads it, never a slop of its
+  own. Spec "carousel: a finger's tap that jitters…" in `test/features.tsx`.
 - The key focus and the mouse stay apart. Hover only sets the `$hover` state on the focusable
   under the pointer (`packages/adapter-solidtv/src/pointer.ts`); it never moves, steals or clears
   the focus or a list's `selected`, and a real key clears it. A click or a tap focuses what it hits

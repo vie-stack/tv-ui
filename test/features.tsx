@@ -6,7 +6,7 @@
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
 import { createSignal, onCleanup, Show, type Element } from "solid-js";
-import { Box, Button, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Toaster, Tooltip, createMarqueeTrigger, createToaster, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
+import { Box, Button, Carousel, CarouselContent, CarouselItem, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Toaster, Tooltip, createMarqueeTrigger, createToaster, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
 import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
@@ -9232,6 +9232,44 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       const before = index();
       await a.wait(700);
       expect(index()).not.toBe(before);
+      cleanup();
+    });
+
+    spec("carousel: a finger's tap that jitters up to 10 CSS pixels presses the item, never drags the track; a drag taken back presses nothing; a swipe selects the next", async () => {
+      const [index, setIndex] = createSignal(0);
+      const log: string[] = [];
+      const ui = () => (
+        <Carousel count={3} selected={index()} onSelectedChange={setIndex} orientation="vertical" width={1000} height={800} onPress={(i) => log.push(`press ${i}`)} autofocus>
+          <CarouselContent width={1000} height={800} motion={false} onDragChange={(on) => log.push(on ? "drag" : "rest")}>
+            {[0, 1, 2].map(() => (
+              <CarouselItem />
+            ))}
+          </CarouselContent>
+        </Carousel>
+      );
+      const a = await mount(ui, ["scroll", "dragScroll", "touch"]);
+      await a.layout();
+      // A phone's stage: 2.5 stage pixels are one CSS pixel.
+      a.cssScale(0.4);
+      for (const css of [0, 4, 9]) {
+        log.length = 0;
+        await a.touchStart(500, 600);
+        if (css) await a.touchMove(500, 600 - css / 0.4);
+        await a.touchEnd(500, 600 - css / 0.4);
+        expect(log, `${css} CSS pixels`).toEqual(["press 0"]);
+      }
+      log.length = 0;
+      await a.touchStart(500, 600);
+      for (const y of [560, 500, 560, 600]) await a.touchMove(500, y, 100);
+      await a.touchEnd(500, 600);
+      expect(log).toEqual(["drag", "rest"]);
+      expect(index()).toBe(0);
+      log.length = 0;
+      await a.touchStart(500, 600);
+      for (const y of [500, 400, 200]) await a.touchMove(500, y);
+      await a.touchEnd(500, 200);
+      expect(log).toEqual(["drag", "rest"]);
+      expect(index()).toBe(1);
       cleanup();
     });
 
