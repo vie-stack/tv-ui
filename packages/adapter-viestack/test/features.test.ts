@@ -101,9 +101,22 @@ runFeatures("viestack", {
     const canvas = base.domRoot
       ? (Object.assign(base.domRoot, rect) as unknown as EventTarget & typeof rect & { style: Record<string, string> })
       : Object.assign(new EventTarget(), { tagName: "CANVAS", style: { cursor: "", touchAction: "" } as Record<string, string> }, rect);
-    vi.stubGlobal("window", new EventTarget());
-    const doc = new EventTarget();
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    // The page's document, whose window hears a key first (its capturing listeners: the app's own, such as
+    // the focus keeper's), as a browser's does.
+    const doc = Object.assign(new EventTarget(), { defaultView: win });
     vi.stubGlobal("document", doc);
+    /** A real key as a browser sends it: the window first, then, unless that stopped it, the document. */
+    const press = (init: Record<string, unknown>): Event => {
+      const make = () => Object.defineProperty(Object.assign(new Event("keydown", { cancelable: true }), init), "isTrusted", { value: true });
+      const first = make();
+      win.dispatchEvent(first);
+      if (first.defaultPrevented) return first;
+      const e = make();
+      doc.dispatchEvent(e);
+      return e;
+    };
     const tickers: ((now: number) => boolean)[] = [];
     const listeners: (() => void)[] = [];
     let now = 0;
@@ -192,15 +205,14 @@ runFeatures("viestack", {
       active: (node) => !!metaOf(node as Node)?.pressedOn?.(),
       // The app's and the overlays' (a menu draws above the app).
       labels: () => [...labels(adapter.app), ...labels(k.overlayRoot)],
-      async key(name) {
-        const e = Object.assign(new Event("keydown", { cancelable: true }), { key: name });
-        Object.defineProperty(e, "isTrusted", { value: true });
-        doc.dispatchEvent(e);
-        doc.dispatchEvent(Object.defineProperty(Object.assign(new Event("keyup"), { key: name }), "isTrusted", { value: true }));
+      async key(name, m = {}) {
+        const mods = { ctrlKey: !!m.ctrl, metaKey: !!m.meta, altKey: !!m.alt, shiftKey: !!m.shift };
+        press({ key: name, ...mods });
+        doc.dispatchEvent(Object.defineProperty(Object.assign(new Event("keyup"), { key: name }, mods), "isTrusted", { value: true }));
         await wait(400);
       },
       async hold(name, ms) {
-        const down = (repeat: boolean) => doc.dispatchEvent(Object.defineProperty(Object.assign(new Event("keydown", { cancelable: true }), { key: name, repeat }), "isTrusted", { value: true }));
+        const down = (repeat: boolean) => press({ key: name, repeat });
         down(false);
         for (let t = 50; t <= ms; t += 50) {
           await wait(50);
@@ -210,9 +222,7 @@ runFeatures("viestack", {
         await wait(400);
       },
       async repeat(name, ms = 50) {
-        const e = Object.assign(new Event("keydown", { cancelable: true }), { key: name, repeat: true });
-        Object.defineProperty(e, "isTrusted", { value: true });
-        doc.dispatchEvent(e);
+        press({ key: name, repeat: true });
         await wait(ms);
       },
       radius: (node) => (node as KitNode).radius,

@@ -3,7 +3,7 @@
 // and `FocusScope`'s `global`, `ignoreWhileEditing` and `onHoverWithin` (a Tooltip that shows on
 // hover). Opt-in: `createRendererWith([focusScope, desktop], options, target)`, from
 // `@tv-ui/adapter-solidtv/desktop`. It applies `focusScope` when that is not there.
-import { Config, rootNode, type ElementNode } from "@solidtv/solid";
+import { Config, activeElement, rootNode, type ElementNode } from "@solidtv/solid";
 import { desktopAdapter, externalTarget, type HostAdapterExtension } from "@tv-ui/base";
 import { holdCursor } from "./cursor";
 import { activeNode, focusScope } from "./focus-scope";
@@ -30,10 +30,12 @@ export const desktop: HostAdapterExtension = (base) => {
       return { x: (box?.left ?? 0) + rect.x * r, y: (box?.top ?? 0) + rect.y * r, width: rect.width * r, height: rect.height * r };
     },
     parent: (node) => (node as ElementNode).parent,
-    // The focus manager hears no key while nothing has the focus.
+    // The focus manager hears no key while nothing has the focus. It still routes one from a focused node
+    // taken off the stage (through the parents it kept), so the global scopes take a key only while the
+    // focus manager holds no node at all: never the same key twice.
     keys() {
       const on = (e: KeyboardEvent) => {
-        if (!activeNode() && !external(e.target) && globalKey(toHostKey(e))) e.preventDefault();
+        if (!activeElement() && !external(e.target) && globalKey(toHostKey(e))) e.preventDefault();
       };
       globalScope.document?.addEventListener?.("keydown", on);
       return () => globalScope.document?.removeEventListener?.("keydown", on);
