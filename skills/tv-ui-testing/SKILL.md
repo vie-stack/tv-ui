@@ -168,7 +168,8 @@ same press with `focusVisible`, and Right in a rail the wheel ran the focus out 
 first card in full while the rail stays; the shared cases run in both modes. `grid-window.test.tsx` runs the
 row cases on a windowed `CardGrid` scrolled far away (it writes the cards' x, which the harness lays
 out without). It dispatches each key on the stubbed
-window first (the scroll extension listens there) and on the document only if it was not taken.
+window first (the scroll extension listens there) and on the document only if it was not taken. Between
+  the two the solidtv probe runs the microtasks, as a browser does between two listeners (@solidtv/solid gives the focus in one).
 `focus-visible.test.tsx` checks the opt-in `focusVisible`: a mouse move, the wheel or a click takes
 `$focus` off the focused node (focus stays, hover shows on it), a key gives it back and moves on, a
 lone Shift does not, and without the extension nothing hides. Its keys go to the window too, where

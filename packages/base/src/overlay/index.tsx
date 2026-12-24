@@ -6,6 +6,7 @@ import {
   createContext,
   createEffect,
   createSignal,
+  flush,
   onCleanup,
   omit,
   untrack,
@@ -249,8 +250,16 @@ export function Layer(props: LayerProps): Element {
       // the nearest focusable still shown where the opener was, up to the screen's first.
       const back = props.returnFocusTo?.();
       if (back && (!root || stillShown(host, back, root))) return focus(back);
-      const near = path && focusFallback(host, path);
-      if (near) focus(near);
+      // A layer that opened in the same update (a dialog that gives way to a sheet) takes its own focus first.
+      if (path)
+        microtask(() =>
+          microtask(() => {
+            flush();
+            if (activeNode() && !within) return;
+            const near = focusFallback(host, path);
+            if (near) focus(near);
+          }),
+        );
     });
   };
   createEffect(active, (on, previous) => {

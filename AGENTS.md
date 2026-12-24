@@ -350,7 +350,14 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   opener))` (`packages/base/src/host/focus-fallback.ts`, read through `parentNode`, `childNodes`,
   `hasFocusable`, `listState` and the optional `isHidden`, which each adapter's `focusScope` adds): the
   child that now stands where its branch stood in the nearest node above it still on the stage and
-  shown (then the one before, the one after, …), its first shown focusable, up to the screen's first; `Menu` the same (spec "overlay: a layer whose opener is gone or hidden as it closes…"). And the
+  shown (then the one before, the one after, …), its first shown focusable, up to the screen's first; `Menu` the same (spec "overlay: a layer whose opener is gone or hidden as it closes…"). A
+  layer that opens in the same update keeps the focus it takes itself (the fallback waits two microtasks and
+  gives way). The walk needs one tree: an overlay's way up through `parentNode` ends where the app's does, and
+  one taken off the stage no longer reaches it (adapter-viestack's `focusScope` carries `parentNode` on to the
+  stage's root; ending at the overlay, a closed dialog was its own root, "still shown", and its dead button got
+  the focus and every key; conformance spec "parentNode: an overlay's way up…"), and an inert overlay holds no
+  focusable (`hasFocusable`). A toaster's stack is in `passiveNodes`: lost focus never lands in it, since the
+  app's keys do not reach it from there. And the
   focus is never lost: `AppFrame` (so `nav.Frame`) runs `keepFocus` (`packages/app/src/focus-keeper.ts`,
   subpath `@tv-ui/app/focus-keeper`, `keepFocus={false}` turns it off), which gives `focusFallback` of
   the last focused node's path the focus when `activeNode()` stays null for `FOCUS_GRACE` (250 ms) or a
@@ -362,7 +369,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   the stage, and a key once reached the app twice); specs "focus keeper: …" in `test/features.tsx` (the
   probes' `key(name, modifiers)`; each probe's document has its window, `defaultView`, which hears a key
   first, as a browser's does), `packages/app/src/focus-keeper.test.tsx`. Its
-  cost is in the app-* size apps (about 600 B gzip). `navRail()` gives the page the focus back the same way when it closes (the toggle,
+  cost is in the app-* size apps (about 600 B gzip). A layer opened before anything had the focus (a dialog a
+  first visit opens on) leaves it to `keepFocus`, on the app's first focusable; an editor whose arrows mean
+  something else there focuses its own pane as the dialog closes. `navRail()` gives the page the focus back the same way when it closes (the toggle,
   the scrim, Back, Right): the page the wheel or a finger scrolled stays (it once jumped to its top); spec
   "nav rail: closing it gives the focus back where it shows…". When any `Layer` becomes active (`onLayerOpen` in
   `packages/base/src/overlay/index.tsx`), or when an interactive `Tooltip` trigger (`onPress`) is

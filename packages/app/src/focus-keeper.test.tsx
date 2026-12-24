@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createSignal, Show } from "solid-js";
 import { mount } from "@tv-ui/adapter-test";
-import { Box, Focusable, List } from "@tv-ui/base";
+import { Box, Focusable, Layer, List } from "@tv-ui/base";
 import { AppFrame } from "./frame";
 import { FOCUS_GRACE } from "./focus-keeper";
 
@@ -63,4 +63,24 @@ test("keepFocus={false} leaves it", async () => {
   setGone(true);
   await vi.advanceTimersByTimeAsync(FOCUS_GRACE * 2);
   expect(host.focused()?.props.label).toBeUndefined();
+});
+
+test("a layer opened before anything had the focus leaves it on the app once it is gone", async () => {
+  vi.useFakeTimers();
+  const [open, setOpen] = createSignal(true);
+  const { host } = await mount(() => (
+    <AppFrame scrollBar={null}>
+      <Focusable label="First" width={100} height={100} />
+      <Show when={open()}>
+        <Layer x={0} y={0} width={400} height={300} trap>
+          <Focusable label="Open a copy" width={100} height={100} />
+        </Layer>
+      </Show>
+    </AppFrame>
+  ));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(host.focused()?.props.label).toBe("Open a copy");
+  setOpen(false);
+  await vi.advanceTimersByTimeAsync(FOCUS_GRACE);
+  expect(host.focused()?.props.label).toBe("First");
 });

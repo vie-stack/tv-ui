@@ -82,7 +82,7 @@ A toast is waiting (more than `max` in its place), shown, or gone. `left()` coun
 
 ## Focus and remote keys
 
-Toasts never take the focus, unless a toast has `focus: true`. With the focus inside a toast, **Back** or **Escape** dismisses it (`"user"`) and the focus goes back to the node that had it before; its timer waits meanwhile.
+Toasts never take the focus, unless a toast has `focus: true`. With the focus inside a toast, **Back** or **Escape** dismisses it (`"user"`) and the focus goes back to the node that had it before, or, when that node is gone, to the nearest focusable still shown; its timer waits meanwhile. Focus that lost its place (its dialog closed) never lands in a toast.
 
 ## Mouse and pointer
 

@@ -142,6 +142,8 @@ runFeatures("solidtv", {
         const e = Object.assign(new Event("keydown", { cancelable: true }), { key: name, keyCode: CODES[name] ?? 0 }, mods);
         Object.defineProperty(e, "isTrusted", { value: true });
         win.dispatchEvent(e);
+        // A browser runs the microtasks between two listeners of a real event (@solidtv/solid gives the focus in one).
+        await Promise.resolve();
         if (!e.defaultPrevented) await pointer.key(name, CODES[name] ?? 0, mods);
         win.dispatchEvent(Object.defineProperty(Object.assign(new Event("keyup"), { key: name, keyCode: CODES[name] ?? 0 }, mods), "isTrusted", { value: true }));
         await wait(400);

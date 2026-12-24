@@ -1001,7 +1001,8 @@ export interface HostAdapter {
   hasFocusable?(node: HostNode): boolean;
   /**
    * The node above `node` in the kit's tree: the nearest node a host component made (a list's item's
-   * parent is the list, whatever the renderer puts between them). `null` at the app's root. Optional,
+   * parent is the list, whatever the renderer puts between them). `null` at the root, which an overlay's way up reaches as the
+   * app's does; a node taken off the stage no longer reaches it. Optional,
    * with {@link childNodes}: without them, an app's focus memory cannot give focus back on Back.
    */
   parentNode?(node: HostNode): HostNode | null;

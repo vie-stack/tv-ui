@@ -82,7 +82,7 @@ Một toast đang chờ (nhiều hơn `max` ở vị trí của nó), đang hi�
 
 ## Focus và phím remote
 
-Toast không bao giờ nhận focus, trừ khi toast có `focus: true`. Khi focus ở trong một toast, **Back** hoặc **Escape** gỡ nó (`"user"`) và focus quay về node đã có nó trước đó; trong lúc đó bộ hẹn giờ của nó chờ.
+Toast không bao giờ nhận focus, trừ khi toast có `focus: true`. Khi focus ở trong một toast, **Back** hoặc **Escape** gỡ nó (`"user"`) và focus quay về node đã có nó trước đó, hoặc nếu node đó không còn thì về phần tử focus được gần nhất còn hiện; trong lúc đó bộ hẹn giờ của nó chờ. Focus bị mất chỗ (hộp thoại của nó đã đóng) không bao giờ rơi vào một toast.
 
 ## Chuột và con trỏ
 
