@@ -29,6 +29,8 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
+      # The adapter-viestack conformance and feature suites again, drawn by @js-stack/renderer/dom (opt-in, on happy-dom).
+      - run: pnpm test:dom
       # Bundles small apps against the built packages; needs the build above.
       - run: pnpm size
       # A focused picture's ring touches it: reads the pixels of both renderers in headless Chrome.
