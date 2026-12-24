@@ -85,7 +85,7 @@ Vòng lặp có khoảng cách là mặc định vì trên TV nó không bao gi�
 | `pause` | `number` | `1500` | Mili giây đứng yên ở cuối mỗi lượt. |
 | `loop` | `"gap" \| "reset"` | `"gap"` | Cách bắt đầu lại, xem ở trên. |
 | `gap` | `number` | `64` | Với `loop="gap"`: số pixel giữa cuối dòng chữ và bản sao. |
-| `fontFamily`, `fontSize`, `lineHeight`, `color` | | | Kiểu chữ. Khung cao `lineHeight` (1,3 lần `fontSize` nếu không có). |
+| `fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `color` | | | Kiểu chữ. Khung cao `lineHeight` (1,3 lần `fontSize` nếu không có). |
 | `x`, `y`, `alpha` | `number` | | Vị trí và độ mờ của khung. |
 
 ## Trạng thái

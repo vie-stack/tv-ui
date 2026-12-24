@@ -85,7 +85,7 @@ The gap loop is the default because on a TV it never jumps: the eye follows one 
 | `pause` | `number` | `1500` | Milliseconds at rest at the end of each pass. |
 | `loop` | `"gap" \| "reset"` | `"gap"` | How it starts over, see above. |
 | `gap` | `number` | `64` | With `loop="gap"`: pixels between the end of the text and its copy. |
-| `fontFamily`, `fontSize`, `lineHeight`, `color` | | | The text's look. The box is `lineHeight` high (1.3 times `fontSize` without it). |
+| `fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `color` | | | The text's look. The box is `lineHeight` high (1.3 times `fontSize` without it). |
 | `x`, `y`, `alpha` | `number` | | The box's place and opacity. |
 
 ## States

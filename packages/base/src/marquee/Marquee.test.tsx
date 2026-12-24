@@ -122,3 +122,14 @@ test("a marquee that is not active measures no text, also when its text changes"
   expect(measured).toContain(`${TITLE} again`);
   expect(root.children[0]!.children).toHaveLength(2);
 });
+
+test("a weight draws the line at rest, the moving line and its copy", async () => {
+  const { root, host } = await mount(() => (
+    <Marquee fontSize={20} fontWeight={600} width={200} delay={500}>
+      {TITLE}
+    </Marquee>
+  ));
+  expect(root.children[0]!.props.fontWeight).toBe(600);
+  host.advance(1000);
+  expect(root.children[0]!.children.map((t) => t.props.fontWeight)).toEqual([600, 600]);
+});

@@ -1461,7 +1461,7 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   with `createMarqueeTrigger(props)` (active while the focusable holds the focus with its focus look
   showing, `useFocusVisible`, or while the pointer hovers it through `onHover`, the adapter's
   `hover` extension; it chains the focusable's own `onFocusChange` and `onHover`). Text that fits
-  never moves and runs no clock. The timing is plain math in `packages/core/src/marquee.ts`
+  never moves and runs no clock (`fontWeight` draws and measures it in a heavier face). The timing is plain math in `packages/core/src/marquee.ts`
   (`marqueeOffset`): rest for `delay` (1000 ms), move at `speed` px/s (60), rest for `pause`
   (1500 ms), and start over; `loop: "gap"` (the default: a copy follows `gap` px, 64, behind, so a
   pass ends with the text back at its start, no jump) or `"reset"` (stops when the end shows, then
