@@ -176,7 +176,12 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
     the opener's branch stood (`focusPath` keeps each place), then the one before, the one after, and so
     on, its first shown focusable (a list's remembered child first), up to the screen's first. `stillShown` walks `parentNode` checking
     each node is among its parent's `childNodes` and none `isHidden` (the host contract's optional
-    `isHidden`, from each adapter's `focusScope`). `Menu` does the same. Spec "overlay: a layer whose
+    `isHidden`, from each adapter's `focusScope`). `Menu` does the same. A layer that opened in the same
+    update keeps the focus it takes. Every adapter's `parentNode` leads from an overlay to the root the app
+    has, and from a node taken off the stage no longer there (conformance spec "parentNode: an overlay's way
+    up…"): an adapter that ends it at the overlay gives the focus to a closed dialog's dead button, which
+    then keeps every key. Overlay content that must never take lost focus (the `Toaster`) adds its node to
+    `passiveNodes`. Spec "overlay: a layer whose
     opener is gone or hidden as it closes…" in `test/features.tsx`.
 - The focus is never lost (`keepFocus`, `packages/app/src/focus-keeper.ts`, on in `AppFrame` and
   `nav.Frame`, `keepFocus={false}` turns it off): it keeps the path of the focused node; when
@@ -187,7 +192,9 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   (Back, a letter, Space, a shortcut such as Ctrl+E or Alt+Left) goes on to the app: never swallow an app's
   shortcut to land the focus. A screen that gives the focus within the grace wins. Under adapter-solidtv a
   `global` scope takes a key only while `activeElement()` is null, since the focus manager still routes a
-  key from a focused node taken off the stage. Specs "focus keeper: …" in `test/features.tsx` and
+  key from a focused node taken off the stage. A layer opened before anything had the focus has no opener:
+  once it is gone the focus lands on the app's first focusable; an app that wants another place (an editor's
+  canvas, where the arrows step frames) focuses it as the dialog closes. Specs "focus keeper: …" in `test/features.tsx` and
   `packages/app/src/focus-keeper.test.tsx`.
 - Drag to close (`@tv-ui/base/dialog/drag`, opt-in) adds a strip `Focusable` (the pill's row,
   `2.5 × spacing.xs` plus the pill's height, the pill `spacing.xs / 2` above the header so the title sits

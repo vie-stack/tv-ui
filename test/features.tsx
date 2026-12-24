@@ -6,7 +6,7 @@
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
 import { createSignal, Show, type Element } from "solid-js";
-import { Box, Button, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Tooltip, createMarqueeTrigger, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
+import { Box, Button, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Toaster, Tooltip, createMarqueeTrigger, createToaster, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
 import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
@@ -6334,6 +6334,110 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.key("Enter");
       expect(pressed).toEqual(["Beside"]);
       await a.key("ArrowUp");
+      expect(a.focused()).toBe("First");
+      cleanup();
+    });
+
+    spec("focus keeper: a layer that closes with nothing to give the focus back to (opened before anything had it, or from a layer gone too) leaves it on the app, whose keys work at once", async () => {
+      const [first, setFirst] = createSignal(false);
+      const [second, setSecond] = createSignal(false);
+      const heard: string[] = [];
+      let copy: HostNode | undefined;
+      const ui = () => (
+        <AppFrame keepFocus>
+          <FocusScope
+            global
+            onKeyDown={(e) => {
+              if (e.key.length !== 1) return false;
+              heard.push(`${e.ctrl ? "Ctrl+" : ""}${e.key}`);
+              return true;
+            }}
+          >
+            <List orientation="vertical" gap={20} width={1800} height={1000}>
+              <Button label="First" width={300} height={100} />
+              <Button label="Second" width={300} height={100} />
+            </List>
+          </FocusScope>
+          <Show when={first()}>
+            <Layer x={0} y={0} width={1920} height={1080} scrim="#000000cc" trap onBack={() => setFirst(false)}>
+              <Button ref={(n) => (copy = n)} label="Open a copy" width={300} height={100} />
+            </Layer>
+          </Show>
+          <Show when={second()}>
+            <Layer x={0} y={0} width={1920} height={1080} trap onBack={() => setSecond(false)}>
+              <Button label="Close" width={300} height={100} />
+            </Layer>
+          </Show>
+        </AppFrame>
+      );
+      // Right after it closed (a shortcut comes at once), and once the grace has passed.
+      for (const later of [0, FOCUS_GRACE + 50]) {
+        const a = await mount(ui, ["focusScope", "overlay", "desktop"]);
+        await a.layout();
+        heard.length = 0;
+        // Opened with the screen, before anything had the focus: a studio's first visit.
+        setFirst(true);
+        await a.wait(20);
+        expect(a.focused()).toBe("Open a copy");
+        setFirst(false);
+        await a.wait(20 + later);
+        await a.key("e", { ctrl: true });
+        expect(heard).toEqual(["Ctrl+e"]);
+        expect(a.focused()).toBe("First");
+        await a.key("ArrowDown");
+        expect(a.focused()).toBe("Second");
+        // A layer opened from a layer that is gone by the time it closes.
+        setFirst(true);
+        await a.wait(20);
+        await a.focus(copy!);
+        setSecond(true);
+        await a.wait(20);
+        expect(a.focused()).toBe("Close");
+        setFirst(false);
+        await a.wait(20);
+        setSecond(false);
+        await a.wait(20 + later);
+        await a.key("p");
+        expect(heard).toEqual(["Ctrl+e", "p"]);
+        expect(["First", "Second"]).toContain(a.focused());
+        cleanup();
+      }
+    });
+
+    spec("focus keeper: a toast on the screen as a layer closes never takes the lost focus, and closing that toast gives it to the app", async () => {
+      const [open, setOpen] = createSignal(false);
+      const toaster = createToaster({ duration: false });
+      let dismiss: HostNode | undefined;
+      const ui = () => (
+        <AppFrame keepFocus>
+          <List orientation="vertical" gap={20} width={1800} height={1000}>
+            <Button label="First" width={300} height={100} />
+          </List>
+          <Show when={open()}>
+            <Layer x={0} y={0} width={1920} height={1080} trap onBack={() => setOpen(false)}>
+              <Button label="Open a copy" width={300} height={100} />
+            </Layer>
+          </Show>
+          <Toaster toaster={toaster} render={(_, control) => <Button ref={(n) => (dismiss = n)} label="Dismiss" width={300} height={60} onPress={control.dismiss} />} />
+        </AppFrame>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      setOpen(true);
+      await a.wait(20);
+      expect(a.focused()).toBe("Open a copy");
+      // "Project opened", said while the dialog still has the focus.
+      toaster.show({ title: "Opened" });
+      await a.wait(20);
+      setOpen(false);
+      await a.wait(FOCUS_GRACE + 50);
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("First");
+      // The toast's own button (a click), whose way back was the dialog now gone.
+      await a.focus(dismiss!);
+      expect(a.focused()).toBe("Dismiss");
+      await a.key("Enter");
+      await a.wait(50);
       expect(a.focused()).toBe("First");
       cleanup();
     });

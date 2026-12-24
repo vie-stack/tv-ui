@@ -10,6 +10,12 @@ import type { HostAdapter, HostNode } from "./types";
 
 type Tree = Pick<HostAdapter, "parentNode" | "childNodes" | "hasFocusable" | "isHidden" | "listState">;
 
+/**
+ * Overlay content that takes no focus by itself (a toaster's stack): focus that lost its place never lands
+ * in it, since the app's own keys do not reach it from there; only focus that was in it stays in it.
+ */
+export const passiveNodes = /* @__PURE__ */ new WeakSet<object>();
+
 /** Where a node sat: it and every node above it (the node first, the root last), and each one's place among its parent's children. */
 export interface FocusPath {
   nodes: HostNode[];
@@ -44,9 +50,9 @@ export function stillShown(host: Tree, node: HostNode, root: HostNode): boolean 
   }
 }
 
-/** The first focusable that shows inside `node`: a list's remembered child first, hidden parts left out. */
+/** The first focusable that shows inside `node`: a list's remembered child first, hidden and passive parts left out. */
 function shownEntry(host: Tree, node: HostNode): HostNode | null {
-  if (host.isHidden?.(node) || (host.hasFocusable && !host.hasFocusable(node))) return null;
+  if (passiveNodes.has(node as object) || host.isHidden?.(node) || (host.hasFocusable && !host.hasFocusable(node))) return null;
   const kids = host.childNodes ? host.childNodes(node) : [];
   const selected = host.listState?.(node)?.selected;
   const first = selected !== undefined ? kids[selected] : undefined;

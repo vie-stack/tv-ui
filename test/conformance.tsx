@@ -2,7 +2,7 @@
 // tests call `runConformance(probe)` with a probe that mounts a UI with the adapter and reads its
 // nodes back in kit terms. It lives with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
-import { createSignal, flush, untrack, type Element } from "solid-js";
+import { createSignal, flush, Show, untrack, type Element } from "solid-js";
 import type { Direction, FontWeight } from "@tv-ui/core";
 import { withAlpha } from "@tv-ui/core";
 import {
@@ -1476,6 +1476,42 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       expect(parentNode!(nodes.list!)).toBe(nodes.root);
       expect(childNodes!(nodes.list!)).toEqual([nodes.one, nodes.two]);
       expect(childNodes!(nodes.root!)[0]).toBe(nodes.list);
+    });
+
+    spec("parentNode: an overlay's way up ends where the app's does, and one taken off the stage no longer reaches it", async () => {
+      let host: ReturnType<typeof useHost> | undefined;
+      let page: HostNode | undefined;
+      let inside: HostNode | undefined;
+      const [open, setOpen] = createSignal(true);
+      function Probe() {
+        host = useHost();
+        return (
+          <Box width={800} height={400} ref={(n: HostNode) => (page = n)}>
+            <Show when={open()}>
+              <Overlay x={0} y={0} width={400} height={200}>
+                <Button label="Close" width={100} height={100} ref={(n: HostNode) => (inside = n)} />
+              </Overlay>
+            </Show>
+          </Box>
+        );
+      }
+      const { settle } = await mount(() => <Probe />);
+      await settle();
+      const { parentNode, childNodes } = host!;
+      /** The top of `node`'s tree, walked as long as each node is among its parent's children. */
+      const top = (node: HostNode) => {
+        for (let n = node; ; ) {
+          const p = parentNode!(n);
+          if (!p || !childNodes!(p).includes(n)) return n;
+          n = p;
+        }
+      };
+      const root = top(page!);
+      expect(top(inside!)).toBe(root);
+      setOpen(false);
+      await settle();
+      expect(top(inside!)).not.toBe(root);
+      expect(top(page!)).toBe(root);
     });
 
     spec("an instant focus shows at once: the list around the node rests with it in view, and nothing animates", async () => {

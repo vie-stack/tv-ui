@@ -14,7 +14,7 @@ import {
   type ToastPlacement,
   type ToastType,
 } from "@tv-ui/core/toast";
-import { FocusScope, Overlay, useActiveNode, useAnnounce, useFocus, useViewport, type HostLayout, type HostNode, type Motion } from "../host";
+import { FocusScope, Overlay, focusFallback, focusPath, passiveNodes, useActiveNode, useAnnounce, useFocus, useHost, useViewport, type FocusPath, type HostLayout, type HostNode, type Motion } from "../host";
 import { isBackKey } from "../overlay";
 import { microtask } from "@tv-ui/core";
 
@@ -152,8 +152,9 @@ export interface ToasterProps {
   motion?: Motion;
 }
 
-function ToastItem(props: { toast: Toast; store: ToasterStore; host: ToasterProps; returnTo: () => HostNode | null }): Element {
+function ToastItem(props: { toast: Toast; store: ToasterStore; host: ToasterProps; returnTo: () => FocusPath | null }): Element {
   const focus = useFocus();
+  const tree = useHost();
   const toast = () => props.store.toasts().find((t) => t.id === props.toast.id) ?? props.toast;
   const duration = () => {
     const d = toast().duration ?? props.store.options.duration ?? TOAST_DURATION;
@@ -169,7 +170,12 @@ function ToastItem(props: { toast: Toast; store: ToasterStore; host: ToasterProp
   const dismiss = (reason: ToastDismissReason) => {
     const back = within ? props.returnTo() : null;
     props.store.dismiss(untrack(toast).id, reason);
-    if (back) microtask(() => focus(back));
+    // Gone since (a dialog that was closing as the toast showed): the nearest part still shown.
+    if (back)
+      microtask(() => {
+        const to = focusFallback(tree, back);
+        if (to) focus(to);
+      });
   };
   const arm = () => {
     clearTimeout(timer);
@@ -240,15 +246,19 @@ export function Toaster(props: ToasterProps): Element {
   const viewport = useViewport();
   const say = useAnnounce();
   const activeNode = useActiveNode();
+  const host = useHost();
   const [heights, setHeights] = createSignal<Partial<Record<ToastPlacement, number>>>({});
   // Where focus was before a toast took it (the pointer, `focus`): where it goes back.
-  let returnTo: HostNode | null = null;
+  let returnTo: FocusPath | null = null;
   let inside = false;
   const seen = new Set<string>();
   createEffect(
     () => props.toaster.toasts(),
     (list) => {
-      if (!inside) returnTo = activeNode();
+      if (!inside) {
+        const node = activeNode();
+        returnTo = node && focusPath(host, node);
+      }
       for (const t of list) {
         if (seen.has(t.id)) continue;
         seen.add(t.id);
@@ -276,6 +286,7 @@ export function Toaster(props: ToasterProps): Element {
             direction="column"
             gap={props.gap ?? 16}
             width={width()}
+            ref={(n: HostNode) => void passiveNodes.add(n as object)}
             onFocusWithin={(on) => (inside = on)}
             onLayout={(l: HostLayout) => setHeights((h) => ({ ...h, [placement]: l.height }))}
           >
