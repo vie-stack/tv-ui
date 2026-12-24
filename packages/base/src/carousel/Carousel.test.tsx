@@ -155,9 +155,9 @@ test("a finger's tap that moves up to 10 CSS pixels is a tap, counted on the scr
   const finger = { pointerType: "touch", scale: 2.5 } as const;
   // A scale that does not divide evenly: 10 CSS pixels there and back are still 10.
   const odd = 1080 / 412;
-  v.pointerDown(500, 1000, { ...finger, scale: odd });
-  expect(v.pointerMove(500, 1000 + 10 * odd, { ...finger, scale: odd })).toBe(false);
-  v.pointerUp(500, 1000 + 10 * odd);
+  v.pointerDown(500, 200, { ...finger, scale: odd });
+  expect(v.pointerMove(500, 200 + 10 * odd, { ...finger, scale: odd })).toBe(false);
+  v.pointerUp(500, 200 + 10 * odd);
   expect(onPress).toHaveBeenCalledTimes(1);
   for (const css of [0, 4, 8, 10]) {
     onPress.mockClear();
