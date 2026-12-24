@@ -15,12 +15,16 @@ import {
   dragOffset,
   eventTime, trackSample,
   inertia,
+  glideStart,
+  keepSample,
   releaseVelocity,
+  samplesAlong,
   resample,
   snapScroll,
   INERTIA_TIME,
   TOUCH_INERTIA_TIME,
   type DragSample,
+  type PressSample,
   type ScrollMetrics,
 } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll, PointerOptions, TargetFilter } from "@tv-ui/base";
@@ -113,11 +117,11 @@ const startsOf = (node: ElementNode, o: Orientation) =>
 function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
   root = from;
   if (typeof window === "undefined" || typeof window.addEventListener !== "function") return () => {};
-  // A press not yet a drag: where it began (client pixels), whether it caught a glide, and the lists there.
-  let press: { x: number; y: number; touch?: number; caught: boolean; under: Area[]; el: unknown } | undefined;
+  // A press not yet a drag: where it began (client pixels), its samples from there, whether it caught a glide, and the lists there.
+  let press: { x: number; y: number; touch?: number; moves: PressSample[]; caught: boolean; under: Area[]; el: unknown } | undefined;
   // The drag: its area, the metrics at its start, the offset it last asked for, its samples, the
   // glide's time constant, and the frames that move it while the pointer moves.
-  type Drag = { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void };
+  type Drag = { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void; frame?: number };
   let drag: Drag | undefined;
   let stopGlide: (() => void) | undefined;
   let suppressClick = 0;
@@ -129,14 +133,14 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     stopGlide = undefined;
   };
 
-  function down(x: number, y: number, el: unknown, touch?: number): void {
+  function down(x: number, y: number, el: unknown, time: number, touch?: number): void {
     const caught = stopGlide !== undefined;
     glide();
     // A press on a scroll bar is the bar's (its thumb drags the other way).
     const under = barAt(x / ratio(), y / ratio()) ? [] : areasAt(x / ratio(), y / ratio());
     // A press that caught a glide stops any frame still queued on those lists at once too.
     if (caught) for (const a of under) call(() => a.onDrag(0, false));
-    press = under.length > 0 ? { x, y, touch, caught, under, el } : undefined;
+    press = under.length > 0 ? { x, y, touch, moves: [{ time, x: 0, y: 0 }], caught, under, el } : undefined;
     // A press that caught a glide only stops it: nothing under it shows pressed.
     if (press?.caught) pressHooks.cancel?.();
   }
@@ -150,6 +154,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     const dx = (x - press.x) / ratio();
     const dy = (y - press.y) / ratio();
     if (!drag) {
+      keepSample(press.moves, { time, x: dx, y: dy });
       const { under } = press;
       const touch = press.touch !== undefined;
       const listOf = (o: Orientation) => under.find((a) => a.o === o && canScroll(scrollMetrics(a.node, a.o)));
@@ -162,7 +167,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
       call(() => area.onDrag(0, false));
       const start = scrollMetrics(area.node, area.o);
       // A finger's fling glides on as a phone's own scrolling does; a mouse's stops sooner.
-      drag = { area, start, sent: start.offset, samples: [], track: [], tau: press.touch === undefined ? INERTIA_TIME : TOUCH_INERTIA_TIME };
+      drag = { area, start, sent: start.offset, samples: samplesAlong(press.moves, area.o), track: [], tau: press.touch === undefined ? INERTIA_TIME : TOUCH_INERTIA_TIME };
       // The press is a drag now: it presses nothing, and its `$active` look goes.
       pressHooks.cancel?.();
       // A finger has no cursor: only a mouse or a pen shows `grabbing`.
@@ -171,8 +176,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     const along = drag.area.o === "vertical" ? dy : dx;
     // When the finger was there: touches a phone hands over together after a long frame keep their
     // own times, for `resample` and the fling's speed.
-    drag.samples.push({ time, at: along });
-    if (drag.samples.length > 32) drag.samples.shift();
+    keepSample(drag.samples, { time, at: along });
     trackSample(drag.track, time, along, performance.now());
     // The list moves on the frames, to where the pointer was then: a finger's touches, and a mouse's
     // moves too, come on no frame's beat in every browser (two in one frame, none in the next).
@@ -188,6 +192,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
    * that moved shows it shake. It stops once the list is where the newest sample says.
    */
   const follow = (d: Drag) => (time: number) => {
+    d.frame = time;
     const at = resample(d.track, time)!;
     const next = dragOffset(d.start, at);
     const delta = next - d.sent;
@@ -200,7 +205,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
   };
 
   /** Ends the press; returns whether it was a drag (or caught a glide), so it presses nothing. */
-  function up(time = performance.now()): boolean {
+  function up(released = performance.now()): boolean {
     const p = press;
     const d = drag;
     press = undefined;
@@ -210,7 +215,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     if (p?.touch === undefined) holdCursor(p?.el);
     // The release is a sample too: a pointer that rested before it let go flings nothing.
     const lastAt = d.samples[d.samples.length - 1]?.at ?? 0;
-    d.samples.push({ time, at: lastAt });
+    d.samples.push({ time: released, at: lastAt });
     // The pointer moved one way, the content the other.
     const velocity = -releaseVelocity(d.samples);
     const { area, tau } = d;
@@ -231,7 +236,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
       let start: number | undefined;
       let travelled = 0;
       stopGlide = animationFrames((time) => {
-        start ??= time - 16;
+        start ??= glideStart(time, d.frame ?? released);
         const elapsed = time - start;
         const at = path.at(elapsed);
         const delta = at - travelled;
@@ -254,7 +259,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     if (ignoreTarget?.(e.target)) return;
     // Not a field's press (it kept the page from it), a scroll bar's, or the mouse a touch sends.
     if (e.defaultPrevented || (e.button !== undefined && e.button !== 0) || Date.now() - lastTouch < AFTER) return;
-    down(e.clientX, e.clientY, e.target);
+    down(e.clientX, e.clientY, e.target, eventTime(e.timeStamp, performance.now()));
   };
   const onMouseMove = (e: MouseEvent) => {
     if (press?.touch !== undefined) return;
@@ -280,14 +285,14 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     const t = touchTurn(e).at;
     // A finger before it (still down, or whose lift never came here) drives no more.
     if (press) up();
-    if (t) down(t.clientX, t.clientY, e.target, t.identifier);
+    if (t) down(t.clientX, t.clientY, e.target, eventTime(e.timeStamp, performance.now()), t.identifier);
   };
   const onTouchMove = (e: TouchEvent) => {
     lastTouch = Date.now();
     const { from } = touchTurn(e);
     if (from) {
       if (press) up();
-      down(from.clientX, from.clientY, e.target, from.identifier);
+      down(from.clientX, from.clientY, e.target, eventTime(e.timeStamp, performance.now()), from.identifier);
     }
     const t = press?.touch !== undefined ? touchOf(e, press.touch) : undefined;
     if (!t) return;
@@ -298,7 +303,11 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
   const onTouchEnd = (e: TouchEvent) => {
     lastTouch = Date.now();
     touchTurn(e);
-    if (press?.touch === undefined || !touchOf(e, press.touch)) return;
+    const t = press?.touch !== undefined ? touchOf(e, press.touch) : undefined;
+    if (!t) return;
+    // Where it lifted is a move too: a flick's last (or only) one may come with the lift. Not of a press
+    // a control or a pull kept (its lift is prevented).
+    if (e.type === "touchend" && (drag || !e.defaultPrevented)) move(t.clientX, t.clientY, eventTime(e.timeStamp, performance.now()));
     if (!up(eventTime(e.timeStamp, performance.now()))) return;
     // No mouse events and no click after a drag.
     if (e.cancelable) e.preventDefault();

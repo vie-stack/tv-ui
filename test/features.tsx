@@ -3104,6 +3104,79 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
     /** A thumb's arc: its first steps go to (`dx`, `dy`), then 300 up. */
     const arc = (dx: number, dy: number): [number, number][] => [[dx / 2, dy / 2], [dx, dy], ...[60, 120, 180, 240, 300].map((up): [number, number] => [dx, dy - up])];
 
+    spec("drag-scroll: a finger's flick that comes as one move, or only with its lift, glides on as one of many moves does; one that rested first, too; a finger that rests before it lifts, or a tap, glides nowhere", async () => {
+      /** Flicks up 48 px in 48 ms in `moves` moves after `rest` ms still; returns how far the page went. */
+      const flick = async (extensions: FeatureName[], moves: number, rest = 0, end: "lift" | "cancel" = "lift") => {
+        const { refs, ui } = bouncePage();
+        const a = await mount(ui, extensions);
+        await a.focus(refs.rows[0]!);
+        const m = metricsOf(a, refs.page!);
+        await a.touchStart(960, 900);
+        await a.wait(rest);
+        for (let i = 1; i <= moves; i++) await a.touchMove(960, 900 - (48 * i) / moves, 48 / moves);
+        if (moves === 0) await a.wait(48);
+        if (end === "lift") await a.touchEnd(960, 852);
+        else await a.touchCancel(0, 0);
+        await a.wait(3000);
+        const { offset } = m.get();
+        expect(a.focused()).toBe("Row 0");
+        for (let i = 1; i < m.history.length; i++) expect(m.history[i]!).toBeGreaterThanOrEqual(m.history[i - 1]! - 1e-6);
+        cleanup();
+        return offset;
+      };
+      for (const extensions of [["scroll", "dragScroll", "touch", "motion"], ["scroll", "dragScroll", "touch", "overscroll", "motion"]] as FeatureName[][]) {
+        const many = await flick(extensions, 3);
+        expect(many).toBeGreaterThan(400);
+        expect(many).toBeLessThan(900);
+        for (const [name, went] of [
+          ["one move", await flick(extensions, 1)],
+          ["two moves", await flick(extensions, 2)],
+          ["with its lift", await flick(extensions, 0)],
+          ["one move after a rest", await flick(extensions, 1, 500)],
+          // The browser took the finger mid-swipe: the page keeps its speed, whatever place the event says.
+          ["cancelled", await flick(extensions, 1, 0, "cancel")],
+        ] as const)
+          expect(went, `${extensions.length} ${name}`).toBeGreaterThan(many * 0.6);
+      }
+      // Rested before it lifted: the page stays where the finger left it. A tap moves nothing.
+      const { refs, ui } = bouncePage();
+      const a = await mount(ui, ["scroll", "dragScroll", "touch", "motion"]);
+      await a.focus(refs.rows[0]!);
+      const m = metricsOf(a, refs.page!);
+      await a.touchStart(960, 900);
+      await a.touchMove(960, 780, 150);
+      await a.touchEnd(960, 780);
+      await a.wait(1000);
+      expect(m.get().offset).toBeCloseTo(120, 0);
+      await a.touchStart(960, 900);
+      await a.touchEnd(960, 897);
+      await a.wait(1000);
+      expect(m.get().offset).toBeCloseTo(120, 0);
+      cleanup();
+    });
+
+    spec("drag-scroll: a window that turns shorter while a finger drags, or while the page glides on (a phone's bars coming back), never stops it nor moves it back", async () => {
+      const { refs, ui } = bouncePage();
+      const a = await mount(ui, ["scrollPastEnd", "scroll", "scrollMargin", "dragScroll", "touch", "overscroll", "motion", "liveViewport"]);
+      await a.focus(refs.rows[0]!);
+      const m = metricsOf(a, refs.page!);
+      m.history.length = 0;
+      await a.touchStart(960, 900);
+      for (let i = 1; i <= 4; i++) {
+        await a.touchMove(960, 900 - i * 12, 16);
+        if (i === 2) a.host().setViewport!(1920, 1000);
+      }
+      await a.touchEnd(960, 852, 1, undefined, 64);
+      const lifted = m.get().offset;
+      a.host().setViewport!(1920, 1060);
+      await a.wait(3000);
+      expect(lifted).toBeGreaterThan(48);
+      expect(m.get().offset).toBeGreaterThan(lifted + 200);
+      a.host().setViewport!(1920, 1080);
+      for (let i = 1; i < m.history.length; i++) expect(m.history[i]!).toBeGreaterThanOrEqual(m.history[i - 1]! - 1e-6);
+      cleanup();
+    });
+
     spec("drag-scroll: a finger's swipe up that starts in an arc scrolls the page, from a card and from a row's title (nothing scrolls sideways there); one clearly sideways scrolls the rail alone, whatever it does next", async () => {
       const run = async (y: number, by: [number, number][]) => {
         const { refs, ui } = bouncePage();

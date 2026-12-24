@@ -204,15 +204,20 @@ export const touch: HostAdapterExtension = (adapter) => {
   });
 
   onPointer(k, () => {
-    const style = (k.stage.canvas as { style?: { touchAction?: string } } | undefined)?.style;
-    if (style) style.touchAction = "none";
+    const canvas = k.stage.canvas as (Partial<EventTarget> & { style?: { touchAction?: string } }) | undefined;
+    if (canvas?.style) canvas.style.touchAction = "none";
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    // A finger's move is the app's from the first: a phone's browser that still took one for a gesture of
+    // its own (its bars, the page's bounce) would cancel the pointer mid-swipe, and the list would stop.
+    const onTouch = (e: Event) => void (e.cancelable && e.preventDefault());
+    canvas?.addEventListener?.("touchmove", onTouch, { passive: false });
     // Safari's own pinch, which `touch-action` does not always stop.
     const onGesture = (e: Event) => e.preventDefault();
     const options = { capture: true, passive: false };
     window.addEventListener("gesturestart", onGesture, options);
     window.addEventListener("gesturechange", onGesture, options);
     return () => {
+      canvas?.removeEventListener?.("touchmove", onTouch);
       window.removeEventListener("gesturestart", onGesture, options);
       window.removeEventListener("gesturechange", onGesture, options);
     };

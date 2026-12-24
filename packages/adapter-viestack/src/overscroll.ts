@@ -11,7 +11,7 @@
 import type { Node } from "@js-stack/renderer";
 import { microtask, type Orientation } from "@tv-ui/core";
 import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
-import { canScroll, dragLock, eventTime, maxScroll, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
+import { canScroll, dragLock, eventTime, keepSample, maxScroll, samplesAlong, wheelAlong, wheelKind, wheelPixels, type PressSample } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll } from "@tv-ui/base";
 import { internalOf, metas, shown, type WheelLike } from "./kit";
 import { areasAt, layerAt, scroll, scrollMetrics, stageRatio } from "./scroll";
@@ -121,7 +121,7 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
     };
 
     // A press not yet a drag (page and stage pixels), and the list it drags when that one bounces.
-    type Press = { cx: number; cy: number; x: number; y: number; touch: boolean; under?: Area[]; drags?: Area | false };
+    type Press = { cx: number; cy: number; x: number; y: number; touch: boolean; moves: PressSample[]; under?: Area[]; drags?: Area | false };
     let press: Press | undefined;
     // Where a press a focusable took began: a move the focusable does not keep comes to drag scrolling.
     let begun: Press | undefined;
@@ -129,7 +129,7 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       // As drag scrolling's, before a focusable's own press (the core's, 20).
       order: 18.9,
       down(p) {
-        begun = { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse" };
+        begun = { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", moves: [{ time: eventTime(p.time, performance.now()), x: 0, y: 0 }] };
         pointer.press();
       },
       // Every release, before drag scrolling's (which a focusable's own press may keep from it).
@@ -143,7 +143,7 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       order: 29.9,
       down(p) {
         const under = dragAreasAt(p.x, p.y);
-        press = under.length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", under } : undefined;
+        press = under.length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", moves: begun?.moves ?? [{ time: eventTime(p.time, performance.now()), x: 0, y: 0 }], under } : undefined;
       },
       move(p) {
         if (!press && begun && (p.buttons || p.type !== "mouse")) {
@@ -154,7 +154,10 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
         if (!press) return;
         const dx = p.x - press.x;
         const dy = p.y - press.y;
+        const now = performance.now();
+        const time = eventTime(p.time, now);
         if (press.drags === undefined) {
+          keepSample(press.moves, { time, x: dx, y: dy });
           // Drag scrolling's own choice, axis and list (./drag-scroll).
           const { touch, under } = press;
           const listOf = (o: Orientation) => under!.find((a) => a.o === o && canScroll(scrollMetrics(k, a.node)));
@@ -163,11 +166,10 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
           if (!area) return;
           press.drags = !area.snap && on(area.node, press.touch) && area;
           if (!press.drags) return;
-          pointer.start(press.drags.node, press.drags.o, press.touch);
+          pointer.start(press.drags.node, press.drags.o, press.touch, samplesAlong(press.moves, press.drags.o));
         }
         if (!press.drags) return;
-        const now = performance.now();
-        pointer.move(press.drags.o === "vertical" ? dy : dx, eventTime(p.time, now), now);
+        pointer.move(press.drags.o === "vertical" ? dy : dx, time, now);
       },
     });
 

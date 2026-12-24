@@ -1125,7 +1125,16 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   time since: that delay rises at once and comes down slowly, so each frame reads a later time than the
   one before (one that dropped at once and rose again would read back in time for a frame, and the list
   would stand still, then jump) and a drag a hitch slowed is back to its own delay within about a second.
-  The fling's speed (`releaseVelocity`) reads the same times. Specs "drag-scroll: a
+  The fling's speed (`releaseVelocity`) reads the same times, over the last 100 ms, from every sample since the
+  press came down: a press keeps its samples before its axis is told (`keepSample`, `samplesAlong`; overscroll gets
+  the same through `start`), and where a finger lifted is a move of its own (`onUp` in adapter-viestack's
+  `adapter.ts`, the `touchend` in solidtv's), so a quick flick a phone hands over as one move, or only with its lift,
+  glides on as one of many moves does (it had no speed before: the owner's iPhone stuck). A finger that sent nothing
+  for a while stood still: a move after it counts as at most `RESAMPLE_DELAY` ms long. Its lift still flings nothing
+  after a rest, and a cancel (a browser that takes the finger mid-swipe) glides on from the last move, its own place
+  ignored (WebKit may send 0, 0). A glide and overscroll's spring start at the last frame that moved the list
+  (`glideStart`), never "16 ms ago", so their first step is one frame long at 60 and at 120 Hz. Specs "drag-scroll: a
+  finger's flick that comes as one move…" and "…a window that turns shorter while a finger drags…" (a phone's bars). Specs "drag-scroll: a
   finger's touches that come off the frames' beat…", "…that reach the page late, together after a long
   frame…", "…touches that each reach the page more than a frame after they were made…" and "a mouse's
   moves that come off the frames' beat…"; the harnesses mock `performance.now` to their frame clock and stamp every pointer and touch
@@ -1135,7 +1144,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   (`@tv-ui/adapter-solidtv/touch`). It drops the mouse events a browser sends after a tap (all
   but the click, which presses), so a touch never sets `$hover` or a cursor (`pointer`, `grab`; a
   finger's drag holds no `grabbing` either), and sets `touch-action: none` on the
-  canvas (no page pan, pinch or double-tap zoom). A finger that moves past `TOUCH_SLOP` is a swipe and
+  canvas (no page pan, pinch or double-tap zoom; `@tv-ui/app`'s preset sets it on `html` and `body` too, for the
+  strip a phone's bars leave below the canvas). adapter-viestack also prevents the canvas's `touchmove`, so a
+  phone's browser never takes a swipe for its own and cancels the pointer mid-way. A finger that moves past `TOUCH_SLOP` is a swipe and
   presses nothing, whether or not a list scrolled under it (a list that fits presses nothing either:
   adapter-viestack's `touch` cancels the click from a pointer layer at order 0, adapter-solidtv's keeps
   the browser's click with `preventDefault` on the `touchend`). A tap that lands on nothing pressable

@@ -98,7 +98,8 @@ runFeatures("viestack", {
     let css = 1;
     // The headless stage, with the canvas, its frames on the fake clock, and its frame listeners (layout).
     const base = headlessStage();
-    const rect = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1920 * css, height: 1080 * css }), setPointerCapture() {} };
+    // The canvas's box follows the stage (`setViewport`), as the page's does.
+    const rect = { getBoundingClientRect: () => ({ left: 0, top: 0, width: stage.width * css, height: stage.height * css }), setPointerCapture() {} };
     // Under TV_RENDERER=dom the canvas is the DOM renderer's root; happy-dom lays nothing out, so it tells the stage's own box.
     const canvas = base.domRoot
       ? (Object.assign(base.domRoot, rect) as unknown as EventTarget & typeof rect & { style: Record<string, string> })

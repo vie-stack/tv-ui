@@ -86,7 +86,7 @@ function head(adapter: string, background: string, base: string, viewport: boole
     children: [
       // An app, not a page: the canvas covers the window and the document never scrolls. 100vh first: an old
       // TV's browser (Chromium 53, 69) drops dvh and keeps it; a phone takes dvh, the height its bars leave.
-      `html, body { margin: 0; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; background: ${background}; }`,
+      `html, body { margin: 0; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; touch-action: none; background: ${background}; }`,
       // A phone: fixed, so no swipe moves or bounces the page, nor pulls to refresh. Four sides, not inset
       // (Chromium 87).
       "body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }",

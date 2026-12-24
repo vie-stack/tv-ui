@@ -4,7 +4,7 @@
 // and the state each adapter's opt-in `overscroll` extension keeps per list. Pure: the adapter gives
 // it a list's metrics, a way to move a list and a frame clock.
 import type { Orientation } from "../list";
-import { canScroll, dragOffset, maxScroll, releaseVelocity, resample, trackSample, type DragSample, type ScrollMetrics } from "../scroll-bar";
+import { canScroll, dragOffset, glideStart, keepSample, maxScroll, releaseVelocity, resample, trackSample, type DragSample, type ScrollMetrics } from "../scroll-bar";
 
 /** The most a list goes past its end, as a share of its view: the rubber band's limit. */
 export const OVERSCROLL_LIMIT = 0.25;
@@ -159,9 +159,10 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
     const from = s.shown;
     const path = overscrollSpring(from, velocity);
     const way = Math.sign(from || velocity);
+    const since = performance.now();
     let start: number | undefined;
     s.stop = platform.frames((time) => {
-      start ??= time - 16;
+      start ??= glideStart(time, since);
       const t = time - start;
       const x = path.past(t);
       if (path.done(t) || Math.sign(x) !== way) return finish(node, s);
@@ -276,8 +277,8 @@ export interface OverscrollPointerPlatform<N> {
 export interface OverscrollPointer<N> {
   /** A press began: a glide being watched is no longer, and every list springing back holds where it shows. */
   press(): void;
-  /** The press became a drag of `node` along `o` (a finger's or a pen's: `touch`). */
-  start(node: N, o: Orientation, touch: boolean): void;
+  /** The press became a drag of `node` along `o` (a finger's or a pen's: `touch`), its samples along it so far (`samplesAlong`). */
+  start(node: N, o: Orientation, touch: boolean, samples?: DragSample[]): void;
   /** The pointer is `at` pixels along the list from where the drag began, at `time` (the event's; `now` the frames' clock now). */
   move(at: number, time: number, now: number): void;
   /** The press ended at `time` (the frames' clock), or was dropped (`time` undefined: no fling). */
@@ -316,7 +317,9 @@ export function overscrollPointer<N>(os: Overscroll<N>, platform: OverscrollPoin
       if (prev !== undefined) {
         const step = m.offset - prev;
         if (step !== 0) {
-          speed = step / Math.max(1, time - last);
+          // The step that reaches the end is cut there: the glide's speed is the one before it.
+          const now = step / Math.max(1, time - last);
+          if (Math.sign(now) !== Math.sign(speed) || (m.offset > 0.5 && m.offset < maxScroll(m) - 0.5) || Math.abs(now) > Math.abs(speed)) speed = now;
           still = 0;
         } else {
           const max = maxScroll(m);
@@ -336,15 +339,14 @@ export function overscrollPointer<N>(os: Overscroll<N>, platform: OverscrollPoin
       unwatch();
       os.hold();
     },
-    start(node, o, touch) {
+    start(node, o, touch, samples = []) {
       const start = platform.metrics(node, o);
-      d = { node, o, start, base: os.held(node), touch, samples: [], track: [] };
+      d = { node, o, start, base: os.held(node), touch, samples, track: [] };
     },
     move(at, time, now) {
       const drag = d;
       if (!drag) return;
-      drag.samples.push({ time, at });
-      if (drag.samples.length > 32) drag.samples.shift();
+      keepSample(drag.samples, { time, at });
       trackSample(drag.track, time, at, now);
       if (!drag.touch) return place(at);
       // A finger's list moves once a frame, to where the finger was a moment ago, as the drag moves it,
