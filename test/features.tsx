@@ -135,8 +135,11 @@ export interface FeatureApp {
   active(node: HostNode): boolean;
   /** The labels of every focusable made now. */
   labels(): string[];
-  /** A real remote key (`"ArrowDown"`, `"Enter"`) pressed and let go, as the page hears it; then the scrolls it starts end. */
-  key(name: string): Promise<void>;
+  /**
+   * A real remote key (`"ArrowDown"`, `"Enter"`) pressed and let go, as the page hears it; then the scrolls it starts end.
+   * `modifiers` holds the keyboard's (a shortcut: Ctrl+E, Alt+Left).
+   */
+  key(name: string, modifiers?: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean }): Promise<void>;
   /**
    * The key again as the remote repeats it while held: the page hears it and one repeat (`ms`,
    * default 50) passes. The scroll it starts may still be running when the next one comes; a short
@@ -6268,6 +6271,68 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       // Given back after the grace where the adapter tells the loss, else by the next key, which does nothing more.
       await a.key("ArrowLeft");
       expect(a.focused()).toBe("Beside");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("First");
+      cleanup();
+    });
+
+    spec("focus keeper: a key that lands the lost focus does nothing more only when it is an arrow or OK; any other key, and one with Ctrl, Cmd or Alt, goes on to the app", async () => {
+      const [gone, setGone] = createSignal(false);
+      const heard: string[] = [];
+      const pressed: string[] = [];
+      let card: HostNode | undefined;
+      const ui = () => (
+        <AppFrame keepFocus>
+          <FocusScope
+            global
+            onKeyDown={(e) => {
+              if (e.key.length !== 1) return false;
+              heard.push(`${e.ctrl ? "Ctrl+" : ""}${e.meta ? "Cmd+" : ""}${e.alt ? "Alt+" : ""}${e.key}`);
+              return true;
+            }}
+          >
+            <List orientation="vertical" gap={20} width={1800} height={1000}>
+              <Button label="First" width={300} height={100} onPress={() => pressed.push("First")} />
+              <List orientation="horizontal" gap={20} width={1800} height={100}>
+                <Show when={!gone()}>
+                  <Button ref={(n) => (card = n)} label="Card" width={300} height={100} />
+                </Show>
+                <Button label="Beside" width={300} height={100} onPress={() => pressed.push("Beside")} />
+              </List>
+            </List>
+          </FocusScope>
+        </AppFrame>
+      );
+      const a = await mount(ui, ["focusScope", "overlay", "desktop"]);
+      await a.layout();
+      /** The card focused, then taken off the stage, then `send`'s key while nothing has the focus. */
+      const lose = async (send: () => Promise<void>) => {
+        setGone(false);
+        await a.layout();
+        await a.focus(card!);
+        expect(a.focused()).toBe("Card");
+        setGone(true);
+        await a.layout();
+        await send();
+      };
+      // A shortcut lands the focus and reaches the app's own keys (an editor's Ctrl+E opens its export).
+      await lose(() => a.key("e", { ctrl: true }));
+      expect(heard).toEqual(["Ctrl+e"]);
+      expect(a.focused()).toBe("Beside");
+      await lose(() => a.key("e", { meta: true }));
+      expect(heard).toEqual(["Ctrl+e", "Cmd+e"]);
+      // So does a plain letter.
+      await lose(() => a.key("p"));
+      expect(heard).toEqual(["Ctrl+e", "Cmd+e", "p"]);
+      expect(a.focused()).toBe("Beside");
+      // An arrow only lands it, and OK presses nothing: the next ones move and press from there.
+      await lose(() => a.key("ArrowUp"));
+      expect(a.focused()).toBe("Beside");
+      await lose(() => a.key("Enter"));
+      expect(a.focused()).toBe("Beside");
+      expect(pressed).toEqual([]);
+      await a.key("Enter");
+      expect(pressed).toEqual(["Beside"]);
       await a.key("ArrowUp");
       expect(a.focused()).toBe("First");
       cleanup();

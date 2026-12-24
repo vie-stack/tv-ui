@@ -134,12 +134,13 @@ runFeatures("solidtv", {
       hovered: (node) => (node as ElementNode).states.has("$hover"),
       active: (node) => (node as ElementNode).states.has("$active"),
       labels: () => labels(pointer.root),
-      async key(name) {
-        const e = Object.assign(new Event("keydown", { cancelable: true }), { key: name, keyCode: CODES[name] ?? 0 });
+      async key(name, m = {}) {
+        const mods = { ctrlKey: !!m.ctrl, metaKey: !!m.meta, altKey: !!m.alt, shiftKey: !!m.shift };
+        const e = Object.assign(new Event("keydown", { cancelable: true }), { key: name, keyCode: CODES[name] ?? 0 }, mods);
         Object.defineProperty(e, "isTrusted", { value: true });
         win.dispatchEvent(e);
-        if (!e.defaultPrevented) await pointer.key(name, CODES[name] ?? 0);
-        win.dispatchEvent(Object.defineProperty(Object.assign(new Event("keyup"), { key: name, keyCode: CODES[name] ?? 0 }), "isTrusted", { value: true }));
+        if (!e.defaultPrevented) await pointer.key(name, CODES[name] ?? 0, mods);
+        win.dispatchEvent(Object.defineProperty(Object.assign(new Event("keyup"), { key: name, keyCode: CODES[name] ?? 0 }, mods), "isTrusted", { value: true }));
         await wait(400);
       },
       async hold(name, ms) {

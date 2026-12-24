@@ -7,15 +7,18 @@
 // - the focused node turned null and stayed so for `FOCUS_GRACE` (a screen that gives the focus a step
 //   later, a layer's own return, come first);
 // - a real key comes while nothing has the focus (an adapter whose `activeNode` reads a node taken off the
-//   stage as null only when asked): the focus lands first, and the key, unless it is Back, does nothing
-//   more, as the first arrow after the pointer scrolled lands on what shows.
+//   stage as null only when asked): the focus lands first. An arrow or OK then does nothing more, as the
+//   first arrow after the pointer scrolled lands on what shows (it would move from, or press, a node the
+//   user has not seen focused). Every other key goes on to the app: Back, a letter, Space, and any key with
+//   Ctrl, Cmd or Alt (an editor's Ctrl+E, Alt+Left for Back), which an app's own keys or a `global` scope take.
 import { createEffect, onCleanup, untrack } from "solid-js";
 import { focusFallback, focusPath, useHost, type FocusPath } from "@tv-ui/base";
 
 /** How long the focus may stay on nothing before it is given back, in ms. */
 export const FOCUS_GRACE = 250;
 
-const BACK_KEYS = ["Back", "Escape", "Backspace", "GoBack", "XF86Back"];
+/** The keys a focus that just landed takes no further: they move from or press the focused node. */
+const LANDING_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"];
 
 /** Keeps the focus on something that shows. Called once, under the app's frame (`AppFrame`'s `keepFocus`). */
 export function keepFocus(): void {
@@ -45,7 +48,7 @@ export function keepFocus(): void {
     // A page's own field or frame (a DOM input over the canvas) keeps its keys.
     if (target && target.tagName && /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(target.tagName)) return;
     if (!untrack(giveBack)) return;
-    if (BACK_KEYS.indexOf(e.key) >= 0) return;
+    if (LANDING_KEYS.indexOf(e.key) < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };

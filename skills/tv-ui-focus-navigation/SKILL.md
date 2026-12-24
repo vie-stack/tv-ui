@@ -183,8 +183,12 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   `activeNode()` turns null and stays so for `FOCUS_GRACE` (250 ms), or a key comes while nothing has
   the focus (a window capture listener, before the adapter's: under adapter-solidtv a node taken off the
   stage reads as null only when asked), the focus goes to `focusFallback` of that path. That key does
-  nothing more, unless it is Back. A screen that gives the focus within the grace wins. Specs "focus
-  keeper: …" in `test/features.tsx` and `packages/app/src/focus-keeper.test.tsx`.
+  nothing more only when it is an arrow or OK (`LANDING_KEYS`) with no Ctrl, Cmd or Alt; every other key
+  (Back, a letter, Space, a shortcut such as Ctrl+E or Alt+Left) goes on to the app: never swallow an app's
+  shortcut to land the focus. A screen that gives the focus within the grace wins. Under adapter-solidtv a
+  `global` scope takes a key only while `activeElement()` is null, since the focus manager still routes a
+  key from a focused node taken off the stage. Specs "focus keeper: …" in `test/features.tsx` and
+  `packages/app/src/focus-keeper.test.tsx`.
 - Drag to close (`@tv-ui/base/dialog/drag`, opt-in) adds a strip `Focusable` (the pill's row,
   `2.5 × spacing.xs` plus the pill's height, the pill `spacing.xs / 2` above the header so the title sits
   right under it; the panel's width) at the top of a Dialog or Sheet on a touch screen (docked) or with a

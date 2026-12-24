@@ -351,8 +351,14 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   focus is never lost: `AppFrame` (so `nav.Frame`) runs `keepFocus` (`packages/app/src/focus-keeper.ts`,
   subpath `@tv-ui/app/focus-keeper`, `keepFocus={false}` turns it off), which gives `focusFallback` of
   the last focused node's path the focus when `activeNode()` stays null for `FOCUS_GRACE` (250 ms) or a
-  key comes while nothing has it (a window capture listener; the key does nothing more unless it is
-  Back); specs "focus keeper: …" in `test/features.tsx`, `packages/app/src/focus-keeper.test.tsx`. Its
+  key comes while nothing has it (a window capture listener; an arrow or OK then does nothing more, since it
+  would move from or press a node the user has not seen focused, and every other key goes on to the app:
+  Back, a letter, Space, any key with Ctrl, Cmd or Alt, so an editor's Ctrl+E or Alt+Left for Back still
+  acts; under adapter-solidtv the `desktop` extension's `global` scopes take a key only while the focus
+  manager holds no node at all, `activeElement()`, since it still routes one from a focused node taken off
+  the stage, and a key once reached the app twice); specs "focus keeper: …" in `test/features.tsx` (the
+  probes' `key(name, modifiers)`; each probe's document has its window, `defaultView`, which hears a key
+  first, as a browser's does), `packages/app/src/focus-keeper.test.tsx`. Its
   cost is in the app-* size apps (about 600 B gzip). `navRail()` gives the page the focus back the same way when it closes (the toggle,
   the scrim, Back, Right): the page the wheel or a finger scrolled stays (it once jumped to its top); spec
   "nav rail: closing it gives the focus back where it shows…". When any `Layer` becomes active (`onLayerOpen` in
