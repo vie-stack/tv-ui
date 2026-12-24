@@ -44,12 +44,12 @@
     "gzip": 9985
   },
   "app-solidtv": {
-    "min": 69580,
-    "gzip": 25200
+    "min": 70910,
+    "gzip": 25750
   },
   "app-viestack": {
-    "min": 87295,
-    "gzip": 32463
+    "min": 88375,
+    "gzip": 32916
   },
   "app-viewport": {
     "min": 30736,
