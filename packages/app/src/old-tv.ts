@@ -19,9 +19,11 @@
 // - below Chrome 61, which has no module scripts (and a packaged TV app, opened from file: URLs, could
 //   not load them anyway), one classic script: the bundle is one IIFE with no chunks (a dynamic import is
 //   in it), loaded with `<script defer>`; an entry's top-level await (an IIFE has none) runs in an async
-//   function after its imports.
+//   function after its imports. An `import()` of an address known only when it runs (a library's, for a
+//   platform the TV is not) cannot be inlined, and that browser refuses the whole script for the word
+//   alone: it becomes a rejected promise.
 // The kit's own code needs none of these (`pnpm legacy`): they are for the app's libraries.
-import { transformAsync, type NodePath, type PluginObject, type types as t } from "@babel/core";
+import { transformAsync, type template as Template, type NodePath, type PluginObject, type types as t } from "@babel/core";
 import presetEnv from "@babel/preset-env";
 import type { Plugin } from "vite";
 
@@ -156,9 +158,22 @@ function serialized(found: Set<Fn>): PluginObject {
   };
 }
 
+/** An `import()` left in a classic script becomes a rejected promise: its browser cannot even read the word. */
+const noImport = ({ template }: { template: typeof Template }): PluginObject => {
+  const refused = (path: NodePath) => path.replaceWith(template.expression.ast`Promise.reject(new Error("This browser has no import()"))`);
+  return {
+    visitor: {
+      ImportExpression: refused,
+      CallExpression(path: NodePath<t.CallExpression>) {
+        if (path.node.callee.type === "Import") refused(path);
+      },
+    },
+  };
+};
+
 const KEEP = "__oldTvKeep";
-/** Lowers `code`; the functions whose source is made a string keep their text. */
-async function lower(code: string, target: string): Promise<string> {
+/** Lowers `code`; the functions whose source is made a string keep their text. `classic`: it runs as a classic script. */
+async function lower(code: string, target: string, classic: boolean): Promise<string> {
   const found = new Set<Fn>();
   await transformAsync(code, { configFile: false, babelrc: false, code: false, sourceType: "unambiguous", plugins: [() => serialized(found)] });
   // The outermost of them, in order: each is put aside, a stand-in left in its place.
@@ -188,6 +203,7 @@ async function lower(code: string, target: string): Promise<string> {
     sourceType: "unambiguous",
     // A loop left early does not close its iterator (the kit's never need it): no `try` around each.
     assumptions: { skipForOfIteratorClosing: true, ignoreFunctionLength: true },
+    plugins: classic ? [noImport] : [],
     presets: [[presetEnv, { targets: { chrome: target.slice("chrome".length) }, include: SLOW, modules: false }]],
   });
   let left = kept.length;
@@ -283,7 +299,7 @@ export function oldTv(options: OldTvOptions = {}): Plugin {
     async generateBundle(_options, bundle) {
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== "chunk") continue;
-        chunk.code = await lower(chunk.code, target);
+        chunk.code = await lower(chunk.code, target, classic);
       }
     },
   };

@@ -24,6 +24,16 @@ test("a built script keeps none of the syntax an old TV's engine runs slowly, an
   expect(runInNewContext(out)).toBe(runInNewContext(source));
 });
 
+test("a classic script keeps no import(), which that browser cannot parse: it rejects when it runs", async () => {
+  // As a library's loader for another platform: an address known only when it runs, which no bundler inlines.
+  const out = await lowered(`globalThis.env = { load: (url) => import(url), text: "import(x)" };`);
+  const page = createContext({}) as { env?: { load(url: string): Promise<unknown>; text: string } };
+  runInContext(out, page);
+  expect(out.replace(/"[^"]*"/g, "")).not.toMatch(/\bimport\b/);
+  expect(page.env!.text).toBe("import(x)");
+  await expect(page.env!.load("./x.js")).rejects.toThrow("no import()");
+});
+
 test("the build is for that browser, whatever the preset asked for", () => {
   const config = { build: { target: "es2022" } };
   (oldTv().configResolved as unknown as (config: unknown) => void)(config);
