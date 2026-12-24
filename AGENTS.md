@@ -433,7 +433,7 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   (`DIALOG_RESIZE` in `scripts/size-check.mjs`). Specs `a sheet comes in on its motion…` and `a dialog whose
   content grows…` in `test/live.tsx` read the place in every frame on both real renderers. Drag to close is opt-in: `drag={dragToClose()}` from
   `@tv-ui/base/dialog/drag` (styled: `@tv-ui/component/dialog/drag`) docks a Dialog, AlertDialog
-  or Sheet at the stage's bottom on a touch screen (`(pointer: coarse)`, never the user agent), and
+  or Sheet at the stage's bottom on a phone or a tablet (core's `isTouch`), and
   with a mouse (`pointer`: `(any-pointer: fine)`) keeps a Dialog centered with the pill (a Sheet
   docks), which the mouse drags the same way; a TV with only its remote gets nothing. Docked it is
   full width; the pill scales with `theme.spacing.xs` (`36×4` in compact desktop themes, `72×8` in
@@ -1168,7 +1168,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   (`hasTouch` in `packages/app/src/stage.ts`: `navigator.maxTouchPoints` or `any-pointer: coarse`,
   never the user agent or the window's size), so a phone, a tablet and a laptop with a mouse and a
   touch screen all get it; the mouse keeps working beside it. A phone or a
-  tablet (a coarse main pointer) gets bars that show while they scroll (`show: "scroll"`), a
+  tablet (`isTouch` in `packages/core/src/device.ts`: a coarse main pointer, or touch points with nothing that
+  hovers or a screen under 600 CSS pixels on its short side, since Android calls a touch screen that takes a
+  stylus a fine pointer) gets bars that show while they scroll (`show: "scroll"`), a
   laptop the desktop's.
 
 ### Theme tokens

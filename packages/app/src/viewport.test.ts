@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { createComponent, flush } from "solid-js";
 import { mount } from "@tv-ui/adapter-test";
 import { Box, externalTarget } from "@tv-ui/base";
-import { createStage, shownHeight, startsWithPointer } from "./stage";
+import { createStage, isDesktop, isTouch, shownHeight, startsWithPointer } from "./stage";
 import { setupBrowser } from "./browser";
 import { createViewport, type ViewportOptions } from "./viewport";
 
@@ -394,5 +394,28 @@ test("setupBrowser starts in pointer mode where a mouse or a finger is there, an
   device("Mozilla/5.0", 0, []);
   expect(startsWithPointer()).toBe(false);
   expect(modeOn()).toBe("key");
+  vi.unstubAllGlobals();
+});
+
+test("isTouch: a finger's screen gets the touch stage, a stylus or a mouse beside it or not; a touch laptop and a TV do not", () => {
+  const device = (userAgent: string, maxTouchPoints: number, queries: readonly string[], width: number, height: number) => {
+    vi.stubGlobal("navigator", { userAgent, maxTouchPoints });
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.split(" and ").every((q) => queries.includes(q)) }));
+    vi.stubGlobal("screen", { width, height });
+    return [isTouch(), isDesktop()];
+  };
+  const fine = ["(pointer: fine)", "(any-pointer: fine)"];
+  const mouse = [...fine, "(hover: hover)"];
+  expect(device("Android", 5, ["(pointer: coarse)", "(any-pointer: coarse)"], 412, 915)).toEqual([true, false]);
+  // Android calls a touch screen that takes a stylus a fine pointer: a phone, and a tablet.
+  expect(device("Android", 5, fine, 412, 915)).toEqual([true, false]);
+  expect(device("Android", 5, fine, 800, 1280)).toEqual([true, false]);
+  // A phone with a mouse, held on its side.
+  expect(device("Android", 5, mouse, 915, 412)).toEqual([true, false]);
+  // A laptop with a touch screen, a desktop with a small window or screen, a TV with a pointer remote.
+  expect(device("Windows", 10, mouse, 1280, 720)).toEqual([false, true]);
+  expect(device("Macintosh", 0, mouse, 1440, 900)).toEqual([false, true]);
+  expect(device("Linux", 0, mouse, 800, 480)).toEqual([false, true]);
+  expect(device("Web0S; Linux/SmartTV", 5, fine, 1920, 1080)).toEqual([false, false]);
   vi.unstubAllGlobals();
 });

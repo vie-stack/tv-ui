@@ -1,6 +1,7 @@
 // Public API of @tv-ui/core: what every renderer adapter and every component shares.
 // Plain TypeScript: no Solid, no renderer, no DOM.
 export * from "./tokens";
+export * from "./device";
 export * from "./focus-look";
 export * from "./skeleton";
 export * from "./round";
