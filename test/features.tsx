@@ -5,7 +5,7 @@
 // keys. A missing extension or one that behaves otherwise fails here, on either adapter. It lives
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
-import { createSignal, Show, type Element } from "solid-js";
+import { createSignal, onCleanup, Show, type Element } from "solid-js";
 import { Box, Button, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Toaster, Tooltip, createMarqueeTrigger, createToaster, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
@@ -3279,6 +3279,137 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       }
     });
 
+    /** A long page (rows of 400) that begins with a surface `top` tall which takes every press and keeps none of its moves (a hero's swipe surface), a rail under it, and a scroll bar. */
+    const surfacePage = (top = 800) => {
+      const refs = { page: undefined as HostNode | undefined, rail: undefined as HostNode | undefined, presses: [] as string[] };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (refs.page = n)} orientation="vertical" gap={0} width={1920} height={12000} scroll="edge">
+            <Focusable label="Surface" width={1920} height={top} onPointerDown={() => true} onPointerMove={() => false} onPointerUp={() => {}} />
+            <Box y={top} width={1920} height={400}>
+              <List ref={(n) => (refs.rail = n)} gap={100} width={5900} height={400} scroll="auto">
+                {Array.from({ length: 12 }, (_, c) => (
+                  <Button label={`Card ${c}`} x={c * 500} width={400} height={400} onPress={() => refs.presses.push(`Card ${c}`)} />
+                ))}
+              </List>
+            </Box>
+            {Array.from({ length: 27 }, (_, i) => (
+              <Button label={`Row ${i}`} y={top + 400 + i * 400} width={1920} height={400} onPress={() => refs.presses.push(`Row ${i}`)} />
+            ))}
+          </List>
+          <ScrollBar target={() => refs.page} x={1904} y={0} height={1080} show="always" drag />
+        </Box>
+      );
+      return { refs, ui };
+    };
+    const phoneExtensions: FeatureName[] = ["scroll", "dragScroll", "touch", "overscroll", "motion"];
+
+    spec("drag-scroll: every press stops a glide, one a control takes (a hero's surface) too, and no glide outlives the next: fingers that take turns between the surface and the rows leave the page still under the next press", async () => {
+      const { refs, ui } = surfacePage();
+      const a = await mount(ui, phoneExtensions);
+      const m = metricsOf(a, refs.page!);
+      const flick = async (x: number, y: number, by: number, finger = 1) => {
+        await a.touchStart(x, y, finger);
+        for (let i = 1; i <= 4; i++) await a.touchMove(x, y + (by * i) / 4, 16, finger);
+        await a.touchEnd(x, y + by, finger);
+      };
+      /** A finger on (x, y) that holds still, then goes 200 up: the page holds still, then goes 200. */
+      const holds = async (what: string, x: number, y: number) => {
+        await a.touchStart(x, y, 1);
+        await a.wait(32);
+        const from = m.get().offset;
+        await a.wait(300);
+        expect(m.get().offset, `${what}: held`).toBeCloseTo(from, 3);
+        for (let i = 1; i <= 10; i++) await a.touchMove(x, y - i * 20, 16, 1);
+        await a.wait(200);
+        expect(m.get().offset - from, `${what}: dragged`).toBeCloseTo(200, 0);
+        await a.touchEnd(x, y - 200, 1);
+      };
+      // The page glides, and the finger lands on the surface.
+      await flick(960, 900, -80);
+      await a.wait(32);
+      expect(m.get().offset).toBeLessThan(600);
+      await holds("the surface", 960, 200);
+      // One finger drags, the other lands on the surface before it lifts and flicks: two glides, one after the other.
+      a.host().scroll!.scrollTo(refs.page!, "vertical", 0, false);
+      await a.wait(100);
+      await a.touchStart(400, 1000, 1);
+      for (let i = 1; i <= 5; i++) await a.touchMove(400, 1000 - i * 40, 16, 1);
+      await a.touchStart(1300, 300, 2);
+      await a.touchEnd(400, 800, 1);
+      for (let i = 1; i <= 4; i++) await a.touchMove(1300, 300 - i * 20, 16, 2);
+      await a.touchEnd(1300, 220, 2);
+      await a.wait(32);
+      await holds("after fingers that took turns", 960, 1000);
+      cleanup();
+    });
+
+    spec("drag-scroll: a finger's swipe that starts on a scroll bar scrolls the list as one beside it does (a thumb along the edge)", async () => {
+      const { refs, ui } = surfacePage();
+      const a = await mount(ui, phoneExtensions);
+      const m = metricsOf(a, refs.page!);
+      for (const x of [1900, 1910, 1918]) {
+        const from = m.get().offset;
+        await swipe(a, x, 900, [[0, -40], [0, -120], [0, -200]]);
+        expect(m.get().offset - from, `from ${x}`).toBeCloseTo(200, 0);
+      }
+      cleanup();
+    });
+
+    spec("drag-scroll: a tap on a row while a rail elsewhere glides on presses it and stops the rail; one on the gliding rail only stops it", async () => {
+      for (const [y, pressed] of [[1040, ["Row 0"]], [600, []]] as const) {
+        const { refs, ui } = surfacePage(400);
+        const a = await mount(ui, phoneExtensions);
+        await a.layout();
+        const rail = metricsOf(a, refs.rail!, "horizontal");
+        await a.touchStart(1200, 600);
+        for (let i = 1; i <= 4; i++) await a.touchMove(1200 - i * 40, 600, 16);
+        await a.touchEnd(1040, 600);
+        await a.wait(32);
+        await a.touchStart(500, y);
+        await a.wait(32);
+        const at = rail.get().offset;
+        expect(at).toBeGreaterThan(160);
+        await a.touchEnd(500, y);
+        await a.wait(500);
+        expect(rail.get().offset).toBeCloseTo(at, 3);
+        expect(refs.presses).toEqual(pressed);
+        cleanup();
+      }
+    });
+
+    spec("reveal: a page put back where it was stays there as rows come above the focus, and a finger that rests on the screen keeps it still too", async () => {
+      for (const by of ["Back", "a finger"]) {
+        const [more, setMore] = createSignal(0);
+        let page: HostNode | undefined;
+        let row: HostNode | undefined;
+        const ui = () => (
+          <Box width={1920} height={1080}>
+            <List ref={(n) => (page = n)} orientation="vertical" gap={0} width={1920} height={5200 + more()} scroll="auto">
+              <Box width={1920} height={400 + more()} />
+              {Array.from({ length: 12 }, (_, i) => (
+                <Button ref={(n: HostNode) => i === 2 && (row = n)} label={`Row ${i}`} width={1920} height={400} />
+              ))}
+            </List>
+          </Box>
+        );
+        const a = await mount(ui, phoneExtensions);
+        await a.layout();
+        a.host().focus(row!, { instant: true });
+        await a.layout();
+        if (by === "Back") a.host().restoreList!(page!, { offset: 500, selected: 3 });
+        await a.wait(100);
+        if (by !== "Back") await a.touchStart(960, 700);
+        const at = a.host().listState!(page!)!.offset;
+        if (by === "Back") expect(at).toBe(500);
+        setMore(900);
+        await a.layout();
+        await a.wait(100);
+        expect(a.host().listState!(page!)!.offset, by).toBeCloseTo(at, 3);
+        cleanup();
+      }
+    });
+
     spec("overscroll: swipes that follow one another at a list's end, each pressed while the last springs back (a finger of each hand), never move its end: it settles there, with scrollPastEnd on too", async () => {
       /** Quick swipes along `o` toward the end, one finger then the other, each a moment after the last lifted. */
       const swipes = async (a: FeatureApp, m: ReturnType<typeof metricsOf>, end: number, at: [number, number][], o: "vertical" | "horizontal") => {
@@ -4765,6 +4896,52 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.touchEnd(1920 - 64 - 12, 64 + 12);
       await a.wait(100);
       expect(closed).toBe(1);
+      cleanup();
+    });
+
+    spec("gestures: a finger whose lift the page never heard leaves the target free: the next finger elsewhere scrolls and taps as before", async () => {
+      const heard: string[] = [];
+      let page: HostNode | undefined;
+      let pressed = 0;
+      const Pad = () => {
+        const host = useHost();
+        let off: (() => void) | undefined;
+        onCleanup(() => off?.());
+        return (
+          <Box
+            width={1920}
+            height={400}
+            ref={(n: HostNode) => (off = host.gestureTarget?.(n, { onDown: () => (heard.push("down"), true), onUp: (_p, canceled) => void heard.push(canceled ? "canceled" : "up") }))}
+          />
+        );
+      };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Pad />
+          <Box y={400} width={1920} height={680} clip>
+            <List ref={(n) => (page = n)} orientation="vertical" gap={0} width={1920} height={4000} scroll="edge">
+              {Array.from({ length: 10 }, (_, i) => (
+                <Button label={`Row ${i}`} width={1920} height={400} onPress={() => pressed++} />
+              ))}
+            </List>
+          </Box>
+        </Box>
+      );
+      const a = await mount(ui, ["gestures", "scroll", "dragScroll", "touch", "motion"]);
+      await a.layout();
+      const m = metricsOf(a, page!);
+      await a.touchStart(900, 200, 1);
+      await a.touchMove(900, 180, 16, 1);
+      await a.touchLost(1);
+      await a.touchStart(900, 1000, 2);
+      for (let i = 1; i <= 5; i++) await a.touchMove(900, 1000 - i * 40, 16, 2);
+      await a.wait(200);
+      await a.touchEnd(900, 800, 2);
+      expect(heard).toEqual(["down", "canceled"]);
+      expect(m.get().offset).toBeGreaterThan(180);
+      await a.touchStart(900, 900, 3);
+      await a.touchEnd(900, 900, 3);
+      expect(pressed).toBe(1);
       cleanup();
     });
 
@@ -9110,6 +9287,23 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.wait(4000);
       expect(index()).toBe(1);
       expect(m.get().offset).toBeGreaterThanOrEqual(200);
+      // A finger that comes down on a banner scrolled part-way leaves the page where it is, whatever held the focus.
+      for (const from of ["Watch now", "Below"]) {
+        if (from === "Below") {
+          await a.key("ArrowDown");
+          await a.key("ArrowDown");
+          expect(a.focused()).toBe("Below");
+        }
+        a.host().scroll!.scrollTo(list!, "vertical", 400, false);
+        await a.wait(100);
+        await a.touchStart(1500, 200);
+        await a.wait(100);
+        expect(m.get().offset, `pressed, the focus on ${from}`).toBe(400);
+        for (let i = 1; i <= 5; i++) await a.touchMove(1500, 200 - i * 20, 16);
+        await a.wait(200);
+        await a.touchEnd(1500, 100);
+        expect(m.get().offset, `dragged, the focus on ${from}`).toBeCloseTo(500, 0);
+      }
       // On a phone's stage, thumbs that swipe up in an arc whose first CSS pixels go sideways: the page's.
       a.cssScale(0.4);
       for (const [dx, dy] of [[5, 3], [6, 5.5], [8.6, 7], [14, 4], [24, 8]] as const) {

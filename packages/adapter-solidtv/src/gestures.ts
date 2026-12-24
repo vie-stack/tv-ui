@@ -104,6 +104,10 @@ const listen = pointerExtension((root, options) => {
   };
   const onTouchStart = (e: TouchEvent) => {
     lastTouch = Date.now();
+    // Fingers the target holds that are on the screen no more lifted where the page never heard them: they would
+    // keep every press after.
+    const on = Array.from((e.touches ?? []) as ArrayLike<TouchLike>, (t) => t.identifier);
+    if (e.touches) for (const id of Array.from(held?.ids ?? [])) if (id !== MOUSE && !on.includes(id)) up(id, 0, 0, "touch", true);
     if (each(e, (t) => down(t.identifier, t.clientX, t.clientY, "touch", e))) e.stopImmediatePropagation();
   };
   const onTouchMove = (e: TouchEvent) => {

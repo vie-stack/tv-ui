@@ -71,6 +71,13 @@ export const gestures: HostAdapterExtension = (adapter) => {
     order: 10,
     multi: true,
     down(p) {
+      // A finger on a bare screen (the browser calls it primary): those the target still holds lifted
+      // where the page never heard it, and would keep every press after.
+      if (held && p.primary && p.type !== "mouse") {
+        const lost = held;
+        held = null;
+        lost.ids.forEach((id) => call(() => lost.target.onUp?.(pointer(lost.node, { ...p, id }), true)));
+      }
       let h = held;
       if (!h) {
         if (p.button !== undefined && p.button !== 0) return;

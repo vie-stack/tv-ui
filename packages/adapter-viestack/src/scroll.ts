@@ -239,7 +239,8 @@ export const scroll: HostAdapterExtension = (base) => {
     order: 10,
     down(p) {
       usePointerMode(p);
-      const bar = barAt(p.x, p.y);
+      // A finger's press on a bar scrolls the list, where fingers drag lists (./drag-scroll).
+      const bar = p.type === "touch" && k.fingerDrags ? undefined : barAt(p.x, p.y);
       if (!bar) return;
       if (call(() => bar.input.down(along(bar, p))) !== true) return;
       press = bar;

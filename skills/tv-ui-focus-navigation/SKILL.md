@@ -628,7 +628,12 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   a sample with core's `trackSample`, never by hand: it keeps the most the drag was late, eased down by
   `LATE_EASE`, so the delay never drops at once and rises again (a frame read back in time stands the
   list still, then jumps). A
-  finger's drag holds no cursor (only a mouse or a pen shows `grabbing`).
+  finger's drag holds no cursor (only a mouse or a pen shows `grabbing`). Every press stops the glide
+  that runs, also one a control takes, and a new glide stops the one before; a tap on another list still
+  presses. A finger on a scroll bar scrolls the list, it never drags the thumb (the mouse does). A press
+  and `restoreList` end the re-reveal of a freshly given focus, so nothing pulls the page from under a
+  finger. Gestures that follow each other wrongly on a real phone: read them with adapter-viestack's
+  `gestureDebug()` (`@tv-ui/adapter-viestack/gesture-debug`, first in `extensions`, imported on demand).
 - The mouse cursor follows the pointer as on a web page (`packages/adapter-solidtv/src/cursor.ts`):
   `pointer` over the node hover marks (whatever a click presses) and over a scroll bar, `grab` over
   the rest of a list that drags, `grabbing` while it drags, the page's own elsewhere and over a

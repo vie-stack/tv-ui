@@ -169,6 +169,8 @@ export function restoreList(node: unknown, state: { offset?: number; selected?: 
       scrolled(list);
     }
     offsetDone = max >= target - 1;
+    // Back put the list where it was: rows that come after it move it no more to rest the focus elsewhere.
+    for (let n = offsetDone ? fresh?.parent : undefined; n; n = n.parent) if (n === list) settleFocus();
   }
   let selectedDone = true;
   // A list whose `selected` the app sets keeps the app's index (a grid's rows follow one column).
@@ -214,10 +216,11 @@ function revealChosen(node: ElementNode): void {
   }
 }
 
-// The node a click focused: the reveal leaves it where it shows, and no list scrolls for it, even one that cuts it.
-let pressed: ElementNode | undefined;
+// The nodes a click focused, oldest first (a hero's swipe surface hands the focus on at once, so two may wait): the
+// reveal leaves them where they show, and no list scrolls for them, even one that cuts them.
+let pressed: ElementNode[] = [];
 /** Marks the focus the pointer is about to give `node`, which the reveal leaves alone. */
-const focusedByPointer = (node: ElementNode) => void (pressed = node);
+const focusedByPointer = (node: ElementNode) => void pressed.push(node);
 
 // The focus last given, until it settles: a list around it that lays out (rows that come after the
 // focus, a grid that creates the focused row) brings it into view again. It settles after a while, or
@@ -250,9 +253,11 @@ function watchFocus(): void {
   runWithOwner(null, () =>
     createRoot(() =>
       createEffect(activeElement, (node) => {
-        let skip = false;
-        for (let n = node as ElementNode | undefined; n && pressed && !skip; n = n.parent) skip = n === pressed;
-        pressed = undefined;
+        let at = -1;
+        for (let n = node as ElementNode | undefined; n && at < 0; n = n.parent) at = pressed.lastIndexOf(n);
+        const skip = at >= 0;
+        // Those given after it still come; none of them: a focus no click gave, so none is waited for.
+        pressed = skip ? pressed.slice(at + 1) : [];
         fresh = undefined;
         if (!(node instanceof ElementNode)) return;
         if (skip) return revealChosen(node);

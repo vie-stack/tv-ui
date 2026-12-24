@@ -96,8 +96,8 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
       if (touchOnly && touch === undefined) return;
       const sx = x / ratio();
       const sy = y / ratio();
-      // A press on a scroll bar is the bar's.
-      const node = barAt(sx, sy) ? undefined : targetAt(sx, sy);
+      // The mouse's press on a scroll bar is the bar's (a finger's scrolls the list: ./drag-scroll).
+      const node = touch === undefined && barAt(sx, sy) ? undefined : targetAt(sx, sy);
       press = node ? { x, y, touch, node, el } : undefined;
     };
     /** Follows a move; returns whether a pull has it. */

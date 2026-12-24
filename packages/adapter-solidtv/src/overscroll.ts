@@ -135,7 +135,7 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       let lastTouch = -Infinity;
       const down = (x: number, y: number, stamp: number, touch?: number) => {
         pointer.press();
-        const under = barAt(x / ratio(), y / ratio()) ? [] : dragAreasAt(root, x / ratio(), y / ratio());
+        const under = touch === undefined && barAt(x / ratio(), y / ratio()) ? [] : dragAreasAt(root, x / ratio(), y / ratio());
         press = under.length > 0 ? { x, y, touch, moves: [{ time: eventTime(stamp, performance.now()), x: 0, y: 0 }], under } : undefined;
       };
       const move = (x: number, y: number, stamp: number) => {
