@@ -83,7 +83,7 @@ Mọi prop của [Marquee base](/base/marquee#props) trừ `fontFamily`, `fontSi
 | `width` | `number` | bắt buộc | Độ rộng khung. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Cỡ chữ của theme. |
 | `color` | `Color` | `colors.foreground` | Màu chữ. Trên nền focus, truyền `focusFill(theme).ink`. |
-| `fontWeight` | `FontWeight` | thường | Độ đậm, như của [`Text`](/base/host#font-weights): tiêu đề vẽ bằng chữ đậm vừa thì truyền `typography.weight?.title`. |
+| `fontWeight` | `FontWeight` | thường | Độ đậm, như của [`Text`](/base/host): tiêu đề vẽ bằng chữ đậm vừa thì truyền `typography.weight?.title`. |
 | `active` | `boolean` | `true` | Có chạy hay không. |
 | `speed`, `delay`, `pause` | `number` | `60`, `1000`, `1500` | Pixel mỗi giây; mili giây trước và sau mỗi lượt. |
 | `loop`, `gap` | `"gap" \| "reset"`, `number` | `"gap"`, `64` | Cách bắt đầu lại. |
