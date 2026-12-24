@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DRAG_THRESHOLD, EVENT_AGE, INERTIA_SETTLE, INERTIA_TIME, LATE_EASE, RESAMPLE_AHEAD, RESAMPLE_DELAY, RESAMPLE_LATE, TRACK_SAMPLES, TOUCH_SLOP, VERTICAL_BIAS, createFingers, dragAxis, dragLock, dragOffset, eventTime, inertia, isDrag, releaseVelocity, resample, snapScroll, trackSample, type DragSample } from ".";
+import { DRAG_THRESHOLD, EVENT_AGE, INERTIA_SETTLE, INERTIA_TIME, LATE_EASE, RESAMPLE_AHEAD, RESAMPLE_DELAY, RESAMPLE_LATE, TRACK_SAMPLES, TOUCH_SLOP, VERTICAL_BIAS, createFingers, dragAxis, dragLock, dragOffset, eventTime, glideStart, inertia, keepSample, samplesAlong, PRESS_SAMPLES, TOUCH_INERTIA_TIME, VELOCITY_LEAST, isDrag, releaseVelocity, resample, snapScroll, trackSample, type DragSample } from ".";
 
 const m = (offset: number) => ({ content: 2000, viewport: 1000, offset });
 
@@ -80,6 +80,46 @@ test("the release velocity reads the last 100 ms", () => {
   expect(releaseVelocity(samples)).toBeCloseTo(0.7);
   // A pointer that rested before it let go flings nothing.
   expect(releaseVelocity([...samples, { time: 400, at: 570 }])).toBe(0);
+});
+
+test("a flick handed over as one or a few moves has the speed of its samples from the press on", () => {
+  // Down, one move 120 px away 40 ms later, lifted 8 ms after it.
+  const one = [{ time: 1000, x: 0, y: 0 }, { time: 1040, x: 3, y: -120 }, { time: 1048, x: 3, y: -120 }];
+  // The one move counts as RESAMPLE_DELAY (34) ms of moving at most.
+  expect(releaseVelocity(samplesAlong(one, "vertical"))).toBeCloseTo(-120 / 48);
+  expect(releaseVelocity(samplesAlong(one, "horizontal"))).toBeCloseTo(3 / 48);
+  // The same flick in four moves is as fast.
+  const four = [0, 1, 2, 3, 4].map((i) => ({ time: 1000 + i * 10, x: 0, y: -30 * i }));
+  expect(releaseVelocity(samplesAlong([...four, { time: 1048, x: 0, y: -120 }], "vertical"))).toBeCloseTo(-120 / 48);
+  // A finger that rested half a second, then flicked in one move: only the move's own time counts.
+  expect(releaseVelocity([{ time: 0, at: 0 }, { time: 500, at: -60 }, { time: 508, at: -60 }])).toBeCloseTo(-60 / 42);
+  // A steady finger's speed is exact wherever the window cuts its samples.
+  for (const step of [8, 16, 30]) expect(releaseVelocity([...Array(20)].map((_, i) => ({ time: i * step, at: i * step * 2 })))).toBeCloseTo(2);
+  // Events that share one moment: a speed, not an endless one.
+  expect(releaseVelocity([{ time: 5, at: 0 }, { time: 5, at: 80 }])).toBeCloseTo(80 / VELOCITY_LEAST);
+  // Down and up in one place, or a rest before the lift: none.
+  expect(releaseVelocity([{ time: 0, at: 0 }, { time: 90, at: 0 }])).toBe(0);
+  expect(releaseVelocity([{ time: 0, at: 0 }, { time: 30, at: 90 }, { time: 140, at: 90 }])).toBe(0);
+  const kept: number[] = [];
+  for (let i = 0; i < 50; i++) keepSample(kept, i);
+  expect([kept.length, kept[0]]).toEqual([PRESS_SAMPLES, 50 - PRESS_SAMPLES]);
+});
+
+test("a glide starts at the last frame that moved the list, so its first step is one frame at 60 and at 120 Hz", () => {
+  expect(glideStart(1016.7, 1000)).toBe(1000);
+  expect(glideStart(1008.3, 1000)).toBe(1000);
+  // Never no step, nor a jump after a long frame.
+  expect(glideStart(1000, 1003)).toBe(996);
+  expect(glideStart(1200, 1000)).toBe(1200 - RESAMPLE_DELAY);
+});
+
+test("a finger's fling slows as a phone's own scrolling does: 0.998 of its speed each millisecond, the same way at 60 and 120 Hz", () => {
+  const g = inertia(3, 0, TOUCH_INERTIA_TIME);
+  const speed = (t: number) => g.at(t + 1) - g.at(t);
+  for (const t of [0, 200, 900]) expect(speed(t + 1) / speed(t)).toBeCloseTo(0.998, 4);
+  // As far as v * 0.998 / (1 - 0.998): about 499 px for each px/ms.
+  expect(g.at(g.duration) / 3).toBeGreaterThan(485);
+  expect(g.at(g.duration) / 3).toBeLessThan(500);
 });
 
 test("a glide decays exponentially, then eases to rest on a whole pixel, about velocity times tau away", () => {

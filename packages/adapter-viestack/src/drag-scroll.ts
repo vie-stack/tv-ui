@@ -12,7 +12,11 @@ import {
   canScroll,
   dragLock,
   dragOffset,
-  eventTime, trackSample,
+  eventTime,
+  glideStart,
+  keepSample,
+  samplesAlong,
+  trackSample,
   inertia,
   releaseVelocity,
   resample,
@@ -20,6 +24,7 @@ import {
   INERTIA_TIME,
   TOUCH_INERTIA_TIME,
   type DragSample,
+  type PressSample,
   type ScrollMetrics,
 } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll } from "@tv-ui/base";
@@ -101,14 +106,14 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
   /** The items' starts along the list, in content coordinates, for `snap`. */
   const startsOf = (a: Area) => (metas.get(a.node)?.content?.children ?? []).map((c) => startOf(c, a.o === "vertical"));
 
-  // A press not yet a drag: where it began (page and stage pixels), whether it caught a glide, and the
+  // A press not yet a drag: where it began (page and stage pixels), its samples from there, whether it caught a glide, and the
   // lists there.
-  let press: { cx: number; cy: number; x: number; y: number; touch: boolean; caught: boolean; under: Area[] } | undefined;
+  let press: { cx: number; cy: number; x: number; y: number; touch: boolean; moves: PressSample[]; caught: boolean; under: Area[] } | undefined;
   // Where a press a focusable took began: a move the focusable does not keep comes here, and drags.
-  let begun: { cx: number; cy: number; x: number; y: number; touch: boolean } | undefined;
+  let begun: { cx: number; cy: number; x: number; y: number; touch: boolean; moves: PressSample[] } | undefined;
   // The drag: its area, the metrics at its start, the offset it last asked for, the pointer's samples,
   // the glide's time constant, and the frames that move it while the pointer moves.
-  let drag: { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void } | undefined;
+  let drag: { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void; frame?: number } | undefined;
   let stopGlide: (() => void) | undefined;
   const glide = () => {
     stopGlide?.();
@@ -123,6 +128,7 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
    * that moved shows it shake. It stops once the list is where the newest sample says.
    */
   const follow = (d: NonNullable<typeof drag>) => (time: number) => {
+    d.frame = time;
     const at = resample(d.track, time)!;
     const next = dragOffset(d.start, at);
     const delta = next - d.sent;
@@ -134,8 +140,8 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
     d.follow = undefined;
   };
 
-  /** Ends the press at `time` (the release's, on the frames' clock); returns whether it was a drag. */
-  const up = (time = performance.now()): boolean => {
+  /** Ends the press at `released` (the release's, on the frames' clock); returns whether it was a drag. */
+  const up = (released = performance.now()): boolean => {
     const p = press;
     const d = drag;
     press = undefined;
@@ -145,7 +151,7 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
     if (!p?.touch) k.cursor.hold();
     const lastAt = d.samples[d.samples.length - 1]?.at ?? 0;
     // The release is a sample too: a pointer that rested before it let go flings nothing.
-    d.samples.push({ time, at: lastAt });
+    d.samples.push({ time: released, at: lastAt });
     // The pointer moved one way, the content the other.
     const velocity = -releaseVelocity(d.samples);
     const { area, tau } = d;
@@ -166,7 +172,7 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
       let start: number | undefined;
       let travelled = 0;
       stopGlide = k.frames((time) => {
-        start ??= time - 16;
+        start ??= glideStart(time, d.frame ?? released);
         const elapsed = time - start;
         const at = path.at(elapsed);
         const delta = at - travelled;
@@ -182,7 +188,7 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
     // Before a focusable's own press (the core's, 20): only where each press begins.
     order: 19,
     down(p) {
-      begun = { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse" };
+      begun = { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", moves: [{ time: eventTime(p.time, performance.now()), x: 0, y: 0 }] };
     },
     up() {
       begun = undefined;
@@ -197,7 +203,7 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
       const under = dragAreasAt(p.x, p.y);
       // A press that caught a glide stops any frame still queued on those lists at once too.
       if (caught) for (const a of under) call(() => a.onDrag(0, false));
-      press = under.length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", caught, under } : undefined;
+      press = under.length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", moves: begun?.moves ?? [{ time: eventTime(p.time, performance.now()), x: 0, y: 0 }], caught, under } : undefined;
       // A press that caught a glide only stops it: it presses nothing.
       if (press?.caught) k.cancelClick();
     },
@@ -211,6 +217,10 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
       if (!press) return;
       const dx = p.x - press.x;
       const dy = p.y - press.y;
+      // When the finger was there (the event's own time, on the frames' clock): touches a phone hands
+      // over together after a long frame keep their own times, for `resample` and the fling's speed.
+      const time = eventTime(p.time, performance.now());
+      if (!drag) keepSample(press.moves, { time, x: dx, y: dy });
       if (!drag) {
         const { touch, under } = press;
         const listOf = (o: Orientation) => under.find((a) => a.o === o && canScroll(metricsOf(a)));
@@ -222,18 +232,14 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
         // Cancel any wheel ease or snap still in flight so the drag starts where the list shows now.
         call(() => area.onDrag(0, false));
         const start = metricsOf(area);
-        drag = { area, start, sent: start.offset, samples: [], track: [], tau: press.touch ? TOUCH_INERTIA_TIME : INERTIA_TIME };
+        drag = { area, start, sent: start.offset, samples: samplesAlong(press.moves, area.o), track: [], tau: press.touch ? TOUCH_INERTIA_TIME : INERTIA_TIME };
         // The press is a drag now: its release clicks nothing.
         k.cancelClick();
         // A finger has no cursor: only a mouse or a pen shows `grabbing`.
         if (!press.touch) k.cursor.hold("grabbing");
       }
       const along = drag.area.o === "vertical" ? dy : dx;
-      // When the finger was there (the event's own time, on the frames' clock): touches a phone hands
-      // over together after a long frame keep their own times, for `resample` and the fling's speed.
-      const time = eventTime(p.time, performance.now());
-      drag.samples.push({ time, at: along });
-      if (drag.samples.length > 32) drag.samples.shift();
+      keepSample(drag.samples, { time, at: along });
       trackSample(drag.track, time, along, performance.now());
       // The list moves on the frames, to where the pointer was then: a finger's touches, and a mouse's
       // moves too, come on no frame's beat in every browser (two in one frame, none in the next), and

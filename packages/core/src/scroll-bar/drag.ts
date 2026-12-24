@@ -1,6 +1,7 @@
 // The arithmetic of drag scrolling (when a press becomes a drag, and which way: ../swipe): where the content goes while it
 // follows the pointer, how fast it was going on release, how far its glide carries it, and the item a
 // snapping list settles on. Pure; part of `@tv-ui/core/scroll-bar`.
+import type { Orientation } from "../list";
 import { maxScroll, type ScrollMetrics } from "./index";
 
 export * from "../swipe";
@@ -130,19 +131,59 @@ export function resample(samples: readonly DragSample[], time: number): number |
 /** How far back, in milliseconds, the release velocity looks. */
 export const VELOCITY_WINDOW = 100;
 
+/** The least time, in milliseconds, a release's speed is read over: a flick whose events share one moment is not endless. */
+export const VELOCITY_LEAST = 16;
+
 /**
- * The pointer's velocity at release, in pixels per millisecond along the axis: from the oldest
- * sample in the last `window` ms to the newest. 0 with fewer than two samples there, or when the
- * pointer rested before it let go.
+ * The pointer's velocity at release, in pixels per millisecond along the axis: how far it went in the
+ * last `window` ms before the newest sample. A pointer that sent nothing for a while stood still: the
+ * sample that comes after counts as at most {@link RESAMPLE_DELAY} ms of moving, so a flick a phone hands
+ * over as one move keeps its speed. 0 with one sample, or when the pointer rested before it let go.
  */
 export function releaseVelocity(samples: readonly DragSample[], window = VELOCITY_WINDOW): number {
   const last = samples[samples.length - 1];
   if (!last) return 0;
-  let first = last;
-  for (let i = samples.length - 2; i >= 0 && last.time - samples[i]!.time <= window; i--) first = samples[i]!;
-  const dt = last.time - first.time;
-  return dt > 0 ? (last.at - first.at) / dt : 0;
+  const since = last.time - window;
+  let i = samples.length - 1;
+  while (i > 0 && samples[i - 1]!.time >= since) i--;
+  let { time, at } = samples[i]!;
+  const before = samples[i - 1];
+  if (before && time > since) {
+    // The move into the window: the part of it made there.
+    const began = Math.max(before.time, time - RESAMPLE_DELAY);
+    const from = Math.max(began, since);
+    at -= ((at - before.at) * (time - from)) / (time - began);
+    time = from;
+  }
+  return (last.at - at) / Math.max(VELOCITY_LEAST, last.time - time);
 }
+
+/** Where a press's pointer was at `time`, along both axes, from where it came down: a drag's samples before its axis is told. */
+export interface PressSample {
+  time: number;
+  x: number;
+  y: number;
+}
+
+/** How many of a press's samples a drag keeps for {@link releaseVelocity}. */
+export const PRESS_SAMPLES = 32;
+
+/** Adds a sample to `samples`, keeping the last {@link PRESS_SAMPLES}. */
+export function keepSample<S>(samples: S[], sample: S): void {
+  samples.push(sample);
+  if (samples.length > PRESS_SAMPLES) samples.shift();
+}
+
+/** A press's samples along the axis its drag took: from the finger coming down, so a flick of one move has a speed. */
+export const samplesAlong = (press: readonly PressSample[], o: Orientation): DragSample[] =>
+  press.map((s) => ({ time: s.time, at: o === "vertical" ? s.y : s.x }));
+
+/**
+ * When a glide or a spring whose first frame is `time` began: at `since`, the last frame that moved the
+ * list (else the release), so its first step is as long as the screen's own frame at any refresh rate
+ * (60 or 120 Hz), and never none nor a jump after a long frame.
+ */
+export const glideStart = (time: number, since: number): number => Math.min(time - 4, Math.max(time - RESAMPLE_DELAY, since));
 
 /** The time constant of inertia, in milliseconds: the speed falls to 37% after it. */
 export const INERTIA_TIME = 325;

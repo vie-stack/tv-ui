@@ -607,7 +607,9 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   one end; never move the list from the drag code itself. Its listeners are in the bubble phase, so a field's or a bar's press (taken in
   the capture phase) never becomes a drag. It works for mouse, touch and pen; a wheel or a key
   stops a glide (`packages/adapter-solidtv/src/drag-scroll.ts`). A finger's slop is 10 CSS pixels
-  (`TOUCH_SLOP`, counted on the screen, not the stage) and its glide uses `TOUCH_INERTIA_TIME`. A dragged list, a finger's or the
+  (`TOUCH_SLOP`, counted on the screen, not the stage) and its glide uses `TOUCH_INERTIA_TIME`. The fling's speed
+  reads every sample of the last 100 ms since the press came down, its lift included (`samplesAlong`,
+  `releaseVelocity`), so a flick a phone hands over as one move glides too. A dragged list, a finger's or the
   mouse's, moves once a frame to where the pointer was a sample's interval back (core's `resample`),
   since a phone's touches and a desktop browser's mouse moves come off the frames' beat (moved at each
   event, it stood still every other frame, and adapter-viestack's renderer put those frames on whole

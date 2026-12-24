@@ -5,7 +5,7 @@
 // the pointer's part every adapter's opt-in `pullToRefresh` extension shares (`pullPointer`). Pure: the
 // component gives it its sizes, a frame clock and what to call; the adapter gives it the pointer.
 import { overscrollPast, overscrollResist, overscrollSpring } from "../overscroll";
-import { resample, trackSample, type DragSample } from "../scroll-bar";
+import { glideStart, resample, trackSample, type DragSample } from "../scroll-bar";
 
 /** How far the page goes at most, as a multiple of the threshold: the rubber band's limit. */
 export const PULL_MAX = 2.5;
@@ -103,10 +103,11 @@ export function createPullToRefresh(p: PullToRefreshPlatform): PullToRefresh {
     if (p.reduced?.() || Math.abs(shown - to) < 0.5) return set(to, done);
     const path = overscrollSpring(shown - to);
     const from = shown - to;
+    const since = performance.now();
     let start: number | undefined;
     set(shown, during);
     stop = p.frames((time) => {
-      start ??= time - 16;
+      start ??= glideStart(time, since);
       const t = time - start;
       const x = path.past(t);
       if (path.done(t) || Math.sign(x) !== Math.sign(from)) {

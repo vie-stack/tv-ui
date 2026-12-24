@@ -820,16 +820,26 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         time: e.timeStamp,
       };
     };
+    // The pointer's last event, for where it was.
+    let last: PointerEvent | undefined;
     const onDown = (e: PointerEvent) => {
       if (!enabled() || (e.button !== undefined && e.button !== 0)) return;
       canvas.setPointerCapture?.(e.pointerId);
       if (dispatch("down", at(e, 1)) && e.cancelable) e.preventDefault();
+      last = e;
     };
     const onMove = (e: PointerEvent) => {
       if (enabled()) dispatch("move", at(e));
+      last = e;
     };
     const onUp = (e: PointerEvent) => {
-      if (enabled()) dispatch("up", at(e, 0), e.type === "pointercancel");
+      if (!enabled()) return;
+      const canceled = e.type === "pointercancel";
+      // Where a finger lifted is a move too: a flick's last (or only) one may come with the lift. A
+      // cancel's place counts for nothing (a browser may send 0, 0).
+      if (!canceled && e.pointerType === "touch" && last?.pointerId === e.pointerId && (e.clientX !== last.clientX || e.clientY !== last.clientY)) dispatch("move", at(e, 1));
+      last = undefined;
+      dispatch("up", at(e, 0), canceled);
     };
     const onLeave = (e: PointerEvent) => {
       if (e.pointerType !== "touch") for (const layer of [...layers]) layer.leave?.();
