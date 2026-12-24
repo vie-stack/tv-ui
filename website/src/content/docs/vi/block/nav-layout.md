@@ -185,9 +185,10 @@ const drawer = navDrawer({
 
 - Nút menu mở ngăn kéo: [Sheet](/components/sheet) có style từ bên trái (`side="left"`, `motion.sheet` của theme, lớp phủ của nó), các mục là các hàng (`icon` của mục trước nhãn), mục hiện tại màu `colors.secondary` và có focus, mục có focus màu focus của theme (không viền, không phóng to).
 - Chạm hoặc OK trên một mục gọi `onActivate` và đóng ngăn kéo. Chạm vào lớp phủ, Back và Escape đóng nó và trả focus về nút menu; cú chạm vào lớp phủ không bấm gì phía sau.
-- Ngón tay hoặc chuột kéo sang trái, từ bất cứ đâu trên ngăn kéo hay lớp phủ, kéo ngăn kéo theo và làm lớp phủ mờ dần. Thả ra khi đã quá một phần ba chiều rộng, hoặc hất nhanh sang trái, nó đóng với chuyển động thường lệ; nếu không nó trở về chỗ mở. Một cú kéo chủ yếu theo chiều dọc được để cho các list, nên ngăn kéo vẫn cuộn được. Cú kéo là [`pull`](/base/sheet#props) của Sheet base.
+- Ngón tay hoặc chuột kéo sang trái, từ bất cứ đâu trên ngăn kéo hay lớp phủ, kéo ngăn kéo theo và làm lớp phủ mờ dần. Thả ra khi đã quá một phần ba chiều rộng, hoặc hất nhanh sang trái, nó đóng với chuyển động thường lệ; nếu không nó trở về chỗ mở. Một cú kéo chủ yếu theo chiều dọc được để cho các list, nên các mục vẫn cuộn được. Cú kéo là [`pull`](/base/sheet#props) của Sheet base.
 - Với `onStartPress` của NavLayout, chạm vào `start` trên thanh và vào `header` của ngăn kéo sẽ bấm nó (header còn đóng ngăn kéo).
 - Up và Down đi dọc các mục; các phím mũi tên ở lại trong ngăn kéo khi nó mở.
+- Trên màn hình không đủ cao cho mọi mục, `header` đứng yên ở trên và các mục cuộn bên dưới nó: ngăn kéo mở ra với mục hiện tại trong tầm nhìn, các phím giữ mục có focus trong tầm nhìn, và vuốt lên hay xuống cuộn các mục; với thanh cuộn mặc định của app thì con lăn cũng vậy.
 - `menuButton` vẽ nút theo cách app vẽ các nút khác (nó được trao `label`, `onPress`, `ref`); không có nó thì là một [`NavIconButton`](/blocks/top-nav#icon-buttons) với icon `menu` của bộ kit, giống các nút ở `end`.
 - Trên điện thoại, các nút icon của thanh menu là hình vuông 32 pixel CSS (gấp 2 lần cỡ chữ menu, `navButtonSide`), canh giữa trong thanh (thanh giữ nguyên chiều cao), cách nhau 8 pixel CSS (`navButtonGap`).
 - `icon` của một mục trong drawer bằng 1,25 lần cỡ chữ của nhãn, nét dày bằng nét chữ của nhãn (`navIconSize`, `navIconStroke`): nó theo cỡ chữ lớn hơn của điện thoại và font của app.

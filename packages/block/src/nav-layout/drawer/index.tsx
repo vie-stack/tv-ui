@@ -2,7 +2,7 @@
 // Opt-in: a layout without `drawer={navDrawer()}` carries none of it.
 import { For, Show, createMemo, createSignal, onCleanup, untrack, type Accessor, type Element } from "solid-js";
 import { sideInset } from "@tv-ui/core";
-import { Box, Focusable, List, Sheet, Text, useHost, useTheme, useViewport, type HostNode, type HostPointerEvent, type HostPointerUpEvent, type SheetPull } from "@tv-ui/component";
+import { Box, Focusable, List, Sheet, Text, useHost, useScrollBar, useTheme, useViewport, type HostLayout, type HostNode, type HostPointerEvent, type HostPointerUpEvent, type SheetPull, type ThemeTokens } from "@tv-ui/component";
 import { menu } from "@tv-ui/core/icons";
 import { navButtonGap, navButtonSide, navIcon, navIconSize, navIconStroke, type NavItem } from "../../shared/nav";
 import { NavIconButton } from "../../top-nav/NavIconButton";
@@ -64,7 +64,7 @@ const SPEED_WINDOW = 100;
  * item calls `onActivate` and closes it; so do a tap on the scrim, Back and Escape. A finger or the mouse
  * dragging left on the drawer or the scrim pulls the drawer with it, the scrim fading: let go past a
  * third of its width, or flung left, it closes; else it eases back. A mostly vertical drag is left to
- * the lists. On a wide stage and on a TV NavLayout keeps its tabs and never calls it.
+ * the items, which scroll under the header when the screen is too short for all of them. On a wide stage and on a TV NavLayout keeps its tabs and never calls it.
  */
 export function navDrawer(options: NavDrawerOptions = {}): NavDrawerFeature {
   return (slot) => <NavDrawer slot={slot} options={options} />;
@@ -101,6 +101,16 @@ function NavDrawer(props: { slot: NavDrawerSlot; options: NavDrawerOptions }) {
   const size = () => props.options.width ?? Math.min(640, Math.round(slot.width * 0.8));
   const tab = lineOf(theme, "md") + 2 * theme.spacing.xs;
   const label = () => props.options.menuLabel ?? "Menu";
+  // The items' box: as tall as they are while they fit under the header; on a shorter screen the header stays and
+  // they scroll in what is left (the keys, the wheel, a finger), a fill's room (`lg`) kept below the last one.
+  const [headerHeight, setHeaderHeight] = createSignal(0);
+  const [itemList, setItemList] = createSignal<HostNode | undefined>(undefined, { ownedWrite: true });
+  const itemsHeight = () => Math.max(0, slot.items.length * (rowHeight(theme) + theme.spacing.xs) - theme.spacing.xs);
+  const itemsTop = () => theme.spacing.lg + (headerHeight() > 0 ? headerHeight() + theme.spacing.lg : 0);
+  const itemsRoom = () => Math.max(rowHeight(theme), viewport().height - itemsTop() - theme.spacing.lg);
+  const fits = () => itemsHeight() <= itemsRoom();
+  const itemsBox = () => Math.min(itemsHeight(), itemsRoom());
+  const bar = useScrollBar();
   const close = () => setOpen(false);
   const choose = (id: string) => {
     setOpen(false);
@@ -232,31 +242,40 @@ function NavDrawer(props: { slot: NavDrawerSlot; options: NavDrawerOptions }) {
             <Focusable x={0} y={0} width={size()} height={viewport().height} label={label()} style={CLEAR_PRESS} {...skip} {...dragOf()} />
             <Box direction="column" width={size()} padding={[theme.spacing.lg, theme.spacing.sm]} gap={theme.spacing.lg}>
               <Show when={props.options.header}>
-                {onStart ? (
-                  // Pressed (the logo, home), it also closes the drawer; a drag from it pulls the drawer.
-                  <Focusable direction="row" padding={[0, theme.spacing.sm]} label={slot.startLabel ?? "Home"} onPress={home} style={startStyle(theme)} {...skip} {...dragOf(home)}>
-                    {props.options.header!()}
-                  </Focusable>
-                ) : (
-                  <Box direction="row" padding={[0, theme.spacing.sm]}>
-                    {props.options.header!()}
-                  </Box>
-                )}
-              </Show>
-              <List orientation="vertical" width={size() - 2 * theme.spacing.sm} gap={theme.spacing.xs} selected={activeIndex()} scroll="none">
-                <For each={slot.items}>
-                  {(item: NavItem, index: Accessor<number>) => (
-                    <DrawerRow ref={(n) => (rows[index()] = n)} item={item} current={item.id === slot.active} width={size() - 2 * theme.spacing.sm} onPress={() => choose(item.id)} drag={dragOf(() => choose(item.id))} />
+                <Box direction="column" onLayout={(l: HostLayout) => setHeaderHeight(Math.round(l.height || 0))}>
+                  {onStart ? (
+                    // Pressed (the logo, home), it also closes the drawer; a drag from it pulls the drawer.
+                    <Focusable direction="row" padding={[0, theme.spacing.sm]} label={slot.startLabel ?? "Home"} onPress={home} style={startStyle(theme)} {...skip} {...dragOf(home)}>
+                      {props.options.header!()}
+                    </Focusable>
+                  ) : (
+                    <Box direction="row" padding={[0, theme.spacing.sm]}>
+                      {props.options.header!()}
+                    </Box>
                   )}
-                </For>
-              </List>
+                </Box>
+              </Show>
+              <Box clip width={size() - 2 * theme.spacing.sm} height={itemsBox()}>
+                <List ref={(n: HostNode) => setItemList(n)} orientation="vertical" y={0} width={size() - 2 * theme.spacing.sm} height={itemsBox()} gap={theme.spacing.xs} selected={activeIndex()} scroll={fits() ? "none" : "edge"}>
+                  <For each={slot.items}>
+                    {(item: NavItem, index: Accessor<number>) => (
+                      <DrawerRow ref={(n) => (rows[index()] = n)} item={item} current={item.id === slot.active} width={size() - 2 * theme.spacing.sm} onPress={() => choose(item.id)} drag={dragOf(() => choose(item.id))} />
+                    )}
+                  </For>
+                </List>
+              </Box>
             </Box>
+            {/* The items' scroll bar (the app's default), in the drawer's side padding: never over a row. */}
+            <Show when={!fits()}>{bar()?.({ target: itemList, orientation: "vertical", x: 0, y: itemsTop(), width: size(), height: itemsBox() })}</Show>
           </Box>
         </Box>
       </Sheet>
     </>
   );
 }
+
+/** A row's height: its label's line and the fill's room above and below. */
+const rowHeight = (theme: ThemeTokens) => lineOf(theme, "md") + 2 * theme.spacing.md;
 
 /** A row of the drawer: the item's icon and label, the current one filled; the theme's focus fill, no scale. */
 function DrawerRow(props: { item: NavItem; current: boolean; width: number; ref: (node: HostNode) => void; onPress: () => void; drag: DragHandlers }) {
@@ -275,7 +294,7 @@ function DrawerRow(props: { item: NavItem; current: boolean; width: number; ref:
         press.ref(n);
       }}
       width={props.width}
-      style={rowStyle(theme, { direction: "row", align: "center", gap: theme.spacing.md, padding: [0, theme.spacing.md], height: lineOf(theme, "md") + 2 * theme.spacing.md }, props.current ? theme.colors.secondary : "#00000000")}
+      style={rowStyle(theme, { direction: "row", align: "center", gap: theme.spacing.md, padding: [0, theme.spacing.md], height: rowHeight(theme) }, props.current ? theme.colors.secondary : "#00000000")}
       disabled={props.item.disabled}
       label={props.current ? `${props.item.label}, current` : props.item.label}
       onPress={() => props.onPress()}
