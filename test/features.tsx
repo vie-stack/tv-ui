@@ -212,6 +212,11 @@ export interface FeatureApp {
   touchEnd(x: number, y: number, finger?: number, time?: number, ms?: number): Promise<void>;
   /** The browser cancels the finger's touch at (x, y) (`touchcancel`, `pointercancel`): a system gesture took it. */
   touchCancel(x: number, y: number): Promise<void>;
+  /**
+   * The finger lifts, but the adapter never hears it: an app's own handler, ahead of the adapter's, kept
+   * the lift to itself (a pinch of the app's own). The browser knows the finger is up.
+   */
+  touchLost(finger: number): Promise<void>;
   /** The canvas's mouse cursor ("" for the page's own). */
   cursor(): string;
   /** The canvas's `touch-action`. */
@@ -3009,6 +3014,75 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         expect(offset, `${name}: rests within its ends`).toBeLessThanOrEqual(1980.5);
         for (let i = 1; i < rail.history.length; i++) expect(Math.abs(rail.history[i]! - rail.history[i - 1]!), `${name}: a jump at ${i}`).toBeLessThan(300);
         expect(page.get().offset, name).toBeCloseTo(0, 3);
+        cleanup();
+      }
+    });
+
+    spec("touch: a finger whose lift the adapter never heard (an app's own pinch kept it) holds no later touch: one finger then drags a control's own handlers, a list, and a tap presses", async () => {
+      for (const lost of [1, 2]) {
+        const seen = { down: 0, moves: 0, up: 0 };
+        let pressed = 0;
+        let rail: HostNode | undefined;
+        const a = await mount(
+          () => (
+            <Box width={1920} height={1080}>
+              <Focusable
+                label="Pad"
+                x={0}
+                y={0}
+                width={1920}
+                height={400}
+                onPointerDown={() => {
+                  seen.down++;
+                  return true;
+                }}
+                onPointerMove={() => {
+                  seen.moves++;
+                  return true;
+                }}
+                onPointerUp={() => {
+                  seen.up++;
+                  return true;
+                }}
+              />
+              <Button label="Go" x={0} y={420} width={300} height={160} onPress={() => pressed++} />
+              <Box y={600} width={1920} height={400}>
+                <List ref={(n) => (rail = n)} gap={100} width={3900} height={400} scroll="auto">
+                  {[0, 1, 2, 3, 4, 5, 6, 7].map((c) => (
+                    <Button label={`Card ${c}`} x={c * 500} width={400} height={400} />
+                  ))}
+                </List>
+              </Box>
+            </Box>
+          ),
+          ["scroll", "dragScroll", "touch", "overscroll", "motion"],
+        );
+        await a.layout();
+        // Two fingers on the pad (a pinch); the app keeps one finger's lift to itself, the other lifts as usual.
+        await a.touchStart(800, 200, 1);
+        await a.touchStart(1100, 200, 2);
+        await a.touchMove(700, 200, 32, 1);
+        await a.touchMove(1200, 200, 32, 2);
+        await a.touchLost(lost);
+        await a.touchEnd(lost === 1 ? 1200 : 700, 200, 3 - lost);
+        const before = { ...seen };
+        // One finger on the pad reaches its own handlers.
+        await a.touchStart(900, 200, 3);
+        for (let i = 1; i <= 6; i++) await a.touchMove(900 + i * 30, 200 - i * 10, 16, 3);
+        await a.touchEnd(1080, 140, 3);
+        expect(seen.down - before.down, `lost ${lost}: the press`).toBe(1);
+        expect(seen.moves - before.moves, `lost ${lost}: the moves`).toBeGreaterThanOrEqual(6);
+        expect(seen.up - before.up, `lost ${lost}: the lift`).toBe(1);
+        // A tap presses.
+        await a.touchStart(150, 500, 4);
+        await a.touchEnd(150, 500, 4);
+        expect(pressed, `lost ${lost}: the tap`).toBe(1);
+        // One finger drags the rail.
+        const m = metricsOf(a, rail!, "horizontal");
+        await a.touchStart(1600, 800, 5);
+        for (let i = 1; i <= 8; i++) await a.touchMove(1600 - i * 80, 800, 16, 5);
+        await a.touchEnd(960, 800, 5);
+        expect(m.get().offset, `lost ${lost}: the rail`).toBeGreaterThan(300);
         cleanup();
       }
     });
