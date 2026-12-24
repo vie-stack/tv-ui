@@ -8,7 +8,7 @@
 // Opt-in: `render(app, renderer, { extensions: [scroll, dragScroll, pullToRefresh()] })`, from
 // `@tv-ui/adapter-viestack/pull-to-refresh`.
 import type { Node } from "@js-stack/renderer";
-import { dragAxis, eventTime, isDrag, TOUCH_SLOP } from "@tv-ui/core/scroll-bar";
+import { dragAxis, eventTime, isDrag, TOUCH_SLOP, VERTICAL_BIAS } from "@tv-ui/core/scroll-bar";
 import { pullPointer } from "@tv-ui/core/pull-to-refresh";
 import type { HostAdapterExtension, HostNode, HostPullTarget } from "@tv-ui/base";
 import { call, internalOf, metas, shown } from "./kit";
@@ -66,6 +66,7 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
       order: 18.8,
       down(p) {
         finish(true);
+        k.handedBack = false;
         if (p.button !== undefined && p.button !== 0) return;
         const touch = p.type !== "mouse";
         if (touchOnly && !touch) return;
@@ -83,6 +84,12 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
         if (pulling) {
           const now = performance.now();
           const at = (p.y - pulling.y) / pulling.scale;
+          // Back above where it began: the pull ends, and the finger scrolls the page from here.
+          if (at < 0) {
+            finish(true);
+            k.handedBack = true;
+            return;
+          }
           call(() => pointer.move(at, eventTime(p.time, now), now));
           return true;
         }
@@ -95,7 +102,7 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
         if (!moved) return;
         pr.decided = true;
         const target = targets.get(pr.node);
-        if (!target || dragAxis(dx, dy) !== "vertical" || dy <= 0 || !shown(pr.node) || !atTop(pr.node, pr.x, pr.y)) return;
+        if (!target || dragAxis(dx, dy, pr.touch ? VERTICAL_BIAS : 1) !== "vertical" || dy <= 0 || !shown(pr.node) || !atTop(pr.node, pr.x, pr.y)) return;
         if (call(() => target.onPullStart(p.type)) !== true) return;
         // The press is a pull now: its release presses nothing.
         k.cancelClick();

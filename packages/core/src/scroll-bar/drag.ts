@@ -1,26 +1,10 @@
-// The arithmetic of drag scrolling: when a press becomes a drag, where the content goes while it
+// The arithmetic of drag scrolling (when a press becomes a drag, and which way: ../swipe): where the content goes while it
 // follows the pointer, how fast it was going on release, how far its glide carries it, and the item a
 // snapping list settles on. Pure; part of `@tv-ui/core/scroll-bar`.
 import { maxScroll, type ScrollMetrics } from "./index";
 
-/** How far, in stage pixels, a press moves before it is a drag (and no longer a click). */
-export const DRAG_THRESHOLD = 6;
-
-/**
- * How far, in CSS pixels, a finger moves before its press is a drag (and no longer a tap). A finger
- * jitters more than a mouse, and a phone's stage pixels are small, so it is counted on the screen.
- */
-export const TOUCH_SLOP = 10;
-
-/** Whether a press that moved by (`dx`, `dy`) is a drag. */
-export function isDrag(dx: number, dy: number, threshold = DRAG_THRESHOLD): boolean {
-  return Math.hypot(dx, dy) > threshold;
-}
-
-/** The axis a drag that moved by (`dx`, `dy`) scrolls: the one it moved most along. */
-export function dragAxis(dx: number, dy: number): "horizontal" | "vertical" {
-  return Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
-}
+export * from "../swipe";
+export * from "./fingers";
 
 /**
  * The offset while a drag follows the pointer 1:1: the offset at the press (`start.offset`) moved

@@ -190,7 +190,8 @@ and `touchStart`/`touchMove`/`touchEnd`, stub `Date.now`, `performance.now` and
 optional `finger` (a touch's `identifier`, 1 by default; `touches` lists every finger still down), so a
 spec pinches with two; the feature probes pass it on (`touchStart(x, y, finger)`, `touchMove(x, y, ms,
 finger)`, `touchEnd(x, y, finger, time, ms)`: `ms` after the lift, 600 by default, shorter for swipes that
-follow one another), `touchLost(finger)` (the finger lifts but the adapter never hears it: an app's own
+follow one another), `cssScale(scale)` (a stage pixel is `scale` CSS pixels from now on, a phone's 0.4: a slop is
+counted on the screen; a finger's points stay stage pixels), `touchLost(finger)` (the finger lifts but the adapter never hears it: an app's own
 handler kept the lift; the browser forgets it, and the viestack probe's next touch on a bare screen is
 `isPrimary`, as a browser's) and add `doubleClick(x, y)`, two clicks as fast as a double click
 (each probe's other pointer calls wait 600 ms after a release). As a browser does, the solidtv harness sends

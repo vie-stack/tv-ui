@@ -210,6 +210,8 @@ export interface FeatureApp {
    * Default: now. The mouse's press, drag and release take one the same way.
    */
   touchStart(x: number, y: number, finger?: number, time?: number): Promise<void>;
+  /** From now on a stage pixel is `scale` CSS pixels (a phone's: 0.4). A finger's points stay stage pixels. */
+  cssScale(scale: number): void;
   touchMove(x: number, y: number, ms?: number, finger?: number, time?: number): Promise<void>;
   /** `ms` pass after the finger lifts: 600 by default. */
   touchEnd(x: number, y: number, finger?: number, time?: number, ms?: number): Promise<void>;
@@ -2958,7 +2960,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("overscroll: two fingers at once (one holds or drags while the other swipes, lifted in either order): the second ends the first's drag, which lets go there, and none drags or presses until both lift; the list never jumps and settles within its ends", async () => {
+    spec("overscroll: two fingers at once (one holds or drags while the other swipes, lifted in either order): the second ends the first's drag, which lets go there, one drives at a time and none presses; the list never jumps and settles within its ends", async () => {
       type Step = ["down" | "up", number, number, number] | ["move", number, number, number];
       // Finger 1 at the bottom, finger 2 beside it; the page has 920 to scroll.
       const swipeUp = (finger: number, x: number, from: number, steps: number): Step[] =>
@@ -3043,8 +3045,9 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
                   seen.moves++;
                   return true;
                 }}
-                onPointerUp={() => {
-                  seen.up++;
+                onPointerUp={(e) => {
+                  // The press of the finger lost ends as a cancel when the next one comes down.
+                  if (!e.canceled) seen.up++;
                   return true;
                 }}
               />
@@ -3086,6 +3089,119 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         for (let i = 1; i <= 8; i++) await a.touchMove(1600 - i * 80, 800, 16, 5);
         await a.touchEnd(960, 800, 5);
         expect(m.get().offset, `lost ${lost}: the rail`).toBeGreaterThan(300);
+        cleanup();
+      }
+    });
+
+    /** A swipe: from (x, y) along `by`'s steps (each from the start, in stage pixels), then the finger lifts. */
+    const swipe = async (a: FeatureApp, x: number, y: number, by: [number, number][], finger = 1) => {
+      await a.touchStart(x, y, finger);
+      for (const [dx, dy] of by) await a.touchMove(x + dx, y + dy, 16, finger);
+      const [dx, dy] = by[by.length - 1]!;
+      await a.wait(200);
+      await a.touchEnd(x + dx, y + dy, finger);
+    };
+    /** A thumb's arc: its first steps go to (`dx`, `dy`), then 300 up. */
+    const arc = (dx: number, dy: number): [number, number][] => [[dx / 2, dy / 2], [dx, dy], ...[60, 120, 180, 240, 300].map((up): [number, number] => [dx, dy - up])];
+
+    spec("drag-scroll: a finger's swipe up that starts in an arc scrolls the page, from a card and from a row's title (nothing scrolls sideways there); one clearly sideways scrolls the rail alone, whatever it does next", async () => {
+      const run = async (y: number, by: [number, number][]) => {
+        const { refs, ui } = bouncePage();
+        const a = await mount(ui, ["scroll", "dragScroll", "touch", "overscroll", "motion"]);
+        const page = metricsOf(a, refs.page!);
+        const rail = metricsOf(a, refs.rail!, "horizontal");
+        await swipe(a, 960, y, by);
+        const out = { page: page.get().offset, rail: rail.get().offset, pages: page.history.slice(), rails: rail.history.slice() };
+        cleanup();
+        return out;
+      };
+      // The first pixels at 45 to 55 degrees from straight up, on a card of the rail.
+      for (const [dx, dy] of [[-9, -9], [-8.6, -7], [-10, -7.1], [9, -7]] as const) {
+        const r = await run(600, arc(dx, dy));
+        expect(r.page, `card ${dx},${dy}`).toBeGreaterThan(290);
+        expect(r.rails.every((o) => Math.abs(o) < 1e-6), `card ${dx},${dy}: the rail`).toBe(true);
+      }
+      // Where no list scrolls sideways even a level start is no reason to drop the swipe.
+      for (const [dx, dy] of [[-8.6, -7], [-14, -2], [-30, 0]] as const) {
+        const r = await run(200, arc(dx, dy));
+        expect(r.page, `title ${dx},${dy}`).toBeGreaterThan(280);
+      }
+      // One sideways: the rail's for good, though the finger then goes up. A page never moves with a rail.
+      const side = await run(600, [[-10, -2], [-60, -10], [-120, -20], [-200, -60], [-220, -200]]);
+      expect(side.rail).toBeGreaterThan(190);
+      expect(side.pages.every((o) => Math.abs(o) < 1e-6)).toBe(true);
+      // One up: the page's for good, though the finger then goes sideways.
+      const up = await run(600, [[0, -20], [0, -100], [-100, -120], [-300, -130]]);
+      expect(up.page).toBeGreaterThan(110);
+      expect(up.rails.every((o) => Math.abs(o) < 1e-6)).toBe(true);
+    });
+
+    spec("drag-scroll: a finger's slop is counted in CSS pixels, on a phone's stage too", async () => {
+      const { refs, ui } = bouncePage();
+      const a = await mount(ui, ["scroll", "dragScroll", "touch", "overscroll", "motion"]);
+      a.cssScale(0.4);
+      const m = metricsOf(a, refs.page!);
+      // 24 stage pixels are 9.6 CSS pixels: a tap that jitters still.
+      await swipe(a, 960, 600, [[0, -12], [0, -24]]);
+      expect(m.get().offset).toBe(0);
+      await swipe(a, 960, 600, [[0, -12], [0, -24], [0, -40]]);
+      expect(m.get().offset).toBeGreaterThan(30);
+      cleanup();
+    });
+
+    spec("touch: a second finger holds no scroll back: one that lands while the first is down, or beside one that rests, scrolls on; one that rests gives way to one that moves, and none presses", async () => {
+      const page = async (extensions: FeatureName[] = ["scroll", "dragScroll", "touch", "overscroll", "motion"]) => {
+        const { refs, ui } = bouncePage();
+        const a = await mount(ui, extensions);
+        await a.focus(refs.rows[0]!);
+        return { a, m: metricsOf(a, refs.page!) };
+      };
+      // Thumbs that take turns: the second lands before the first lifts.
+      {
+        const { a, m } = await page();
+        await a.touchStart(600, 900, 1);
+        for (let i = 1; i <= 5; i++) await a.touchMove(600, 900 - i * 40, 16, 1);
+        await a.touchStart(1300, 900, 2);
+        await a.touchMove(1300, 880, 16, 2);
+        const before = m.get().offset;
+        await a.touchEnd(600, 700, 1, undefined, 16);
+        for (let i = 2; i <= 15; i++) await a.touchMove(1300, 900 - i * 20, 16, 2);
+        await a.wait(200);
+        expect(m.get().offset - before, "the second thumb").toBeGreaterThan(260);
+        await a.touchEnd(1300, 600, 2);
+        for (let i = 1; i < m.history.length; i++) expect(Math.abs(m.history[i]! - m.history[i - 1]!), `a jump at ${i}`).toBeLessThan(90);
+        expect(a.focused()).toBe("Row 0");
+        cleanup();
+      }
+      // A finger rests on the edge while the other swipes, then swipes again.
+      {
+        const { a, m } = await page();
+        await a.touchStart(1900, 1000, 1);
+        for (let n = 1; n <= 2; n++) {
+          const before = m.get().offset;
+          await a.touchStart(600, 900, 2);
+          for (let i = 1; i <= 10; i++) await a.touchMove(600, 900 - i * 30, 16, 2);
+          await a.wait(200);
+          await a.touchEnd(600, 600, 2);
+          expect(m.get().offset - before, `swipe ${n} beside a resting finger`).toBeGreaterThan(280);
+        }
+        await a.touchEnd(1900, 1000, 1);
+        expect(a.focused()).toBe("Row 0");
+        cleanup();
+      }
+      // A palm lands during a swipe and rests: the swipe goes on.
+      {
+        const { a, m } = await page();
+        await a.touchStart(600, 1000, 1);
+        for (let i = 1; i <= 4; i++) await a.touchMove(600, 1000 - i * 40, 16, 1);
+        await a.touchStart(1900, 1000, 2);
+        const before = m.get().offset;
+        for (let i = 5; i <= 14; i++) await a.touchMove(600, 1000 - i * 40, 16, 1);
+        await a.wait(200);
+        expect(m.get().offset - before, "the swipe under a palm").toBeGreaterThan(350);
+        await a.touchEnd(600, 440, 1);
+        await a.touchEnd(1900, 1000, 2);
+        expect(a.focused()).toBe("Row 0");
         cleanup();
       }
     });
@@ -3391,6 +3507,37 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         expect(m.get().offset).toBeCloseTo(920, 3);
       }
       cleanup();
+    });
+
+    spec("pull to refresh: a pull whose finger goes back above its start scrolls the page on from there, with overscroll on or off; nothing refreshes and no rail moves", async () => {
+      for (const extensions of [
+        ["overlay", "scroll", "dragScroll", "touch", "pullToRefresh", "motion"],
+        ["overlay", "scroll", "dragScroll", "touch", "overscroll", "pullToRefresh", "motion"],
+        ["overlay", "scroll", "dragScroll", "touch", "pullToRefresh", "overscroll", "motion"],
+      ] as FeatureName[][]) {
+        const r = refreshPage();
+        const a = await mount(r.ui, extensions);
+        const m = metricsOf(a, r.refs.page!);
+        const rail = metricsOf(a, r.refs.rail!, "horizontal");
+        await a.touchStart(960, 600);
+        // 30 down (a pull), drifting sideways, then up past where it began by 300.
+        for (const [dx, y] of [[4, 610], [10, 620], [20, 630], [30, 610], [30, 590], [30, 540], [30, 460], [30, 380], [30, 300]] as const) await a.touchMove(960 + dx, y, 16);
+        expect(r.phases, extensions.join()).toContain("pull");
+        await a.wait(400);
+        expect(m.get().offset, extensions.join()).toBeCloseTo(300, 0);
+        expect(pageTop(a, r.refs) + m.get().offset, `${extensions.join()}: the indicator is put away`).toBeCloseTo(0, 0);
+        await a.touchEnd(990, 300);
+        expect(r.onRefresh).not.toHaveBeenCalled();
+        expect(rail.history.every((o) => Math.abs(o) < 1e-6)).toBe(true);
+        // The next pull is a pull again.
+        a.host().scroll!.scrollTo(r.refs.page!, "vertical", 0, false);
+        await a.wait(100);
+        await a.touchStart(960, 200);
+        for (let i = 1; i <= 15; i++) await a.touchMove(960, 200 + i * 20, 32);
+        await a.touchEnd(960, 500);
+        expect(r.onRefresh, extensions.join()).toHaveBeenCalledTimes(1);
+        cleanup();
+      }
     });
 
     /** A column of five 200-tall pressable rows in a list that drags (1000 long in an 600-tall view), each with a press look of its own. */
@@ -8783,9 +8930,33 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       for (const y of [490, 460, 400, 340, 300]) await a.touchMove(1500, y);
       expect(m.get().offset).toBeGreaterThanOrEqual(150);
       await a.touchEnd(1500, 300);
-      await a.wait(1000);
+      await a.wait(4000);
       expect(index()).toBe(1);
       expect(m.get().offset).toBeGreaterThanOrEqual(200);
+      // On a phone's stage, thumbs that swipe up in an arc whose first CSS pixels go sideways: the page's.
+      a.cssScale(0.4);
+      for (const [dx, dy] of [[5, 3], [6, 5.5], [8.6, 7], [14, 4], [24, 8]] as const) {
+        a.host().scroll!.scrollTo(list!, "vertical", 0, false);
+        await a.wait(100);
+        expect(m.get().offset).toBe(0);
+        const [x, y] = [1000 - dx / 0.4, 700 - dy / 0.4];
+        await a.touchStart(1000, 700);
+        await a.touchMove(x, y, 16);
+        for (let i = 1; i <= 10; i++) await a.touchMove(x, y - i * 40, 16);
+        // It rests before it lifts, so no glide moves the page as the next one starts.
+        await a.wait(200);
+        await a.touchEnd(x, y - 400);
+        expect(m.get().offset, `arc ${dx},${dy}`).toBeGreaterThan(380);
+        expect(index(), `arc ${dx},${dy}`).toBe(1);
+      }
+      // A swipe sideways still turns the slide, and the page stays, though it ends going up.
+      a.host().scroll!.scrollTo(list!, "vertical", 0, false);
+      await a.wait(100);
+      await a.touchStart(1000, 700);
+      for (const [dx, dy] of [[20, 5], [60, 15], [100, 40], [120, 160]] as const) await a.touchMove(1000 - dx, 700 - dy, 16);
+      await a.touchEnd(880, 540);
+      expect(index()).toBe(2);
+      expect(m.get().offset).toBe(0);
       m.stop();
       cleanup();
     });

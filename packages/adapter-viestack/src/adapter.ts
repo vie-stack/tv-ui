@@ -807,6 +807,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         y: ((e.clientY - r.top) * stage.height) / (r.height || stage.height),
         clientX: e.clientX,
         clientY: e.clientY,
+        scale: stage.width / (r.width || stage.width),
         type,
         id: pe.pointerId,
         primary: pe.isPrimary,

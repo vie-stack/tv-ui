@@ -2,7 +2,7 @@
 // drives it, through the harness's stubbed window and document.
 import { vi } from "vitest";
 import { flush } from "solid-js";
-import { activeElement, ElementNode } from "@solidtv/solid";
+import { activeElement, Config, ElementNode } from "@solidtv/solid";
 import { extendAdapter, type HostAdapter } from "@tv-ui/base";
 import { numberToColor } from "@tv-ui/core";
 import { runFeatures, type FeatureName } from "../../../test/features";
@@ -116,6 +116,9 @@ runFeatures("solidtv", {
     vi.spyOn(performance, "now").mockImplementation(() => frameTime);
     const adapter: HostAdapter = extendAdapter(solidtv, ...names.map((n) => extensions[n]));
     const pointer = mountWithPointer(ui, {}, adapter);
+    // CSS pixels a stage pixel (`cssScale`): points are given in stage pixels, events carry the page's.
+    let css = 1;
+    const before = Config.rendererOptions;
     const win = pointer.window as EventTarget & { style: Record<string, string> };
     await pointer.wait(0);
     flush();
@@ -260,15 +263,19 @@ runFeatures("solidtv", {
         );
         await wait(600);
       },
+      cssScale(scale) {
+        css = scale;
+        Config.rendererOptions = { ...before, deviceLogicalPixelRatio: scale } as typeof before;
+      },
       async touchStart(x, y, finger, time) {
-        pointer.touchStart(x, y, finger, time);
+        pointer.touchStart(x * css, y * css, finger, time);
       },
       async touchMove(x, y, ms = 32, finger, time) {
-        pointer.touchMove(x, y, finger, time);
+        pointer.touchMove(x * css, y * css, finger, time);
         await wait(ms);
       },
       async touchEnd(x, y, finger, time, ms) {
-        await pointer.tapEnd(x, y, finger, time, ms);
+        await pointer.tapEnd(x * css, y * css, finger, time, ms);
       },
       async touchCancel(x, y) {
         pointer.touchCancel(x, y);
@@ -292,6 +299,7 @@ runFeatures("solidtv", {
       wait,
       dispose() {
         pointer.cleanup();
+        Config.rendererOptions = before;
         setKeyEntry(undefined);
       },
     };

@@ -45,6 +45,7 @@ export * from "./scroll-lag";
 export * from "./spring-scroll";
 export * from "./touch-reach";
 export * from "./press-timing";
+export * from "./swipe";
 export * from "./zoom-pan";
 export * from "./narrow";
 export * from "./fps";

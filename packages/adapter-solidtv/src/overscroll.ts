@@ -12,11 +12,12 @@ import { createEffect, getOwner, onCleanup, runWithOwner } from "solid-js";
 import { ElementNode, rootNode } from "@solidtv/solid";
 import { microtask, type Orientation } from "@tv-ui/core";
 import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
-import { canScroll, dragAxis, eventTime, isDrag, maxScroll, TOUCH_SLOP, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
+import { canScroll, dragLock, eventTime, maxScroll, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll, PointerOptions, TargetFilter } from "@tv-ui/base";
 import { inTopLayer } from "./layer";
 import { listHooks } from "./list-hooks";
 import { pullHooks } from "./pull-hooks";
+import { touchTurn } from "./fingers";
 import { animationFrames, prefersReducedMotion } from "./motion";
 import { barAt, inside, ratio, scroll, scrollListTo, scrollMetrics, shown } from "./scroll";
 import { isList, orientationOf } from "./view";
@@ -130,26 +131,29 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
           }),
       });
       // A press not yet a drag (client pixels), and whether it drags a list that bounces.
-      let press: { x: number; y: number; touch?: number; drags?: boolean } | undefined;
+      let press: { x: number; y: number; touch?: number; under: Area[]; drags?: boolean } | undefined;
       let lastTouch = -Infinity;
       const down = (x: number, y: number, touch?: number) => {
         pointer.press();
         const under = barAt(x / ratio(), y / ratio()) ? [] : dragAreasAt(root, x / ratio(), y / ratio());
-        press = under.length > 0 ? { x, y, touch } : undefined;
+        press = under.length > 0 ? { x, y, touch, under } : undefined;
       };
       const move = (x: number, y: number, time: number) => {
         if (!press) return;
         const dx = (x - press.x) / ratio();
         const dy = (y - press.y) / ratio();
         if (press.drags === undefined) {
-          const moved = press.touch === undefined ? isDrag(dx, dy) : isDrag(x - press.x, y - press.y, TOUCH_SLOP);
-          if (!moved) return;
-          const axis = dragAxis(dx, dy);
-          const area = dragAreasAt(root, press.x / ratio(), press.y / ratio()).find((a) => a.o === axis && canScroll(scrollMetrics(a.node, a.o)));
-          press.drags = !!area && !area.snap && on(area.node, press.touch !== undefined);
+          // Drag scrolling's own choice, axis and list (./drag-scroll).
+          const { under } = press;
+          const touch = press.touch !== undefined;
+          const listOf = (o: Orientation) => under.find((a) => a.o === o && canScroll(scrollMetrics(a.node, a.o)));
+          const axis = pullHooks.handedBack ? "vertical" : dragLock(touch ? x - press.x : dx, touch ? y - press.y : dy, touch, (o) => listOf(o) !== undefined);
+          const area = axis && listOf(axis);
+          if (!area) return;
+          press.drags = !area.snap && on(area.node, press.touch !== undefined);
           if (!press.drags) return;
-          pointer.start(area!.node, area!.o, press.touch !== undefined);
-          (press as { o?: Orientation }).o = area!.o;
+          pointer.start(area.node, area.o, touch);
+          (press as { o?: Orientation }).o = area.o;
         }
         if (!press.drags) return;
         const now = performance.now();
@@ -159,9 +163,9 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
         press = undefined;
         pointer.end(time);
       };
-      const touchOf = (e: TouchEvent, id?: number) => {
-        const list = id === undefined ? e.touches : e.changedTouches;
-        for (let i = 0; i < (list?.length ?? 0); i++) if (id === undefined || list[i]!.identifier === id) return list[i];
+      const touchOf = (e: TouchEvent, id: number) => {
+        const list = e.changedTouches;
+        for (let i = 0; i < (list?.length ?? 0); i++) if (list[i]!.identifier === id) return list[i];
         return undefined;
       };
       const onMouseDown = (e: MouseEvent) => {
@@ -180,22 +184,25 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       const onTouchStart = (e: TouchEvent) => {
         if (ignoreTarget?.(e.target)) return;
         lastTouch = Date.now();
-        const t = e.touches.length === 1 ? touchOf(e) : undefined;
-        if (!t) {
-          // A second finger: a pinch, the page's.
-          if (press) up(performance.now());
-          return;
-        }
-        down(t.clientX, t.clientY, t.identifier);
+        const t = touchTurn(e).at;
+        // A finger before it drives no more.
+        if (press) up(performance.now());
+        if (t) down(t.clientX, t.clientY, t.identifier);
       };
       const onTouchMove = (e: TouchEvent) => {
         lastTouch = Date.now();
         if (pullHooks.take?.(e)) return;
+        const { from } = touchTurn(e);
+        if (from) {
+          if (press) up(performance.now());
+          down(from.clientX, from.clientY, from.identifier);
+        }
         const t = press?.touch !== undefined ? touchOf(e, press.touch) : undefined;
         if (t) move(t.clientX, t.clientY, e.timeStamp);
       };
       const onTouchEnd = (e: TouchEvent) => {
         lastTouch = Date.now();
+        touchTurn(e);
         if (press?.touch !== undefined && touchOf(e, press.touch)) up(eventTime(e.timeStamp, performance.now()));
       };
 

@@ -184,7 +184,7 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   const event = (clientX: number, clientY: number, e = press!.event): HostPointerEvent => {
     const p = press!;
     p.event = e;
-    return { ...local(p.node, clientX, clientY), clicks: p.clicks, pointerType: p.type, ...modsOf(e) };
+    return { ...local(p.node, clientX, clientY), scale: 1 / ratio(), clicks: p.clicks, pointerType: p.type, ...modsOf(e) };
   };
 
   function begin(clientX: number, clientY: number, type: HostPointerType, clicks: number, e: MouseEvent | TouchEvent, touch?: number): boolean {

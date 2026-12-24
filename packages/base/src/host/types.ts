@@ -228,6 +228,8 @@ export interface HostPointerEvent {
   buttons?: number;
   /** Default `"mouse"`: what an adapter that cannot tell reports. */
   pointerType?: HostPointerType;
+  /** How many stage pixels one CSS pixel is, to count a finger's slop on the screen (`TOUCH_SLOP`). Default 1. */
+  scale?: number;
 }
 
 /**

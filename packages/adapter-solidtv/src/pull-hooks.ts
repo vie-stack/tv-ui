@@ -6,4 +6,11 @@
  * same event again does nothing more) and says whether a pull has it. Overscroll asks it first, so a
  * pull takes the top of a page whichever of the two hears the event first.
  */
-export const pullHooks: { take?: (e: MouseEvent | TouchEvent) => boolean } = {};
+export const pullHooks: {
+  take?: (e: MouseEvent | TouchEvent) => boolean;
+  /**
+   * The press under way was a pull whose finger went back above its start. It scrolls the page from
+   * there: its axis is vertical, with no slop (./drag-scroll, ./overscroll).
+   */
+  handedBack?: boolean;
+} = {};

@@ -156,7 +156,7 @@ With [usePointer](/base/pointer) running and the extension on, a press anywhere 
 
 ## Touch
 
-A finger's pull starts past the drag's slop (10 CSS pixels), mostly down. The page moves once a frame, to where the finger was a moment ago, as a dragged list does, so it moves evenly on a phone. A second finger ends the pull without refreshing, as does the browser taking the touch away. No press look stays on the card the finger began on.
+A finger's pull starts past the drag's slop (10 CSS pixels), mostly down. The page moves once a frame, to where the finger was a moment ago, as a dragged list does, so it moves evenly on a phone. A finger that goes back above where it began ends the pull and scrolls the page on from there. A second finger ends the pull without refreshing, as does the browser taking the touch away. No press look stays on the card the finger began on.
 
 ## Accessibility
 

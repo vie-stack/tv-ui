@@ -1,7 +1,7 @@
 // Slides for a HeroBanner: dots, a row of thumbnails, swipes and turning on by itself. Opt-in: an app
 // that shows one featured title ships none of it.
 import { For, Show, createEffect, createSignal, onCleanup, untrack, type Element } from "solid-js";
-import { imageRing, isNarrow, noImageRing, pictureHover, roundRadius, stateLabel, withAlpha } from "@tv-ui/core";
+import { dragAxis, imageRing, isDrag, isNarrow, noImageRing, pictureHover, roundRadius, stateLabel, TOUCH_SLOP, VERTICAL_BIAS, withAlpha } from "@tv-ui/core";
 import { Box, Focusable, List, useActiveNode, useFocus, useHost, useTheme, type HostNode, type HostPointerEvent } from "@tv-ui/component";
 import { Artwork } from "../../card";
 import { tileStyle } from "../../shared/style";
@@ -31,7 +31,8 @@ export interface HeroSlidesOptions {
   crossfade?: number;
 }
 
-// A finger moves this far (stage pixels) before a press is a swipe, and this far in all to turn.
+// The mouse moves this far (stage pixels) before a press is a swipe (a finger: `TOUCH_SLOP` CSS pixels,
+// where a swipe that goes up or down is the page's too), and either this far in all to turn.
 const SLOP = 12;
 const TURN = 64;
 
@@ -292,16 +293,16 @@ function slidesOf(c: HeroSlidesContext, options: HeroSlidesOptions): HeroSlidesP
         if (!press) return false;
         const dx = e.x - press.x;
         const dy = e.y - press.y;
-        if (!press.moved) {
-          if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return false;
-          // Mostly up or down: the page scrolling, not a swipe.
-          if (Math.abs(dy) > Math.abs(dx)) {
-            press = null;
-            setPressed(false);
-            return false;
-          }
-          press.moved = true;
+        const touch = e.pointerType !== undefined && e.pointerType !== "mouse";
+        if (!press.moved && !(touch ? isDrag(dx, dy, TOUCH_SLOP * (e.scale ?? 1)) : Math.abs(dx) >= SLOP || Math.abs(dy) >= SLOP)) return false;
+        // Mostly up or down: the page scrolling, not a swipe. Nothing moves with a swipe until it turns the
+        // slide, so one that began sideways and goes on up or down is still the page's, short of a turn.
+        if ((!press.moved || Math.abs(dx) < TURN) && dragAxis(dx, dy, touch ? VERTICAL_BIAS : 1) === "vertical") {
+          press = null;
+          setPressed(false);
+          return false;
         }
+        press.moved = true;
         return true;
       }}
       onPointerUp={(e) => {

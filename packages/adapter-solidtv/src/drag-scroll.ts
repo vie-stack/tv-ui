@@ -11,28 +11,28 @@ import { createEffect, getOwner, onCleanup, runWithOwner } from "solid-js";
 import { ElementNode, rootNode } from "@solidtv/solid";
 import {
   canScroll,
-  dragAxis,
+  dragLock,
   dragOffset,
   eventTime, trackSample,
   inertia,
-  isDrag,
   releaseVelocity,
   resample,
   snapScroll,
   INERTIA_TIME,
   TOUCH_INERTIA_TIME,
-  TOUCH_SLOP,
   type DragSample,
   type ScrollMetrics,
 } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll, PointerOptions, TargetFilter } from "@tv-ui/base";
 import type { Orientation } from "@tv-ui/core";
 import { cursorArea, holdCursor } from "./cursor";
+import { touchTurn } from "./fingers";
 import { inTopLayer } from "./layer";
 import { animationFrames, prefersReducedMotion } from "./motion";
 import { barAt, inside, ratio, scrollMetrics, shown } from "./scroll";
 import { isList, orientationOf } from "./view";
 import { pressHooks } from "./press-hooks";
+import { pullHooks } from "./pull-hooks";
 
 /** A browser's mouse events after a touch, and its click after a drag, come within this many ms. */
 const AFTER = 1000;
@@ -113,8 +113,8 @@ const startsOf = (node: ElementNode, o: Orientation) =>
 function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
   root = from;
   if (typeof window === "undefined" || typeof window.addEventListener !== "function") return () => {};
-  // A press not yet a drag: where it began (client pixels), and whether it caught a glide.
-  let press: { x: number; y: number; touch?: number; caught: boolean; el: unknown } | undefined;
+  // A press not yet a drag: where it began (client pixels), whether it caught a glide, and the lists there.
+  let press: { x: number; y: number; touch?: number; caught: boolean; under: Area[]; el: unknown } | undefined;
   // The drag: its area, the metrics at its start, the offset it last asked for, its samples, the
   // glide's time constant, and the frames that move it while the pointer moves.
   type Drag = { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void };
@@ -136,7 +136,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     const under = barAt(x / ratio(), y / ratio()) ? [] : areasAt(x / ratio(), y / ratio());
     // A press that caught a glide stops any frame still queued on those lists at once too.
     if (caught) for (const a of under) call(() => a.onDrag(0, false));
-    press = under.length > 0 ? { x, y, touch, caught, el } : undefined;
+    press = under.length > 0 ? { x, y, touch, caught, under, el } : undefined;
     // A press that caught a glide only stops it: nothing under it shows pressed.
     if (press?.caught) pressHooks.cancel?.();
   }
@@ -150,15 +150,14 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     const dx = (x - press.x) / ratio();
     const dy = (y - press.y) / ratio();
     if (!drag) {
-      // A finger's slop is counted in CSS pixels: a tap that jitters still presses.
-      const moved = press.touch === undefined ? isDrag(dx, dy) : isDrag(x - press.x, y - press.y, TOUCH_SLOP);
-      if (!moved) return press.caught;
-      const axis = dragAxis(dx, dy);
-      const area = areasAt(press.x / ratio(), press.y / ratio()).find((a) => a.o === axis && canScroll(scrollMetrics(a.node, a.o)));
-      if (!area) {
-        press = undefined;
-        return false;
-      }
+      const { under } = press;
+      const touch = press.touch !== undefined;
+      const listOf = (o: Orientation) => under.find((a) => a.o === o && canScroll(scrollMetrics(a.node, a.o)));
+      // A finger's slop is counted in CSS pixels: a tap that jitters still presses. A press whose axis is
+      // not told yet, or has no list, waits: it may still scroll the other way.
+      const axis = pullHooks.handedBack ? "vertical" : dragLock(touch ? x - press.x : dx, touch ? y - press.y : dy, touch, (o) => listOf(o) !== undefined);
+      const area = axis && listOf(axis);
+      if (!area) return press.caught;
       // Cancel any wheel ease or snap still in flight so the drag starts where the list shows now.
       call(() => area.onDrag(0, false));
       const start = scrollMetrics(area.node, area.o);
@@ -244,9 +243,9 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
     return true;
   }
 
-  const touchOf = (e: TouchEvent, id?: number) => {
-    const list = id === undefined ? e.touches : e.changedTouches;
-    for (let i = 0; i < (list?.length ?? 0); i++) if (id === undefined || list[i]!.identifier === id) return list[i];
+  const touchOf = (e: TouchEvent, id: number) => {
+    const list = e.changedTouches;
+    for (let i = 0; i < (list?.length ?? 0); i++) if (list[i]!.identifier === id) return list[i];
     return undefined;
   };
   const stop = (e: Event) => e.stopImmediatePropagation();
@@ -278,16 +277,18 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
   const onTouchStart = (e: TouchEvent) => {
     if (ignoreTarget?.(e.target)) return;
     lastTouch = Date.now();
-    const t = e.touches.length === 1 ? touchOf(e) : undefined;
-    if (!t) {
-      // A second finger: a pinch, the page's.
-      if (press) up();
-      return;
-    }
-    down(t.clientX, t.clientY, e.target, t.identifier);
+    const t = touchTurn(e).at;
+    // A finger before it (still down, or whose lift never came here) drives no more.
+    if (press) up();
+    if (t) down(t.clientX, t.clientY, e.target, t.identifier);
   };
   const onTouchMove = (e: TouchEvent) => {
     lastTouch = Date.now();
+    const { from } = touchTurn(e);
+    if (from) {
+      if (press) up();
+      down(from.clientX, from.clientY, e.target, from.identifier);
+    }
     const t = press?.touch !== undefined ? touchOf(e, press.touch) : undefined;
     if (!t) return;
     // Over a list that drags, the finger is the app's: the page does not pan meanwhile.
@@ -296,6 +297,7 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
   };
   const onTouchEnd = (e: TouchEvent) => {
     lastTouch = Date.now();
+    touchTurn(e);
     if (press?.touch === undefined || !touchOf(e, press.touch)) return;
     if (!up(eventTime(e.timeStamp, performance.now()))) return;
     // No mouse events and no click after a drag.

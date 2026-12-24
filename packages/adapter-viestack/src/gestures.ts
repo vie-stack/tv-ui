@@ -59,6 +59,7 @@ export const gestures: HostAdapterExtension = (adapter) => {
   };
   // The target holding a press, and the pointers it took.
   let held: { node: Node; target: HostGestureTarget; ids: Set<number> } | null = null;
+  k.holds = (id) => held?.ids.has(id) === true;
   const pointer = (node: Node, p: StagePoint): HostGesturePointer => {
     const r = k.rect(node);
     const s = r.w && node._w ? r.w / node._w : 1;
