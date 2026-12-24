@@ -14,6 +14,7 @@ import {
   type CarouselGeometry,
   type Orientation,
 } from "@tv-ui/core";
+import { keepSample, releaseVelocity, type DragSample } from "@tv-ui/core/scroll-bar";
 import { Box, Focusable, useAnnounce, useFocus, type BoxProps, type FocusableProps, type HostNode, type HostPointerEvent, type Motion, type OmitProps } from "../host";
 
 /** What the parts of a carousel share. Read it with {@link useCarousel}. */
@@ -208,7 +209,8 @@ const FLICK_REST = 100;
  * and slides it to the selected one. Left/Right (Up/Down when vertical) select, and pass through at
  * an end without `loop` so focus can leave; Home/End go to the first and last item; OK presses the
  * selected item. A pointer drags or swipes the track, a tap selects an item, a tap on the selected
- * one presses it. A finger that moves less than `TOUCH_SLOP` CSS pixels still taps.
+ * one presses it. A drag of a fifth of an item, `SNAP_DISTANCE` (50) CSS pixels at most, or a flick moves on;
+ * a shorter one springs back. A finger that moves less than `TOUCH_SLOP` CSS pixels still taps.
  */
 export function CarouselContent(props: CarouselContentProps) {
   const c = useInternal();
@@ -231,7 +233,7 @@ export function CarouselContent(props: CarouselContentProps) {
   );
   const offset = () => drag() ?? carouselOffset(geometry(), c.selected());
 
-  let press: { start: number; at: number; moved: boolean; far: boolean; last: number; lastTime: number; velocity: number } | null = null;
+  let press: { start: number; moved: boolean; far: boolean; scale: number; samples: DragSample[] } | null = null;
   const along = (e: HostPointerEvent) => (vertical() ? e.y : e.x);
   const across = (e: HostPointerEvent) => (vertical() ? e.x : e.y);
   let downAcross = 0;
@@ -304,8 +306,7 @@ export function CarouselContent(props: CarouselContentProps) {
       }}
       onPointerDown={(e) => {
         if (props.onPointerDown?.(e) === true) return true;
-        const t = now();
-        press = { start: along(e), at: along(e), moved: false, far: false, last: along(e), lastTime: t, velocity: 0 };
+        press = { start: along(e), moved: false, far: false, scale: e.scale || 1, samples: [{ time: now(), at: along(e) }] };
         downAcross = across(e);
         c.hold(true);
         return true;
@@ -313,6 +314,8 @@ export function CarouselContent(props: CarouselContentProps) {
       onPointerMove={(e) => {
         props.onPointerMove?.(e);
         if (!press) return false;
+        // Every move since the press came down, before it is a drag too: a flick may be one or two moves long.
+        keepSample(press.samples, { time: now(), at: along(e) });
         const delta = along(e) - press.start;
         if (!press.moved) {
           const side = across(e) - downAcross;
@@ -333,10 +336,6 @@ export function CarouselContent(props: CarouselContentProps) {
           press.moved = true;
           props.onDragChange?.(true);
         }
-        const t = now();
-        if (t > press.lastTime) press.velocity = -(along(e) - press.last) / (t - press.lastTime);
-        press.last = along(e);
-        press.lastTime = t;
         setDrag(carouselOffset(geometry(), c.selected()) + delta);
         return true;
       }}
@@ -360,8 +359,9 @@ export function CarouselContent(props: CarouselContentProps) {
           return;
         }
         if (dragged === null) return;
-        const velocity = now() - p.lastTime > FLICK_REST ? 0 : p.velocity;
-        c.select(carouselSnap(geometry(), c.selected(), dragged, velocity, c.loop()));
+        // The speed over the last 100 ms, never the last move's alone: a mouse slows down as its button comes up.
+        const velocity = now() - p.samples[p.samples.length - 1]!.time > FLICK_REST ? 0 : -releaseVelocity(p.samples);
+        c.select(carouselSnap(geometry(), c.selected(), dragged, velocity, c.loop(), p.scale));
       }}
     >
       <Box

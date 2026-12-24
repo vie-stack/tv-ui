@@ -115,8 +115,9 @@ test("a drag past a fifth of an item moves on; a short, slow one springs back; a
   expect(v.label).toBe("Featured, Glacier, 2 of 5");
   expect(track(root).get("x")).toBe(-1020);
   v.pointerDown(500, 200);
-  v.pointerMove(560, 200);
-  v.pointerUp(560, 200);
+  v.pointerMove(545, 200);
+  vi.advanceTimersByTime(300);
+  v.pointerUp(545, 200);
   expect(v.label).toBe("Featured, Glacier, 2 of 5");
   v.pointerDown(500, 200);
   vi.advanceTimersByTime(16);
@@ -128,12 +129,46 @@ test("a drag past a fifth of an item moves on; a short, slow one springs back; a
   // As fast, but held still before it is let go: no flick, and too short to move on.
   v.pointerDown(500, 200);
   vi.advanceTimersByTime(16);
-  v.pointerMove(470, 200);
+  v.pointerMove(475, 200);
   vi.advanceTimersByTime(16);
-  v.pointerMove(440, 200);
+  v.pointerMove(455, 200);
   vi.advanceTimersByTime(300);
-  v.pointerUp(440, 200);
+  v.pointerUp(455, 200);
   expect(v.label).toBe("Featured, Night City, 3 of 5");
+  vi.useRealTimers();
+});
+
+test("large items: a drag past 50 CSS pixels, or a short flick whose last move is slow, moves on; a flick back takes it back", async () => {
+  vi.useFakeTimers();
+  // A feed as tall as a desktop's window: a fifth of it would be 240 pixels.
+  const { root } = await mount(() => <Demo orientation="vertical" content={{ height: 1200, gap: 0 }} />);
+  const v = viewport(root);
+  // Each move's distance from the press, and the milliseconds before it; then the rest before the release.
+  const drag = (moves: [number, number][], rest: number, o: { pointerType?: "touch"; scale?: number } = {}) => {
+    v.pointerDown(500, 600, o);
+    for (const [y, ms] of moves) {
+      vi.advanceTimersByTime(ms);
+      v.pointerMove(500, 600 + y, o);
+    }
+    vi.advanceTimersByTime(rest);
+    v.pointerUp(500, 600 + moves[moves.length - 1]![0]);
+    return Number(/(\d) of 5/.exec(v.label!)![1]);
+  };
+  for (const o of [{}, { pointerType: "touch" as const, scale: 1 }]) {
+    // Slow drags.
+    expect(drag([[-20, 100], [-45, 100]], 200, o)).toBe(1);
+    expect(drag([[-30, 100], [-60, 100]], 200, o)).toBe(2);
+    expect(drag([[30, 100], [60, 100]], 200, o)).toBe(1);
+    // A flick of 32 pixels that slows down as it ends.
+    expect(drag([[-14, 16], [-30, 16], [-31, 16], [-32, 16]], 10, o)).toBe(2);
+    // Pulled on past the distance, then flicked back.
+    expect(drag([[-100, 100], [-200, 100], [-200, 100], [-170, 16], [-135, 16], [-100, 16]], 10, o)).toBe(2);
+    expect(drag([[14, 16], [30, 16], [31, 16], [32, 16]], 10, o)).toBe(1);
+  }
+  // Counted on the screen: a stage of 2.5 pixels a CSS pixel.
+  const phone = { pointerType: "touch" as const, scale: 2.5 };
+  expect(drag([[-50, 100], [-115, 200]], 200, phone)).toBe(1);
+  expect(drag([[-50, 100], [-130, 200]], 200, phone)).toBe(2);
   vi.useRealTimers();
 });
 

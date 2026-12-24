@@ -1,6 +1,7 @@
 // Carousel arithmetic: where the track sits for a selected item, which item a dragged track shows,
 // and the step the arrows take. Sizes are along the carousel's axis, in pixels.
 import { nextListIndex } from "./list";
+import { TOUCH_SLOP } from "./swipe";
 
 /** Where the selected item sits in the viewport. */
 export type CarouselAlign = "start" | "center";
@@ -48,19 +49,29 @@ export function carouselIndexAt(g: CarouselGeometry, offset: number): number {
   return Math.max(0, Math.min(g.count - 1, index));
 }
 
+/** The drag, in CSS pixels, that moves a carousel to the next item however large its items are ({@link carouselSnap}). */
+export const SNAP_DISTANCE = 50;
+
+/** The speed, in CSS pixels per millisecond, from which a release is a flick ({@link carouselSnap}). */
+export const SNAP_FLICK = 0.3;
+
 /**
  * The item to settle on when a drag of the track ends at `offset`, having started on `from`.
- * A flick (`velocity` in pixels per millisecond, positive toward the end) or a drag of a fifth of
- * an item moves at least one item that way; otherwise the nearest item wins. With `loop`, a drag
- * past either end continues at the other one.
+ * A drag of a fifth of an item, {@link SNAP_DISTANCE} at most, moves at least one item that way, and so does
+ * a flick (`velocity` in pixels per millisecond, positive toward the end) past a tap's jitter; otherwise the
+ * nearest item wins. A flick back toward where the drag began takes it back. With `loop`, a drag past either
+ * end continues at the other one. `scale` is how many of the geometry's pixels one CSS pixel is.
  */
-export function carouselSnap(g: CarouselGeometry, from: number, offset: number, velocity = 0, loop = false): number {
+export function carouselSnap(g: CarouselGeometry, from: number, offset: number, velocity = 0, loop = false, scale = 1): number {
   const moved = offset - carouselOffset(g, from);
-  const fling = Math.abs(velocity) > 0.3;
-  let index = carouselIndexAt(g, offset);
-  if (index === from && (fling || Math.abs(moved) > pitch(g) / 5)) {
-    const toward = (fling ? -velocity : moved) > 0 ? -1 : 1;
-    index = from + toward;
+  const far = Math.abs(moved);
+  const fling = far >= TOUCH_SLOP * scale && Math.abs(velocity) > SNAP_FLICK * scale;
+  let index: number;
+  // The track moves back as the selection moves on, so a flick on has the sign the move has not.
+  if (fling && velocity > 0 === moved > 0) index = from - Math.trunc(moved / pitch(g));
+  else {
+    index = carouselIndexAt(g, offset);
+    if (index === from && (fling || far > Math.min(pitch(g) / 5, SNAP_DISTANCE * scale))) index = from + (moved > 0 ? -1 : 1);
   }
   if (index < 0 || index >= g.count) return loop && g.count > 0 ? (index + g.count) % g.count : Math.max(0, Math.min(g.count - 1, index));
   return index;
