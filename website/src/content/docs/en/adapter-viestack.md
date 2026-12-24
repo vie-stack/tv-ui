@@ -91,6 +91,21 @@ render(() => <App />, createRenderer({ target: document.body }), {
 
 Order them as on `@tv-ui/adapter-solidtv`: `dragScroll`, `touch` and `nearestVisible` after `scroll`.
 
+### See what a finger does
+
+`gestureDebug` writes the live state of the pointer over the page: the fingers down, the layer that took the press, the axis, the glide, the lists that move and the last events. It takes no press itself. Use it to read a swipe that goes wrong on a real phone, from a screenshot. It exists on this adapter only. Give it first, and import it on demand so the app's bundle does not carry it:
+
+```tsx
+const debug = new URLSearchParams(location.search).get("debug") === "gesture";
+const extensions = [scroll, dragScroll, touch];
+if (debug)
+  extensions.unshift(
+    (await import("@tv-ui/adapter-viestack/gesture-debug")).gestureDebug({
+      events: 30,
+    }),
+  );
+```
+
 ## Compared with @tv-ui/adapter-solidtv
 
 Both adapters pass the same shared suites: the [conformance suite](/docs/adapters#writing-an-adapter) (`test/conformance.tsx`) and the feature suite (`test/features.tsx`), which drives every extension with pointer, wheel and key events as a browser sends them. A feature missing from either adapter fails the build.

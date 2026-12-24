@@ -91,6 +91,21 @@ render(() => <App />, createRenderer({ target: document.body }), {
 
 Thứ tự giống như trên `@tv-ui/adapter-solidtv`: `dragScroll`, `touch` và `nearestVisible` đặt sau `scroll`.
 
+### Xem ngón tay đang làm gì
+
+`gestureDebug` ghi trạng thái trực tiếp của con trỏ lên trên trang: các ngón tay đang chạm, lớp đã nhận cú nhấn, trục đang cuộn, đà trượt, các danh sách đang chạy và những sự kiện gần nhất. Bản thân nó không nhận cú chạm nào. Dùng nó khi một cú vuốt chạy sai trên điện thoại thật: chỉ cần chụp màn hình là đọc được. Chỉ adapter này có. Đặt nó đầu tiên, và chỉ import khi cần để bundle của app không phải mang theo:
+
+```tsx
+const debug = new URLSearchParams(location.search).get("debug") === "gesture";
+const extensions = [scroll, dragScroll, touch];
+if (debug)
+  extensions.unshift(
+    (await import("@tv-ui/adapter-viestack/gesture-debug")).gestureDebug({
+      events: 30,
+    }),
+  );
+```
+
 ## So sánh với @tv-ui/adapter-solidtv
 
 Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm thử tương thích](/docs/adapters#viết-một-adapter) (`test/conformance.tsx`) và bộ kiểm thử tính năng (`test/features.tsx`), bộ này chạy mọi tiện ích bằng sự kiện con trỏ, con lăn và phím giống như trình duyệt gửi. Tính năng thiếu ở bất kỳ adapter nào sẽ làm build thất bại.

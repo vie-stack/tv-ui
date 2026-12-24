@@ -317,12 +317,13 @@ function slidesOf(c: HeroSlidesContext, options: HeroSlidesOptions): HeroSlidesP
       {content}
     </Focusable>
   );
+  // Without scrolling: a finger that comes down on a banner scrolled part-way must not move the page under it.
   const queueFocus = () => {
     const to = last && within(last) ? last : undefined;
-    if (to) focus(to, { instant: true });
+    if (to) focus(to, { instant: true, scroll: false });
     else if (root) {
       const inside = host.childNodes?.(root)?.[0];
-      if (inside) focus(inside, { instant: true });
+      if (inside) focus(inside, { instant: true, scroll: false });
     }
   };
 

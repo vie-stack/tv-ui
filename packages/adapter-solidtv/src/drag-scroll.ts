@@ -37,6 +37,7 @@ import { barAt, inside, ratio, scrollMetrics, shown } from "./scroll";
 import { isList, orientationOf } from "./view";
 import { pressHooks } from "./press-hooks";
 import { pullHooks } from "./pull-hooks";
+import { settleFocus } from "./reveal";
 
 /** A browser's mouse events after a touch, and its click after a drag, come within this many ms. */
 const AFTER = 1000;
@@ -123,22 +124,38 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
   // glide's time constant, and the frames that move it while the pointer moves.
   type Drag = { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void; frame?: number };
   let drag: Drag | undefined;
+  // The glide under way (one at a time) and its list, and the list whose glide the press now down stopped.
   let stopGlide: (() => void) | undefined;
+  let gliding: ElementNode | undefined;
+  let stopped: ElementNode | undefined;
   let suppressClick = 0;
   let lastTouch = -Infinity;
 
   const call = <T>(fn: () => T) => runWithOwner(null, fn) as T;
   const glide = () => {
     stopGlide?.();
-    stopGlide = undefined;
+    stopGlide = gliding = undefined;
+  };
+  /**
+   * Every press stops the glide, whatever takes the press then (a hero's swipe surface, a slider, a dialog's
+   * title): one left running would move its list under the next swipe, and no later press could stop it.
+   */
+  const catchGlide = () => {
+    stopped = gliding;
+    glide();
+    // Nor does a list that lays out bring a focus given just before (Back's) into view under it (./reveal).
+    settleFocus();
   };
 
   function down(x: number, y: number, el: unknown, time: number, touch?: number): void {
-    const caught = stopGlide !== undefined;
-    glide();
-    // A press on a scroll bar is the bar's (its thumb drags the other way).
-    const under = barAt(x / ratio(), y / ratio()) ? [] : areasAt(x / ratio(), y / ratio());
-    // A press that caught a glide stops any frame still queued on those lists at once too.
+    // Another finger's press ended just now, and glides.
+    if (gliding) catchGlide();
+    // The mouse's press on a scroll bar is the bar's (its thumb drags the other way); a finger's scrolls the
+    // list: the bar is as thin as an edge a thumb swipes along.
+    const under = touch === undefined && barAt(x / ratio(), y / ratio()) ? [] : areasAt(x / ratio(), y / ratio());
+    // A press on a list that glided caught it; one elsewhere is a press as any other.
+    const caught = under.some((a) => a.node === stopped);
+    // It stops any frame still queued on those lists at once too.
     if (caught) for (const a of under) call(() => a.onDrag(0, false));
     press = under.length > 0 ? { x, y, touch, moves: [{ time, x: 0, y: 0 }], caught, under, el } : undefined;
     // A press that caught a glide only stops it: nothing under it shows pressed.
@@ -235,6 +252,8 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
       const path = inertia(velocity, from, tau, from - d.sent);
       let start: number | undefined;
       let travelled = 0;
+      glide();
+      gliding = area.node;
       stopGlide = animationFrames((time) => {
         start ??= glideStart(time, d.frame ?? released);
         const elapsed = time - start;
@@ -320,6 +339,9 @@ function listen(from: ElementNode, ignoreTarget?: TargetFilter): () => void {
   // reaches the drag; registered before the pointer's own, so the drag is first among the rest.
   const active = { passive: false };
   const listeners: [string, EventListener, AddEventListenerOptions][] = [
+    // Before anything that keeps the press from the rest.
+    ["mousedown", catchGlide, { capture: true }],
+    ["touchstart", catchGlide, { capture: true, passive: true }],
     ["mousedown", onMouseDown as EventListener, {}],
     ["mousemove", onMouseMove as EventListener, {}],
     ["mouseup", onMouseUp as EventListener, {}],

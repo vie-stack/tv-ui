@@ -360,6 +360,8 @@ export interface VieStackInternal {
    * scrolls the page from there: its axis is vertical, with no slop (./drag-scroll, ./overscroll).
    */
   handedBack?: boolean;
+  /** Set by drag scrolling: a finger's press on a scroll bar drags the list under it, not the bar (./scroll). */
+  fingerDrags?: boolean;
   /**
    * Sends a pointer event to the layers in order (`only` those it allows; else those `hooks.input` allows),
    * until one takes it: `extra` is an `up`'s `canceled`, a `wheel`'s event.

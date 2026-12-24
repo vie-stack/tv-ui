@@ -213,6 +213,11 @@ export const reveal: HostAdapterExtension = (adapter) => {
       return () => void listeners.delete(callback as (lists?: readonly Node[]) => void);
     },
     listState: (node) => listState(k, node),
-    restoreList: (node, state) => restoreList(k, node, state),
+    restoreList(node, state) {
+      const done = restoreList(k, node, state);
+      // Back put the list where it was: rows that come after it move it no more to rest the focus elsewhere.
+      if (done && state.offset !== undefined && fresh && contains(node as Node, fresh)) k.settle?.();
+      return done;
+    },
   };
 };

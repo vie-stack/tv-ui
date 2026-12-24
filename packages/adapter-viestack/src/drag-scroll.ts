@@ -114,11 +114,17 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
   // The drag: its area, the metrics at its start, the offset it last asked for, the pointer's samples,
   // the glide's time constant, and the frames that move it while the pointer moves.
   let drag: { area: Area; start: ScrollMetrics; sent: number; samples: DragSample[]; track: DragSample[]; tau: number; follow?: () => void; frame?: number } | undefined;
+  // The glide under way (one at a time) and its list, and the list whose glide the press now down stopped.
   let stopGlide: (() => void) | undefined;
+  let gliding: Node | undefined;
+  let stopped: Node | undefined;
   const glide = () => {
     stopGlide?.();
-    stopGlide = undefined;
+    stopGlide = gliding = undefined;
   };
+  // A finger that drags the lists drags them from their scroll bars too (./scroll): the bar is as thin as an edge a
+  // thumb swipes along, and its own drag goes the other way.
+  k.fingerDrags = true;
 
   /**
    * Moves the list a finger or the mouse drags once a frame to where the pointer was a sample interval
@@ -171,6 +177,8 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
       const path = inertia(velocity, from, tau, from - d.sent);
       let start: number | undefined;
       let travelled = 0;
+      glide();
+      gliding = area.node;
       stopGlide = k.frames((time) => {
         start ??= glideStart(time, d.frame ?? released);
         const elapsed = time - start;
@@ -185,6 +193,17 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
   };
 
   k.addLayer({
+    // Every press stops the glide, whatever takes the press then (a hero's swipe surface, a slider, a dialog's
+    // title): one left running would move its list under the next swipe, and no later press could stop it.
+    order: 1,
+    down() {
+      stopped = gliding;
+      glide();
+      // Nor does a list that lays out bring a focus given just before (Back's) into view under it (./reveal).
+      k.settle?.();
+    },
+  });
+  k.addLayer({
     // Before a focusable's own press (the core's, 20): only where each press begins.
     order: 19,
     down(p) {
@@ -198,10 +217,10 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
     // After the scroll bars and a field's own presses (`onPointerDown`), before the click.
     order: 30,
     down(p) {
-      const caught = stopGlide !== undefined;
-      glide();
       const under = dragAreasAt(p.x, p.y);
-      // A press that caught a glide stops any frame still queued on those lists at once too.
+      // A press on a list that glided caught it; one elsewhere is a press as any other.
+      const caught = under.some((a) => a.node === stopped);
+      // It stops any frame still queued on those lists at once too.
       if (caught) for (const a of under) call(() => a.onDrag(0, false));
       press = under.length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", moves: begun?.moves ?? [{ time: eventTime(p.time, performance.now()), x: 0, y: 0 }], caught, under } : undefined;
       // A press that caught a glide only stops it: it presses nothing.

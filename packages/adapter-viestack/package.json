@@ -1,7 +1,7 @@
 {
   "name": "@tv-ui/adapter-viestack",
   "version": "0.0.0",
-  "description": "Runs tv-ui on @js-stack/renderer (WebGL1, a retained node tree): the host components (Box, Text, Focusable, List, VirtualList), focus, pointer and announcer for @tv-ui/base and @tv-ui/component, with the same opt-in extensions as @tv-ui/adapter-solidtv (overlay, focus-scope, image, clipboard, motion, hover, right-click, pointer-target, gestures, paste-files, scroll, reveal, drag-scroll, touch, focus-entry, focus-visible, truncate, live-texture, backdrop, live-viewport, desktop, spring-scroll, overscroll, pull-to-refresh, page-place).",
+  "description": "Runs tv-ui on @js-stack/renderer (WebGL1, a retained node tree): the host components (Box, Text, Focusable, List, VirtualList), focus, pointer and announcer for @tv-ui/base and @tv-ui/component, with the same opt-in extensions as @tv-ui/adapter-solidtv (overlay, focus-scope, image, clipboard, motion, hover, right-click, pointer-target, gestures, paste-files, scroll, reveal, drag-scroll, touch, focus-entry, focus-visible, truncate, live-texture, backdrop, live-viewport, desktop, spring-scroll, overscroll, pull-to-refresh, page-place), and gesture-debug (the gestures' state written over the page, for looking only).",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -129,6 +129,10 @@
     "./live-viewport": {
       "types": "./dist/live-viewport.d.ts",
       "import": "./dist/live-viewport.js"
+    },
+    "./gesture-debug": {
+      "types": "./dist/gesture-debug.d.ts",
+      "import": "./dist/gesture-debug.js"
     }
   },
   "scripts": {
