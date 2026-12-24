@@ -729,6 +729,8 @@ their own presses (`onPointerDown` true), so a tap that does not move presses a 
 drag pulls the drawer through the base Sheet's `pull` (`by`, `held`, `back`, `across`: the panel follows at
 once and the scrim fades; let go past a third of its width or flung at 0.5 px/ms it closes, else eases back).
 A drag reads stage points (the event's point plus `bounds(node)`), since an adapter gives a node its points in
-its own box, which the drag moves. Back closes it too. Under adapter-solidtv a new press clears the
+its own box, which the drag moves. Back closes it too. On a screen too short for the items they
+scroll in a clipped box under the `header` (`scroll="edge"`, the app's default scroll bar in the drawer's
+padding), the current one in view as it opens; while they fit nothing scrolls. Under adapter-solidtv a new press clears the
 `suppressClick` a taken press set, so a tap right after one is pressed. Specs:
 "nav layout: …" and "nav drawer: …" in `test/features.tsx`.
