@@ -37,11 +37,15 @@ import { gestures } from "../src/gestures";
 import { pagePlace } from "../src/page-place";
 import { liveViewport } from "../src/live-viewport";
 import { headlessStage } from "./harness";
+import { DOM, domWindow } from "./dom-stage";
+
+// Events on the canvas: under TV_RENDERER=dom it is the DOM renderer's root, a happy-dom element, which takes its own events.
+const CanvasEvent: typeof Event = DOM ? (domWindow().Event as unknown as typeof Event) : Event;
 
 const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 /** A wheel event as a browser makes it: its fields are getters on the prototype, not own fields. */
-class FakeWheel extends Event {
+class FakeWheel extends CanvasEvent {
   #d: [number, number, number, number];
   #m: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean };
   constructor(x: number, y: number, dx: number, dy: number, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean } = {}) {
@@ -92,12 +96,13 @@ runFeatures("viestack", {
     vi.stubGlobal("navigator", { clipboard: { writeText: async () => {}, readText: async () => "" } });
     // CSS pixels a stage pixel (`cssScale`): points are given in stage pixels, events carry the page's.
     let css = 1;
-    const canvas = Object.assign(new EventTarget(), {
-      tagName: "CANVAS",
-      style: { cursor: "", touchAction: "" } as Record<string, string>,
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1920 * css, height: 1080 * css }),
-      setPointerCapture() {},
-    });
+    // The headless stage, with the canvas, its frames on the fake clock, and its frame listeners (layout).
+    const base = headlessStage();
+    const rect = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1920 * css, height: 1080 * css }), setPointerCapture() {} };
+    // Under TV_RENDERER=dom the canvas is the DOM renderer's root; happy-dom lays nothing out, so it tells the stage's own box.
+    const canvas = base.domRoot
+      ? (Object.assign(base.domRoot, rect) as unknown as EventTarget & typeof rect & { style: Record<string, string> })
+      : Object.assign(new EventTarget(), { tagName: "CANVAS", style: { cursor: "", touchAction: "" } as Record<string, string> }, rect);
     const win = new EventTarget();
     vi.stubGlobal("window", win);
     // The page's document, whose window hears a key first (its capturing listeners: the app's own, such as
@@ -114,8 +119,6 @@ runFeatures("viestack", {
       doc.dispatchEvent(e);
       return e;
     };
-    // The headless stage, with the canvas, its frames on the fake clock, and its frame listeners (layout).
-    const base = headlessStage();
     const tickers: ((now: number) => boolean)[] = [];
     const listeners: (() => void)[] = [];
     let now = 0;
@@ -131,6 +134,7 @@ runFeatures("viestack", {
       for (let i = 0; i < tickers.length; i++) if (!tickers[i]!(now)) tickers.splice(i--, 1);
       listeners.forEach((fn) => fn());
       flush();
+      base.draw?.();
       setTimeout(loop, 16);
     };
     setTimeout(loop, 16);
@@ -165,6 +169,7 @@ runFeatures("viestack", {
     const wait = async (ms: number) => {
       await vi.advanceTimersByTimeAsync(ms);
       flush();
+      base.draw?.();
     };
     await wait(0);
     adapter.flushLayout();
@@ -182,7 +187,7 @@ runFeatures("viestack", {
         if (type === "pointerup" || type === "pointercancel") down.delete(pointerId);
       }
       return canvas.dispatchEvent(
-        Object.defineProperty(Object.assign(new Event(type, { cancelable: true }), { clientX: x * css, clientY: y * css, button: 0, buttons, pointerId, pointerType, isPrimary, shiftKey: false }), "timeStamp", {
+        Object.defineProperty(Object.assign(new CanvasEvent(type, { cancelable: true }), { clientX: x * css, clientY: y * css, button: 0, buttons, pointerId, pointerType, isPrimary, shiftKey: false }), "timeStamp", {
           value: time ?? performance.now(),
         }),
       );
@@ -268,7 +273,7 @@ runFeatures("viestack", {
       async click(x, y, options = {}) {
         const button = options.button ?? 0;
         const event = (type: string, buttons: number) =>
-          Object.assign(new Event(type, { cancelable: true }), {
+          Object.assign(new CanvasEvent(type, { cancelable: true }), {
             clientX: x,
             clientY: y,
             button,
@@ -293,17 +298,17 @@ runFeatures("viestack", {
       async doubleClick(x, y) {
         for (const clicks of [1, 2]) {
           pointer("pointerdown", x, y, 1);
-          canvas.dispatchEvent(Object.assign(new Event("mousedown", { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons: 1, detail: clicks }));
+          canvas.dispatchEvent(Object.assign(new CanvasEvent("mousedown", { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons: 1, detail: clicks }));
           flush();
           pointer("pointerup", x, y, 0);
-          canvas.dispatchEvent(Object.assign(new Event("mouseup", { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons: 0, detail: clicks }));
-          canvas.dispatchEvent(Object.assign(new Event("click", { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons: 0, detail: clicks }));
+          canvas.dispatchEvent(Object.assign(new CanvasEvent("mouseup", { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons: 0, detail: clicks }));
+          canvas.dispatchEvent(Object.assign(new CanvasEvent("click", { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons: 0, detail: clicks }));
           await wait(80);
         }
         await wait(520);
       },
       async contextMenu(x, y) {
-        const e = Object.assign(new Event("contextmenu", { cancelable: true }), { clientX: x, clientY: y, button: 2, buttons: 2, pointerType: "mouse" });
+        const e = Object.assign(new CanvasEvent("contextmenu", { cancelable: true }), { clientX: x, clientY: y, button: 2, buttons: 2, pointerType: "mouse" });
         canvas.dispatchEvent(e);
         await wait(0);
         return e.defaultPrevented;

@@ -69,6 +69,8 @@ Compile the app's JSX for the kit, as with any adapter (Solid's universal mode, 
 
 `viestack(renderer, options)` makes the adapter alone, for `<HostProvider adapter={…}>`; its `handleKey(event)` takes the document's keys.
 
+The renderer draws with WebGL. `@js-stack/renderer/dom` is an optional output of the same renderer that writes the nodes as DOM elements instead (`startVieStack({ createRenderer: createDomRenderer })`); the canvas stays the default for every app, a TV included. See [DOM renderer](/docs/dom-renderer).
+
 ## Extensions
 
 The optional parts of the contract are extensions, one subpath each, with the same names and behavior as those of `@tv-ui/adapter-solidtv`. Pass the ones the app uses to `render`:

@@ -80,6 +80,10 @@ No `public/fonts` (the preset serves and copies `packages/app/fonts`), no `deskt
    whose `textBaselineMode: "cap"` centers a label's capitals in its button as @js-stack/renderer
    does. `startVieStack` gives a phone or a tablet `touchRendererOptions()` (512 KB of pictures a
    frame, text in memory in WebKit); `renderer: { uploadByteBudget, textInMemory }` overrides them.
+   `createRenderer` picks the renderer's factory (read once): the default is WebGL's `createRenderer`
+   for every app, a TV included; `createDomRenderer` of `@js-stack/renderer/dom` is an opt-in that
+   draws the same nodes as DOM elements (slower on a TV, no live texture; docs `dom-renderer.md`).
+   Never change an app's default renderer.
 3. `src/router.tsx`: `export const nav = createNavigation({ match: (path) => Router.match(path) })`,
    `createRouter({ base: nav.root, scrollRestoration: false, routes })`, each route that a deep link
    can open with `info.parent`. Screens call `nav.push`, `nav.replace`, `nav.reset`, `nav.back`.

@@ -105,6 +105,16 @@ Host (`TestHost`, `packages/adapter-test/src/adapter.ts`):
 After changing a signal outside an event, call `flush()` from `solid-js` before you read the
 nodes again.
 
+## The adapter-viestack suites on the DOM output
+
+`TV_RENDERER=dom` (`pnpm test:dom`, run by CI after `pnpm test`) runs
+`packages/adapter-viestack/test/conformance.test.ts` and `features.test.ts` again with the headless stage
+made by `createDomRenderer` of `@js-stack/renderer/dom` (`packages/adapter-viestack/test/dom-stage.ts`, on
+happy-dom, a root devDependency): `harness.ts` takes its root and `draw()`, which writes a frame and checks the
+elements against the node tree, and `features.test.ts` sends its pointer and wheel events to the DOM root with
+happy-dom's `Event`. A spec that passes on WebGL and fails there is a bug of the DOM output or of the spec's
+probe, never a skip.
+
 ## The solidtv harness
 
 `packages/adapter-solidtv/test/harness.tsx` exports `host(app, adapter?)` (renders with the real
