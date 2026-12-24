@@ -86,6 +86,13 @@ export interface VieStackStartOptions {
    */
   renderer?: Omit<RendererOptions, "width" | "height" | "ratio">;
   /**
+   * Makes the renderer from those options. Default @js-stack/renderer's `createRenderer` (WebGL), every app's
+   * renderer, the TV's included. `createDomRenderer` of `@js-stack/renderer/dom` (opt-in) draws the same nodes
+   * as DOM elements instead: slower than WebGL on a TV, and no live texture; see the docs' "DOM renderer" page.
+   * Read once.
+   */
+  createRenderer?: (options: RendererOptions) => Renderer;
+  /**
    * A see-through stage: the canvas clears to transparent (a WebGL context with alpha), so a DOM element
    * behind it (a video at `z-index: -1`) shows wherever nothing is drawn. Give `AppFrame` (or `nav.Frame`)
    * `seeThrough` too, and the page's `html` element the theme's background. Costs the browser one blend
@@ -127,7 +134,7 @@ export async function startVieStack(options: VieStackStartOptions = {}) {
   for (const weight of weights) addFontFace(family, weight);
 
   const target = typeof options.target === "string" ? document.getElementById(options.target) : (options.target ?? document.getElementById("app"));
-  const renderer: Renderer = createRenderer({
+  const renderer: Renderer = (options.createRenderer ?? createRenderer)({
     clearColor: options.seeThrough ? "#00000000" : theme.colors.background,
     ...(options.seeThrough ? { contextAttributes: { alpha: true } } : undefined),
     ...touchRendererOptions(),

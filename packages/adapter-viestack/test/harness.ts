@@ -19,6 +19,10 @@ import { liveTexture } from "../src/live-texture";
 import { desktop } from "../src/desktop";
 import { liveViewport } from "../src/live-viewport";
 
+// TV_RENDERER=dom only: dom-stage brings happy-dom, which an app that reuses this harness (LinkFim) does not install.
+const DOM = typeof process !== "undefined" && process.env.TV_RENDERER === "dom";
+const domStage = DOM ? (await import("./dom-stage")).domStage : undefined;
+
 /** The extensions the conformance suite runs with: every one the kit's specs reach (as adapter-solidtv's suite). */
 export const ALL: HostAdapterExtension[] = [overlay, focusScope, image, clipboard, motion, hover, rightClick, pasteFiles, reveal, liveViewport, liveTexture, desktop];
 
@@ -27,7 +31,7 @@ export interface Harness {
   /** The first node the UI rendered. */
   root: Node;
   /** The stage the adapter draws on. */
-  stage: Stage & { advance(ms: number): void };
+  stage: Stage & { advance(ms: number): void; draw?(): void; domRoot?: HTMLElement };
   /** The options the adapter reads (it reads `animate` each time it would animate). */
   options: VieStackOptions;
   /** Lets `ms` pass on the frame clock, a frame each 16 ms. */
@@ -40,10 +44,12 @@ export interface Harness {
 /** A string's width at half the font size per character, the font's size read from its CSS font. */
 const halfEm = (text: string, font: string) => [...text].length * Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 30) * 0.5;
 
-export function headlessStage(): Stage & { advance(ms: number): void } {
+export function headlessStage(): Stage & { advance(ms: number): void; draw?(): void; domRoot?: HTMLElement } {
   const tickers: ((now: number) => boolean)[] = [];
   let now = 0;
-  const root = new Node({ w: 1920, h: 1080 });
+  // TV_RENDERER=dom: the nodes are @js-stack/renderer/dom's, drawn into happy-dom after each step.
+  const dom = domStage ? domStage(halfEm) : undefined;
+  const root = dom ? dom.renderer.root : new Node({ w: 1920, h: 1080 });
   // The renderer's text layout on every text node, as a renderer's root has it: a Text takes the
   // size of its lines and knows where it draws its baseline.
   const owner: NodeOwner = {
@@ -68,9 +74,12 @@ export function headlessStage(): Stage & { advance(ms: number): void } {
             halfEm,
           ),
   };
-  root.owner = owner;
+  if (!dom) root.owner = owner;
   return {
     root,
+    draw: dom?.draw,
+    domRoot: dom?.renderer.canvas as HTMLElement | undefined,
+    canvas: dom?.renderer.canvas,
     width: 1920,
     height: 1080,
     measureText: (text, style = {}) =>
@@ -101,6 +110,7 @@ export function headlessStage(): Stage & { advance(ms: number): void } {
         now = Math.min(end, now + 16);
         for (let i = 0; i < tickers.length; i++) if (!tickers[i]!(now)) tickers.splice(i--, 1);
         flush();
+        dom?.draw();
       }
     },
   };
@@ -118,6 +128,7 @@ export async function mount(ui: () => Element, options: VieStackOptions = {}): P
       await Promise.resolve();
       flush();
       adapter.flushLayout();
+      stage.draw?.();
     }
   };
   await settle();

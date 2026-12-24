@@ -69,6 +69,8 @@ Biên dịch JSX của ứng dụng cho kit, như với mọi adapter (chế đ�
 
 `viestack(renderer, options)` chỉ tạo adapter, để dùng với `<HostProvider adapter={…}>`; hàm `handleKey(event)` của nó nhận phím của trang.
 
+Renderer vẽ bằng WebGL. `@js-stack/renderer/dom` là một đầu ra tùy chọn của cùng renderer, ghi các node thành phần tử DOM (`startVieStack({ createRenderer: createDomRenderer })`); canvas vẫn là mặc định cho mọi ứng dụng, kể cả TV. Xem [Renderer DOM](/docs/dom-renderer).
+
 ## Tiện ích
 
 Các phần tùy chọn của hợp đồng là tiện ích (extension), mỗi tiện ích một subpath, cùng tên và cùng hành vi với tiện ích của `@tv-ui/adapter-solidtv`. Truyền những tiện ích ứng dụng dùng cho `render`:
