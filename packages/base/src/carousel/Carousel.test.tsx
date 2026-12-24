@@ -125,6 +125,15 @@ test("a drag past a fifth of an item moves on; a short, slow one springs back; a
   v.pointerMove(440, 200);
   v.pointerUp(440, 200);
   expect(v.label).toBe("Featured, Night City, 3 of 5");
+  // As fast, but held still before it is let go: no flick, and too short to move on.
+  v.pointerDown(500, 200);
+  vi.advanceTimersByTime(16);
+  v.pointerMove(470, 200);
+  vi.advanceTimersByTime(16);
+  v.pointerMove(440, 200);
+  vi.advanceTimersByTime(300);
+  v.pointerUp(440, 200);
+  expect(v.label).toBe("Featured, Night City, 3 of 5");
   vi.useRealTimers();
 });
 
@@ -144,6 +153,12 @@ test("a finger's tap that moves up to 10 CSS pixels is a tap, counted on the scr
   const v = viewport(root);
   // A phone's stage: 2.5 stage pixels are one CSS pixel.
   const finger = { pointerType: "touch", scale: 2.5 } as const;
+  // A scale that does not divide evenly: 10 CSS pixels there and back are still 10.
+  const odd = 1080 / 412;
+  v.pointerDown(500, 1000, { ...finger, scale: odd });
+  expect(v.pointerMove(500, 1000 + 10 * odd, { ...finger, scale: odd })).toBe(false);
+  v.pointerUp(500, 1000 + 10 * odd);
+  expect(onPress).toHaveBeenCalledTimes(1);
   for (const css of [0, 4, 8, 10]) {
     onPress.mockClear();
     v.pointerDown(500, 200, finger);

@@ -269,7 +269,7 @@ Mọi prop của [Box](/base/host#box) trừ `children`, cộng thêm:
 
 ## Chuột và con trỏ
 
-- **Kéo hoặc vuốt** viewport để trượt dải mục. Khi thả, nó dừng ở mục gần nhất; một cú hất, hoặc kéo quá một phần năm mục, đi ít nhất một mục. Ngón tay di chuyển tới 10 pixel CSS vẫn là chạm.
+- **Kéo hoặc vuốt** viewport để trượt dải mục. Khi thả, nó dừng ở mục gần nhất; một cú hất, hoặc kéo quá một phần năm mục, đi ít nhất một mục. Ngón tay di chuyển tới 10 pixel CSS vẫn là chạm. Con trỏ đứng yên trước khi thả thì không tính là hất.
 - **Chạm** một mục để chọn nó; chạm mục đang chọn để bấm nó.
 - Một cử động chủ yếu vuông góc với carousel được để lại cho trang, nên chạm vẫn cuộn được trang.
 - **Nút trước, sau và các chấm** được bấm bằng một cú click.

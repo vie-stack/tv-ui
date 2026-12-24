@@ -200,6 +200,8 @@ export interface CarouselContentProps extends OmitProps<FocusableProps, "onPress
 
 /** How far, in stage pixels, a mouse's press moves along the track before it drags it. A finger's: `TOUCH_SLOP`. */
 const DRAG = 10;
+/** A pointer that stood still this long, in ms, before it let go flicks nothing: the drag's distance alone decides. */
+const FLICK_REST = 100;
 
 /**
  * The carousel's viewport and its single focus stop: it clips a track of {@link CarouselItem}s
@@ -316,8 +318,9 @@ export function CarouselContent(props: CarouselContentProps) {
           const side = across(e) - downAcross;
           if (e.pointerType === "touch") {
             // A finger's slop is counted on the screen: a phone's stage pixels are small, and a tap jitters.
-            const scale = e.scale || 1;
-            const [dx, dy] = vertical() ? [side / scale, delta / scale] : [delta / scale, side / scale];
+            // To a hundredth: 10 CSS pixels turned to stage pixels and back are still 10.
+            const css = (n: number) => Math.round((n / (e.scale || 1)) * 100) / 100;
+            const [dx, dy] = vertical() ? [css(side), css(delta)] : [css(delta), css(side)];
             if (!isDrag(dx, dy, TOUCH_SLOP)) return false;
             // Too far for a tap, whichever way it goes on.
             press.far = true;
@@ -357,7 +360,8 @@ export function CarouselContent(props: CarouselContentProps) {
           return;
         }
         if (dragged === null) return;
-        c.select(carouselSnap(geometry(), c.selected(), dragged, p.velocity, c.loop()));
+        const velocity = now() - p.lastTime > FLICK_REST ? 0 : p.velocity;
+        c.select(carouselSnap(geometry(), c.selected(), dragged, velocity, c.loop()));
       }}
     >
       <Box
