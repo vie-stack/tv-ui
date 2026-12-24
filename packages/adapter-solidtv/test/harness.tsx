@@ -8,13 +8,24 @@ import { useFocusManager } from "@solidtv/solid/primitives";
 import { HostProvider, type HostAdapter, type PointerOptions } from "@tv-ui/base";
 import { solidtv } from "../src";
 
+/** The keyboard's modifiers a key event carries. */
+type KeyModifiers = { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean };
+
 class KeyboardEventStub extends Event {
   key: string;
   keyCode: number;
-  constructor(type: string, init: { key?: string; keyCode?: number } & EventInit = {}) {
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  constructor(type: string, init: { key?: string; keyCode?: number } & KeyModifiers & EventInit = {}) {
     super(type, init);
     this.key = init.key ?? "";
     this.keyCode = init.keyCode ?? 0;
+    this.ctrlKey = !!init.ctrlKey;
+    this.metaKey = !!init.metaKey;
+    this.altKey = !!init.altKey;
+    this.shiftKey = !!init.shiftKey;
   }
 }
 
@@ -168,6 +179,8 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
   const win = Object.assign(new EventTarget(), { tagName: "CANVAS", style: { cursor: "" } as Record<string, string> });
   const doc = new EventTarget() as EventTarget & { body: EventTarget };
   doc.body = doc; // keys useMouse sends to document.body reach the focus manager on document
+  // The page's window, whose capturing key listeners (the app's own, such as the focus keeper's) hear a key first.
+  (doc as EventTarget & { defaultView?: EventTarget }).defaultView = win;
   vi.stubGlobal("window", win);
   vi.stubGlobal("document", doc);
   vi.stubGlobal("KeyboardEvent", KeyboardEventStub);
@@ -296,10 +309,10 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
       await settle();
     },
     /** Presses and releases a remote key, through the focus manager. */
-    key: async (key: string, keyCode: number) => {
+    key: async (key: string, keyCode: number, modifiers: KeyModifiers = {}) => {
       // A key from the remote, as the browser marks it (the wheel's synthetic arrows are not).
-      doc.dispatchEvent(Object.defineProperty(new KeyboardEventStub("keydown", { key, keyCode }), "isTrusted", { value: true }));
-      doc.dispatchEvent(new KeyboardEventStub("keyup", { key, keyCode }));
+      doc.dispatchEvent(Object.defineProperty(new KeyboardEventStub("keydown", { key, keyCode, ...modifiers }), "isTrusted", { value: true }));
+      doc.dispatchEvent(new KeyboardEventStub("keyup", { key, keyCode, ...modifiers }));
       await settle();
     },
     focus: async (node: ElementNode) => {

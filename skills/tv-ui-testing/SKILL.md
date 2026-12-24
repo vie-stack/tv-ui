@@ -307,8 +307,10 @@ back; the link under the pointer is `links.hovered()`), instant focus, `activeNo
 The probe mounts a UI with the extensions a spec names, and drives `mouseMove`/`mouseDown`/`mouseUp`,
 `wheel`, `touchStart`/`touchMove`/`touchEnd`, `click(x, y, { button, ctrl, meta, shift })` (a whole
 click with a button and the keys held; resolves to whether the press's default was prevented),
-`contextMenu(x, y)` (a right click; resolves to whether the page's menu was kept away), `key` (the
-keydown and its keyup), `hold(name, ms)` (a key held with its repeats, then let go) and
+`contextMenu(x, y)` (a right click; resolves to whether the page's menu was kept away), `key(name,
+modifiers)` (the keydown and its keyup, with `{ ctrl, meta, alt, shift }`; the window hears it first, as a
+browser's capturing listeners do, and the document only unless the window prevented it: each probe's document
+has the window as its `defaultView`), `hold(name, ms)` (a key held with its repeats, then let go) and
 `repeat(name, ms = 50)` (a held key's repeat:
 the keydown and `ms`, the scroll still running; a short `ms` is a slow TV whose keys come faster than
 its frames) at stage coordinates, and reads what the renderer draws with `drawn(node)` (where a node
