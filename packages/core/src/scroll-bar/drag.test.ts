@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DRAG_THRESHOLD, EVENT_AGE, INERTIA_SETTLE, INERTIA_TIME, LATE_EASE, RESAMPLE_AHEAD, RESAMPLE_DELAY, RESAMPLE_LATE, TRACK_SAMPLES, dragAxis, dragOffset, eventTime, inertia, isDrag, releaseVelocity, resample, snapScroll, trackSample, type DragSample } from ".";
+import { DRAG_THRESHOLD, EVENT_AGE, INERTIA_SETTLE, INERTIA_TIME, LATE_EASE, RESAMPLE_AHEAD, RESAMPLE_DELAY, RESAMPLE_LATE, TRACK_SAMPLES, TOUCH_SLOP, VERTICAL_BIAS, createFingers, dragAxis, dragLock, dragOffset, eventTime, inertia, isDrag, releaseVelocity, resample, snapScroll, trackSample, type DragSample } from ".";
 
 const m = (offset: number) => ({ content: 2000, viewport: 1000, offset });
 
@@ -11,6 +11,50 @@ test("a press is a drag once it moves past the threshold, along the axis it move
   expect(isDrag(0, -7)).toBe(true);
   expect(dragAxis(10, 3)).toBe("horizontal");
   expect(dragAxis(-3, -10)).toBe("vertical");
+});
+
+test("a finger's swipe is sideways only when clearly so, and waits while nothing scrolls its way", () => {
+  const both = () => true;
+  const page = (axis: string) => axis === "vertical";
+  expect(dragAxis(8, 7.7, VERTICAL_BIAS)).toBe("vertical");
+  expect(dragAxis(16, 10, VERTICAL_BIAS)).toBe("horizontal");
+  // Within the slop it is still a tap.
+  expect(dragLock(TOUCH_SLOP, 0, true, both)).toBeUndefined();
+  expect(dragLock(8.6, 7, true, both)).toBe("vertical");
+  expect(dragLock(12, 3, true, both)).toBe("horizontal");
+  // A mouse goes the way it moved most.
+  expect(dragLock(8.6, 7, false, both)).toBe("horizontal");
+  // Only the page scrolls: a sideways start waits, and goes its way past the slop along it.
+  expect(dragLock(30, 4, true, page)).toBeUndefined();
+  expect(dragLock(30, 10, true, page)).toBeUndefined();
+  expect(dragLock(30, 11, true, page)).toBe("vertical");
+  expect(dragLock(30, 60, true, () => false)).toBeUndefined();
+});
+
+test("of several fingers the newest drives, one that rests gives way to one that moves, and two that move never take turns", () => {
+  const at = (clientX: number, clientY: number) => ({ clientX, clientY });
+  const f = createFingers();
+  expect(f.down(1, at(0, 0))).toBeUndefined();
+  expect(f.move(1, at(0, 50))).toEqual({ drives: true });
+  // A second one lands: it drives, and the first one's press ends where it was.
+  expect(f.down(2, at(100, 0))).toEqual(at(0, 50));
+  expect(f.move(2, at(100, 5)).drives).toBe(true);
+  // The first moves on while the second rests: it takes over from where it was then.
+  expect(f.move(1, at(0, 58))).toEqual({ drives: false });
+  expect(f.move(1, at(0, 70))).toEqual({ drives: true, from: at(0, 50), ended: at(100, 5) });
+  // Both move now: the one that drives goes on.
+  expect(f.move(2, at(100, 90)).drives).toBe(false);
+  expect(f.move(1, at(0, 80)).drives).toBe(true);
+  // It lifts: the other drives once it moves past the slop from there.
+  expect(f.up(1)).toBe(true);
+  expect(f.move(2, at(100, 95)).drives).toBe(false);
+  expect(f.move(2, at(100, 120))).toEqual({ drives: true, from: at(100, 90), ended: undefined });
+  expect(f.up(2)).toBe(true);
+  expect(f.ids()).toEqual([]);
+  // A finger whose lift never came is forgotten, its press ended.
+  f.down(3, at(1, 1));
+  expect(f.clear()).toEqual(at(1, 1));
+  expect(f.move(3, at(9, 90)).drives).toBe(false);
 });
 
 test("a drag follows the pointer 1:1 and waits at an end for it to come back", () => {

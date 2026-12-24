@@ -113,7 +113,7 @@ With [usePointer](/base/pointer) running and the extension on, a press anywhere 
 
 ## Touch
 
-A finger pulls once it moves past the drag's slop, mostly down; the page follows it once a frame, as a dragged list does. A second finger, or the browser taking the touch away, ends the pull without a refresh.
+A finger pulls once it moves past the drag's slop, mostly down; the page follows it once a frame, as a dragged list does. A finger that goes back above where it began ends the pull and scrolls the page on from there. A second finger, or the browser taking the touch away, ends the pull without a refresh.
 
 ## Accessibility
 

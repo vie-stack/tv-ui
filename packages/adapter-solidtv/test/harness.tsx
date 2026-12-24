@@ -169,6 +169,33 @@ export function hostRoot(app: () => Element, adapter: HostAdapter = solidtv): { 
 }
 
 /**
+ * Has `target` call its capturing listeners before the others, as a page's window does for an event of its
+ * canvas: node's EventTarget has no phases, and calls them in the order they were added.
+ */
+function captureFirst<T extends EventTarget>(target: T): T {
+  type Listener = Parameters<EventTarget["addEventListener"]>;
+  const bubbling = new Set<Listener>();
+  const add = target.addEventListener.bind(target);
+  const remove = target.removeEventListener.bind(target);
+  const captures = (options: Listener[2]) => (typeof options === "object" ? options?.capture === true : options === true);
+  target.addEventListener = (...listener: Listener) => {
+    const [type, , options] = listener;
+    add(...listener);
+    if (!captures(options)) return void bubbling.add(listener);
+    for (const later of bubbling) {
+      if (later[0] !== type) continue;
+      remove(later[0], later[1], later[2]);
+      add(...later);
+    }
+  };
+  target.removeEventListener = (type, fn, options) => {
+    if (!captures(options)) for (const l of bubbling) if (l[0] === type && l[1] === fn) bubbling.delete(l);
+    remove(type, fn, options);
+  };
+  return target;
+}
+
+/**
  * Mounts `app` with the focus manager and `usePointer`, and returns ways to drive the pointer. With
  * `adapter` (the adapter with extensions added), that adapter's pointer and services.
  */
@@ -176,7 +203,7 @@ export function mountWithPointer(app: () => Element, options: Omit<PointerOption
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   // The window stands in for the app's canvas too: mouse events carry it as their target, and the
   // pointer sets its cursor.
-  const win = Object.assign(new EventTarget(), { tagName: "CANVAS", style: { cursor: "" } as Record<string, string> });
+  const win = Object.assign(captureFirst(new EventTarget()), { tagName: "CANVAS", style: { cursor: "" } as Record<string, string> });
   const doc = new EventTarget() as EventTarget & { body: EventTarget };
   doc.body = doc; // keys useMouse sends to document.body reach the focus manager on document
   // The page's window, whose capturing key listeners (the app's own, such as the focus keeper's) hear a key first.

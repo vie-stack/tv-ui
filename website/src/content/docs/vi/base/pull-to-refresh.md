@@ -113,7 +113,7 @@ Khi [usePointer](/base/pointer) đang chạy và extension được bật, một
 
 ## Cảm ứng
 
-Ngón tay bắt đầu kéo khi vượt qua ngưỡng kéo, chủ yếu hướng xuống; trang theo nó mỗi khung hình một lần, như một danh sách bị kéo. Ngón tay thứ hai, hoặc trình duyệt lấy mất lần chạm, kết thúc cú kéo mà không làm mới.
+Ngón tay bắt đầu kéo khi vượt qua ngưỡng kéo, chủ yếu hướng xuống; trang theo nó mỗi khung hình một lần, như một danh sách bị kéo. Ngón tay đi ngược lên quá chỗ bắt đầu thì kết thúc cú kéo và cuộn tiếp trang từ đó. Ngón tay thứ hai, hoặc trình duyệt lấy mất lần chạm, kết thúc cú kéo mà không làm mới.
 
 ## Trợ năng
 

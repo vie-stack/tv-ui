@@ -6,11 +6,11 @@
 // `dragScroll`, a swipe scrolls the list under it and glides on (./drag-scroll). Opt-in, after them:
 // `render(app, renderer, { extensions: [scroll, dragScroll, touch] })`, from
 // `@tv-ui/adapter-viestack/touch`. Nothing runs until the pointer starts. One finger drives a press or
-// a drag at a time; a second ends it (the core's `hooks.input`).
+// a drag at a time, the newest or the one that moves (the core's `hooks.input`).
 import type { Node } from "@js-stack/renderer";
 import type { HostAdapterExtension } from "@tv-ui/base";
 import { createPressTiming, nearestWithin, PRESS_FADE, pressStyle, showsPress, TOUCH_REACH, type ReachBox } from "@tv-ui/core";
-import { isDrag, TOUCH_SLOP } from "@tv-ui/core/scroll-bar";
+import { createFingers, isDrag, TOUCH_SLOP } from "@tv-ui/core/scroll-bar";
 import { internalOf, isDisabled, metas, onPointer, type PointerLayer, type StagePoint } from "./kit";
 
 /**
@@ -113,40 +113,49 @@ export const touch: HostAdapterExtension = (adapter) => {
     cancelClick();
     look.cancel();
   };
-  // One finger at a time, as under adapter-solidtv: the fingers down, each where it last was. A second
-  // one that comes down ends the first's press for every layer as a cancel (it presses nothing; a drag
-  // lets go there and a list past an end springs back), and until every finger lifts only the layers that
-  // hear every finger at once (`multi`: a pinch) hear any of them. So no list follows two fingers or jumps
-  // from one to the other, and no press outlives its finger. The fingers come from the page's events,
-  // and an app may keep one's lift to itself (a pinch of its own, in a capturing listener): a finger the
-  // browser calls primary came down on a bare screen, so every finger before it has lifted.
-  const fingers = new Map<number, StagePoint>();
+  // One finger drives at a time, as under adapter-solidtv (core's `createFingers`): the newest one down, or
+  // one that moves while that one rests. When another takes over, the press of the one before ends for every
+  // layer as a cancel (it presses nothing; a drag lets go there), and the other's begins where it was. Only
+  // the layers that hear every finger at once (`multi`: a pinch) hear the others. So no list follows two
+  // fingers or jumps from one to the other, and a thumb that rests, or lands before the other lifts, holds
+  // no page still. With more than one down none presses. The fingers come from the page's events, and an app
+  // may keep one's lift to itself (a pinch of its own, in a capturing listener): a finger the browser calls
+  // primary came down on a bare screen, so every finger before it has lifted.
+  const fingers = createFingers<StagePoint>();
   let several = false;
   const multi = (layer: PointerLayer) => layer.multi === true;
+  const single = (layer: PointerLayer) => !multi(layer);
+  const end = (was: StagePoint | undefined) => void (was && k.dispatch("up", { ...was, buttons: 0 }, true, single));
   const input = k.hooks.input;
   k.hooks.input = (kind, p) => {
     const id = p.id;
     if (p.type === "mouse" || id === undefined) return input?.(kind, p);
     if (kind === "down") {
-      if (p.primary) {
-        fingers.clear();
-        several = false;
-      }
-      if (fingers.size > 0 && !several) {
-        several = true;
-        for (const f of fingers.values()) k.dispatch("up", { ...f, buttons: 0 }, true, (layer) => !multi(layer));
-      }
-      fingers.set(id, p);
+      if (p.primary) end(fingers.clear());
+      several = fingers.ids().length > 0;
+      end(fingers.down(id, p));
     } else if (kind === "move") {
-      if (fingers.has(id)) fingers.set(id, p);
+      // A pinch's fingers are its target's.
+      if (several && k.holds?.(id)) return multi;
+      const turn = fingers.move(id, p);
+      if (!turn.drives) return several ? multi : input?.(kind, p);
+      if (turn.from) {
+        end(turn.ended);
+        k.dispatch("down", { ...turn.from, buttons: 1 }, undefined, single);
+      }
     } else if (kind === "up") {
-      const was = fingers.delete(id);
-      const only = several && was;
-      if (fingers.size === 0) several = false;
-      return only ? multi : input?.(kind, p);
+      const drove = fingers.up(id);
+      if (several && !drove) return multi;
     }
-    return several ? multi : input?.(kind, p);
+    return input?.(kind, p);
   };
+  k.addLayer({
+    // Just after the click's (the core's, 40): with another finger down, a press is a drag or nothing.
+    order: 40.5,
+    down() {
+      if (several) k.cancelClick();
+    },
+  });
   k.addLayer({
     // After the layers that take a press of their own (a scroll bar's, a caught glide's), before the
     // core's: it only watches.

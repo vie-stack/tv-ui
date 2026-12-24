@@ -11,7 +11,7 @@
 import type { Node } from "@js-stack/renderer";
 import { microtask, type Orientation } from "@tv-ui/core";
 import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
-import { canScroll, dragAxis, eventTime, isDrag, maxScroll, TOUCH_SLOP, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
+import { canScroll, dragLock, eventTime, maxScroll, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll } from "@tv-ui/base";
 import { internalOf, metas, shown, type WheelLike } from "./kit";
 import { areasAt, layerAt, scroll, scrollMetrics, stageRatio } from "./scroll";
@@ -121,7 +121,7 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
     };
 
     // A press not yet a drag (page and stage pixels), and the list it drags when that one bounces.
-    type Press = { cx: number; cy: number; x: number; y: number; touch: boolean; drags?: Area | false };
+    type Press = { cx: number; cy: number; x: number; y: number; touch: boolean; under?: Area[]; drags?: Area | false };
     let press: Press | undefined;
     // Where a press a focusable took began: a move the focusable does not keep comes to drag scrolling.
     let begun: Press | undefined;
@@ -142,20 +142,26 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       // Just before drag scrolling's (30), so a list past an end is placed before it moves the list.
       order: 29.9,
       down(p) {
-        press = dragAreasAt(p.x, p.y).length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse" } : undefined;
+        const under = dragAreasAt(p.x, p.y);
+        press = under.length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", under } : undefined;
       },
       move(p) {
-        if (!press && begun && (p.buttons || p.type !== "mouse") && dragAreasAt(begun.x, begun.y).length > 0) press = begun;
+        if (!press && begun && (p.buttons || p.type !== "mouse")) {
+          const under = dragAreasAt(begun.x, begun.y);
+          if (under.length > 0) press = { ...begun, under };
+        }
         begun = undefined;
         if (!press) return;
         const dx = p.x - press.x;
         const dy = p.y - press.y;
         if (press.drags === undefined) {
-          const moved = press.touch ? isDrag(p.clientX - press.cx, p.clientY - press.cy, TOUCH_SLOP) : isDrag(dx, dy);
-          if (!moved) return;
-          const axis = dragAxis(dx, dy);
-          const area = dragAreasAt(press.x, press.y).find((a) => a.o === axis && canScroll(scrollMetrics(k, a.node)));
-          press.drags = !!area && !area.snap && on(area.node, press.touch) && area;
+          // Drag scrolling's own choice, axis and list (./drag-scroll).
+          const { touch, under } = press;
+          const listOf = (o: Orientation) => under!.find((a) => a.o === o && canScroll(scrollMetrics(k, a.node)));
+          const axis = k.handedBack ? "vertical" : dragLock(touch ? p.clientX - press.cx : dx, touch ? p.clientY - press.cy : dy, touch, (o) => listOf(o) !== undefined);
+          const area = axis && listOf(axis);
+          if (!area) return;
+          press.drags = !area.snap && on(area.node, press.touch) && area;
           if (!press.drags) return;
           pointer.start(press.drags.node, press.drags.o, press.touch);
         }

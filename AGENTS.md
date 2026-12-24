@@ -1023,17 +1023,20 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   dragged list bounces (a sideways pull at a rail's end leaves the page still); a trackpad gesture bounces
   its own list, and a new one at a list's end goes on to the list around it as before. `all: false`
   limits it to lists with `overscroll` (`HostListProps.overscroll`); `overscroll={false}` opts a list out.
-  One finger drives a drag at a time on both adapters: a second finger that comes down ends the first's
-  press as a release that presses nothing (a list past an end springs back), and none drags or presses until
-  every finger lifts (adapter-solidtv: `e.touches.length === 1` in each extension's `touchstart`;
-  adapter-viestack: the `touch` extension's `fingers`, through the core's `hooks.input`, which says which
-  layers hear an event: it sends the first finger's `up` as a cancel (`k.dispatch`) and then lets only layers
-  with `multi`, the gestures' pinch, hear the fingers; a finger the browser calls primary (`isPrimary`, the
-  stage point's `primary`) came down on a bare screen, so it forgets every finger before it: an app's own
-  handler may keep a lift from the adapter (a pinch of its own in a capturing listener), and a finger it never
-  heard lift held every later touch from the drags, the presses and the app's own handlers; specs "overscroll:
-  two fingers at once…", "drag-scroll: two fingers on a rail…" and "touch: a finger whose lift the adapter never
-  heard…", the probes' `touchLost`);
+  One finger drives a drag at a time on both adapters, and a second never holds the page still (core's
+  `createFingers`, `packages/core/src/scroll-bar/fingers.ts`): the newest finger down drives, one that rests gives
+  way to one that moves past `TOUCH_SLOP`, and once the driving one moved that far the others wait until it lifts
+  (a pinch never takes turns). When another takes over, the press of the one before ends as a cancel that presses
+  nothing (a list past an end springs back) and the other's begins where it was; with more than one down none
+  presses. adapter-solidtv reads it once per touch event for its three extensions (`touchTurn`, `src/fingers.ts`;
+  the browser's `touches` says which are down). adapter-viestack's `touch` extension does it for every layer
+  through the core's `hooks.input` (it sends the `up` and the `down` itself, `k.dispatch`); only layers with
+  `multi`, the gestures' pinch, hear the other fingers, and a finger a gesture target holds (`k.holds`) drives
+  nothing else. A finger the browser calls primary (`isPrimary`, the stage point's `primary`) came down on a bare
+  screen, so it forgets every finger before it and ends its press: an app's own handler may keep a lift from the
+  adapter (a pinch of its own in a capturing listener). Specs "overscroll: two fingers at once…", "drag-scroll: two
+  fingers on a rail…", "touch: a second finger holds no scroll back…" and "touch: a finger whose lift the adapter
+  never heard…" (the probes' `touchLost`);
   `input: "touch"` leaves a mouse and the wheel at the ends; an app adds it from its start's `add`, on a
   touch device only with `hasTouch()`; the app-* starts do not turn it on. Specs `overscroll:` in
   `test/features.tsx` (the probes' extensions `overscroll` and `overscrollTouch`); unit tests
@@ -1081,7 +1084,16 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   fraction of a pixel and puts it on whole pixels once it holds still, so a slow scroll does not move
   in 1, 0, 1, 0 pixel steps. A
   finger's press becomes a drag past 10 CSS pixels (`TOUCH_SLOP`, whatever the stage's scale) and
-  glides with a phone's time constant (`TOUCH_INERTIA_TIME`). A phone's touches, and a desktop browser's
+  glides with a phone's time constant (`TOUCH_INERTIA_TIME`). Its axis is told then, once, by core's `dragLock`
+  (`packages/core/src/swipe.ts`), which drag-scroll and overscroll both ask, so they never choose apart: sideways
+  only when the finger moved over `VERTICAL_BIAS` (1.5) times as far sideways as up or down, since a thumb swipes up
+  in an arc whose first pixels go sideways; a mouse goes the way it moved most. Where nothing scrolls along that
+  axis (a sideways start on a row's title) the press is never dropped: it waits, and takes the other axis past the
+  slop along it. Once told, the axis stays for the whole press: the other never scrolls. A block that takes a swipe
+  of its own (`heroSlides`) counts its slop in CSS pixels too (`TOUCH_SLOP` times the event's `scale`), with the same
+  bias, and lets the page have a swipe that goes on up or down before it is far enough to turn the slide. Specs
+  "drag-scroll: a finger's swipe up that starts in an arc…", "…slop is counted in CSS pixels…" (the probes'
+  `cssScale`) and "hero slides: a finger's vertical drag…". A phone's touches, and a desktop browser's
   mouse moves, come off the frames' beat (two in one frame, none in the next), so a dragged list, a finger's
   or the mouse's, moves once a frame (`drag.follow`, on the adapter's `frames`) to where the pointer was a
   sample's interval back (core's `resample`, `RESAMPLE_DELAY` at most), and the glide makes up that lag

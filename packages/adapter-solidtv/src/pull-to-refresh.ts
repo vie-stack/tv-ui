@@ -11,10 +11,11 @@
 // `@tv-ui/adapter-solidtv/pull-to-refresh`.
 import { runWithOwner } from "solid-js";
 import { ElementNode } from "@solidtv/solid";
-import { dragAxis, eventTime, isDrag, TOUCH_SLOP } from "@tv-ui/core/scroll-bar";
+import { dragAxis, eventTime, isDrag, TOUCH_SLOP, VERTICAL_BIAS } from "@tv-ui/core/scroll-bar";
 import { pullPointer } from "@tv-ui/core/pull-to-refresh";
 import type { HostAdapterExtension, HostNode, HostPointerType, HostPullTarget } from "@tv-ui/base";
 import { holdCursor } from "./cursor";
+import { touchTurn } from "./fingers";
 import { inTopLayer } from "./layer";
 import { animationFrames } from "./motion";
 import { pointerExtension } from "./pointer-extension";
@@ -90,6 +91,7 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
     };
     const down = (x: number, y: number, el: unknown, touch?: number) => {
       finish(true);
+      pullHooks.handedBack = false;
       if (pointerOptions.ignoreTarget?.(el as EventTarget)) return;
       if (touchOnly && touch === undefined) return;
       const sx = x / ratio();
@@ -101,8 +103,15 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
     /** Follows a move; returns whether a pull has it. */
     const move = (x: number, y: number, time: number): boolean => {
       if (pulling) {
+        const at = (y - pulling.y) / ratio();
+        // Back above where it began: the pull ends, and the finger scrolls the page from here.
+        if (at < 0) {
+          finish(true);
+          pullHooks.handedBack = true;
+          return false;
+        }
         const now = performance.now();
-        call(() => pointer.move((y - pulling!.y) / ratio(), eventTime(time, now), now));
+        call(() => pointer.move(at, eventTime(time, now), now));
         return true;
       }
       const pr = press;
@@ -115,7 +124,7 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
       pr.decided = true;
       const target = targets.get(pr.node);
       const type: HostPointerType = pr.touch === undefined ? "mouse" : "touch";
-      if (!target || dragAxis(dx, dy) !== "vertical" || dy <= 0 || !atTop(pr.node, pr.x / ratio(), pr.y / ratio())) return false;
+      if (!target || dragAxis(dx, dy, pr.touch === undefined ? 1 : VERTICAL_BIAS) !== "vertical" || dy <= 0 || !atTop(pr.node, pr.x / ratio(), pr.y / ratio())) return false;
       if (call(() => target.onPullStart(type)) !== true) return false;
       // The press is a pull now: it presses nothing, and its `$active` look goes.
       pressHooks.cancel?.();
@@ -127,9 +136,9 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
       call(() => pointer.move(dy, eventTime(time, now), now));
       return true;
     };
-    const touchOf = (e: TouchEvent, id?: number) => {
-      const list = id === undefined ? e.touches : e.changedTouches;
-      for (let i = 0; i < (list?.length ?? 0); i++) if (id === undefined || list[i]!.identifier === id) return list[i];
+    const touchOf = (e: TouchEvent, id: number) => {
+      const list = e.changedTouches;
+      for (let i = 0; i < (list?.length ?? 0); i++) if (list[i]!.identifier === id) return list[i];
       return undefined;
     };
     // Kept from the bubble phase (drag scrolling, overscroll, hover): a pull's moves are its own.
@@ -153,6 +162,8 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
         return had;
       }
       lastTouch = Date.now();
+      const { from } = touchTurn(e as TouchEvent);
+      if (from) down(from.clientX, from.clientY, e.target, from.identifier);
       const id = (pulling ?? press)?.touch;
       const t = id !== undefined ? touchOf(e as TouchEvent, id) : undefined;
       if (!t || !move(t.clientX, t.clientY, e.timeStamp)) return false;
@@ -176,13 +187,12 @@ export function pullToRefresh(options: PullToRefreshOptions = {}): HostAdapterEx
     };
     const onTouchStart = (e: TouchEvent) => {
       lastTouch = Date.now();
-      const t = e.touches.length === 1 ? touchOf(e) : undefined;
-      // A second finger: a pinch, no pull.
-      if (!t) return void (pulling ? finish(true) : (press = undefined));
-      down(t.clientX, t.clientY, e.target, t.identifier);
+      const t = touchTurn(e).at;
+      if (t) down(t.clientX, t.clientY, e.target, t.identifier);
     };
     const onTouchEnd = (e: TouchEvent) => {
       lastTouch = Date.now();
+      touchTurn(e);
       const id = (pulling ?? press)?.touch;
       if (id === undefined || !touchOf(e, id)) return;
       const was = pulling;

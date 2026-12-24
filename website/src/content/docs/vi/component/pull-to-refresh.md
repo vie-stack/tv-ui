@@ -156,7 +156,7 @@ Khi [usePointer](/base/pointer) đang chạy và extension được bật, một
 
 ## Cảm ứng
 
-Cú kéo của ngón tay bắt đầu khi vượt qua ngưỡng kéo (10 pixel CSS), chủ yếu hướng xuống. Trang di chuyển mỗi khung hình một lần, đến chỗ ngón tay vừa ở một chút trước, như một danh sách bị kéo, nên nó di chuyển đều trên điện thoại. Ngón tay thứ hai kết thúc cú kéo mà không làm mới, trình duyệt lấy mất lần chạm cũng vậy. Không còn hiệu ứng nhấn nào trên thẻ nơi ngón tay bắt đầu.
+Cú kéo của ngón tay bắt đầu khi vượt qua ngưỡng kéo (10 pixel CSS), chủ yếu hướng xuống. Trang di chuyển mỗi khung hình một lần, đến chỗ ngón tay vừa ở một chút trước, như một danh sách bị kéo, nên nó di chuyển đều trên điện thoại. Ngón tay đi ngược lên quá chỗ bắt đầu thì kết thúc cú kéo và cuộn tiếp trang từ đó. Ngón tay thứ hai kết thúc cú kéo mà không làm mới, trình duyệt lấy mất lần chạm cũng vậy. Không còn hiệu ứng nhấn nào trên thẻ nơi ngón tay bắt đầu.
 
 ## Trợ năng
 

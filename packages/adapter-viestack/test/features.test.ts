@@ -90,10 +90,12 @@ runFeatures("viestack", {
   async mount(ui, names: readonly FeatureName[]) {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     vi.stubGlobal("navigator", { clipboard: { writeText: async () => {}, readText: async () => "" } });
+    // CSS pixels a stage pixel (`cssScale`): points are given in stage pixels, events carry the page's.
+    let css = 1;
     const canvas = Object.assign(new EventTarget(), {
       tagName: "CANVAS",
       style: { cursor: "", touchAction: "" } as Record<string, string>,
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1920, height: 1080 }),
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1920 * css, height: 1080 * css }),
       setPointerCapture() {},
     });
     const win = new EventTarget();
@@ -180,7 +182,7 @@ runFeatures("viestack", {
         if (type === "pointerup" || type === "pointercancel") down.delete(pointerId);
       }
       return canvas.dispatchEvent(
-        Object.defineProperty(Object.assign(new Event(type, { cancelable: true }), { clientX: x, clientY: y, button: 0, buttons, pointerId, pointerType, isPrimary, shiftKey: false }), "timeStamp", {
+        Object.defineProperty(Object.assign(new Event(type, { cancelable: true }), { clientX: x * css, clientY: y * css, button: 0, buttons, pointerId, pointerType, isPrimary, shiftKey: false }), "timeStamp", {
           value: time ?? performance.now(),
         }),
       );
@@ -310,6 +312,7 @@ runFeatures("viestack", {
         canvas.dispatchEvent(new FakeWheel(x, y, deltaX, deltaY, options));
         await wait(600);
       },
+      cssScale: (scale) => void (css = scale),
       async touchStart(x, y, finger = 1, time) {
         pointer("pointerdown", x, y, 1, "touch", finger, time);
         flush();

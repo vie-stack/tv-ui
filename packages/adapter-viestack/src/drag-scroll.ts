@@ -10,17 +10,15 @@
 import type { Node } from "@js-stack/renderer";
 import {
   canScroll,
-  dragAxis,
+  dragLock,
   dragOffset,
   eventTime, trackSample,
   inertia,
-  isDrag,
   releaseVelocity,
   resample,
   snapScroll,
   INERTIA_TIME,
   TOUCH_INERTIA_TIME,
-  TOUCH_SLOP,
   type DragSample,
   type ScrollMetrics,
 } from "@tv-ui/core/scroll-bar";
@@ -103,8 +101,9 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
   /** The items' starts along the list, in content coordinates, for `snap`. */
   const startsOf = (a: Area) => (metas.get(a.node)?.content?.children ?? []).map((c) => startOf(c, a.o === "vertical"));
 
-  // A press not yet a drag: where it began (page and stage pixels), and whether it caught a glide.
-  let press: { cx: number; cy: number; x: number; y: number; touch: boolean; caught: boolean } | undefined;
+  // A press not yet a drag: where it began (page and stage pixels), whether it caught a glide, and the
+  // lists there.
+  let press: { cx: number; cy: number; x: number; y: number; touch: boolean; caught: boolean; under: Area[] } | undefined;
   // Where a press a focusable took began: a move the focusable does not keep comes here, and drags.
   let begun: { cx: number; cy: number; x: number; y: number; touch: boolean } | undefined;
   // The drag: its area, the metrics at its start, the offset it last asked for, the pointer's samples,
@@ -198,27 +197,28 @@ export const dragScroll: HostAdapterExtension = (adapter) => {
       const under = dragAreasAt(p.x, p.y);
       // A press that caught a glide stops any frame still queued on those lists at once too.
       if (caught) for (const a of under) call(() => a.onDrag(0, false));
-      press = under.length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", caught } : undefined;
+      press = under.length > 0 ? { cx: p.clientX, cy: p.clientY, x: p.x, y: p.y, touch: p.type !== "mouse", caught, under } : undefined;
       // A press that caught a glide only stops it: it presses nothing.
       if (press?.caught) k.cancelClick();
     },
     move(p) {
       // A press a focusable took and let go of (its move not kept): it drags from where it began.
-      if (!press && begun && (p.buttons || p.type !== "mouse") && dragAreasAt(begun.x, begun.y).length > 0) press = { ...begun, caught: false };
+      if (!press && begun && (p.buttons || p.type !== "mouse")) {
+        const under = dragAreasAt(begun.x, begun.y);
+        if (under.length > 0) press = { ...begun, caught: false, under };
+      }
       begun = undefined;
       if (!press) return;
       const dx = p.x - press.x;
       const dy = p.y - press.y;
       if (!drag) {
-        // A finger's slop is counted in page pixels: a tap that jitters still presses.
-        const moved = press.touch ? isDrag(p.clientX - press.cx, p.clientY - press.cy, TOUCH_SLOP) : isDrag(dx, dy);
-        if (!moved) return press.caught;
-        const axis = dragAxis(dx, dy);
-        const area = dragAreasAt(press.x, press.y).find((a) => a.o === axis && canScroll(metricsOf(a)));
-        if (!area) {
-          press = undefined;
-          return false;
-        }
+        const { touch, under } = press;
+        const listOf = (o: Orientation) => under.find((a) => a.o === o && canScroll(metricsOf(a)));
+        // A finger's slop is counted in page pixels: a tap that jitters still presses. A press whose axis
+        // is not told yet, or has no list, waits: it may still scroll the other way.
+        const axis = k.handedBack ? "vertical" : dragLock(touch ? p.clientX - press.cx : dx, touch ? p.clientY - press.cy : dy, touch, (o) => listOf(o) !== undefined);
+        const area = axis && listOf(axis);
+        if (!area) return press.caught;
         // Cancel any wheel ease or snap still in flight so the drag starts where the list shows now.
         call(() => area.onDrag(0, false));
         const start = metricsOf(area);

@@ -203,6 +203,8 @@ export interface StagePoint {
   /** The page's (CSS) pixels: a finger's slop is counted in them. */
   clientX: number;
   clientY: number;
+  /** Stage pixels per page pixel. Default 1. */
+  scale?: number;
   type: HostPointerType;
   /** The browser's pointer id: tells the fingers of a pinch apart. */
   id?: number;
@@ -235,8 +237,8 @@ export interface StagePoint {
 export interface PointerLayer {
   order: number;
   /**
-   * Hears every finger at once (a pinch: ./gestures). The others hear one: a finger that comes down while
-   * another is down ends that one's press for them as a cancel, and until every finger lifts they hear none.
+   * Hears every finger at once (a pinch: ./gestures). The others hear one, the one that drives (core's
+   * `createFingers`, ./touch): when another takes over, the press of the one before ends for them as a cancel.
    */
   multi?: boolean;
   down?(p: StagePoint): boolean | void;
@@ -351,6 +353,13 @@ export interface VieStackInternal {
   /** The node's box on the stage, laid out now. */
   rect(node: Node): { x: number; y: number; w: number; h: number };
   // --- input ---
+  /** Set by gestures: whether a gesture target holds the finger `id` (its pinch: no other layer's). */
+  holds?(id: number): boolean;
+  /**
+   * Set by pull to refresh: the press under way was a pull whose finger went back above its start. It
+   * scrolls the page from there: its axis is vertical, with no slop (./drag-scroll, ./overscroll).
+   */
+  handedBack?: boolean;
   /**
    * Sends a pointer event to the layers in order (`only` those it allows; else those `hooks.input` allows),
    * until one takes it: `extra` is an `up`'s `canceled`, a `wheel`'s event.

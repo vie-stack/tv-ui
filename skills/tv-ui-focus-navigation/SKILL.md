@@ -443,9 +443,10 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   `input: "touch"` leaves a mouse and the wheel at the ends; reduced motion turns it off. While it holds a
   list past an end, the list's metrics keep its own end (`listHooks.overscrolled`, `k.overscrolled`, read by
   each `scrollMetrics`): never stretch a list's end to where it shows past one, or each swipe at the end
-  moves the end out. One finger drives a drag at a time: a second ends the first's press as a release that
-  presses nothing, and none drags until every finger lifts (adapter-viestack: the `touch` extension's
-  `fingers`, through the core's `hooks.input`; a layer that needs every finger, the gestures' pinch, says `multi`;
+  moves the end out. One finger drives a drag at a time and a second never holds the page still
+  (core's `createFingers`): the newest down drives, one that rests gives way to one that moves, the press before ends
+  as a cancel that presses nothing (adapter-viestack: the `touch` extension, through the core's `hooks.input`; a
+  layer that needs every finger, the gestures' pinch, says `multi`; adapter-solidtv: `touchTurn`, `src/fingers.ts`;
   a primary finger, `StagePoint.primary`, forgets the fingers before it, whose lift an app's own handler may
   have kept from the adapter: never trust the page's events to bring every finger's lift). Specs
   `overscroll:` in `test/features.tsx`; math and state in `packages/core/src/overscroll/overscroll.test.ts`.
@@ -453,7 +454,8 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   is the pointer's alone too: with the adapter's `pullToRefresh({ input })` extension
   (`@tv-ui/adapter-<name>/pull-to-refresh`, `HostAdapter.pullTarget`) a finger or a mouse drag down past
   `TOUCH_SLOP`, mostly vertical, while every vertical list under it is at its top, pulls the content under
-  an indicator; release past `threshold` refreshes (`onRefresh`), short of it springs back. The keys never
+  an indicator; release past `threshold` refreshes (`onRefresh`), short of it springs back; a finger that goes back
+  above its start scrolls the page on from there (`handedBack`). The keys never
   pull and the focus never moves; an app starts it from a key with `control`'s `refresh()`. With
   `overscroll` on, the pull takes a page's top first (`pullHooks.take` under adapter-solidtv, an earlier
   pointer layer under adapter-viestack) and overscroll keeps its end. Specs `pull to refresh:` in
@@ -628,8 +630,12 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
 - Touch is opt-in: the adapter's `touch` extension (after `scroll` and `dragScroll`) drops the
   mouse events a browser sends after a tap, in the capture phase before every other pointer
   listener, so a touch never sets `$hover`, a cursor (`pointer`, `grab`) or shows a bar; the click still comes and presses. It
-  sets `touch-action: none` on the canvas. A swipe's axis is the one it moved most along when it
-  became a drag, and it keeps it: a vertical swipe on a rail scrolls the page
+  sets `touch-action: none` on the canvas. A swipe's axis is told as it becomes a
+  drag, by core's `dragLock` (never your own comparison): sideways only when over `VERTICAL_BIAS` (1.5) times as far
+  sideways as up or down (a thumb's arc starts sideways), the other axis when nothing scrolls that way, and it keeps
+  it: a vertical swipe on a rail scrolls the page and the rail stays. Never drop a press whose axis has no list: let
+  it wait. A control's own swipe (`onPointerMove`) counts a finger's slop as `TOUCH_SLOP * (e.scale ?? 1)`, never a
+  number of stage pixels (12 of them are 5 CSS pixels on a phone), and returns false for what the page should scroll
   (`packages/adapter-solidtv/src/touch.ts`). A finger that moves past `TOUCH_SLOP` presses nothing,
   even over a list that fits and does not scroll. A tap that misses presses the focusable
   nearest it within `TOUCH_REACH` (12 CSS pixels) in the layer it lands in (a dialog's or a
