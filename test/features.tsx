@@ -1229,6 +1229,67 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("reveal: a row of chips that fits never scrolls, by a key, a click or a tap; one that overflows ends its last chip its start inset from the edge", async () => {
+      const page = { list: undefined as HostNode | undefined };
+      const row = { list: undefined as HostNode | undefined };
+      // The bar takes its chips' own width, with no room after the last: `clip` draws it in a page that clips.
+      const ui = (count: number, clip: boolean) => () => {
+        const [value, setValue] = createSignal("0");
+        const items = Array.from({ length: count }, (_, i) => ({ value: String(i), label: `Chip ${i}` }));
+        return (
+          <ThemeProvider theme={darkTheme}>
+            <Box width={1920} height={1080} clip={clip}>
+              <List ref={(n) => (page.list = n)} x={64} orientation="vertical" gap={24} width={1792} height={1600} scroll="edge">
+                <SearchFilters ref={(n: HostNode) => (row.list = n)} items={items} value={value()} onValueChange={setValue} />
+                <Focusable label="Card" width={300} height={1400} style={{ radius: 8 }} />
+              </List>
+            </Box>
+          </ThemeProvider>
+        );
+      };
+      for (const clip of [false, true]) {
+        // Three chips: far narrower than the page. Nothing cuts the last one's ring, so nothing moves.
+        for (const by of ["keys", "mouse", "finger"] as const) {
+          const a = await mount(ui(3, clip), ["reveal", "scroll", "dragScroll", "touch"]);
+          await a.layout();
+          const chips = metricsOf(a, row.list!, "horizontal");
+          const down = metricsOf(a, page.list!);
+          const width = chips.get().content;
+          if (by === "keys") {
+            await a.focus(row.list!);
+            await a.key("ArrowRight");
+            await a.key("ArrowRight");
+            await a.key("Enter");
+          } else if (by === "mouse") await a.click(64 + width - 20, 10);
+          else {
+            await a.touchStart(64 + width - 20, 10);
+            await a.touchEnd(64 + width - 20, 10);
+          }
+          await a.wait(1000);
+          expect(a.focused()).toContain("Chip 2");
+          expect(chips.history.every((at) => at === 0)).toBe(true);
+          expect(down.history.every((at) => at === 0)).toBe(true);
+        }
+        // Thirty: the row scrolls to its end and no further, the last chip as far in from the page's edge as the
+        // first is at the start (its ring lies in that room), then back to its start.
+        const a = await mount(ui(30, clip), ["reveal", "scroll"]);
+        await a.layout();
+        const chips = metricsOf(a, row.list!, "horizontal");
+        await a.focus(row.list!);
+        for (let i = 0; i < 29; i++) await a.key("ArrowRight");
+        await a.wait(1000);
+        expect(a.focused()).toContain("Chip 29");
+        const { content, viewport, offset } = chips.get();
+        expect(offset).toBeGreaterThan(0);
+        expect(offset).toBeCloseTo(content - viewport, 0);
+        for (let i = 0; i < 29; i++) await a.key("ArrowLeft");
+        await a.wait(1000);
+        expect(a.focused()).toContain("Chip 0");
+        expect(chips.get().offset).toBeCloseTo(0, 0);
+      }
+      cleanup();
+    });
+
     spec("scroll: a dialog's scrolling body takes the wheel, its bar, a drag, a swipe and the keys; the lists behind the dialog never scroll", async () => {
       const page = { list: undefined as HostNode | undefined };
       const rows: HostNode[] = [];

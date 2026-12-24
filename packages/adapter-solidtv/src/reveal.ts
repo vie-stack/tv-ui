@@ -47,8 +47,9 @@ export function restingOffset(list: ElementNode, child: ElementNode, o: Orientat
   // row scrolls to rests as far in from the edge as the row starts.
   const view = metrics.viewport - metrics.trail;
   if (lo >= metrics.offset - 0.5 && hi <= metrics.offset + view + 0.5) return null;
-  // A ring that reaches past the list's end still shows whole: the list goes that much further.
-  const max = Math.max(0, metrics.content - metrics.viewport, hi - view);
+  // A ring that would be cut at the list's end still shows whole: the list goes that much further. One
+  // that lies in the inset kept there (`trail`) shows already, so the list stops at its end.
+  const max = Math.max(0, metrics.content - metrics.viewport, hi - metrics.viewport);
   const clamp = (v: number) => Math.min(max, Math.max(0, v));
   if (mode === "auto" || mode === "always") return clamp(start);
   if (mode === "center") return clamp(start + length / 2 - metrics.viewport / 2);

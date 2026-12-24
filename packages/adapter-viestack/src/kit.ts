@@ -451,6 +451,8 @@ export interface ListGeometry {
   trail: number;
   /** The view is cut by the stage or the clipping parent, not the list's own box. */
   cut: boolean;
+  /** How far from the list's start what it draws shows: a ring may reach past `view`, its box or its last child, up to here. */
+  room: number;
 }
 
 const internals = new WeakMap<object, VieStackInternal>();

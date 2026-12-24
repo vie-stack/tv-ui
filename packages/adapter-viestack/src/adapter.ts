@@ -401,10 +401,11 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const own = sizeOf(list, v);
     // A list as long as its rows inside one that does not follow the focus (`scroll="none"`: a dialog's
     // fitted body, a scrolling body) along its axis is that list's to scroll: it never cuts itself.
-    const fits = origin + length <= end + 0.5 || (length <= own + 0.5 && ownedAlong(list, v));
+    const owned = length <= own + 0.5 && ownedAlong(list, v);
+    const fits = origin + length <= end + 0.5 || owned;
     const cutAt = end - origin - trail;
     const view = fits ? own : Math.min(own, cutAt);
-    const g = { start, length, view, max: Math.max(0, length - view), origin, end, trail, cut: !fits && cutAt <= own };
+    const g = { start, length, view, max: Math.max(0, length - view), origin, end, trail, cut: !fits && cutAt <= own, room: owned ? Infinity : list._clip ? own : end - origin };
     return hooks.geometry ? hooks.geometry(list, g) : g;
   }
 
@@ -439,14 +440,16 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     if (g.view <= 0) return null;
     const v = m.vertical;
     const [lo, hi] = extentOf(list, m, child);
-    if (g.length <= g.view + 0.5 && hi <= g.view + 0.5) return 0;
+    // A list that fits never moves: a ring past its own box (a row of chips as wide as its chips) still
+    // shows, up to where the list is cut.
+    if (g.length <= g.view + 0.5 && hi <= g.room + 0.5) return 0;
     const at = startOf(child, v);
     const kids = m.content!.children;
     let offset = m.offset;
     if (mode === "edge") {
       // The first child rests the list at its start, the last at its end (its end padding after it);
-      // a focus ring that reaches past that end still shows whole, the list going that much further.
-      const most = Math.max(g.max, hi - g.view);
+      // a focus ring that would be cut there still shows whole, the list going that much further.
+      const most = Math.max(g.max, hi - g.room);
       if (lo < offset) offset = child === kids[0] ? 0 : lo;
       else if (hi > offset + g.view) offset = child === kids[kids.length - 1] ? most : hi - g.view;
       return Math.min(Math.max(0, offset), most);
