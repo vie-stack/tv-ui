@@ -635,11 +635,17 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `revealReach(theme)`, `ringReach` plus `REVEAL_MARGIN` (4), core `focus-look.ts`; the styled Link
   `linkReach(theme) + REVEAL_MARGIN`) is room every `edge` list around it keeps on both sides, along
   either axis and through nested lists; the last child rests the list at its end (its end padding after
-  it), and a ring that reaches past that end still shows whole, the list going that much further
+  it), and a ring that would be cut past that end still shows whole, the list going that much further
   (adapter-viestack `extentOf` in `src/adapter.ts`, read by `offsetFor` and `restingOffset`;
   adapter-solidtv `restingOffset` in `src/reveal.ts`, which `revealNode` runs after each focus change).
   Spec "reveal: the keys bring a focused node's whole ring into view…" in `test/features.tsx` (a link at
-  a page's very bottom, a rail's last card). It costs about 30 B gzip in base and 140 B in
+  a page's very bottom, a rail's last card).
+  A list that fits never scrolls (a row of chips as wide as its chips: the last one's ring lies outside the
+  row's box, where nothing cuts it), nor does one that overflows go past its end for a ring that shows in the
+  inset it keeps there: the ring is measured against what cuts the list (adapter-viestack's
+  `ListGeometry.room`: its clipping ancestor's end or the stage's, its own box only when it clips), never
+  against the list's own box; spec "reveal: a row of chips that fits never scrolls…".
+  The reach costs about 30 B gzip in base and 140 B in
   adapter-viestack's core.
   Without `bodyHeight` a styled Dialog's, AlertDialog's or Sheet's body fits the
   stage by itself (`FitBody`, `packages/base/src/dialog/FitBody.tsx`, which the styled `Panel` puts its
