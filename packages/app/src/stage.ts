@@ -1,23 +1,17 @@
 // The device an app runs on and the stage it lays out to. Plain functions over the browser's own
 // globals: they read no renderer, so both adapters' starts (./solidtv, ./viestack) share them.
 
-// The user agents of TVs and set-top boxes: a mouse there is a pointer remote, not a desktop.
-const TV = /Web0S|webOS|Tizen|SMART-TV|SmartTV|HbbTV|VIDAA|AFT[A-Z]|CrKey|Android TV/i;
+import { isTV, isTouch } from "@tv-ui/core";
+
+// A TV, and a phone or a tablet, which gets the touch stage ({@link stageFor}) and scroll bars that show
+// only while they scroll.
+export { isTV, isTouch };
 
 const browser = () => typeof navigator !== "undefined" && typeof matchMedia === "function";
 const media = (query: string) => browser() && matchMedia(query).matches;
 
-/** A TV or a set-top box, told by its user agent: a mouse there is a pointer remote. */
-export const isTV = (): boolean => typeof navigator !== "undefined" && TV.test(navigator.userAgent);
-
-/** A desktop browser: a fine pointer that hovers, on something that is not a TV. It gets the desktop's scroll bars. */
-export const isDesktop = (): boolean => !isTV() && media("(hover: hover) and (pointer: fine)");
-
-/**
- * A phone or a tablet: a coarse main pointer (a finger), on something that is not a TV. It gets the
- * touch stage ({@link stageFor}) and scroll bars that show only while they scroll.
- */
-export const isTouch = (): boolean => !isTV() && media("(pointer: coarse)");
+/** A desktop browser: a fine pointer that hovers, on something that is not a TV, a phone or a tablet. It gets the desktop's scroll bars. */
+export const isDesktop = (): boolean => !isTV() && !isTouch() && media("(hover: hover) and (pointer: fine)");
 
 /**
  * Something with a touch screen, whatever its main pointer: a phone, a tablet, and a laptop or a
