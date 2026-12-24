@@ -161,6 +161,9 @@ test("large items: a drag past 50 CSS pixels, or a short flick whose last move i
     expect(drag([[30, 100], [60, 100]], 200, o)).toBe(1);
     // A flick of 32 pixels that slows down as it ends.
     expect(drag([[-14, 16], [-30, 16], [-31, 16], [-32, 16]], 10, o)).toBe(2);
+    // A brisk swipe of 36 pixels in a fifth of a second is a flick too.
+    expect(drag([[9, 50], [18, 50], [27, 50], [36, 50]], 20, o)).toBe(1);
+    expect(drag([[-9, 50], [-18, 50], [-27, 50], [-36, 50]], 20, o)).toBe(2);
     // Pulled on past the distance, then flicked back.
     expect(drag([[-100, 100], [-200, 100], [-200, 100], [-170, 16], [-135, 16], [-100, 16]], 10, o)).toBe(2);
     expect(drag([[14, 16], [30, 16], [31, 16], [32, 16]], 10, o)).toBe(1);

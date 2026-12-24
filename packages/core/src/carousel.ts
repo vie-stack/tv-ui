@@ -52,8 +52,11 @@ export function carouselIndexAt(g: CarouselGeometry, offset: number): number {
 /** The drag, in CSS pixels, that moves a carousel to the next item however large its items are ({@link carouselSnap}). */
 export const SNAP_DISTANCE = 50;
 
-/** The speed, in CSS pixels per millisecond, from which a release is a flick ({@link carouselSnap}). */
-export const SNAP_FLICK = 0.3;
+/**
+ * The speed, in CSS pixels per millisecond, from which a release is a flick ({@link carouselSnap}): a brisk swipe of
+ * 35 pixels in a fifth of a second is one, a slow drag (about 0.05) is not.
+ */
+export const SNAP_FLICK = 0.15;
 
 /**
  * The item to settle on when a drag of the track ends at `offset`, having started on `from`.

@@ -73,9 +73,9 @@ describe("carousel", () => {
     expect(carouselSnap(large, 1, -1200 - 50)).toBe(1);
     expect(carouselSnap(large, 1, -1200 - 51)).toBe(2);
     expect(carouselSnap(large, 1, -1200 + 51)).toBe(0);
-    expect(carouselSnap(large, 1, -1200 - 120, 0.7, false, 2.5)).toBe(1);
+    expect(carouselSnap(large, 1, -1200 - 120, 0.3, false, 2.5)).toBe(1);
     expect(carouselSnap(large, 1, -1200 - 126, 0, false, 2.5)).toBe(2);
-    expect(carouselSnap(large, 1, -1200 - 60, 0.8, false, 2.5)).toBe(2);
+    expect(carouselSnap(large, 1, -1200 - 60, 0.45, false, 2.5)).toBe(2);
     // A long drag goes to the nearest item.
     expect(carouselSnap(g, 0, -660)).toBe(2);
     // Past the ends: clamped, or round with loop.
