@@ -83,6 +83,7 @@ Every [base Marquee](/base/marquee#props) prop except `fontFamily`, `fontSize` a
 | `width` | `number` | required | The box's width. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Type size from the theme. |
 | `color` | `Color` | `colors.foreground` | Text color. On a focus fill, pass `focusFill(theme).ink`. |
+| `fontWeight` | `FontWeight` | regular | The weight, as [`Text`](/base/host#font-weights)'s: a title in the semibold face passes `typography.weight?.title`. |
 | `active` | `boolean` | `true` | Whether it moves. |
 | `speed`, `delay`, `pause` | `number` | `60`, `1000`, `1500` | Pixels per second; milliseconds before and after each pass. |
 | `loop`, `gap` | `"gap" \| "reset"`, `number` | `"gap"`, `64` | How it starts over. |

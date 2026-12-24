@@ -6,7 +6,7 @@ import { createElapsed, useReducedMotion } from "../motion";
 /** How a marquee moves: see {@link MarqueeTiming}. Every field is optional. */
 export type MarqueeOptions = Omit<MarqueeTiming, "textWidth" | "width">;
 
-export interface MarqueeProps extends Pick<TextProps, "fontFamily" | "fontSize" | "lineHeight" | "color">, MarqueeOptions {
+export interface MarqueeProps extends Pick<TextProps, "fontFamily" | "fontSize" | "fontWeight" | "lineHeight" | "color">, MarqueeOptions {
   /** The text: one line. */
   children: string;
   /** The box the text shows in, in stage pixels. Text wider than this is cut with an ellipsis, and moves while `active`. */
@@ -35,7 +35,7 @@ export function Marquee(props: MarqueeProps): Element {
   const measure = useMeasureText();
   const reduced = useReducedMotion();
   // Measured only while it may move: a row of cards given new titles measures none of them.
-  const textWidth = createMemo(() => (props.active === false ? 0 : measure(props.children, { fontFamily: props.fontFamily, fontSize: props.fontSize })));
+  const textWidth = createMemo(() => (props.active === false ? 0 : measure(props.children, { fontFamily: props.fontFamily, fontSize: props.fontSize, fontWeight: props.fontWeight })));
   const timing = (): MarqueeTiming => ({
     textWidth: textWidth(),
     width: props.width,
@@ -54,6 +54,7 @@ export function Marquee(props: MarqueeProps): Element {
   const font = () => ({
     fontFamily: props.fontFamily,
     fontSize: props.fontSize,
+    fontWeight: props.fontWeight,
     lineHeight: props.lineHeight,
     color: props.color,
   });
