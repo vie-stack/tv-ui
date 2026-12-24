@@ -1,7 +1,7 @@
 // Drag to close: a pill at the top of a dialog or a sheet that a finger or the mouse drags down. Opt-in: `drag={dragToClose()}` from `@tv-ui/base/dialog/drag`; a dialog without it ships
 // none of it.
 import { createSignal, onCleanup, type Accessor, type Element } from "solid-js";
-import { focusFill, roundRadius, type Color, type Easing } from "@tv-ui/core";
+import { focusFill, isTouch, roundRadius, type Color, type Easing } from "@tv-ui/core";
 import { Box, Focusable, useFocusVisible, useHost, type HostAdapter, type HostNode, type HostPointerEvent, type HostPointerUpEvent, type Motion, type Padding } from "../../host";
 import { useProvidedTheme } from "../../theme";
 import type { DialogDrag, DialogDragControl } from "../Dialog";
@@ -9,7 +9,7 @@ import type { DialogDrag, DialogDragControl } from "../Dialog";
 export interface DragToCloseOptions {
   /**
    * Whether this is a touch screen, where the dialog docks at the bottom with the pill. Default: a
-   * coarse main pointer, `(pointer: coarse)`, read once; never the user agent or the window's size.
+   * phone or a tablet, core's `isTouch()`, read once.
    */
   touch?: boolean;
   /**
@@ -70,7 +70,7 @@ const media = (query: string) => typeof matchMedia === "function" && matchMedia(
  * changes.
  */
 export function dragToClose(options: DragToCloseOptions = {}): DialogDrag {
-  const touch = options.touch ?? media("(pointer: coarse)");
+  const touch = options.touch ?? isTouch();
   return {
     touch,
     pointer: options.pointer ?? (touch || media("(any-pointer: fine)")),

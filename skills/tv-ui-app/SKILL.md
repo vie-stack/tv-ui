@@ -266,8 +266,9 @@ load no web ads. See `website/src/content/docs/en/component/ad-slot.md`.
 
 ## Phones and tablets
 
-Every app on `@tv-ui/app` runs on a phone or a tablet too (`isTouch` in
-`packages/app/src/stage.ts`: a coarse pointer on something that is not a TV). What it does there,
+Every app on `@tv-ui/app` runs on a phone or a tablet too (`isTouch` from
+`@tv-ui/app`, in `packages/core/src/device.ts`: a coarse main pointer, or touch points with nothing that hovers or a
+phone's screen size, so a stylus never makes it a desktop; never a TV). What it does there,
 by default (owner rule 2):
 
 - **The stage is sized for the phone** (`stageFor`): 0.5 CSS pixels per stage pixel, so the theme's
@@ -315,7 +316,7 @@ by default (owner rule 2):
   told by what the device can do (`hasTouch`: `navigator.maxTouchPoints > 0` or
   `any-pointer: coarse`), never by its user agent or its size: a laptop with a mouse and a touch
   screen gets it too, keeps the desktop's stage and bars, and takes the mouse and the finger one
-  after the other without a reload. The stage's size still follows the main pointer (`isTouch`).
+  after the other without a reload. The stage's size follows `isTouch`.
 
 Check a change on a phone with Chromium's device emulation (touch on, mobile on, dpr 3) at
 390x844, 844x390, tablets at 768x1024, 820x1180, 1024x768, 1180x820 and 800x1280, a touch laptop

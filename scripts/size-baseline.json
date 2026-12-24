@@ -16,44 +16,44 @@
     "gzip": 19818
   },
   "app-back-button": {
-    "min": 66628,
-    "gzip": 23588
+    "min": 67043,
+    "gzip": 23803
   },
   "app-fps": {
-    "min": 35582,
-    "gzip": 13478
+    "min": 35941,
+    "gzip": 13635
   },
   "app-frame": {
-    "min": 32933,
-    "gzip": 12384
+    "min": 33291,
+    "gzip": 12534
   },
   "app-i18n": {
-    "min": 33637,
-    "gzip": 12705
+    "min": 33995,
+    "gzip": 12849
   },
   "app-pixel-ratio": {
-    "min": 26721,
-    "gzip": 10311
+    "min": 26990,
+    "gzip": 10431
   },
   "app-router": {
-    "min": 64242,
-    "gzip": 22749
+    "min": 64657,
+    "gzip": 22974
   },
   "app-setup": {
-    "min": 25747,
-    "gzip": 9985
+    "min": 26016,
+    "gzip": 10108
   },
   "app-solidtv": {
-    "min": 71669,
-    "gzip": 26015
+    "min": 71976,
+    "gzip": 26158
   },
   "app-viestack": {
-    "min": 89371,
-    "gzip": 33221
+    "min": 89630,
+    "gzip": 33363
   },
   "app-viewport": {
-    "min": 30736,
-    "gzip": 11954
+    "min": 31005,
+    "gzip": 12060
   },
   "block-hero": {
     "min": 27174,

@@ -10094,6 +10094,72 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(pressed).toEqual(["genres"]);
       cleanup();
     });
+    spec("nav drawer: on a screen too short for its items they scroll under its header: it opens with the current one in view, the keys keep the focused one in view, a finger's swipe up or down on a row scrolls them and presses nothing", async () => {
+      const pressed: string[] = [];
+      const phone = { ...darkTheme, spacing: { ...darkTheme.spacing, lg: 80 } };
+      const items = Array.from({ length: 24 }, (_, i) => ({ id: `s${i + 1}`, label: `Item ${i + 1}` }));
+      let logo: HostNode | undefined;
+      const ui = () => (
+        <ThemeProvider theme={phone}>
+          <NavLayout drawer={navDrawer({ menuLabel: "Menu", width: 600, header: () => <Box ref={(n) => (logo = n)} width={200} height={64} /> })} items={items} active="s24" onActivate={(id) => void pressed.push(id)}>
+            <Button autofocus label="Play" width={1800} height={600} />
+          </NavLayout>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["scroll", "reveal", "dragScroll", "focusScope", "overlay", "touch"]);
+      await a.layout();
+      const host = a.host();
+      // Another key first: an Up right after the last spec's would be the same key held, which stops at its list's end.
+      await a.key("ArrowDown");
+      await a.key("ArrowUp");
+      await a.key("Enter");
+      await a.wait(600);
+      await a.layout();
+      expect(a.focused()).toBe("Item 24, current");
+      let list = host.parentNode!(host.activeNode!()!);
+      while (list && !host.listState?.(list)) list = host.parentNode!(list);
+      const box = host.bounds!(host.parentNode!(list!)!);
+      const header = host.bounds!(logo!);
+      expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+      expect(box.y + box.height).toBeLessThanOrEqual(1080);
+      const inView = () => {
+        const row = host.activeNode!()!;
+        const v = host.view!(row, "vertical");
+        return v.start <= 1 && v.end >= host.bounds!(row).height - 1;
+      };
+      expect(inView()).toBe(true);
+      const shown = metricsOf(a, list!);
+      await a.layout();
+      expect(shown.get().content).toBeGreaterThan(shown.get().viewport);
+      const end = shown.get().offset;
+      expect(end).toBeGreaterThan(0);
+      // A finger down over the rows brings the first ones back; nothing is pressed, the drawer stays.
+      await a.touchStart(300, 400);
+      await a.wait(50);
+      await a.touchMove(302, 500);
+      await a.wait(50);
+      await a.touchMove(304, 700);
+      await a.wait(150);
+      await a.touchEnd(304, 700);
+      await a.wait(800);
+      await a.layout();
+      expect(shown.get().offset).toBeLessThan(end - 100);
+      expect(pressed).toEqual([]);
+      expect(a.labels()).toContain("Item 1");
+      expect(host.bounds!(logo!).y).toBe(header.y);
+      // The keys reach every item, the focused one in view.
+      for (let i = 0; i < 2 * items.length && a.focused() !== "Item 1"; i++) {
+        await a.key("ArrowUp");
+        await a.wait(300);
+        await a.layout();
+        expect(inView(), a.focused()).toBe(true);
+      }
+      expect(a.focused()).toBe("Item 1");
+      expect(shown.get().offset).toBeLessThan(1);
+      await a.key("Escape");
+      expect(a.labels()).not.toContain("Item 1");
+      cleanup();
+    });
     spec("pagePlace: a node's place on the page follows its list's scroll, cut by the box that clips it, null off the stage or under a layer above it, and stops when asked", async () => {
       const refs = { list: undefined as HostNode | undefined, rows: [] as HostNode[] };
       const [layer, setLayer] = createSignal<"none" | "corner" | "full">("none");
