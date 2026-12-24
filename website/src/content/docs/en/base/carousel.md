@@ -213,6 +213,7 @@ Every [Focusable](/base/host#focusable) prop except `onPress` and `label`, plus:
 | `gap` | `number` | `0` | Space between items. |
 | `align` | `"start" \| "center"` | `"start"` | Where the selected item sits. |
 | `motion` | `Motion \| false` | 300 ms | How the track slides; `false` jumps. |
+| `onDragChange` | `(dragging: boolean) => void` | | Hears `true` when a press starts dragging the track and `false` when it lets go, before the item changes. Never for a tap. |
 
 ### CarouselItem
 
@@ -268,7 +269,7 @@ Every [Box](/base/host#box) prop except `children`, plus:
 
 ## Mouse and pointer
 
-- **Drag or swipe** the viewport to slide the track. On release it settles on the nearest item; a flick, or a drag past a fifth of an item, moves at least one item.
+- **Drag or swipe** the viewport to slide the track. On release it settles on the nearest item; a flick, or a drag past a fifth of an item, moves at least one item. A finger that moves up to 10 CSS pixels still taps. A pointer held still before it lets go flicks nothing.
 - **Tap** an item to select it; tap the selected item to press it.
 - A move mostly across the carousel is left to the page, so a touch can still scroll it.
 - **Previous, Next and the dots** are pressed with a click.

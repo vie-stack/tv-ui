@@ -1,11 +1,15 @@
 import { createContext, createEffect, createMemo, createSignal, omit, onCleanup, untrack, useContext, type Element } from "solid-js";
 import {
+  TOUCH_SLOP,
+  VERTICAL_BIAS,
   carouselIndexAt,
   carouselLabel,
   carouselOffset,
   carouselSnap,
   carouselStep,
   carouselTrackSize,
+  dragAxis,
+  isDrag,
   type CarouselAlign,
   type CarouselGeometry,
   type Orientation,
@@ -187,16 +191,24 @@ export interface CarouselContentProps extends OmitProps<FocusableProps, "onPress
   align?: CarouselAlign;
   /** How the track slides to a new item. Default 300 ms; `false` jumps. */
   motion?: Motion | false;
+  /**
+   * Called with `true` when a press starts dragging the track (never for a tap, nor for a swipe the page takes) and
+   * with `false` when it lets go: on release `onSelectedChange` comes right after it if the drag changed the item.
+   */
+  onDragChange?: (dragging: boolean) => void;
 }
 
+/** How far, in stage pixels, a mouse's press moves along the track before it drags it. A finger's: `TOUCH_SLOP`. */
 const DRAG = 10;
+/** A pointer that stood still this long, in ms, before it let go flicks nothing: the drag's distance alone decides. */
+const FLICK_REST = 100;
 
 /**
  * The carousel's viewport and its single focus stop: it clips a track of {@link CarouselItem}s
  * and slides it to the selected one. Left/Right (Up/Down when vertical) select, and pass through at
  * an end without `loop` so focus can leave; Home/End go to the first and last item; OK presses the
  * selected item. A pointer drags or swipes the track, a tap selects an item, a tap on the selected
- * one presses it.
+ * one presses it. A finger that moves less than `TOUCH_SLOP` CSS pixels still taps.
  */
 export function CarouselContent(props: CarouselContentProps) {
   const c = useInternal();
@@ -219,7 +231,7 @@ export function CarouselContent(props: CarouselContentProps) {
   );
   const offset = () => drag() ?? carouselOffset(geometry(), c.selected());
 
-  let press: { start: number; at: number; moved: boolean; time: number; last: number; lastTime: number; velocity: number } | null = null;
+  let press: { start: number; at: number; moved: boolean; far: boolean; last: number; lastTime: number; velocity: number } | null = null;
   const along = (e: HostPointerEvent) => (vertical() ? e.y : e.x);
   const across = (e: HostPointerEvent) => (vertical() ? e.x : e.y);
   let downAcross = 0;
@@ -234,6 +246,7 @@ export function CarouselContent(props: CarouselContentProps) {
       c.setFocused(false);
     }
     if (press) c.hold(false);
+    if (press?.moved) props.onDragChange?.(false);
   });
 
   const rest = omit(
@@ -245,6 +258,7 @@ export function CarouselContent(props: CarouselContentProps) {
     "gap",
     "align",
     "motion",
+    "onDragChange",
     "children",
     "onKeyDown",
     "onFocusChange",
@@ -291,7 +305,7 @@ export function CarouselContent(props: CarouselContentProps) {
       onPointerDown={(e) => {
         if (props.onPointerDown?.(e) === true) return true;
         const t = now();
-        press = { start: along(e), at: along(e), moved: false, time: t, last: along(e), lastTime: t, velocity: 0 };
+        press = { start: along(e), at: along(e), moved: false, far: false, last: along(e), lastTime: t, velocity: 0 };
         downAcross = across(e);
         c.hold(true);
         return true;
@@ -301,10 +315,23 @@ export function CarouselContent(props: CarouselContentProps) {
         if (!press) return false;
         const delta = along(e) - press.start;
         if (!press.moved) {
-          // A move mostly across the carousel is the page scrolling: let it go.
-          if (Math.abs(delta) < DRAG) return false;
-          if (Math.abs(across(e) - downAcross) > Math.abs(delta)) return false;
+          const side = across(e) - downAcross;
+          if (e.pointerType === "touch") {
+            // A finger's slop is counted on the screen: a phone's stage pixels are small, and a tap jitters.
+            // To a hundredth: 10 CSS pixels turned to stage pixels and back are still 10.
+            const css = (n: number) => Math.round((n / (e.scale || 1)) * 100) / 100;
+            const [dx, dy] = vertical() ? [css(side), css(delta)] : [css(delta), css(side)];
+            if (!isDrag(dx, dy, TOUCH_SLOP)) return false;
+            // Too far for a tap, whichever way it goes on.
+            press.far = true;
+            // A swipe mostly across the carousel is the page scrolling: let it go.
+            if (dragAxis(dx, dy, VERTICAL_BIAS) !== c.orientation()) return false;
+          } else {
+            if (Math.abs(delta) < DRAG) return false;
+            if (Math.abs(side) > Math.abs(delta)) return false;
+          }
           press.moved = true;
+          props.onDragChange?.(true);
         }
         const t = now();
         if (t > press.lastTime) press.velocity = -(along(e) - press.last) / (t - press.lastTime);
@@ -321,8 +348,10 @@ export function CarouselContent(props: CarouselContentProps) {
         c.hold(false);
         const dragged = drag();
         setDrag(null);
+        if (p.moved) props.onDragChange?.(false);
         if (e.canceled) return;
         if (!p.moved) {
+          if (p.far) return;
           // A tap: the item under it.
           const g = geometry();
           const index = carouselIndexAt({ ...g, align: "start" }, -(along(e) - offset()) + g.itemSize / 2);
@@ -331,7 +360,8 @@ export function CarouselContent(props: CarouselContentProps) {
           return;
         }
         if (dragged === null) return;
-        c.select(carouselSnap(geometry(), c.selected(), dragged, p.velocity, c.loop()));
+        const velocity = now() - p.lastTime > FLICK_REST ? 0 : p.velocity;
+        c.select(carouselSnap(geometry(), c.selected(), dragged, velocity, c.loop()));
       }}
     >
       <Box

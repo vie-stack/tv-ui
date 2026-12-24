@@ -125,6 +125,15 @@ test("a drag past a fifth of an item moves on; a short, slow one springs back; a
   v.pointerMove(440, 200);
   v.pointerUp(440, 200);
   expect(v.label).toBe("Featured, Night City, 3 of 5");
+  // As fast, but held still before it is let go: no flick, and too short to move on.
+  v.pointerDown(500, 200);
+  vi.advanceTimersByTime(16);
+  v.pointerMove(470, 200);
+  vi.advanceTimersByTime(16);
+  v.pointerMove(440, 200);
+  vi.advanceTimersByTime(300);
+  v.pointerUp(440, 200);
+  expect(v.label).toBe("Featured, Night City, 3 of 5");
   vi.useRealTimers();
 });
 
@@ -135,6 +144,73 @@ test("a move mostly across the carousel is left to the page", async () => {
   expect(v.pointerMove(510, 260)).toBe(false);
   v.pointerUp(510, 260);
   expect(track(root).get("x")).toBe(-0);
+});
+
+test("a finger's tap that moves up to 10 CSS pixels is a tap, counted on the screen; past it the track follows the finger", async () => {
+  const onPress = vi.fn();
+  const onDragChange = vi.fn();
+  const { root } = await mount(() => <Demo orientation="vertical" onPress={onPress} content={{ onDragChange }} />);
+  const v = viewport(root);
+  // A phone's stage: 2.5 stage pixels are one CSS pixel.
+  const finger = { pointerType: "touch", scale: 2.5 } as const;
+  // A scale that does not divide evenly: 10 CSS pixels there and back are still 10.
+  const odd = 1080 / 412;
+  v.pointerDown(500, 200, { ...finger, scale: odd });
+  expect(v.pointerMove(500, 200 + 10 * odd, { ...finger, scale: odd })).toBe(false);
+  v.pointerUp(500, 200 + 10 * odd);
+  expect(onPress).toHaveBeenCalledTimes(1);
+  for (const css of [0, 4, 8, 10]) {
+    onPress.mockClear();
+    v.pointerDown(500, 200, finger);
+    expect(v.pointerMove(500, 200 - css * 2.5, finger)).toBe(false);
+    expect(track(root).get("y")).toBe(-0);
+    v.pointerUp(500, 200 - css * 2.5);
+    expect(onPress, `${css} CSS pixels`).toHaveBeenCalledTimes(1);
+  }
+  expect(onDragChange).not.toHaveBeenCalled();
+  onPress.mockClear();
+  v.pointerDown(500, 200, finger);
+  expect(v.pointerMove(500, 170, finger)).toBe(true);
+  expect(track(root).get("y")).toBe(-30);
+  expect(onDragChange.mock.calls).toEqual([[true]]);
+  // Back where it began: it was a drag, so no tap, and the track is back at its item.
+  v.pointerMove(500, 200, finger);
+  v.pointerUp(500, 200);
+  expect(onDragChange.mock.calls).toEqual([[true], [false]]);
+  expect(onPress).not.toHaveBeenCalled();
+  expect(track(root).get("y")).toBe(-0);
+  expect(v.label).toBe("Featured, Dune Sea, 1 of 5");
+});
+
+test("a finger's swipe across the carousel is the page's, and no tap when it lifts", async () => {
+  const onPress = vi.fn();
+  const onDragChange = vi.fn();
+  const { root } = await mount(() => <Demo onPress={onPress} content={{ onDragChange }} />);
+  const v = viewport(root);
+  const finger = { pointerType: "touch" } as const;
+  v.pointerDown(500, 200, finger);
+  // An arc: more sideways than up, but not 1.5 times.
+  expect(v.pointerMove(486, 189, finger)).toBe(false);
+  expect(v.pointerMove(480, 120, finger)).toBe(false);
+  v.pointerUp(480, 120);
+  expect(track(root).get("x")).toBe(-0);
+  expect(onPress).not.toHaveBeenCalled();
+  expect(onDragChange).not.toHaveBeenCalled();
+});
+
+test("onDragChange: a canceled drag, and a carousel that goes while it is dragged, end it", async () => {
+  const calls: string[] = [];
+  const { root, dispose } = await mount(() => <Demo onSelectedChange={(i) => calls.push(`item ${i}`)} content={{ onDragChange: (on) => calls.push(on ? "drag" : "rest") }} />);
+  const v = viewport(root);
+  v.pointerDown(600, 200);
+  v.pointerMove(200, 200);
+  v.pointerUp(200, 200);
+  expect(calls).toEqual(["drag", "rest", "item 1"]);
+  calls.length = 0;
+  v.pointerDown(600, 200);
+  v.pointerMove(200, 200);
+  dispose();
+  expect(calls).toEqual(["drag", "rest"]);
 });
 
 test("a tap selects the item under it; a tap on the selected one presses it", async () => {
