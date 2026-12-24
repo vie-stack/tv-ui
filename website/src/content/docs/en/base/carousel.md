@@ -269,7 +269,7 @@ Every [Box](/base/host#box) prop except `children`, plus:
 
 ## Mouse and pointer
 
-- **Drag or swipe** the viewport to slide the track. On release it settles on the nearest item; a flick, or a drag past a fifth of an item, moves at least one item. A finger that moves up to 10 CSS pixels still taps. A pointer held still before it lets go flicks nothing.
+- **Drag or swipe** the viewport to slide the track. On release it settles on the nearest item; a flick, or a drag past a fifth of an item (50 CSS pixels at most, however large the item), moves at least one item; a shorter drag springs back, and a flick back toward the start takes the drag back. A finger that moves up to 10 CSS pixels still taps. A pointer held still before it lets go flicks nothing.
 - **Tap** an item to select it; tap the selected item to press it.
 - A move mostly across the carousel is left to the page, so a touch can still scroll it.
 - **Previous, Next and the dots** are pressed with a click.

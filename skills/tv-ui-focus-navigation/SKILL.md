@@ -651,7 +651,9 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   it: a vertical swipe on a rail scrolls the page and the rail stays. Never drop a press whose axis has no list: let
   it wait. A control's own swipe (`onPointerMove`) counts a finger's slop as `TOUCH_SLOP * (e.scale ?? 1)`, never a
   number of stage pixels (12 of them are 5 CSS pixels on a phone), and returns false for what the page should scroll
-  (`packages/adapter-solidtv/src/touch.ts`). A finger that moves past `TOUCH_SLOP` presses nothing,
+  (`packages/adapter-solidtv/src/touch.ts`). A `Carousel` turns by a short drag, the mouse's as a finger's: past a fifth of an
+  item, `SNAP_DISTANCE` (50 CSS pixels) at most, or on a flick; never a release threshold of your own.
+  A finger that moves past `TOUCH_SLOP` presses nothing,
   even over a list that fits and does not scroll. A tap that misses presses the focusable
   nearest it within `TOUCH_REACH` (12 CSS pixels) in the layer it lands in (a dialog's or a
   sheet's panel included, never through its scrim); when that nearest one is disabled (or the tap is

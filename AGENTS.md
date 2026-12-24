@@ -489,7 +489,11 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   track when it went the track's way (`VERTICAL_BIAS`), else the page's swipe and no tap; a mouse's drags after 10
   stage pixels along the track. `onDragChange` says when a drag begins and ends (false comes before the
   `onSelectedChange` of a drag that changed the item): an app that acts on a drag reads it, never a slop of its
-  own. Spec "carousel: a finger's tap that jitters…" in `test/features.tsx`.
+  own. Spec "carousel: a finger's tap that jitters…" in `test/features.tsx`. On release, by the mouse and a finger
+  alike, `carouselSnap` moves on past a fifth of an item, `SNAP_DISTANCE` (50 CSS pixels) at most, so an item as
+  tall as the screen turns by a short drag, or on a flick (`SNAP_FLICK`, 0.15 CSS pixels a ms over the last 100 ms:
+  `releaseVelocity`, never the last move's speed, which a mouse's release slows); less springs back, and a flick back
+  toward the start takes the drag back. Never a threshold in stage pixels, nor one of the app's own.
 - The key focus and the mouse stay apart. Hover only sets the `$hover` state on the focusable
   under the pointer (`packages/adapter-solidtv/src/pointer.ts`); it never moves, steals or clears
   the focus or a list's `selected`, and a real key clears it. A click or a tap focuses what it hits

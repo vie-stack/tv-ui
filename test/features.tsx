@@ -9331,6 +9331,14 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.touchEnd(500, 200);
       expect(log).toEqual(["drag", "rest"]);
       expect(index()).toBe(1);
+      // Held still before it lifts, so by its distance alone: 40 CSS pixels spring back, 60 turn the item.
+      for (const [css, item] of [[40, 1], [60, 2]] as const) {
+        await a.touchStart(500, 600);
+        for (const part of [0.5, 1]) await a.touchMove(500, 600 - (css * part) / 0.4, 100);
+        await a.wait(200);
+        await a.touchEnd(500, 600 - css / 0.4);
+        expect(index(), `${css} CSS pixels`).toBe(item);
+      }
       cleanup();
     });
 

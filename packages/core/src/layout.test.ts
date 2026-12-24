@@ -62,6 +62,20 @@ describe("carousel", () => {
     // A flick moves on however short it is.
     expect(carouselSnap(g, 1, -320 - 10, 0.8)).toBe(2);
     expect(carouselSnap(g, 1, -320 + 10, -0.8)).toBe(0);
+    // A flick back toward where the drag began takes it back, past half of an item too.
+    expect(carouselSnap(g, 1, -320 - 80, -0.8)).toBe(1);
+    expect(carouselSnap(g, 1, -320 - 200, -0.8)).toBe(1);
+    expect(carouselSnap(g, 1, -320 + 200, 0.8)).toBe(1);
+    // A click that jitters is no flick, however fast.
+    expect(carouselSnap(g, 1, -320 - 9, 2)).toBe(1);
+    // Large items: 50 CSS pixels are enough, counted on the screen.
+    const large = { count: 5, itemSize: 1200, viewport: 1200 };
+    expect(carouselSnap(large, 1, -1200 - 50)).toBe(1);
+    expect(carouselSnap(large, 1, -1200 - 51)).toBe(2);
+    expect(carouselSnap(large, 1, -1200 + 51)).toBe(0);
+    expect(carouselSnap(large, 1, -1200 - 120, 0.3, false, 2.5)).toBe(1);
+    expect(carouselSnap(large, 1, -1200 - 126, 0, false, 2.5)).toBe(2);
+    expect(carouselSnap(large, 1, -1200 - 60, 0.45, false, 2.5)).toBe(2);
     // A long drag goes to the nearest item.
     expect(carouselSnap(g, 0, -660)).toBe(2);
     // Past the ends: clamped, or round with loop.
