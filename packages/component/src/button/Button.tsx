@@ -55,7 +55,8 @@ export function Button(props: ButtonProps) {
         // Without a width the button fits its text (the padding centers it); with one, the text is centered.
         justify: props.width === undefined ? "start" : "center",
         align: "center",
-        gap: theme.spacing.xs,
+        // Between the icon and the text: with the text's size, so a phone's larger text keeps its room.
+        gap: Math.round(text().lineHeight / 3),
         // A phone held upright makes a medium or large button a finger's size (`controlHeight`); a small
         // one stays compact (a chip, a tag).
         height: size() === "sm" ? text().lineHeight + 2 * theme.spacing.xs : controlHeight(theme, text().lineHeight + 2 * theme.spacing.xs),
