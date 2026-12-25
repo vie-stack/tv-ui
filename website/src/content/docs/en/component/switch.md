@@ -60,13 +60,13 @@ A `description` is a muted line under the label; in a switch with a `width` it w
   <Switch
     label="Audio description"
     description="A voice tells what happens"
-    width=560
+    width={560}
     justify="space-between"
   />
   <Switch
     label="Data saver"
     description="Smaller pictures"
-    width=560
+    width={560}
     justify="space-between"
   />
 </List>;
