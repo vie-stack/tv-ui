@@ -51,6 +51,27 @@ Một cột cài đặt:
 </List>;
 ```
 
+`description` là một dòng chữ nhạt dưới nhãn; ở switch có `width` nó xuống dòng tối đa hai dòng bên cạnh rãnh:
+
+<tv-preview name="component/switch/descriptions"></tv-preview>
+
+```tsx
+<List orientation="vertical" autofocus>
+  <Switch
+    label="Audio description"
+    description="A voice tells what happens"
+    width={560}
+    justify="space-between"
+  />
+  <Switch
+    label="Data saver"
+    description="Smaller pictures"
+    width={560}
+    justify="space-between"
+  />
+</List>;
+```
+
 ## Props
 
 Nhận mọi prop của [Button của base](/base/button) trừ `children`, `onPress` và `label`, cùng với:
@@ -58,6 +79,7 @@ Nhận mọi prop của [Button của base](/base/button) trừ `children`, `onP
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `label` | `string` | bắt buộc | Chữ bên cạnh rãnh, cũng được đọc lên cùng với trạng thái. |
+| `description` | `string` | | Một dòng chữ nhạt dưới nhãn, cũng được đọc lên. Có `width` thì xuống tối đa hai dòng trong chỗ rãnh chừa lại, rồi bị cắt. |
 | `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền hàng thành `colors.focus` với nhãn màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |
 | `pressed` | `boolean` | | Trạng thái controlled: bật khi là true. |
 | `defaultPressed` | `boolean` | `false` | Trạng thái ban đầu khi uncontrolled. |
@@ -89,7 +111,7 @@ Khi [`usePointer`](/base/pointer) đang chạy:
 
 ## Trợ năng
 
-Khi nhận focus, trình đọc màn hình đọc nhãn và trạng thái, ví dụ `"Autoplay, on"` hoặc `"Autoplay, off"`.
+Khi nhận focus, trình đọc màn hình đọc nhãn và trạng thái, ví dụ `"Autoplay, on"` hoặc `"Autoplay, off"`. Có `description` thì đọc nó sau cùng: `"Audio description, off, A voice tells what happens"`.
 
 ## Adapter
 
@@ -97,4 +119,4 @@ Chạy được trên mọi adapter: nó chỉ được dựng từ các [host c
 
 ## Theme token
 
-`colors.foreground`, `primary`, `primaryForeground`, `muted`, `mutedForeground`, `surface`, `ring`; `typography.fontFamily`, `md` (chiều cao rãnh là `md.lineHeight`, chiều rộng gấp đôi); `spacing.xs`, `sm`, `md`; `radius.md`, `full`; `focus.ringWidth`; `motion.duration`, `motion.easing`.
+`colors.foreground`, `primary`, `primaryForeground`, `muted`, `mutedForeground`, `surface`, `ring`; `typography.fontFamily`, `sm` (mô tả), `md` (chiều cao rãnh là `md.lineHeight`, chiều rộng gấp đôi); `spacing.xs`, `sm`, `md`; `radius.md`, `full`; `focus.ringWidth`; `motion.duration`, `motion.easing`.

@@ -51,6 +51,27 @@ A settings column:
 </List>;
 ```
 
+A `description` is a muted line under the label; in a switch with a `width` it wraps to two lines beside the track:
+
+<tv-preview name="component/switch/descriptions"></tv-preview>
+
+```tsx
+<List orientation="vertical" autofocus>
+  <Switch
+    label="Audio description"
+    description="A voice tells what happens"
+    width={560}
+    justify="space-between"
+  />
+  <Switch
+    label="Data saver"
+    description="Smaller pictures"
+    width={560}
+    justify="space-between"
+  />
+</List>;
+```
+
 ## Props
 
 Every [base Button](/base/button) prop except `children`, `onPress` and `label` is accepted, plus:
@@ -58,6 +79,7 @@ Every [base Button](/base/button) prop except `children`, `onPress` and `label` 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `label` | `string` | required | Text beside the track, also announced with the state. |
+| `description` | `string` | | A muted line under the label, also announced. With a `width` it wraps to two lines in the room the track leaves, then is cut. |
 | `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the row to `colors.focus` with its label in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |
 | `pressed` | `boolean` | | Controlled state: on when true. |
 | `defaultPressed` | `boolean` | `false` | Initial state when uncontrolled. |
@@ -89,7 +111,7 @@ With [`usePointer`](/base/pointer) running:
 
 ## Accessibility
 
-On focus the announcer reads the label and the state, for example `"Autoplay, on"` or `"Autoplay, off"`.
+On focus the announcer reads the label and the state, for example `"Autoplay, on"` or `"Autoplay, off"`. With a `description`, it comes last: `"Audio description, off, A voice tells what happens"`.
 
 ## Adapters
 
@@ -97,4 +119,4 @@ Works on every adapter: it is built only from [host components](/base/host) and 
 
 ## Theme tokens
 
-`colors.foreground`, `primary`, `primaryForeground`, `muted`, `mutedForeground`, `surface`, `ring`; `typography.fontFamily`, `md` (the track height is `md.lineHeight`, its width twice that); `spacing.xs`, `sm`, `md`; `radius.md`, `full`; `focus.ringWidth`; `motion.duration`, `motion.easing`.
+`colors.foreground`, `primary`, `primaryForeground`, `muted`, `mutedForeground`, `surface`, `ring`; `typography.fontFamily`, `sm` (description), `md` (the track height is `md.lineHeight`, its width twice that); `spacing.xs`, `sm`, `md`; `radius.md`, `full`; `focus.ringWidth`; `motion.duration`, `motion.easing`.
