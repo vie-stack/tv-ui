@@ -650,9 +650,14 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
         }),
       )
     : null;
+  // Made again only for other options: a new look (a theme's color that moves) recolors the rows in place, or the
+  // focused one would go and take the focus with it.
   const rowsView = () => {
-    nodes.length = 0;
-    return m.rows().map(row);
+    const list = m.rows();
+    return untrack(() => {
+      nodes.length = 0;
+      return list.map(row);
+    });
   };
 
   const border = () => k.look().border?.width ?? 0;
