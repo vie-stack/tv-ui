@@ -79,3 +79,22 @@ test("hover keeps the outer row transparent and tints only the switch track", as
   expect(onHover).toHaveBeenLastCalledWith(null);
   expect(track.get("color")).toBe(c.primary);
 });
+
+test("a description is a muted line under the label, announced after the state, in the focus fill's ink while focused, and wraps in the room the track leaves", async () => {
+  const { root } = await mount(() => <Switch label="Autoplay" description="Trailers start by themselves" width={600} justify="space-between" />);
+  const [texts, track] = root.children as [typeof root, typeof root];
+  const [label, description] = texts.children as [typeof root, typeof root];
+  expect([label.text, description.text]).toEqual(["Autoplay", "Trailers start by themselves"]);
+  expect(description.get("color")).toBe(c.mutedForeground);
+  expect(description.props.maxLines).toBe(2);
+  expect(description.props.width).toBe(600 - 2 * darkTheme.spacing.sm - darkTheme.spacing.md - (track.get("width") as number));
+  expect(root.label).toBe("Autoplay, off, Trailers start by themselves");
+  root.focus();
+  expect(description.get("color")).toBe(c.focusForeground);
+  root.press();
+  flush();
+  expect(root.label).toBe("Autoplay, on, Trailers start by themselves");
+  // With no width the switch fits its texts.
+  const fit = await mount(() => <Switch label="Autoplay" description="Trailers" />);
+  expect(fit.root.find((n) => n.text === "Trailers")!.props.width).toBeUndefined();
+});

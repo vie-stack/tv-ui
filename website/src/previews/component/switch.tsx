@@ -16,3 +16,10 @@ export const settings = () => (
     <Switch label="Audio description" disabled />
   </List>
 );
+
+export const descriptions = () => (
+  <List orientation="vertical" autofocus>
+    <Switch label="Audio description" description="A voice tells what happens" width={560} justify="space-between" />
+    <Switch label="Data saver" description="Smaller pictures" width={560} justify="space-between" />
+  </List>
+);
