@@ -153,6 +153,12 @@ A reused row: about 59 ms to update, and 35 ms of frame.
   cuts for 306 titles in one held Down). The adapter keeps the last cut and cuts again only when the text,
   width, `maxLines`, font or `truncate` changes. A size every card reads (a grid's columns, card width, row
   height) is a memo, not a getter through merged props.
+- **Blank text on a page that opens is text waiting for its turn**: @js-stack/renderer rasters lines within a time per
+  frame, and pictures and layout used it up first. LinkFim's old-TV build in headless Chrome slowed 8 times: a text on the
+  screen stayed blank up to 304 ms as the app opened and 81 ms in a held Down; with a time of its own for text (stack PR
+  #61) 30 and 19 ms, the frames as before. What is left shows as bars with the opt-in `textSkeleton(theme)`
+  (`@tv-ui/adapter-<name>/text-skeleton`). A font is not the cause: the starts wait for it before the first frame, and
+  `tvApp` preloads the web fonts under viestack so that wait is short.
 - **Pictures, not script, were the cost of a held Down in a grid (TV trace, Chrome 53)**: 7 new posters a
   step, and a worker's request and the `blob:` decode both cost the page's main thread there (1.85 s of
   4.5 s). The renderer loads at most 6 pictures at once, the newest first, and never loads one that no node

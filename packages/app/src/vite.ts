@@ -13,7 +13,7 @@
 //   Canvas2D fallback;
 // - the default font (Geist 400: its web font, and for adapter "solidtv" its three MSDF atlases, of
 //   which the start loads one; and the 500 and 600 faces of `fontWeights`), served in dev and copied into the build, unless the app's public
-//   folder has its own;
+//   folder has its own; adapter "viestack"'s web fonts preloaded from the page's head (`fontPreload`);
 // - `build.target` es2022.
 //
 // In this repository, `workspace` runs the @tv-ui packages from their sources.
@@ -42,6 +42,13 @@ export interface TvAppOptions {
    * Dev serves every face. Default none.
    */
   fontWeights?: readonly (500 | 600)[];
+  /**
+   * Adapter "viestack": the page asks for the default font's web fonts (the regular face and
+   * `fontWeights`) with `<link rel="preload">`, so they load beside the scripts instead of after them
+   * and the first frame, which waits for them, comes sooner. Set `false` in an app whose start loads
+   * another font (`fontUrl`). Default `true`; none with `font: false`.
+   */
+  fontPreload?: boolean;
   /** This repository's root: the @tv-ui packages run from their sources, so a change shows at once. */
   workspace?: string;
 }
@@ -74,12 +81,14 @@ export function appBase(options: Pick<TvAppOptions, "name" | "baseEnv"> = {}): s
 const outsideDeps = (id: string) => !id.includes("/node_modules/");
 
 /** The page of a canvas app: see the module's comment. */
-function head(adapter: string, background: string, base: string, viewport: boolean) {
-  const tags: { tag: string; attrs?: Record<string, string>; children?: string; injectTo: "head-prepend" | "head" }[] = [];
+function head(adapter: string, background: string, base: string, viewport: boolean, preload: readonly string[]) {
+  const tags: { tag: string; attrs?: Record<string, string | boolean>; children?: string; injectTo: "head-prepend" | "head" }[] = [];
   // No page zoom: on a phone a pinch or a double tap would zoom the canvas (the stage is already sized
   // for it). viewport-fit stays "auto", so the browser keeps the page out of the notch and the home bar.
   if (viewport)
     tags.push({ tag: "meta", attrs: { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" }, injectTo: "head" });
+  // As the start's FontFace asks for them (a font is always fetched in CORS mode), or the browser loads them twice.
+  for (const face of preload) tags.push({ tag: "link", attrs: { rel: "preload", as: "font", type: "font/woff", href: `${base}fonts/${face}.woff`, crossorigin: "" }, injectTo: "head-prepend" });
   tags.push({
     tag: "style",
     injectTo: "head",
@@ -168,9 +177,11 @@ export function tvApp(options: TvAppOptions = {}): Plugin[] {
     },
   };
 
+  const preload =
+    adapter === "viestack" && options.font !== false && options.fontPreload !== false ? ["Geist-Regular", ...(options.fontWeights ?? []).map((weight) => WEIGHT_FACES[weight])] : [];
   const page: Plugin = {
     name: "tv-ui:page",
-    transformIndexHtml: (html) => head(adapter, options.background ?? "#0a0a0a", base, !/name=["']viewport["']/.test(html)),
+    transformIndexHtml: (html) => head(adapter, options.background ?? "#0a0a0a", base, !/name=["']viewport["']/.test(html), preload),
   };
 
   // The app's own public/fonts wins; otherwise the kit's.

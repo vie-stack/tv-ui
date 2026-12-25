@@ -189,6 +189,12 @@ export interface TextProps extends TextPropsExtra {
   children?: string | number | Element;
 }
 
+/** Options of the adapters' opt-in `textSkeleton(theme, options)`: bars in the place of text that is not drawn yet. */
+export interface TextSkeletonOptions {
+  /** A soft sheen that sweeps over the bars, none under reduced motion. Default `true`; `false` keeps the bars still. */
+  shimmer?: boolean;
+}
+
 /**
  * A key pressed while a focusable has focus. `key` is the keyboard event's `key`: a printable
  * character (`"a"`, `"é"`, `" "`) or a key name (`"Enter"`, `"Backspace"`, `"Delete"`,

@@ -59,13 +59,17 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
   // The Pull to Refresh pages' previews alone drag their lists and pull them to refresh, the same way.
   // The Ad Slot pages' previews alone lay their test ads over the canvas (`pagePlace`).
   const id = new URLSearchParams(location.search).get("id") ?? "";
+  // The Text skeleton page's preview alone shows bars for its text, whose font it holds back for a while.
+  const lateText = id.startsWith("app/text-skeleton/");
   const bounce = id.startsWith("app/overscroll/")
     ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/overscroll")]).then(([d, t, o]) => [d.dragScroll, t.touch, o.overscroll()])
     : /^(base|component)\/pull-to-refresh\//.test(id)
       ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/pull-to-refresh")]).then(([d, t, p]) => [d.dragScroll, t.touch, p.pullToRefresh()])
       : /^(base|component)\/ad-slot\//.test(id)
         ? await import("@tv-ui/adapter-solidtv/page-place").then((m) => [m.pagePlace])
-        : [];
+        : lateText
+          ? await import("@tv-ui/adapter-solidtv/text-skeleton").then((m) => [m.textSkeleton(theme)])
+          : [];
   const { render, renderer } = createRendererWith([overlay, focusScope, rightClick, links, hover, clipboard, pasteFiles, image, scroll, fixedFocus, scrollPastEnd, scrollMargin, liveTexture, backdrop, desktop, liveViewport, gestures, ...bounce], undefined, target);
   // borderRadius, border and shadow draw through these shader types, as an app registers them at startup.
   registerDefaultShaders(renderer as Parameters<typeof registerDefaultShaders>[0]);
@@ -90,6 +94,14 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
       if (weight !== 400) addFontFace(family, weight);
     }),
   );
+
+  // That preview asks for the app's font under another name once it has shown its bars.
+  if (lateText)
+    addEventListener("tv-ui:late-font", (e) => {
+      const fontFamily = (e as CustomEvent<string>).detail;
+      if (canvas) void renderer.loadFont("canvas", { fontFamily, fontUrl: `${fonts}Geist-Regular.woff` });
+      else void loadFonts([{ type: "msdf", fontFamily, atlasUrl: `${fonts}Geist-Regular-vi.png`, atlasDataUrl: `${fonts}Geist-Regular-vi.json` }]);
+    });
 
   render(() => {
     useFocusManager();

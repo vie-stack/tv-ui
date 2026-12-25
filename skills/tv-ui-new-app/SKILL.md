@@ -54,6 +54,9 @@ default is the page's `<html lang>`. `startVieStack`'s woff holds every characte
 The kit's themes draw titles and headings semibold (`typography.weight`): an app that wants them so
 loads Geist SemiBold with `weights: [600]` on its start and `fontWeights: [600]` on `tvApp` (Geist
 Medium is `500`); without them they draw regular (docs `new-app.md#weights`).
+Under viestack `tvApp` preloads those web fonts from the page's head; an app that loads another font (`fontUrl`)
+sets `fontPreload: false`. Bars in the place of text not drawn yet are opt-in: `add: [textSkeleton(theme)]`
+(`@tv-ui/adapter-<name>/text-skeleton`, docs `text-skeleton.md`), with the live theme the frame gets.
 
 No `public/fonts` (the preset serves and copies `packages/app/fonts`), no `desktop.ts`,
 `scrollbars.ts`, `focus-memory.ts`, `no-server-functions.ts` or `App.tsx` of its own.

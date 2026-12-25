@@ -22,6 +22,8 @@ export interface FakeGl {
   /** The numbers of the last vertices uploaded, and of the last value set on each uniform by name. */
   vertices: Float32Array;
   uniforms: Map<string, number[]>;
+  /** All that the vertex buffer holds now: its last whole upload with the parts written into it since. */
+  store: Float32Array;
   /**
    * Draw calls into a framebuffer, quads drawn by `drawArrays` (a backdrop's passes; one whose vertex
    * array has attribute 0 off draws nothing and is not counted) and copies of the canvas into a texture.
@@ -64,12 +66,18 @@ export function fakeGl(options: { noFramebuffer?: boolean } = {}): FakeGl {
     frames: 0,
     vertices: new Float32Array(0),
     uniforms: new Map(),
+    store: new Float32Array(0),
     framebufferDraws: 0,
     passes: 0,
     copies: 0,
     framebuffers: new Set(),
   };
-  const vertices = (data: unknown) => void (data instanceof Float32Array && (fake.vertices = data.slice()));
+  const vertices = (data: unknown, offset?: number) => {
+    if (!(data instanceof Float32Array)) return;
+    fake.vertices = data.slice();
+    if (offset === undefined) fake.store = data.slice();
+    else if (offset / 4 + data.length <= fake.store.length) fake.store.set(data, offset / 4);
+  };
 
   let framebuffer: unknown = null;
   // The attributes on in each vertex array (null: the default one).
@@ -124,7 +132,7 @@ export function fakeGl(options: { noFramebuffer?: boolean } = {}): FakeGl {
     copyTexSubImage2D: () => void fake.copies++,
     clear: () => void (framebuffer || fake.frames++),
     bufferData: (_target, data) => vertices(data),
-    bufferSubData: (_target, _offset, data) => vertices(data),
+    bufferSubData: (_target, offset, data) => vertices(data, offset),
     uniform2fv: (at, data) => void fake.uniforms.set(at.name, [...data]),
   };
   const gl: any = new Proxy(
