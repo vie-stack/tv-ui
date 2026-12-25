@@ -267,6 +267,11 @@ real renderer over `test/fake-gl.ts`, a WebGL stand-in that keeps no pixels but 
 uploads, frees and programs. Test there what must not be created or uploaded twice. What is drawn needs
 a browser: compare a page resized while it runs with one loaded at that size.
 
+Text held back is tested there too ("text skeleton"): each probe's `mountSlowText` turns `textSkeleton` on over text
+that cannot be drawn at once (adapter-viestack: a clock that leaves a frame time for one line; adapter-solidtv: a font
+not loaded until `ready()`), and `bars()` reads the bars drawn (adapter-viestack from `gl.store`, the whole vertex
+buffer).
+
 Motion per frame is tested there too ("motion on every frame"): the test steps the animation frames
 itself, in the order they were asked for, as a browser does, then reads how many frames were drawn
 (`gl.frames`) and where the first quad was in each. A component that moves something on every frame gets

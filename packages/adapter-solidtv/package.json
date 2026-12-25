@@ -114,6 +114,10 @@
       "types": "./dist/page-place.d.ts",
       "import": "./dist/page-place.js"
     },
+    "./text-skeleton": {
+      "types": "./dist/text-skeleton.d.ts",
+      "import": "./dist/text-skeleton.js"
+    },
     "./truncate": {
       "types": "./dist/truncate.d.ts",
       "import": "./dist/truncate.js"

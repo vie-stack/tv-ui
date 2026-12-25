@@ -172,6 +172,8 @@ const { render } = await startSolidTV({ languages: ["en", "vi"] });
 await startSolidTV({ glyphs: "vietnamese" });
 ```
 
+The preset also preloads the web fonts for `@tv-ui/adapter-viestack` (`<link rel="preload">` in the page's head, the faces of `fontWeights` too), so they load beside the scripts and the first frame, which waits for them, comes sooner. `tvApp({ fontPreload: false })` leaves it out, for an app that loads another font with `fontUrl`.
+
 `startVieStack` needs neither: its web font holds every character. `glyphsFor(languages)` and `atlasFile(glyphs)` from `@tv-ui/app` give the same choice to an app that loads the font itself.
 
 ### Weights

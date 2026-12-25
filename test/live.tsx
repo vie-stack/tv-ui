@@ -2,19 +2,43 @@
 // over a WebGL canvas that records its calls (./fake-gl). The headless suites (./conformance,
 // ./features) have no GPU to look at.
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Show, createSignal, flush, onCleanup, type Element } from "solid-js";
-import { Backdrop, Box, Dialog, Focusable, List, LiveTexture, Marquee, Sheet, ThemeProvider, createElapsed, createLiveSource, useHost, useViewport, type FocusPlace, type HostAdapter, type HostNode, type LiveTextureSource } from "@tv-ui/base";
+import { For, Show, createSignal, flush, onCleanup, type Element } from "solid-js";
+import { Backdrop, Box, Dialog, Focusable, List, LiveTexture, Marquee, Sheet, Text, ThemeProvider, createElapsed, createLiveSource, useHost, useViewport, type FocusPlace, type HostAdapter, type HostNode, type LiveTextureSource, type TextSkeletonOptions } from "@tv-ui/base";
 import { FocusMask } from "@tv-ui/base/list/focus-mask";
 import { dialogResize } from "@tv-ui/base/dialog/resize";
-import { darkTheme } from "@tv-ui/component";
-import { easingToFunction, type Color, type Easing } from "@tv-ui/core";
+import { darkTheme, lightTheme } from "@tv-ui/component";
+import { liveTheme } from "@tv-ui/component/theme/live";
+import { colorToNumber, easingToFunction, skeletonColor, type Color, type Easing, type ThemeTokens } from "@tv-ui/core";
 import { fakeGl, fakePixels, fakeTextCanvas, type FakeGl } from "./fake-gl";
 
 export interface LiveProbe {
   /** Starts the adapter's renderer on `canvas` with its `liveTexture`, `backdrop`, `liveViewport`, `reveal`, `fixedFocus`, `scrollMargin`, `springScroll`, `overlay` and (unless `motion: false`) `motion`, and renders `ui`. */
   mount(ui: () => Element, canvas: HTMLCanvasElement, options?: { motion?: boolean }): { dispose(): void };
+  /**
+   * The same with the `textSkeleton` extension in `theme`, and text that cannot be drawn at once: held back
+   * until `ready` (a font that loads late, or a renderer with time for one line a frame).
+   */
+  mountSlowText(ui: () => Element, gl: FakeGl, theme: ThemeTokens, options?: TextSkeletonOptions): SlowText;
   /** Whether text is drawn here: an adapter whose renderer needs a font file first has none to load. */
   text: boolean;
+}
+
+/** A bar drawn in the place of a line of text, in stage pixels. */
+export interface TextBar {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Its colors at its left and its right end. */
+  colors: [Color, Color];
+}
+
+export interface SlowText {
+  dispose(): void;
+  /** The bars that show now, top to bottom. */
+  bars(): TextBar[];
+  /** Lets the text be drawn. */
+  ready(): Promise<void> | void;
 }
 
 /** Registers the suite under `describe("live: <name>")`. */
@@ -490,7 +514,7 @@ export function runLive(name: string, probe: LiveProbe): void {
       const FRAME = 1000 / 60;
 
       /** Mounts `ui` on animation frames the test steps itself: in the order they were asked for, promises settled after each, as a browser runs them. */
-      async function stepped(ui: () => Element, options?: { motion?: boolean }) {
+      async function stepped<A extends { dispose(): void }>(ui: () => Element, options?: { motion?: boolean }, start?: (gl: FakeGl) => A) {
         const gl = fakeGl();
         let queue: [number, (t: number) => void][] = [];
         let id = 0;
@@ -499,7 +523,7 @@ export function runLive(name: string, probe: LiveProbe): void {
         vi.stubGlobal("cancelAnimationFrame", (h: number) => void (queue = queue.filter(([i]) => i !== h)));
         vi.stubGlobal("document", Object.assign(new EventTarget(), { hidden: false, baseURI: "http://localhost/", createElement: () => fakeTextCanvas(), getElementById: () => null }));
         vi.stubGlobal("window", new EventTarget());
-        const app = probe.mount(ui, gl.canvas, options);
+        const app = (start?.(gl) ?? probe.mount(ui, gl.canvas, options)) as A;
         stop = () => app.dispose();
         flush();
         const frame = async (after: number) => {
@@ -522,7 +546,7 @@ export function runLive(name: string, probe: LiveProbe): void {
           }
           return { drawn: gl.frames - before, steps: at.slice(1).map((x, i) => at[i]! - x) };
         };
-        return { gl, frames };
+        return { gl, frames, app };
       }
 
       // 45 pixels a second at 60 frames: 0.75 a frame, which whole pixels would make 1, 1, 1, 0.
@@ -591,6 +615,106 @@ export function runLive(name: string, probe: LiveProbe): void {
         // Frame 43 comes 15 ms late (the next one 1.7 ms after it); before frame 82 a picture is lost.
         const { steps } = await frames(200, (i) => told(i) + (i === 43 ? 15 : i === 44 ? -15 : i === 82 ? 20 : 0));
         for (const step of steps) expect(Math.abs(step - SPEED / 50)).toBeLessThan(0.05);
+      });
+
+      describe("text skeleton", () => {
+        const LONG = "a man who lost his memory wakes up on an island and has to find the way home before the winter comes for good";
+        const LINES = 14;
+        // Colors as numbers, as the Vite preset makes an app's.
+        const numbers = (theme: ThemeTokens): ThemeTokens => {
+          const colors = { ...theme.colors } as Record<string, unknown>;
+          for (const key of Object.keys(colors)) colors[key] = colorToNumber(colors[key] as Color);
+          return { ...theme, colors: colors as unknown as ThemeTokens["colors"] };
+        };
+        const [dark, pale] = [numbers(darkTheme), numbers(lightTheme)];
+
+        /** Titles, a text of two lines at most and a button under them, their text held back. */
+        async function page(options?: TextSkeletonOptions) {
+          const [light, setLight] = createSignal(false);
+          const theme = liveTheme(() => (light() ? pale : dark));
+          let host!: HostAdapter;
+          let button!: HostNode;
+          let made = 0;
+          const ui = () => {
+            host = useHost();
+            return (
+              <Box x={100} y={50} width={600} height={900} direction="column">
+                <For each={Array.from({ length: LINES }, (_, i) => `title ${i}`)}>
+                  {(title) => (
+                    <Text fontSize={20} lineHeight={30}>
+                      {title}
+                    </Text>
+                  )}
+                </For>
+                <Text width={300} maxLines={2} fontSize={20} lineHeight={30}>
+                  {LONG}
+                </Text>
+                <Focusable autofocus label="Play" width={200} height={60} ref={(n: HostNode) => ((button = n), made++)} />
+              </Box>
+            );
+          };
+          const live = await stepped(ui, undefined, (gl) => probe.mountSlowText(ui, gl, theme, options));
+          await live.frames(3);
+          return { ...live, setLight, theme, place: () => host.bounds!(button), focused: () => host.activeNode?.() === button, made: () => made };
+        }
+
+        test("a bar shows in the place of each line not drawn yet, then the text, with no layout jump and the focus kept", async () => {
+          const { app, frames, place, focused, made } = await page();
+          const bars = app.bars();
+          // The last text shows two lines at most: two bars, no wider than its width, as tall as its letters.
+          const last = bars.slice(-2);
+          expect(last.map((b) => [b.x, b.y, b.height])).toEqual([
+            [100, 50 + LINES * 30 + 5, 20],
+            [100, 50 + LINES * 30 + 35, 20],
+          ]);
+          for (const b of last) {
+            expect(b.width).toBeGreaterThan(200);
+            expect(b.width).toBeLessThanOrEqual(300);
+          }
+          // Each title still to come has its own.
+          expect(bars.at(-3)).toMatchObject({ x: 100, y: 50 + (LINES - 1) * 30 + 5, height: 20 });
+          const before = place();
+          expect(before.y).toBe(50 + (LINES + 2) * 30);
+          expect(focused()).toBe(true);
+          await app.ready();
+          await frames(LINES + 6);
+          expect(app.bars()).toEqual([]);
+          expect(place()).toEqual(before);
+          expect(focused()).toBe(true);
+          expect(made()).toBe(1);
+        });
+
+        test("its sheen moves; with shimmer false the bars hold still in the skeleton color, and a new theme recolors them in place", async () => {
+          const moving = await page();
+          const seen = new Set<string>();
+          for (let i = 0; i < 6; i++) {
+            await moving.frames(1);
+            seen.add(moving.app.bars().at(-1)!.colors.join());
+          }
+          // A faint sheen: a frame may move it by less than one step of a color.
+          expect(seen.size).toBeGreaterThan(1);
+          stop?.();
+          const { app, frames, setLight, focused, made } = await page({ shimmer: false });
+          expect(app.bars().at(-1)!.colors).toEqual([skeletonColor(darkTheme), skeletonColor(darkTheme)]);
+          setLight(true);
+          flush();
+          await frames(2);
+          expect(app.bars().at(-1)!.colors).toEqual([skeletonColor(lightTheme), skeletonColor(lightTheme)]);
+          expect(focused()).toBe(true);
+          expect(made()).toBe(1);
+        });
+
+        test("under reduced motion the bars hold still", async () => {
+          const theme = { ...dark, motion: { ...dark.motion, reduced: true } };
+          const ui = () => (
+            <Box width={600} height={600} direction="column">
+              <For each={Array.from({ length: LINES }, (_, i) => `title ${i}`)}>{(title) => <Text fontSize={20} lineHeight={30}>{title}</Text>}</For>
+            </Box>
+          );
+          const { app, frames } = await stepped(ui, undefined, (gl) => probe.mountSlowText(ui, gl, theme));
+          await frames(3);
+          expect(app.bars().at(-1)!.colors).toEqual([skeletonColor(darkTheme), skeletonColor(darkTheme)]);
+        });
       });
     });
   });

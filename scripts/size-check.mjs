@@ -47,7 +47,7 @@ const write = process.argv.includes("--write");
 // app that does not use one must not ship any of them. So do the navigation components (a folder in
 // base and component, a file in core), and @tv-ui/app (the app setup), which only the app-* apps import.
 const FEATURE =
-  /\/(input\/(context-menu|touch-menu|edit-menu|tokens)|select\/search|number-input\/scrub|number-scrub|scroll-bar|keyboard\/layouts|keyboard-layouts|edit-commands|text-tokens|image|icon|icons|avatar|badge|tag|label|highlight|carousel|grid-layout|grid-edit|progress|spinner|skeleton|shimmer|motion|alert|empty|overlay|dialog|alert-dialog|sheet|popover|tooltip|notification|toast|focus-mask|marquee|link|split-pane|collapsible|color-picker|tree-view|live-texture|overscroll|ad-slot)\/|\/dist\/(icon|avatar|badge|highlight|highlight-mark|image|carousel|grid)\.js$|\/(progress|loop|motion|marquee|feedback|scroll|drag-scroll|gesture-debug|touch|focus-entry|focus-visible|fixed-focus|mask-slide|scroll-past-end|scroll-margin|spring-scroll|overscroll|truncate|live-viewport|live-texture|desktop|pointer-target|gestures|page-place|zoom-pan)\.js$|\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/adapter-viestack\/dist\/(overlay|focus-scope|clipboard|paste-files|hover|right-click|reveal)\.js$|\/adapter-(solidtv|viestack)\/dist\/links\.js$|\/dist\/(tabs|pagination|stepper|menu|sidebar|navigation)\/|\/core\/dist\/(tabs|pagination|stepper|menu|popup|tree|focus-group|split-pane|collapsible|color-picker)\.js|\/(packages|@tv-ui)\/app\/dist\//;
+  /\/(input\/(context-menu|touch-menu|edit-menu|tokens)|select\/search|number-input\/scrub|number-scrub|scroll-bar|keyboard\/layouts|keyboard-layouts|edit-commands|text-tokens|image|icon|icons|avatar|badge|tag|label|highlight|carousel|grid-layout|grid-edit|progress|spinner|skeleton|shimmer|motion|alert|empty|overlay|dialog|alert-dialog|sheet|popover|tooltip|notification|toast|focus-mask|marquee|link|split-pane|collapsible|color-picker|tree-view|live-texture|overscroll|ad-slot)\/|\/dist\/(icon|avatar|badge|highlight|highlight-mark|image|carousel|grid)\.js$|\/(progress|loop|motion|marquee|feedback|scroll|drag-scroll|gesture-debug|touch|focus-entry|focus-visible|fixed-focus|mask-slide|scroll-past-end|scroll-margin|spring-scroll|overscroll|truncate|text-skeleton|live-viewport|live-texture|desktop|pointer-target|gestures|page-place|zoom-pan)\.js$|\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/adapter-viestack\/dist\/(overlay|focus-scope|clipboard|paste-files|hover|right-click|reveal)\.js$|\/adapter-(solidtv|viestack)\/dist\/links\.js$|\/dist\/(tabs|pagination|stepper|menu|sidebar|navigation)\/|\/core\/dist\/(tabs|pagination|stepper|menu|popup|tree|focus-group|split-pane|collapsible|color-picker)\.js|\/(packages|@tv-ui)\/app\/dist\//;
 // Paths of components a plain app does not use: their modules must be shaken out.
 const UNUSED = /\/(radio|slider|rating|select|number-input|otp-input|keyboard)\/|\/core\/dist\/(range|slider|choice|select|number|otp|keyboard)\.js$|\/component\/dist\/theme\/desktop\.js$/;
 // The opt-in keyboard layouts: only an app named keyboard-<something> may hold them (keyboard.tsx,
@@ -90,6 +90,9 @@ const PULL_TO_REFRESH = /\/adapter-(solidtv|viestack)\/dist\/pull-to-refresh\.js
 // The adapter's truncate extension (text cut after every character that fits before the ellipsis):
 // only the apps named for it (truncate, viestack-truncate) and the app-* defaults may hold it.
 const TRUNCATE = /\/adapter-(solidtv|viestack)\/dist\/truncate\.js$/;
+// The adapter's text skeleton extension (bars in the place of text not drawn yet): only the apps named for it
+// (text-skeleton, viestack-text-skeleton) may hold it; @tv-ui/app's starts do not turn it on.
+const TEXT_SKELETON = /\/adapter-(solidtv|viestack)\/dist\/text-skeleton\.js$/;
 // The adapter's links extension: only the apps named for it (links, viestack-links) and the Link apps
 // built on it (link-menu, link-status) may hold it; a Link without it must not.
 const LINKS = /\/adapter-(solidtv|viestack)\/dist\/links\.js$/;
@@ -337,6 +340,10 @@ for (const file of apps) {
   if (feature !== "truncate" && !DEFAULTS.test(name)) {
     const held = r.modules.filter((m) => TRUNCATE.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains the truncate extension it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (feature !== "text-skeleton") {
+    const held = r.modules.filter((m) => TEXT_SKELETON.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the text skeleton it does not import:\n    ${held.join("\n    ")}`);
   }
   if (!/^(links|viestack-links|link-menu|link-status)$/.test(name)) {
     const held = r.modules.filter((m) => LINKS.test(m.replaceAll("\\", "/")));

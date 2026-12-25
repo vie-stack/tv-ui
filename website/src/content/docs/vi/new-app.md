@@ -172,6 +172,8 @@ const { render } = await startSolidTV({ languages: ["en", "vi"] });
 await startSolidTV({ glyphs: "vietnamese" });
 ```
 
+Preset còn tải trước các web font cho `@tv-ui/adapter-viestack` (`<link rel="preload">` trong head của trang, cả các mặt chữ của `fontWeights`), nên chúng tải song song với script và khung hình đầu, vốn chờ phông, đến sớm hơn. `tvApp({ fontPreload: false })` bỏ việc này, cho ứng dụng tải phông khác bằng `fontUrl`.
+
 `startVieStack` không cần cả hai: web font của nó có mọi ký tự. `glyphsFor(languages)` và `atlasFile(glyphs)` từ `@tv-ui/app` cho cùng lựa chọn đó với ứng dụng tự tải phông.
 
 ### Độ đậm
