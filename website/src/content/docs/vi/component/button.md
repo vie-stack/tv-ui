@@ -63,6 +63,17 @@ Các số trong ngoặc là giá trị với các theme mặc định.
 
 Trên điện thoại cầm dọc (theme từ `narrowTheme`), nút `md` hoặc `lg` cao ít nhất 36 pixel CSS, vừa một đầu ngón tay (`controlHeight` và `NARROW_CONTROL_HEIGHT` trong `@tv-ui/core`), chữ vẫn căn giữa; nút `sm` vẫn gọn, dành cho chip và tag. TV, máy tính và máy tính bảng giữ chiều cao như trên.
 
+
+## Biểu tượng
+
+`icon` vẽ một biểu tượng hoặc ảnh nhỏ trước chữ; nó nhận kích thước cần vẽ:
+
+<tv-preview name="component/button/icon"></tv-preview>
+
+```tsx
+<Button icon={(size) => <Icon icon={search} size={size} />}>Search</Button>;
+```
+
 ## Props
 
 Nhận mọi prop của [Button của base](/base/button) (`onPress`, `disabled`, `label` và mọi prop của [Box](/base/host#box)), cùng với:
@@ -70,6 +81,7 @@ Nhận mọi prop của [Button của base](/base/button) (`onPress`, `disabled`
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `children` | `string` | bắt buộc | Chữ trên nút. |
+| `icon` | `(size: number) => Element` | | Vẽ một biểu tượng hoặc ảnh nhỏ trước chữ, cao bằng `size` (chiều cao dòng của `size`). Không được đọc lên. |
 | `variant` | `"primary" \| "secondary" \| "ghost" \| "danger"` | `"primary"` | Bộ màu, xem ở trên. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Cỡ chữ, chiều cao và padding, xem ở trên. |
 | `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền nút thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |

@@ -1,4 +1,4 @@
-import { Show, createSignal, omit } from "solid-js";
+import { Show, createSignal, omit, type Element } from "solid-js";
 import { stateLabel, focusFill, focusFills, focusRing, hoverTint, noRing } from "@tv-ui/core";
 import { Box, Button, HOVER_TINT, Text, createToggle, useFocusVisible, type ButtonProps, type OmitProps, type ToggleStateProps } from "@tv-ui/base";
 import { useTheme } from "../theme";
@@ -11,6 +11,8 @@ export interface SwitchProps extends ToggleStateProps, OmitProps<ButtonProps, "c
    * in the room the track leaves, then is cut.
    */
   description?: string;
+  /** Draws an icon or a small picture before the label, `size` high and wide (the label's line). Not announced. */
+  icon?: (size: number) => Element;
   /**
    * How the row shows focus: `"fill"` takes the theme's focus fill (`colors.focus`, its label
    * `colors.focusForeground`), `"ring"` a `surface` fill and the focus ring outside it. Default: the
@@ -19,12 +21,12 @@ export interface SwitchProps extends ToggleStateProps, OmitProps<ButtonProps, "c
   focusStyle?: "fill" | "ring";
 }
 
-/** A styled on/off switch: label (a description under it), then a track whose knob slides right when on. Focus fills the row (or rings it). */
+/** A styled on/off switch: label (an icon before it, a description under it), then a track whose knob slides right when on. Focus fills the row (or rings it). */
 export function Switch(props: SwitchProps) {
   const theme = useTheme();
   const c = theme.colors;
   const [on, toggle] = createToggle(props);
-  const rest = omit(props, "pressed", "defaultPressed", "onPressedChange", "label", "description", "states", "focusStyle", "onFocusChange", "onHover");
+  const rest = omit(props, "pressed", "defaultPressed", "onPressedChange", "label", "description", "icon", "states", "focusStyle", "onFocusChange", "onHover");
   const fills = () => focusFills(theme, props.focusStyle);
   const shown = useFocusVisible();
   const [focused, setFocused] = createSignal(false);
@@ -41,11 +43,28 @@ export function Switch(props: SwitchProps) {
   };
   const ink = () => (fills() && focused() && shown() ? focusFill(theme).ink : undefined);
   /** The width the description has beside the track; undefined: the switch fits its texts. */
-  const room = () => (typeof props.width === "number" ? Math.max(0, props.width - 2 * theme.spacing.sm - theme.spacing.md - trackWidth) : undefined);
+  const room = () => (typeof props.width === "number" ? Math.max(0, props.width - 2 * theme.spacing.sm - theme.spacing.md - trackWidth - (props.icon ? text.lineHeight + theme.spacing.sm : 0)) : undefined);
   const name = () => (
     <Text fontFamily={theme.typography.fontFamily} fontSize={text.fontSize} lineHeight={text.lineHeight} color={ink() ?? c.foreground}>
       {props.label}
     </Text>
+  );
+  const texts = () => (
+    <Show when={props.description} fallback={name()}>
+      <Box direction="column">
+        {name()}
+        <Text
+          fontFamily={theme.typography.fontFamily}
+          fontSize={theme.typography.sm.fontSize}
+          lineHeight={theme.typography.sm.lineHeight}
+          color={ink() ?? c.mutedForeground}
+          width={room()}
+          maxLines={room() === undefined ? undefined : 2}
+        >
+          {props.description!}
+        </Text>
+      </Box>
+    </Show>
   );
   return (
     <Button
@@ -77,20 +96,13 @@ export function Switch(props: SwitchProps) {
         props.onHover?.(event);
       }}
     >
-      <Show when={props.description} fallback={name()}>
-        <Box direction="column">
-          {name()}
-          <Text
-            fontFamily={theme.typography.fontFamily}
-            fontSize={theme.typography.sm.fontSize}
-            lineHeight={theme.typography.sm.lineHeight}
-            color={ink() ?? c.mutedForeground}
-            width={room()}
-            maxLines={room() === undefined ? undefined : 2}
-          >
-            {props.description!}
-          </Text>
-        </Box>
+      <Show when={props.icon} fallback={texts()}>
+        {(icon) => (
+          <Box direction="row" align="center" gap={theme.spacing.sm}>
+            {icon()(text.lineHeight)}
+            {texts()}
+          </Box>
+        )}
       </Show>
       <Box
         width={trackWidth}

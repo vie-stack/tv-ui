@@ -63,6 +63,17 @@ Numbers in brackets are for the default themes.
 
 On a phone held upright (a theme from `narrowTheme`) an `md` or `lg` button is at least 36 CSS pixels tall, a finger's size (`controlHeight` and `NARROW_CONTROL_HEIGHT` in `@tv-ui/core`), its text still centered; an `sm` button stays compact, for chips and tags. A TV, a desktop and a tablet keep the heights above.
 
+
+## Icon
+
+An `icon` draws an icon or a small picture before the text; it is given the size to draw:
+
+<tv-preview name="component/button/icon"></tv-preview>
+
+```tsx
+<Button icon={(size) => <Icon icon={search} size={size} />}>Search</Button>;
+```
+
 ## Props
 
 Every [base Button](/base/button) prop (`onPress`, `disabled`, `label` and every [Box](/base/host#box) prop) is accepted, plus:
@@ -70,6 +81,7 @@ Every [base Button](/base/button) prop (`onPress`, `disabled`, `label` and every
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `children` | `string` | required | The text on the button. |
+| `icon` | `(size: number) => Element` | | Draws an icon or a small picture before the text, `size` high (the line height of its `size`). Not announced. |
 | `variant` | `"primary" \| "secondary" \| "ghost" \| "danger"` | `"primary"` | Color scheme, see above. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Text size, height and padding, see above. |
 | `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the button to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |

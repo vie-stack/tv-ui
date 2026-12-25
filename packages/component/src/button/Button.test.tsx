@@ -1,4 +1,6 @@
 import { expect, test, vi } from "vitest";
+import { createSignal, flush } from "solid-js";
+import { Box } from "@tv-ui/base";
 import { mount } from "@tv-ui/adapter-test";
 import { NARROW_CONTROL_HEIGHT, narrowTheme } from "@tv-ui/core";
 import { ThemeProvider, darkTheme } from "../theme";
@@ -101,4 +103,20 @@ test("on a phone held upright a medium or large button is a finger's size, a sma
   // A TV keeps its line with spacing.xs above and below.
   const { root } = await mount(() => <Button size="lg">More</Button>);
   expect(root.get("height")).toBe(darkTheme.typography.lg.lineHeight + 2 * darkTheme.spacing.xs);
+});
+
+test("an icon is drawn before the text, as high as its line, and comes and goes in place; it is not announced", async () => {
+  const [on, setOn] = createSignal(true);
+  const icon = (size: number) => <Box width={size} height={size} color="#123456ff" />;
+  const { root } = await mount(() => (
+    <Button size="sm" icon={on() ? icon : undefined}>
+      Play
+    </Button>
+  ));
+  expect(root.children.map((n) => n.kind)).toEqual(["box", "text"]);
+  expect(root.children[0]!.get("height")).toBe(darkTheme.typography.sm.lineHeight);
+  expect(root.label).toBe("Play");
+  setOn(false);
+  flush();
+  expect(root.children.map((n) => n.kind)).toEqual(["text"]);
 });
