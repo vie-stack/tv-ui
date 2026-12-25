@@ -1,5 +1,5 @@
 import { controlHeight, focusFill, focusFills, focusRing, noRing } from "@tv-ui/core";
-import { createSignal, omit } from "solid-js";
+import { createSignal, omit, type Element } from "solid-js";
 import { Button as BaseButton, Text, useFocusVisible, type ButtonProps as BaseButtonProps, type OmitProps } from "@tv-ui/base";
 import { useTheme } from "../theme";
 
@@ -9,6 +9,8 @@ export type ButtonSize = "sm" | "md" | "lg";
 export interface ButtonProps extends OmitProps<BaseButtonProps, "children"> {
   /** Text shown on the button. Also announced, unless `label` is set. */
   children: string;
+  /** Draws an icon or a small picture before the text, `size` high and at most as wide (the text's line). Not announced. */
+  icon?: (size: number) => Element;
   variant?: ButtonVariant;
   size?: ButtonSize;
   /**
@@ -26,7 +28,7 @@ export interface ButtonProps extends OmitProps<BaseButtonProps, "children"> {
  */
 export function Button(props: ButtonProps) {
   const theme = useTheme();
-  const rest = omit(props, "children", "variant", "size", "label", "focusStyle", "onFocusChange");
+  const rest = omit(props, "children", "icon", "variant", "size", "label", "focusStyle", "onFocusChange");
   const shown = useFocusVisible();
   const [focused, setFocused] = createSignal(false);
   const fills = () => focusFills(theme, props.focusStyle);
@@ -53,6 +55,8 @@ export function Button(props: ButtonProps) {
         // Without a width the button fits its text (the padding centers it); with one, the text is centered.
         justify: props.width === undefined ? "start" : "center",
         align: "center",
+        // Between the icon and the text: with the text's size, so a phone's larger text keeps its room.
+        gap: Math.round(text().lineHeight / 3),
         // A phone held upright makes a medium or large button a finger's size (`controlHeight`); a small
         // one stays compact (a chip, a tag).
         height: size() === "sm" ? text().lineHeight + 2 * theme.spacing.xs : controlHeight(theme, text().lineHeight + 2 * theme.spacing.xs),
@@ -74,6 +78,7 @@ export function Button(props: ButtonProps) {
       }}
       {...rest}
     >
+      {props.icon?.(text().lineHeight)}
       <Text
         fontFamily={theme.typography.fontFamily}
         fontSize={text().fontSize}

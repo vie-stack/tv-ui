@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { flush } from "solid-js";
 import { hoverTint } from "@tv-ui/core";
-import { HOVER_TINT, usePointer } from "@tv-ui/base";
+import { Box, HOVER_TINT, usePointer } from "@tv-ui/base";
 import { mount } from "@tv-ui/adapter-test";
 import { ThemeProvider, darkTheme } from "../theme";
 import { Switch } from "./Switch";
@@ -97,4 +97,16 @@ test("a description is a muted line under the label, announced after the state, 
   // With no width the switch fits its texts.
   const fit = await mount(() => <Switch label="Autoplay" description="Trailers" />);
   expect(fit.root.find((n) => n.text === "Trailers")!.props.width).toBeUndefined();
+});
+
+test("an icon is drawn before the label, as high as its line, and the description wraps in what it leaves; it is not announced", async () => {
+  const icon = vi.fn((size: number) => <Box width={size} height={size} color="#123456ff" />);
+  const { root } = await mount(() => <Switch label="Autoplay" description="Trailers" icon={icon} width={600} justify="space-between" />);
+  const line = darkTheme.typography.md.lineHeight;
+  expect(icon).toHaveBeenCalledWith(line);
+  const [lead, track] = root.children as [typeof root, typeof root];
+  expect(lead.children[0]!.get("width")).toBe(line);
+  const description = root.find((n) => n.text === "Trailers")!;
+  expect(description.props.width).toBe(600 - 2 * darkTheme.spacing.sm - darkTheme.spacing.md - (track.get("width") as number) - line - darkTheme.spacing.sm);
+  expect(root.label).toBe("Autoplay, off, Trailers");
 });

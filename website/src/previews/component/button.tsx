@@ -1,5 +1,6 @@
 // Live versions of the examples on docs/component/button.
-import { Button, List } from "@tv-ui/component";
+import { Button, Icon, List } from "@tv-ui/component";
+import { search } from "@tv-ui/component/icons";
 
 export const usage = () => <Button autofocus onPress={() => console.log("play")}>Play</Button>;
 
@@ -18,6 +19,12 @@ export const sizes = () => (
     <Button size="md">Play</Button>
     <Button size="lg">Start watching</Button>
   </List>
+);
+
+export const icon = () => (
+  <Button autofocus icon={(size) => <Icon icon={search} size={size} />}>
+    Search
+  </Button>
 );
 
 export const accessibility = () => (

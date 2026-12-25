@@ -80,6 +80,7 @@ Nhận mọi prop của [Button của base](/base/button) trừ `children`, `onP
 | --- | --- | --- | --- |
 | `label` | `string` | bắt buộc | Chữ bên cạnh rãnh, cũng được đọc lên cùng với trạng thái. |
 | `description` | `string` | | Một dòng chữ nhạt dưới nhãn, cũng được đọc lên. Có `width` thì xuống tối đa hai dòng trong chỗ rãnh chừa lại, rồi bị cắt. |
+| `icon` | `(size: number) => Element` | | Vẽ một biểu tượng hoặc ảnh nhỏ trước nhãn, cao và rộng bằng `size` (`md.lineHeight`). Không được đọc lên. |
 | `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền hàng thành `colors.focus` với nhãn màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |
 | `pressed` | `boolean` | | Trạng thái controlled: bật khi là true. |
 | `defaultPressed` | `boolean` | `false` | Trạng thái ban đầu khi uncontrolled. |
