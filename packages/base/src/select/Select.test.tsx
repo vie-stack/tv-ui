@@ -1,4 +1,6 @@
 import { expect, test, vi } from "vitest";
+import { createSignal, flush } from "solid-js";
+import type { Color } from "@tv-ui/core";
 import { mount, type TestHost, type TestNode } from "@tv-ui/adapter-test";
 import { Select, type SelectLabelPress, type SelectProps } from "./Select";
 import { selectSearch } from "./search";
@@ -235,4 +237,25 @@ test("a long value and long options keep to one line, cut with an ellipsis, and 
   expect(label!.text.endsWith("…")).toBe(true);
   expect(first!.label).toBe(`${long}, selected, 1 of 2`);
   expect(texts(second!)).toEqual(["short.ts"]);
+});
+
+test("a new look while the menu is open recolors the options in place: the focused one stays, and OK chooses it", async () => {
+  const [color, setColor] = createSignal<Color>("#ff0000ff");
+  const onValueChange = vi.fn();
+  const mounted = await mount(() => <Select autofocus label="Country" items={countries} defaultValue="Chile" onValueChange={onValueChange} look={{ textColor: color(), focusTextColor: color(), checkColor: color() }} />);
+  await Promise.resolve();
+  const { host } = mounted;
+  host.key("enter");
+  await settle();
+  host.key("down");
+  const list = rows(host);
+  const colorOf = (n: TestNode) => [...n.walk()].find((x) => x.kind === "text")!.props.color;
+  expect(host.focused()).toBe(list[2]);
+  setColor("#00ff00ff");
+  flush();
+  expect(rows(host)).toEqual(list);
+  expect(host.focused()).toBe(list[2]);
+  expect([colorOf(list[0]!), colorOf(list[2]!)]).toEqual(["#00ff00ff", "#00ff00ff"]);
+  host.key("enter");
+  expect(onValueChange).toHaveBeenLastCalledWith("China", { value: "China", label: "China" });
 });
