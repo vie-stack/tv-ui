@@ -1,5 +1,5 @@
 import { controlHeight, focusFill, focusFills, focusRing, noRing } from "@tv-ui/core";
-import { Show, createSignal, omit, type Element } from "solid-js";
+import { createSignal, omit, type Element } from "solid-js";
 import { Button as BaseButton, Text, useFocusVisible, type ButtonProps as BaseButtonProps, type OmitProps } from "@tv-ui/base";
 import { useTheme } from "../theme";
 
@@ -78,7 +78,7 @@ export function Button(props: ButtonProps) {
       }}
       {...rest}
     >
-      <Show when={props.icon}>{(icon) => icon()(text().lineHeight)}</Show>
+      {props.icon?.(text().lineHeight)}
       <Text
         fontFamily={theme.typography.fontFamily}
         fontSize={text().fontSize}
