@@ -57,7 +57,7 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
   // The Overscroll page's previews alone drag their lists (the mouse and a finger) and bounce them past
   // their ends, loaded for them only, so every other preview scrolls as before.
   // The Pull to Refresh pages' previews alone drag their lists and pull them to refresh, the same way.
-  // The Swipe Row pages' previews alone drag, with a finger too.
+  // The Swipe Row and Swipe Pad pages' previews alone drag, with a finger too.
   // The Ad Slot pages' previews alone lay their test ads over the canvas (`pagePlace`).
   const id = new URLSearchParams(location.search).get("id") ?? "";
   // The Text skeleton page's preview alone shows bars for its text, whose font it holds back for a while.
@@ -66,7 +66,7 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
     ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/overscroll")]).then(([d, t, o]) => [d.dragScroll, t.touch, o.overscroll()])
     : /^(base|component)\/pull-to-refresh\//.test(id)
       ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/pull-to-refresh")]).then(([d, t, p]) => [d.dragScroll, t.touch, p.pullToRefresh()])
-      : /^(base|component)\/swipe-row\//.test(id)
+      : /^(base|component)\/swipe-(row|pad)\//.test(id)
         ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch")]).then(([d, t]) => [d.dragScroll, t.touch])
       : /^(base|component)\/ad-slot\//.test(id)
         ? await import("@tv-ui/adapter-solidtv/page-place").then((m) => [m.pagePlace])

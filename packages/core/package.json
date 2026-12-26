@@ -51,6 +51,10 @@
       "types": "./dist/pull-to-refresh/index.d.ts",
       "import": "./dist/pull-to-refresh/index.js"
     },
+    "./swipe-pad": {
+      "types": "./dist/swipe-pad/index.d.ts",
+      "import": "./dist/swipe-pad/index.js"
+    },
     "./swipe-row": {
       "types": "./dist/swipe-row/index.d.ts",
       "import": "./dist/swipe-row/index.js"
