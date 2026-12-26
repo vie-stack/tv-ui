@@ -42,13 +42,13 @@ import { DOM, domWindow } from "./dom-stage";
 // Events on the canvas: under TV_RENDERER=dom it is the DOM renderer's root, a happy-dom element, which takes its own events.
 const CanvasEvent: typeof Event = DOM ? (domWindow().Event as unknown as typeof Event) : Event;
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), overscrollNotches: overscroll({ notches: true }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 /** A wheel event as a browser makes it: its fields are getters on the prototype, not own fields. */
 class FakeWheel extends CanvasEvent {
   #d: [number, number, number, number];
-  #m: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean };
-  constructor(x: number, y: number, dx: number, dy: number, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean } = {}) {
+  #m: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean; legacy?: number };
+  constructor(x: number, y: number, dx: number, dy: number, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean; legacy?: number } = {}) {
     super("wheel", { cancelable: true });
     this.#d = [x, y, dx, dy];
     this.#m = mods;
@@ -67,6 +67,12 @@ class FakeWheel extends CanvasEvent {
   }
   get deltaMode() {
     return 0;
+  }
+  get wheelDeltaX() {
+    return this.#m.legacy && Math.trunc(-this.#d[2] * this.#m.legacy);
+  }
+  get wheelDeltaY() {
+    return this.#m.legacy && Math.trunc(-this.#d[3] * this.#m.legacy);
   }
   get ctrlKey() {
     return !!this.#m.ctrl;
