@@ -77,6 +77,7 @@ export const FEATURES = [
   "springScroll",
   "overscroll",
   "overscrollTouch",
+  "overscrollNotches",
   "pullToRefresh",
   "pullToRefreshTouch",
   "liveViewport",
@@ -112,6 +113,7 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   springScroll: "spring-scroll",
   overscroll: "overscroll",
   overscrollTouch: "overscroll",
+  overscrollNotches: "overscroll",
   pullToRefresh: "pull-to-refresh",
   pullToRefreshTouch: "pull-to-refresh",
   liveViewport: "live-viewport",
@@ -201,8 +203,8 @@ export interface FeatureApp {
   doubleClick(x: number, y: number): Promise<void>;
   /** A remote key held down for `ms` (the page hears its repeats), then let go; then the scrolls it starts end. */
   hold(name: string, ms: number): Promise<void>;
-  /** The wheel turns over (x, y), by pixels, with optional modifier keys. */
-  wheel(x: number, y: number, deltaX: number, deltaY: number, options?: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean }): Promise<void>;
+  /** The wheel turns over (x, y), by pixels, with optional modifier keys; then `ms` pass (600 by default; 16 for a gesture's events). */
+  wheel(x: number, y: number, deltaX: number, deltaY: number, options?: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean; ms?: number }): Promise<void>;
   /**
    * A finger (`finger`, 1 by default) touches, moves (then `ms` pass: 32 by default, two frames) and lifts, as a phone's
    * browser reports it (a tap's own mouse events too). `time` is when the browser made the event (its
@@ -3582,6 +3584,94 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.wheel(960, 200, 0, 120);
       await a.wait(32);
       expect(m.history.every((o) => Math.abs(o - 920) < 1e-3)).toBe(true);
+      cleanup();
+    });
+
+    spec("overscroll: a trackpad's momentum that runs into the end bounces once and the page rests there while its events go on, a sideways wobble moves no rail, and a swipe along the rail pulls the rail alone", async () => {
+      const { refs, ui } = bouncePage();
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            {ui()}
+            <ScrollBar target={() => refs.page} x={1904} y={0} height={1080} show="never" />
+            <ScrollBar target={() => refs.rail} orientation="horizontal" x={0} y={796} width={1920} show="never" />
+          </Box>
+        ),
+        ["scroll", "dragScroll", "overscroll", "motion"],
+      );
+      await a.focus(refs.rows[0]!);
+      const page = metricsOf(a, refs.page!);
+      const rail = metricsOf(a, refs.rail!, "horizontal");
+      // Along the rail, past its start: the rail alone.
+      for (let i = 0; i < 8; i++) await a.wheel(960, 600, -30.5, 2, { ms: 16 });
+      expect(rail.get().offset).toBeLessThan(-30);
+      await a.wait(1000);
+      expect(rail.get().offset).toBeCloseTo(0, 3);
+      expect(page.history.every((o) => o === 0)).toBe(true);
+      rail.history.length = 0;
+      // Over the rail: fingers, then the momentum, whose events get smaller and smaller, each fourth with a sideways wobble.
+      for (let i = 0; i < 6; i++) await a.wheel(960, 600, 1, 50.5, { ms: 16 });
+      const ends: number[] = [];
+      for (let d = 60, i = 0; d > 0.5; d *= 0.95, i++) {
+        await a.wheel(960, 300, i % 4 === 3 ? -d : -1, i % 4 === 3 ? 1 : d + 0.01, { ms: 16 });
+        ends.push(page.get().offset);
+      }
+      const most = Math.max(...ends);
+      expect(most).toBeGreaterThan(930);
+      expect(most).toBeLessThan(920 + 1080 * 0.25);
+      // Back at the end well before the momentum's last event, and still there.
+      const back = ends.findIndex((o, i) => i > ends.indexOf(most) && Math.abs(o - 920) < 1e-3);
+      expect(back).toBeGreaterThan(0);
+      expect(ends.length - back).toBeGreaterThan(15);
+      expect(ends.slice(back).every((o) => Math.abs(o - 920) < 1e-3)).toBe(true);
+      expect(rail.history.every((o) => o === 0)).toBe(true);
+      cleanup();
+    });
+
+    spec("overscroll: with notches, a mouse wheel's notch at the end takes the page a little past it and it springs back; a turn back takes it home, then scrolls; with input touch it stops at the end", async () => {
+      const at = async (extension: FeatureName) => {
+        const { refs, ui } = bouncePage();
+        const a = await mount(
+          () => (
+            <Box width={1920} height={1080}>
+              {ui()}
+              <ScrollBar target={() => refs.page} x={1904} y={0} height={1080} show="never" />
+            </Box>
+          ),
+          ["scroll", "dragScroll", extension, "motion"],
+        );
+        await a.focus(refs.rows[0]!);
+        return { a, m: metricsOf(a, refs.page!) };
+      };
+      const p = await at("overscrollNotches");
+      // At the start, up: past it, and back.
+      await p.a.wheel(960, 200, 0, -120);
+      expect(Math.min(...p.m.history)).toBeLessThan(-15);
+      await p.a.wait(600);
+      expect(p.m.get().offset).toBeCloseTo(0, 3);
+      springsBack(p.m.history, 0);
+      // A quick spin, past the end by half the limit at most, then a notch back scrolls the page.
+      for (let i = 0; i < 40; i++) await p.a.wheel(960, 200, 0, 120, { ms: 32 });
+      const most = Math.max(...p.m.history);
+      expect(most).toBeGreaterThan(940);
+      expect(most).toBeLessThanOrEqual(920 + 1080 * 0.25 * 0.5 + 1);
+      // A notch back takes it home first, the next scrolls it.
+      await p.a.wheel(960, 200, 0, -120, { ms: 200 });
+      expect(p.m.get().offset).toBeCloseTo(920, 3);
+      await p.a.wheel(960, 200, 0, -120);
+      expect(p.m.get().offset).toBeCloseTo(800, 0);
+      // Trackpad events back and on in one frame, from past the end: never left there.
+      await p.a.wheel(960, 200, 0, 300);
+      for (let i = 0; i < 6; i++) await p.a.wheel(960, 200, 0, 40.5, { ms: 16 });
+      expect(p.m.get().offset).toBeGreaterThan(950);
+      await p.a.wheel(960, 200, 0, -400.5, { ms: 0 });
+      await p.a.wheel(960, 200, 0, -3.5, { ms: 0 });
+      await p.a.wait(600);
+      expect(p.m.get().offset).toBeLessThanOrEqual(920.001);
+      cleanup();
+      const t = await at("overscrollTouch");
+      for (const d of [-120, -20.5]) await t.a.wheel(960, 200, 0, d);
+      expect(t.m.history.every((o) => o === 0)).toBe(true);
       cleanup();
     });
 

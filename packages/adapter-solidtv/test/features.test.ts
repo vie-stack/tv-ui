@@ -37,7 +37,7 @@ import { pagePlace } from "../src/page-place";
 import { liveViewport } from "../src/live-viewport";
 import { scrolled } from "../src/view";
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), overscrollNotches: overscroll({ notches: true }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 const CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93 };
 
@@ -249,7 +249,7 @@ runFeatures("solidtv", {
       },
       async wheel(x, y, deltaX, deltaY, options = {}) {
         win.dispatchEvent(
-          Object.assign(new Event("wheel"), {
+          Object.assign(Object.defineProperty(new Event("wheel"), "timeStamp", { value: performance.now() }), {
             deltaX,
             deltaY,
             deltaMode: 0,
@@ -263,7 +263,7 @@ runFeatures("solidtv", {
             shiftKey: !!options.shift,
           }),
         );
-        await wait(600);
+        await wait(options.ms ?? 600);
       },
       cssScale(scale) {
         css = scale;

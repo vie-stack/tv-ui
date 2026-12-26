@@ -1042,10 +1042,10 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `packages/adapter-solidtv/test/spring-scroll.test.ts`; size apps `spring-scroll` (vs `reveal`) and
   `viestack-spring-scroll` (vs `viestack-reveal`), and only they may hold it (`SPRING_SCROLL` in
   `scripts/size-check.mjs`); the app-* starts do not turn it on (an app adds it).
-- Overscroll is opt-in and the pointer's alone: the adapter's `overscroll({ all, input, limit })`
+- Overscroll is opt-in and the pointer's alone: the adapter's `overscroll({ all, input, notches, limit })`
   (`@tv-ui/adapter-<name>/overscroll`, applying `scroll`; docs `website/src/content/docs/en/overscroll.md`,
   with its previews `website/src/previews/app/overscroll.tsx`, which the site's stage gives `dragScroll`,
-  `touch` and `overscroll()` for that page alone) lets a finger's or a mouse's drag, its fling and a
+  `touch` and `overscroll({ notches: true })` for that page alone) lets a finger's or a mouse's drag, its fling and a
   trackpad pull a list past its start or end as a rubber band, showing empty room, and springs it back on
   release; a glide that runs into an end bounces and settles. Its math and per-list state are core's
   (`@tv-ui/core/overscroll`, `packages/core/src/overscroll/index.ts`: `overscrollResist`, `overscrollSpring`, `createOverscroll`,
@@ -1059,7 +1059,12 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   adapter-solidtv: a wheel event of no delta, which stops a glide, after the release), and a glide that runs
   into an end is read from where the list shows each frame and bounces. The keys never take a list past an end and a key puts one back at once; only the
   dragged list bounces (a sideways pull at a rail's end leaves the page still); a trackpad gesture bounces
-  its own list, and a new one at a list's end goes on to the list around it as before. `all: false`
+  its own list, and a new one at a list's end goes on to the list around it as before; a trackpad springs back `OVERSCROLL_WHEEL_IDLE` after its last event, or as soon as
+  its events shrink one after another (the system's momentum after the fingers lift, or one that runs into the
+  end: core's `overscrollWheel`, which both adapters feed each wheel event before their own), the rest of that
+  momentum taken and moving nothing, so a list is never held stretched by it; a mouse wheel's notch bounces only
+  with `notches: true` (`Overscroll.notch`, default off); an event off the gesture's axis moves no other list. Unit tests `describe("overscroll wheel")`, specs "overscroll: a trackpad's momentum…" and
+  "overscroll: with notches…" (the probes' `overscrollNotches`; their wheel takes `ms`, the time to run after it). `all: false`
   limits it to lists with `overscroll` (`HostListProps.overscroll`); `overscroll={false}` opts a list out.
   One finger drives a drag at a time on both adapters, and a second never holds the page still (core's
   `createFingers`, `packages/core/src/scroll-bar/fingers.ts`): the newest finger down drives, one that rests gives

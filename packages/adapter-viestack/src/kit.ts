@@ -262,6 +262,7 @@ export interface WheelLike {
   shiftKey?: boolean;
   wheelDeltaX?: number;
   wheelDeltaY?: number;
+  timeStamp?: number;
 }
 
 /** A key as the page hands it over: real (from the remote or a keyboard) unless `isTrusted` is false. */
