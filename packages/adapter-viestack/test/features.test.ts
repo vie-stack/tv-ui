@@ -42,7 +42,7 @@ import { DOM, domWindow } from "./dom-stage";
 // Events on the canvas: under TV_RENDERER=dom it is the DOM renderer's root, a happy-dom element, which takes its own events.
 const CanvasEvent: typeof Event = DOM ? (domWindow().Event as unknown as typeof Event) : Event;
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), overscrollNotches: overscroll({ notches: true }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 /** A wheel event as a browser makes it: its fields are getters on the prototype, not own fields. */
 class FakeWheel extends CanvasEvent {
@@ -315,8 +315,8 @@ runFeatures("viestack", {
         return e.defaultPrevented;
       },
       async wheel(x, y, deltaX, deltaY, options = {}) {
-        canvas.dispatchEvent(new FakeWheel(x, y, deltaX, deltaY, options));
-        await wait(600);
+        canvas.dispatchEvent(Object.defineProperty(new FakeWheel(x, y, deltaX, deltaY, options), "timeStamp", { value: performance.now() }));
+        await wait(options.ms ?? 600);
       },
       cssScale: (scale) => void (css = scale),
       async touchStart(x, y, finger = 1, time) {

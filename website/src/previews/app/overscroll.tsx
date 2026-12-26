@@ -1,6 +1,6 @@
 // Live versions of the examples on the Overscroll page (docs/overscroll). The site's stage turns on
 // drag scrolling, touch and the `overscroll` extension for this page's previews only: drag a list (the
-// mouse or a finger) past its start or end, or scroll a trackpad past it, and let go.
+// mouse or a finger) past its start or end, or scroll a trackpad or a mouse wheel past it, and let go.
 import { createSignal } from "solid-js";
 import { Box, Button, List, Switch, Text, useTheme, type HostNode } from "@tv-ui/component";
 import { ScrollBar } from "@tv-ui/component/scroll-bar";
@@ -39,7 +39,7 @@ export const usage = () => {
         <ScrollBar target={list} x={884} height={560} show="scroll" />
       </Box>
       <Hint x={960} y={160} width={540}>
-        Drag a list past its start or end, with the mouse or a finger, or scroll a trackpad past it: empty room shows there, and it springs back when you let go. A fling into an end bounces.
+        Drag a list past its start or end, with the mouse or a finger, or scroll a trackpad or a mouse wheel past it: empty room shows there, and it springs back when you let go. A fling into an end bounces.
       </Hint>
     </Box>
   );

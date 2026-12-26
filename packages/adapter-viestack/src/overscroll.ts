@@ -10,8 +10,8 @@
 // `@tv-ui/adapter-viestack/overscroll`. It applies `scroll` when missing.
 import type { Node } from "@js-stack/renderer";
 import { microtask, type Orientation } from "@tv-ui/core";
-import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
-import { canScroll, dragLock, eventTime, keepSample, maxScroll, samplesAlong, wheelAlong, wheelKind, wheelPixels, type PressSample } from "@tv-ui/core/scroll-bar";
+import { createOverscroll, overscrollPointer, overscrollWheel } from "@tv-ui/core/overscroll";
+import { canScroll, dragLock, eventTime, keepSample, samplesAlong, wheelAlong, wheelKind, wheelPixels, type PressSample } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll } from "@tv-ui/base";
 import { internalOf, metas, shown, type WheelLike } from "./kit";
 import { areasAt, layerAt, scroll, scrollMetrics, stageRatio } from "./scroll";
@@ -26,12 +26,14 @@ export interface OverscrollOptions {
    * ends). Default `"any"`.
    */
   input?: "any" | "touch";
+  /**
+   * With `input: "any"`, whether a mouse wheel's notches bounce a list too: one more notch at an end takes
+   * the list a little past it, and it springs back. Default false: a notch stops at the end.
+   */
+  notches?: boolean;
   /** The most a list goes past its end, as a share of its view. Default `OVERSCROLL_LIMIT` (0.25). */
   limit?: number;
 }
-
-/** Wheel events this close together (in milliseconds) are one gesture (as the wheel counts them). */
-const GESTURE = 150;
 
 interface Area {
   node: Node;
@@ -45,7 +47,7 @@ interface Area {
  * `overscroll={false}` keeps it from bouncing. It needs `dragScroll` for drags; the wheel needs `scroll`.
  */
 export function overscroll(options: OverscrollOptions = {}): HostAdapterExtension {
-  const { all = true, input = "any", limit } = options;
+  const { all = true, input = "any", notches = false, limit } = options;
   return (base) => {
     const adapter = base.scroll ? base : scroll(base);
     const host = adapter.scroll;
@@ -173,14 +175,12 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       },
     });
 
-    // The wheel: a gesture stays with the list that took it, as the wheel keeps it.
-    let gesture: Area | undefined;
-    let gestureEnd: ReturnType<typeof setTimeout> | undefined;
-    const latch = (area: Area | undefined) => {
-      gesture = area;
-      clearTimeout(gestureEnd);
-      if (area) gestureEnd = setTimeout(() => (gesture = undefined), GESTURE);
-    };
+    const turn = overscrollWheel<Node, Area>(os, {
+      metrics: (node) => scrollMetrics(k, node),
+      on: (node) => on(node, false),
+      has: (area) => wheelAreas.has(area),
+      notches,
+    });
     k.addLayer({
       // Just before the wheel's (10): a list past an end takes the delta first.
       order: 9.9,
@@ -195,22 +195,7 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
           const raw = wheelAlong(wheelInput, a.o);
           return raw === 0 ? 0 : wheelPixels(raw, wheelInput.deltaMode, scrollMetrics(k, a.node).viewport / ratio) * ratio;
         };
-        const lists = gesture && wheelAreas.has(gesture) ? [gesture] : areasAt(k, wheelAreas, p.x, p.y);
-        let atEnd: Area | undefined;
-        for (const a of lists) {
-          const d = delta(a);
-          if (d === 0) continue;
-          latch(a);
-          // A list past an end takes the delta (back towards the end first); else the wheel scrolls it.
-          if (os.active(a.node)) return on(a.node, false) && os.wheel(a.node, a.o, d, notch, false);
-          const m = scrollMetrics(k, a.node);
-          if ((d > 0 && m.offset < maxScroll(m) - 0.5) || (d < 0 && m.offset > 0.5)) return;
-          atEnd ??= a;
-        }
-        // Every list there at its end: the innermost begins to be pulled.
-        if (!atEnd) return latch(undefined);
-        latch(atEnd);
-        return on(atEnd.node, false) && os.wheel(atEnd.node, atEnd.o, delta(atEnd), notch, true);
+        return turn(() => areasAt(k, wheelAreas, p.x, p.y), delta, notch, eventTime(w.timeStamp, performance.now()));
       },
     });
     // A key puts every list back at its end at once: the keys never move a list past one.

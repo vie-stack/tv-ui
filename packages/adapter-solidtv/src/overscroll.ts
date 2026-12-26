@@ -11,8 +11,8 @@
 import { createEffect, getOwner, onCleanup, runWithOwner } from "solid-js";
 import { ElementNode, rootNode } from "@solidtv/solid";
 import { microtask, type Orientation } from "@tv-ui/core";
-import { createOverscroll, overscrollPointer } from "@tv-ui/core/overscroll";
-import { canScroll, dragLock, eventTime, keepSample, maxScroll, samplesAlong, wheelAlong, wheelKind, wheelPixels, type PressSample } from "@tv-ui/core/scroll-bar";
+import { createOverscroll, overscrollPointer, overscrollWheel } from "@tv-ui/core/overscroll";
+import { canScroll, dragLock, eventTime, keepSample, samplesAlong, wheelAlong, wheelKind, wheelPixels, type PressSample } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll, PointerOptions, TargetFilter } from "@tv-ui/base";
 import { inTopLayer } from "./layer";
 import { listHooks } from "./list-hooks";
@@ -32,15 +32,17 @@ export interface OverscrollOptions {
    * ends). Default `"any"`.
    */
   input?: "any" | "touch";
+  /**
+   * With `input: "any"`, whether a mouse wheel's notches bounce a list too: one more notch at an end takes
+   * the list a little past it, and it springs back. Default false: a notch stops at the end.
+   */
+  notches?: boolean;
   /** The most a list goes past its end, as a share of its view. Default `OVERSCROLL_LIMIT` (0.25). */
   limit?: number;
 }
 
 /** A browser's mouse events after a touch come within this many ms (as drag scrolling counts them). */
 const AFTER = 1000;
-/** Wheel events this close together (in milliseconds) are one gesture (as the wheel counts them). */
-const GESTURE = 150;
-
 interface Area {
   node: ElementNode;
   o: Orientation;
@@ -53,7 +55,7 @@ interface Area {
  * `overscroll={false}` keeps it from bouncing. It needs `dragScroll` for drags; the wheel needs `scroll`.
  */
 export function overscroll(options: OverscrollOptions = {}): HostAdapterExtension {
-  const { all = true, input = "any", limit } = options;
+  const { all = true, input = "any", notches = false, limit } = options;
   return (base) => {
     const adapter = base.scroll ? base : scroll(base);
     const host = adapter.scroll!;
@@ -212,14 +214,12 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
         up(eventTime(e.timeStamp, performance.now()));
       };
 
-      // The wheel: a gesture stays with the list that took it, as the wheel keeps it.
-      let gesture: Area | undefined;
-      let gestureEnd: ReturnType<typeof setTimeout> | undefined;
-      const latch = (area: Area | undefined) => {
-        gesture = area;
-        clearTimeout(gestureEnd);
-        if (area) gestureEnd = setTimeout(() => (gesture = undefined), GESTURE);
-      };
+      const turn = overscrollWheel<ElementNode, Area>(os, {
+        metrics: scrollMetrics,
+        on: (node) => on(node, false),
+        has: (area) => wheelAreas.has(area),
+        notches,
+      });
       let point = [NaN, NaN];
       const onWheel = (e: WheelEvent) => {
         if (quiet || ignoreTarget?.(e.target) || e.ctrlKey) return;
@@ -233,25 +233,8 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
           return raw === 0 ? 0 : wheelPixels(raw, e.deltaMode, scrollMetrics(a.node, a.o).viewport * ratio()) / ratio();
         };
         const size = (a: Area) => (a.node.parent!.width || 0) * (a.node.parent!.height || 0);
-        const lists =
-          gesture && wheelAreas.has(gesture)
-            ? [gesture]
-            : [...wheelAreas].filter((a) => a.node.parent && shown(a.node) && inside(a.node.parent, x, y) && inTopLayer(a.node, x, y)).sort((a, b) => size(a) - size(b));
-        let atEnd: Area | undefined;
-        for (const a of lists) {
-          const d = delta(a);
-          if (d === 0) continue;
-          latch(a);
-          // A list past an end takes the delta (back towards the end first); else the wheel scrolls it.
-          if (os.active(a.node)) return void (on(a.node, false) && os.wheel(a.node, a.o, d, notch, false) && e.stopImmediatePropagation());
-          const m = scrollMetrics(a.node, a.o);
-          if ((d > 0 && m.offset < maxScroll(m) - 0.5) || (d < 0 && m.offset > 0.5)) return;
-          atEnd ??= a;
-        }
-        // Every list there at its end: the innermost begins to be pulled.
-        if (!atEnd) return latch(undefined);
-        latch(atEnd);
-        if (on(atEnd.node, false) && os.wheel(atEnd.node, atEnd.o, delta(atEnd), notch, true)) e.stopImmediatePropagation();
+        const areas = () => [...wheelAreas].filter((a) => a.node.parent && shown(a.node) && inside(a.node.parent, x, y) && inTopLayer(a.node, x, y)).sort((a, b) => size(a) - size(b));
+        if (turn(areas, delta, notch, eventTime(e.timeStamp, performance.now()))) e.stopImmediatePropagation();
       };
       // A key puts every list back at its end at once: the keys never move a list past one.
       const onKey = () => os.settle();
@@ -271,7 +254,6 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       return () => {
         // The app is going: its lists are not moved again.
         for (const [type, fn, opts] of listeners) window.removeEventListener(type, fn, opts);
-        latch(undefined);
       };
     }
 

@@ -21,7 +21,13 @@ export const OVERSCROLL_SPRING = 0.014;
 /** How long, in milliseconds, after a trackpad's last event past the end the content springs back. */
 export const OVERSCROLL_WHEEL_IDLE = 120;
 
-/** The share of the limit a glide that runs into the end bounces out at most. */
+/** Wheel events closer together than this, in milliseconds, are one gesture (a trackpad's swipe and its momentum). */
+export const OVERSCROLL_GESTURE = 150;
+
+/** The share of a mouse wheel's notch the content bounces out by, before the rubber band holds it back. */
+export const OVERSCROLL_NOTCH = 0.6;
+
+/** The share of the limit a glide that runs into the end, or a wheel's notches, bounce out at most. */
 export const OVERSCROLL_BOUNCE = 0.5;
 
 /**
@@ -105,11 +111,22 @@ export interface Overscroll<N> {
   /** The pull (signed, as `past`) that shows the list where it is past an end; 0 when it is not. */
   held(node: N): number;
   /**
-   * A wheel's (a trackpad's) `delta` over the list, the offset's way: a list past an end takes it (back
-   * towards the end first); `atEnd`, a list at its end that scrolls no further begins to be pulled. A
-   * notch (`notch`) never pulls. Returns whether it took the delta.
+   * A trackpad's `delta` over the list, the offset's way: a list past an end takes it (back towards the
+   * end first); `atEnd`, a list at its end that scrolls no further begins to be pulled. Returns whether
+   * it took the delta.
    */
-  wheel(node: N, o: Orientation, delta: number, notch: boolean, atEnd: boolean): boolean;
+  wheel(node: N, o: Orientation, delta: number, atEnd: boolean): boolean;
+  /**
+   * A trackpad's fingers let go, or its momentum ran into the end, at `velocity` (the offset's way): the
+   * list goes on a little from where it shows and springs back.
+   */
+  fling(node: N, o: Orientation, velocity: number): void;
+  /**
+   * A mouse wheel's notch of `delta` (the offset's way) over a list at that end. With `out` it bounces out
+   * by a share of the notch and springs back; notches that follow add to it, held to half the limit. A
+   * notch back the other way takes a list past an end home quicker. Returns whether it took the notch.
+   */
+  notch(node: N, o: Orientation, delta: number, out: boolean): boolean;
   /** Whether the list is past an end (pulled, held or springing back). */
   active(node: N): boolean;
   /** Every list past an end that is not pulled or springing back (held by a press that took none of them) springs back. */
@@ -127,6 +144,8 @@ interface State {
   stop?: () => void;
   idle?: ReturnType<typeof setTimeout>;
   pulled?: boolean;
+  /** Back at its end since this frame ({@link createOverscroll}'s `home`). */
+  back?: boolean;
 }
 
 /**
@@ -142,17 +161,31 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
     s.stop = undefined;
     clearTimeout(s.idle);
     s.idle = undefined;
-    s.pulled = false;
+    s.pulled = s.back = false;
   };
   const finish = (node: N, s: State, at = s.edge) => {
     halt(s);
     states.delete(node);
     platform.scrollTo(node, s.o, at);
   };
+  /** Which way out the end it is at lies: 1 its end, -1 its start. */
+  const sideOf = (s: State) => (s.edge > 0 ? 1 : -1);
   const show = (node: N, s: State, past: number) => {
     s.past = past;
     s.shown = overscrollResist(past, s.viewport, limit);
     place(node, s);
+  };
+  /**
+   * Puts a list back at its end. The state goes with the next frame, which shows it there: what scrolls the
+   * list reads its place once a frame, so a wheel's event before that would scroll it from where it
+   * showed, past the end, and could leave it there.
+   */
+  const home = (node: N, s: State) => {
+    halt(s);
+    s.past = s.shown = 0;
+    s.back = true;
+    place(node, s);
+    s.stop = platform.frames(() => finish(node, s));
   };
   const spring = (node: N, s: State, velocity: number) => {
     halt(s);
@@ -165,7 +198,7 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
       start ??= glideStart(time, since);
       const t = time - start;
       const x = path.past(t);
-      if (path.done(t) || Math.sign(x) !== way) return finish(node, s);
+      if (path.done(t) || Math.sign(x) !== way) return home(node, s);
       s.shown = x;
       s.past = overscrollPast(x, s.viewport, limit);
       place(node, s);
@@ -177,6 +210,23 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
     halt(s);
     s.edge = edge;
     return s;
+  };
+  /** The state of a list that is at the end `way` leads to, begun there; none when it scrolls on, or not at all. */
+  const atEndOf = (node: N, o: Orientation, way: number): State | undefined => {
+    const m = platform.metrics(node, o);
+    const edge = way > 0 ? maxScroll(m) : 0;
+    return canScroll(m) && Math.abs(m.offset - edge) <= 1 ? begin(node, o, edge, m.viewport) : undefined;
+  };
+  const fling = (node: N, o: Orientation, velocity: number) => {
+    let s = states.get(node);
+    if (!s) {
+      const m = platform.metrics(node, o);
+      if (!velocity || !canScroll(m)) return;
+      s = begin(node, o, velocity > 0 ? maxScroll(m) : 0, m.viewport);
+    }
+    // The farthest it goes out is `velocity / (omega * e)`: held to a share of the limit.
+    const most = s.viewport * limit * OVERSCROLL_BOUNCE * OVERSCROLL_SPRING * Math.E;
+    spring(node, s, Math.sign(velocity) * Math.min(Math.abs(velocity) * overscrollSlope(s.past, s.viewport, limit), most));
   };
 
   return {
@@ -202,13 +252,24 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
       return true;
     },
     bounce(node, o, velocity) {
-      if (!velocity || states.has(node)) return;
-      const m = platform.metrics(node, o);
-      if (!canScroll(m)) return;
-      const s = begin(node, o, velocity > 0 ? maxScroll(m) : 0, m.viewport);
-      // The farthest it goes out is `velocity / (omega * e)`: held to a share of the limit.
-      const most = m.viewport * limit * OVERSCROLL_BOUNCE * OVERSCROLL_SPRING * Math.E;
-      spring(node, s, Math.sign(velocity) * Math.min(Math.abs(velocity), most));
+      if (!states.has(node)) fling(node, o, velocity);
+    },
+    fling,
+    notch(node, o, delta, out) {
+      const held = states.get(node);
+      if (held && sideOf(held) * delta < 0) {
+        // Back towards the end: it goes there first, in a time of `shown / (2 * omega * delta)`; the next one scrolls it.
+        if (!held.back) spring(node, held, held.shown && (2 * delta - held.shown) * OVERSCROLL_SPRING);
+        return true;
+      }
+      const s = out && (held ?? atEndOf(node, o, delta));
+      // Without `out`, one further out leaves a list on its way home alone.
+      if (!s) return !!held;
+      // As far out as a share of the notch, less the nearer it shows to the most a bounce goes.
+      const most = s.viewport * limit * OVERSCROLL_BOUNCE;
+      const by = overscrollResist(delta * OVERSCROLL_NOTCH, s.viewport, limit) * Math.max(0, 1 - Math.abs(s.shown) / most);
+      spring(node, s, by * OVERSCROLL_SPRING * Math.E);
+      return true;
     },
     hold() {
       states.forEach((s) => {
@@ -217,24 +278,16 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
       });
     },
     held: (node) => states.get(node)?.past ?? 0,
-    wheel(node, o, delta, notch, atEnd) {
+    wheel(node, o, delta, atEnd) {
       let s = states.get(node);
-      if (notch || delta === 0) {
-        if (s && notch) finish(node, s);
-        return false;
-      }
-      if (!s) {
-        if (!atEnd) return false;
-        const m = platform.metrics(node, o);
-        const edge = delta > 0 ? maxScroll(m) : 0;
-        if (!canScroll(m) || Math.abs(m.offset - edge) > 1) return false;
-        s = begin(node, o, edge, m.viewport);
-      } else halt(s);
-      const way = Math.sign(s.past || delta);
+      if (delta === 0) return false;
+      if (s?.back) return true;
+      if (s) halt(s);
+      else if (!atEnd || !(s = atEndOf(node, o, delta))) return false;
       const past = s.past + delta;
-      // Back past the end: the list is at it again, and the next delta scrolls it.
-      if (Math.sign(past) !== way) {
-        finish(node, s);
+      // Back past the end: the list is at it again, and the next frame's delta scrolls it.
+      if (Math.sign(past) !== sideOf(s)) {
+        home(node, s);
         return true;
       }
       show(node, s, past);
@@ -379,5 +432,127 @@ export function overscrollPointer<N>(os: Overscroll<N>, platform: OverscrollPoin
       // A press that took no list held still springs back.
       os.free();
     },
+  };
+}
+
+/** A list the wheel scrolls, and its axis. */
+export interface OverscrollWheelArea<N> {
+  node: N;
+  o: Orientation;
+}
+
+/** What {@link overscrollWheel} needs of the adapter beside the state. */
+export interface OverscrollWheelPlatform<N, A extends OverscrollWheelArea<N>> {
+  /** The list's metrics now: `offset` where it shows. */
+  metrics(node: N, o: Orientation): ScrollMetrics;
+  /** Whether the wheel pulls this list past its ends. */
+  on(node: N): boolean;
+  /** Whether the area still takes the wheel. */
+  has(area: A): boolean;
+  /** Whether a mouse wheel's notches bounce a list at its end too. */
+  notches: boolean;
+}
+
+/** Events in a row, each no larger than the last, that make a trackpad's momentum. */
+const MOMENTUM_EVENTS = 4;
+/** The share of its first event's size a momentum has come down to by then. */
+const MOMENTUM_DROP = 0.9;
+
+/**
+ * The wheel's side of {@link createOverscroll}, fed each wheel event before the adapter's own wheel
+ * scrolling; it returns whether it took the event. A gesture (events less than {@link OVERSCROLL_GESTURE}
+ * apart) stays with the list, and so the axis, that took its first event. A trackpad pulls a list at its
+ * end as a rubber band while the fingers move it. A page hears no release, only the momentum the system
+ * sends after it, events that get smaller and smaller: once they do, the list springs back (a momentum
+ * that runs into the end bounces there), and the rest of that momentum does nothing, so the list is never
+ * held past its end by it. A new push, a turn back or a pause begins anew.
+ */
+export function overscrollWheel<N, A extends OverscrollWheelArea<N>>(
+  os: Overscroll<N>,
+  platform: OverscrollWheelPlatform<N, A>,
+): (areas: () => readonly A[], delta: (area: A) => number, notch: boolean, time: number) => boolean {
+  let gesture: A | undefined;
+  let last = -Infinity;
+  // Whether a trackpad made the gesture: one of its deltas may look like a notch.
+  let fine = false;
+  // The momentum: the events since the last that grew, and whether the list has sprung back from it.
+  let run: { time: number; size: number }[] = [];
+  let way = 0;
+  let spent = false;
+  let low = 0;
+  let rises = 0;
+  const reset = () => {
+    run = [];
+    spent = false;
+    rises = 0;
+  };
+  const follow = (delta: number, time: number) => {
+    const size = Math.abs(delta);
+    if (Math.sign(delta) !== way) reset();
+    way = Math.sign(delta);
+    if (spent) {
+      // One larger event may be two of the momentum's in one: two in a row are the fingers again.
+      if (size > low * 1.5 + 2) {
+        if (++rises > 1) reset();
+      } else {
+        rises = 0;
+        low = Math.min(low, size);
+      }
+    }
+    if (run.length > 0 && size > run[run.length - 1]!.size) run = [];
+    run.push({ time, size });
+    // The first and the last few say it all.
+    if (run.length > MOMENTUM_EVENTS * 2) run.splice(1, 1);
+  };
+  /** The momentum's speed, in pixels per millisecond the delta's way; 0 while the fingers may be moving. */
+  const momentum = () => {
+    const n = run.length - 1;
+    if (n < MOMENTUM_EVENTS || run[n]!.size > run[0]!.size * MOMENTUM_DROP) return 0;
+    const recent = run.slice(-MOMENTUM_EVENTS);
+    const sum = recent.reduce((all, e) => all + e.size, 0);
+    return (way * sum) / Math.max(MOMENTUM_EVENTS * 4, recent[recent.length - 1]!.time - run[n - MOMENTUM_EVENTS]!.time);
+  };
+  return (areas, delta, notch, time) => {
+    if (time - last > OVERSCROLL_GESTURE) {
+      gesture = undefined;
+      fine = false;
+      reset();
+    }
+    last = time;
+    if (!notch) fine = true;
+    // The list that scrolls that way, or is past an end; else the innermost of those at their end.
+    let at: A | undefined;
+    let d = 0;
+    let inward = false;
+    let scrolls = false;
+    for (const a of gesture && platform.has(gesture) ? [gesture] : areas()) {
+      const by = delta(a);
+      if (by === 0) continue;
+      const held = os.active(a.node);
+      const m = platform.metrics(a.node, a.o);
+      if (!held && !canScroll(m)) continue;
+      scrolls = !held && (by > 0 ? m.offset < maxScroll(m) - 0.5 : m.offset > 0.5);
+      if (held || scrolls || !at) {
+        at = a;
+        d = by;
+        // Away from the end it is at (or past): the start in the first half of the way, the end in the other.
+        inward = by > 0 !== m.offset > maxScroll(m) / 2;
+      }
+      if (held || scrolls) break;
+    }
+    // An event off the gesture's axis leaves it to its list.
+    if (!at) return false;
+    gesture = at;
+    follow(d, time);
+    if (scrolls || !platform.on(at.node)) return false;
+    if (!fine) return os.notch(at.node, at.o, d, platform.notches);
+    if (spent) return true;
+    // A list pulled back towards its end by the fingers follows them, slowing down or not.
+    const speed = inward ? 0 : momentum();
+    if (speed === 0) return os.wheel(at.node, at.o, d, !os.active(at.node));
+    spent = true;
+    low = Math.abs(d);
+    os.fling(at.node, at.o, speed);
+    return true;
   };
 }

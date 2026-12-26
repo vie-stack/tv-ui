@@ -6,8 +6,10 @@ import {
   overscrollResist,
   overscrollSlope,
   overscrollSpring,
+  overscrollWheel,
   OVERSCROLL_LIMIT,
   OVERSCROLL_WHEEL_IDLE,
+  type OverscrollWheelArea,
 } from ".";
 
 describe("overscroll arithmetic", () => {
@@ -166,34 +168,38 @@ describe("overscroll state", () => {
     expect(list.offset).toBe(2000);
   });
 
-  test("a trackpad at the end pulls, springs back once its events stop, and a notch never pulls", () => {
+  test("a trackpad at the end pulls, and springs back once its events stop", () => {
     const o = createOverscroll(platform);
     list.offset = 1;
-    expect(o.wheel(node, "vertical", -40, true, true)).toBe(false);
-    expect(o.wheel(node, "vertical", -40, false, false)).toBe(false);
-    expect(o.wheel(node, "vertical", -40, false, true)).toBe(true);
-    expect(o.wheel(node, "vertical", -40, false, false)).toBe(true);
+    expect(o.wheel(node, "vertical", -40, false)).toBe(false);
+    expect(o.wheel(node, "vertical", -40, true)).toBe(true);
+    expect(o.wheel(node, "vertical", -40, false)).toBe(true);
     expect(list.offset).toBeLessThan(0);
     vi.advanceTimersByTime(OVERSCROLL_WHEEL_IDLE);
     tick(60);
     expect(list.offset).toBe(0);
     // Back towards the end: it takes the delta, and the list is at the end again.
-    o.wheel(node, "vertical", -40, false, true);
-    expect(o.wheel(node, "vertical", 100, false, false)).toBe(true);
+    o.wheel(node, "vertical", -40, true);
+    expect(o.wheel(node, "vertical", 100, false)).toBe(true);
     expect(list.offset).toBe(0);
+    // More events in the same frame move nothing: the list may still read as past its end.
+    expect(o.active(node)).toBe(true);
+    expect(o.wheel(node, "vertical", 10, false)).toBe(true);
+    expect(list.offset).toBe(0);
+    tick();
     expect(o.active(node)).toBe(false);
   });
 
   test("a list that does not scroll, or is not at that end, is not pulled; a key settles every list", () => {
     const o = createOverscroll(platform);
     list.offset = 500;
-    expect(o.wheel(node, "vertical", 40, false, true)).toBe(false);
+    expect(o.wheel(node, "vertical", 40, true)).toBe(false);
     o.pull(node, "vertical", 2000, 100);
     o.settle();
     expect(list.offset).toBe(2000);
     expect(o.active(node)).toBe(false);
     const small = createOverscroll({ ...platform, metrics: () => ({ content: 500, viewport: 1000, offset: 0 }) });
-    expect(small.wheel(node, "vertical", -10, false, true)).toBe(false);
+    expect(small.wheel(node, "vertical", -10, true)).toBe(false);
     small.bounce(node, "vertical", -1);
     expect(small.active(node)).toBe(false);
   });
@@ -273,5 +279,162 @@ describe("overscroll pointer", () => {
     }
     expect(most).toBeGreaterThan(5);
     expect(list.offset).toBe(2000);
+  });
+});
+
+describe("overscroll wheel", () => {
+  type Area = OverscrollWheelArea<string>;
+  let frames: ((t: number) => void)[] = [];
+  let now = 0;
+  const lists: Record<string, { content: number; viewport: number; offset: number }> = {};
+  const page: Area = { node: "page", o: "vertical" };
+  const rail: Area = { node: "rail", o: "horizontal" };
+  let under: Area[] = [];
+  beforeEach(() => {
+    vi.useFakeTimers();
+    frames = [];
+    now = 1000;
+    lists.page = { content: 3000, viewport: 1000, offset: 2000 };
+    lists.rail = { content: 3000, viewport: 1000, offset: 0 };
+    under = [rail, page];
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** A page and a rail in it, the wheel's own scrolling played by hand, an event a frame. */
+  const setup = (notches = false) => {
+    const os = createOverscroll<string>({
+      metrics: (n) => ({ ...lists[n]! }),
+      scrollTo: (n, _o, offset) => void (lists[n]!.offset = offset),
+      frames: (fn) => {
+        frames.push(fn);
+        return () => void (frames = frames.filter((f) => f !== fn));
+      },
+    });
+    const turn = overscrollWheel<string, Area>(os, { metrics: (n) => ({ ...lists[n]! }), on: () => true, has: () => true, notches });
+    const frame = (n = 1) => {
+      for (let i = 0; i < n; i++) {
+        now += 16;
+        vi.advanceTimersByTime(16);
+        for (const f of [...frames]) f(now);
+      }
+    };
+    const wheel = (dx: number, dy: number, notch = false) => {
+      const took = turn(
+        () => under,
+        (a) => (Math.abs(dx) > Math.abs(dy) ? (a.o === "horizontal" ? dx : 0) : a.o === "vertical" ? dy : 0),
+        notch,
+        now,
+      );
+      if (!took && Math.abs(dy) >= Math.abs(dx)) lists.page!.offset = Math.min(2000, Math.max(0, lists.page!.offset + dy));
+      frame();
+      return took;
+    };
+    return { os, wheel, frame };
+  };
+  /** A momentum's deltas: from `speed` a frame down to 1, in whole pixels, as a system sends them. */
+  const momentum = (speed: number) => {
+    const out: number[] = [];
+    for (let d = speed; d >= 1; d *= 0.95) out.push(Math.round(d));
+    return out;
+  };
+
+  test("a momentum that runs into the end bounces there and is back long before its events stop", () => {
+    const t = setup();
+    lists.page!.offset = 1500;
+    const seen = momentum(60).map((d) => (t.wheel(0, d), lists.page!.offset));
+    const most = Math.max(...seen);
+    expect(most).toBeGreaterThan(2005);
+    expect(most).toBeLessThanOrEqual(2000 + 1000 * OVERSCROLL_LIMIT * 0.5 + 1);
+    // One bounce: once back, the rest of the momentum moves nothing.
+    const back = seen.indexOf(2000, seen.indexOf(most));
+    expect(back - seen.indexOf(most)).toBeLessThan(40);
+    expect(back).toBeLessThan(seen.length - 10);
+    expect(seen.slice(back).every((o) => o === 2000)).toBe(true);
+    expect(t.os.active("page")).toBe(false);
+  });
+
+  test("the fingers hold it past the end; let go, the momentum lets it spring back; a new push pulls again and a turn back scrolls", () => {
+    const t = setup();
+    for (let i = 0; i < 20; i++) t.wheel(0, 20 + (i % 3));
+    const held = lists.page!.offset;
+    expect(held).toBeGreaterThan(2060);
+    for (const d of momentum(20).slice(0, 40)) t.wheel(0, d);
+    expect(lists.page!.offset).toBe(2000);
+    // An event that is two in one is still the momentum; two larger ones in a row are the fingers.
+    t.wheel(0, 9);
+    t.wheel(0, 2);
+    expect(lists.page!.offset).toBe(2000);
+    t.wheel(0, 20);
+    t.wheel(0, 30);
+    t.wheel(0, 40);
+    expect(lists.page!.offset).toBeGreaterThan(2010);
+    for (let i = 0; i < 6; i++) t.wheel(0, -40);
+    expect(lists.page!.offset).toBeLessThan(2000);
+    expect(t.os.active("page")).toBe(false);
+  });
+
+  test("a swipe down with a sideways wobble never moves the rail under it, and one along the rail never the page", () => {
+    const t = setup();
+    lists.page!.offset = 500;
+    for (let i = 0; i < 20; i++) t.wheel(i % 4 === 3 ? -9 : -2, i % 4 === 3 ? 3 : 30);
+    expect(lists.rail!.offset).toBe(0);
+    expect(lists.page!.offset).toBeGreaterThan(500);
+    t.frame(20);
+    lists.page!.offset = 2000;
+    for (let i = 0; i < 10; i++) t.wheel(i % 4 === 3 ? -3 : -30, i % 4 === 3 ? 9 : 2);
+    expect(lists.rail!.offset).toBeLessThan(-20);
+    expect(lists.page!.offset).toBe(2000);
+    t.frame(60);
+    expect(lists.rail!.offset).toBe(0);
+  });
+
+  test("a notch at the end does nothing, or with notches bounces out a little and springs back; a held spin never passes half the limit and one back scrolls at once", () => {
+    const off = setup();
+    expect(off.wheel(0, 120, true)).toBe(false);
+    expect(lists.page!.offset).toBe(2000);
+    // One further out while the list a trackpad pulled springs back leaves it on its way.
+    off.wheel(0, 40);
+    off.frame(12);
+    const out = lists.page!.offset;
+    expect(out).toBeGreaterThan(2000);
+    expect(off.wheel(0, 120, true)).toBe(true);
+    expect(lists.page!.offset).toBeGreaterThan(2000);
+    expect(lists.page!.offset).toBeLessThanOrEqual(out);
+    off.frame(60);
+    expect(lists.page!.offset).toBe(2000);
+    const t = setup(true);
+    const seen: number[] = [];
+    expect(t.wheel(0, 120, true)).toBe(true);
+    for (let i = 0; i < 60; i++) {
+      t.frame();
+      seen.push(lists.page!.offset);
+    }
+    expect(Math.max(...seen)).toBeGreaterThan(2020);
+    expect(lists.page!.offset).toBe(2000);
+    for (let i = 0; i < 60; i++) {
+      t.wheel(0, 120, true);
+      expect(lists.page!.offset).toBeLessThanOrEqual(2000 + 1000 * OVERSCROLL_LIMIT * 0.5 + 1);
+    }
+    expect(lists.page!.offset).toBeGreaterThan(2020);
+    // One back takes it home first, quicker than its spring; the next scrolls it.
+    expect(t.wheel(0, -120, true)).toBe(true);
+    t.frame(8);
+    expect(lists.page!.offset).toBe(2000);
+    expect(t.os.active("page")).toBe(false);
+    expect(t.wheel(0, -120, true)).toBe(false);
+    expect(lists.page!.offset).toBe(1880);
+  });
+
+  test("a trackpad's delta that looks like a notch pulls as the others; a list that fits lets the one around it bounce", () => {
+    const t = setup();
+    for (let i = 0; i < 6; i++) t.wheel(0, 40, i === 3);
+    const at = lists.page!.offset;
+    expect(at).toBeGreaterThan(2040);
+    t.frame(60);
+    lists.inner = { content: 500, viewport: 500, offset: 0 };
+    under = [{ node: "inner", o: "vertical" }, page];
+    t.wheel(0, 40);
+    expect(lists.page!.offset).toBeGreaterThan(2005);
+    expect(lists.inner.offset).toBe(0);
   });
 });
