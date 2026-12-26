@@ -168,6 +168,8 @@ function rasterize(img: HTMLImageElement, w: number, h: number, tint: string | n
   canvas.height = Math.max(1, Math.round(h));
   const g = canvas.getContext("2d");
   if (!g) return null;
+  // Some Android web views hand out a new canvas with an earlier canvas's pixels still in it.
+  g.clearRect(0, 0, canvas.width, canvas.height);
   g.drawImage(img, 0, 0, canvas.width, canvas.height);
   if (tint) {
     // The tint multiplies the colors, then the image's own alpha (times the tint's) cuts it out again.

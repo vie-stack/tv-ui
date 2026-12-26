@@ -250,11 +250,40 @@ describe("adapter-viestack", () => {
     dispose();
   });
 
+  test("an SVG's canvas is cleared before it is drawn: some web views hand one out with an earlier picture in it", async () => {
+    let held = "earlier picture,";
+    const drawn: string[] = [];
+    const canvas = () => ({
+      width: 0,
+      height: 0,
+      getContext: () => ({ clearRect: () => void (held = ""), drawImage: () => void (held += "svg"), fillRect() {} }),
+      toDataURL: () => (drawn.push(held), "data:image/png;base64,a"),
+    });
+    vi.stubGlobal("document", { createElement: (tag: string) => (tag === "canvas" ? canvas() : null) });
+    class Loaded extends EventTarget {
+      naturalWidth = 24;
+      naturalHeight = 24;
+      crossOrigin = "";
+      set src(_: string) {
+        queueMicrotask(() => this.dispatchEvent(new Event("load")));
+      }
+    }
+    vi.stubGlobal("Image", Loaded);
+    try {
+      const { settle, dispose } = await mount(() => <HostImage src="cleared.svg" svg width={14} height={12} />);
+      await settle();
+      expect(drawn).toEqual(["svg"]);
+      dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("an SVG is drawn at its box's size times the pixel ratio, never below 1; its picture keeps the box's size", async () => {
     const sizes: [number, number][] = [];
     // A page with only what drawing a bitmap takes: a canvas that records its size.
     const canvas = () => {
-      const c = { width: 0, height: 0, getContext: () => ({ drawImage: () => sizes.push([c.width, c.height]), fillRect() {} }), toDataURL: () => `data:image/png;base64,${c.width}x${c.height}` };
+      const c = { width: 0, height: 0, getContext: () => ({ clearRect() {}, drawImage: () => sizes.push([c.width, c.height]), fillRect() {} }), toDataURL: () => `data:image/png;base64,${c.width}x${c.height}` };
       return c;
     };
     vi.stubGlobal("document", { createElement: (tag: string) => (tag === "canvas" ? canvas() : null) });
@@ -288,7 +317,7 @@ describe("adapter-viestack", () => {
   });
 
   test("an inline SVG drawn once is there at once for the next node that draws it, not loaded again", async () => {
-    const canvas = () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, fillRect() {} }), toDataURL: () => "data:image/png;base64,a" });
+    const canvas = () => ({ width: 0, height: 0, getContext: () => ({ clearRect() {}, drawImage() {}, fillRect() {} }), toDataURL: () => "data:image/png;base64,a" });
     vi.stubGlobal("document", { createElement: (tag: string) => (tag === "canvas" ? canvas() : null) });
     let loads = 0;
     class Loaded extends EventTarget {
@@ -319,7 +348,7 @@ describe("adapter-viestack", () => {
   test("an SVG is drawn again when the stage takes another pixel ratio (a browser zoom, a pinch), and only then", async () => {
     const sizes: [number, number][] = [];
     const canvas = () => {
-      const c = { width: 0, height: 0, getContext: () => ({ drawImage: () => sizes.push([c.width, c.height]), fillRect() {} }), toDataURL: () => `data:image/png;base64,${c.width}x${c.height}` };
+      const c = { width: 0, height: 0, getContext: () => ({ clearRect() {}, drawImage: () => sizes.push([c.width, c.height]), fillRect() {} }), toDataURL: () => `data:image/png;base64,${c.width}x${c.height}` };
       return c;
     };
     vi.stubGlobal("document", { createElement: (tag: string) => (tag === "canvas" ? canvas() : null) });
@@ -379,7 +408,7 @@ describe("adapter-viestack", () => {
       expect(loads).toEqual([{ width: 300, height: 450 }]);
       dispose();
       // A tint is drawn into a bitmap from the browser's own load: one load, no fetch by the renderer of the file.
-      vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage() {}, fillRect() {} }), toDataURL: () => "data:image/png;base64,tinted" }) });
+      vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ({ clearRect() {}, drawImage() {}, fillRect() {} }), toDataURL: () => "data:image/png;base64,tinted" }) });
       const tinted = await mount(() => <HostImage src="logo.png" color="#ff0000ff" width={100} height={50} />);
       await tinted.settle();
       expect(browserLoads).toEqual(["logo.png"]);
