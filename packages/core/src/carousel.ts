@@ -1,7 +1,7 @@
 // Carousel arithmetic: where the track sits for a selected item, which item a dragged track shows,
 // and the step the arrows take. Sizes are along the carousel's axis, in pixels.
 import { nextListIndex } from "./list";
-import { TOUCH_SLOP } from "./swipe";
+import { TOUCH_SLOP, rubberBand } from "./swipe";
 
 /** Where the selected item sits in the viewport. */
 export type CarouselAlign = "start" | "center";
@@ -40,6 +40,14 @@ export function carouselOffset(g: CarouselGeometry, index: number): number {
   if (g.align === "center") return g.viewport / 2 - (index * pitch(g) + g.itemSize / 2);
   const end = Math.max(0, carouselTrackSize(g) - g.viewport);
   return -Math.min(index * pitch(g), end);
+}
+
+/** Where a track dragged to `offset` shows: past its first or last item it gives less and less, as a rubber band. */
+export function carouselDrag(g: CarouselGeometry, offset: number): number {
+  const first = carouselOffset(g, 0);
+  const last = carouselOffset(g, Math.max(0, g.count - 1));
+  const end = Math.max(last, Math.min(first, offset));
+  return end + rubberBand(offset - end, g.viewport);
 }
 
 /** The item a track at `offset` shows best: the one whose own position is nearest. */

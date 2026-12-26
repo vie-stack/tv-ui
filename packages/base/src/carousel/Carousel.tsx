@@ -2,6 +2,7 @@ import { createContext, createEffect, createMemo, createSignal, omit, onCleanup,
 import {
   TOUCH_SLOP,
   VERTICAL_BIAS,
+  carouselDrag,
   carouselIndexAt,
   carouselLabel,
   carouselOffset,
@@ -65,6 +66,11 @@ export interface CarouselProps extends BoxProps {
   orientation?: Orientation;
   /** Past the last item, continue at the first, and the other way round. */
   loop?: boolean;
+  /**
+   * Dragged past the first or the last item (without `loop`), the track gives less and less and springs back, as a
+   * phone's own pages do. Default `false`: it follows the pointer, and springs back.
+   */
+  rubberBand?: boolean;
   /**
    * Moves to the next item every this many milliseconds, back to the first after the last. Pauses
    * while the carousel has focus or is dragged, and while `setPlaying(false)` holds it. Off by default.
@@ -154,6 +160,7 @@ export function Carousel(props: CarouselProps) {
     "onSelectedChange",
     "orientation",
     "loop",
+    "rubberBand",
     "autoplay",
     "pauseOnFocus",
     "label",
@@ -210,7 +217,7 @@ const FLICK_REST = 100;
  * an end without `loop` so focus can leave; Home/End go to the first and last item; OK presses the
  * selected item. A pointer drags or swipes the track, a tap selects an item, a tap on the selected
  * one presses it. A drag of a fifth of an item, `SNAP_DISTANCE` (50) CSS pixels at most, or a flick moves on;
- * a shorter one springs back. A finger that moves less than `TOUCH_SLOP` CSS pixels still taps.
+ * a shorter one springs back, and past the first or the last item (without `loop`) the track does too. A finger that moves less than `TOUCH_SLOP` CSS pixels still taps.
  */
 export function CarouselContent(props: CarouselContentProps) {
   const c = useInternal();
@@ -336,7 +343,8 @@ export function CarouselContent(props: CarouselContentProps) {
           press.moved = true;
           props.onDragChange?.(true);
         }
-        setDrag(carouselOffset(geometry(), c.selected()) + delta);
+        const at = carouselOffset(geometry(), c.selected()) + delta;
+        setDrag(c.props.rubberBand && !c.loop() ? carouselDrag(geometry(), at) : at);
         return true;
       }}
       onPointerUp={(e) => {

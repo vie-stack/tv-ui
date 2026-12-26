@@ -188,7 +188,7 @@ Lên và Xuống chọn mục; các nút chỉ lên và xuống, các chấm đ�
 
 ### Carousel
 
-Mọi prop của [Carousel](/base/carousel#carousel) base (`count`, `selected`, `defaultSelected`, `onSelectedChange`, `orientation`, `loop`, `autoplay`, `pauseOnFocus`, `label`, `itemLabel`, `onPress`, `autofocus`), cộng thêm:
+Mọi prop của [Carousel](/base/carousel#carousel) base (`count`, `selected`, `defaultSelected`, `onSelectedChange`, `orientation`, `loop`, `rubberBand`, `autoplay`, `pauseOnFocus`, `label`, `itemLabel`, `onPress`, `autofocus`), cộng thêm:
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
@@ -231,7 +231,7 @@ Khi con trỏ đang được dùng với một adapter ẩn dáng focus (`focusV
 
 ## Chuột và con trỏ
 
-Di chuột lên một nút hay một chấm để đánh dấu nó rồi click. Kéo hoặc vuốt viewport: khi thả nó dừng ở mục gần nhất, và một cú hất, hoặc kéo quá một phần năm mục (nhiều nhất 50 pixel CSS), đi ít nhất một mục. Chạm một mục để chọn, chạm mục đang chọn để bấm nó. Con lăn đi qua các mục.
+Di chuột lên một nút hay một chấm để đánh dấu nó rồi click. Kéo hoặc vuốt viewport: khi thả nó dừng ở mục gần nhất, và một cú hất, hoặc kéo quá một phần năm mục (nhiều nhất 50 pixel CSS), đi ít nhất một mục. Quá mục đầu hoặc mục cuối (khi không có `loop`) nó bật về; với `rubberBand` nó đi chậm dần như dây chun. Chạm một mục để chọn, chạm mục đang chọn để bấm nó. Con lăn đi qua các mục.
 
 ## Trợ năng
 
