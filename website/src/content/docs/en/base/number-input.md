@@ -130,13 +130,14 @@ function Quantity(props: NumberFieldProps) {
 
 ## Props
 
-Every [Input](/base/input#props) prop except `value`, `defaultValue`, `onValueChange`, `format`, `allow`, `pattern`, `inputMode`, `onEditingChange`, `onPaste`, `multiline` and `masked`, plus:
+Every [Input](/base/input#props) prop except `value`, `defaultValue`, `onValueChange`, `format`, `allow`, `pattern`, `inputMode`, `onPaste`, `multiline` and `masked`, plus:
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `value` | `number \| null` | | Controlled value; `null` is an empty field. |
 | `defaultValue` | `number \| null` | `null` | Initial value when uncontrolled. |
 | `onValueChange` | `(value: number \| null) => void` | | Each edit that changes the number, each step, and the value kept in range when editing ends. |
+| `onEditingChange` | `(editing: boolean) => void` | | When typing in the field begins, and once it has ended, after the kept value's `onValueChange`: an app that applies a number at once can wait for the end of typing. |
 | `min`, `max` | `number` | | The range. With a `min` of 0 or more the field takes no minus sign. |
 | `step` | `number` | `1` | One step. |
 | `largeStep` | `number` | `10` | Steps per Page Up / Page Down. |

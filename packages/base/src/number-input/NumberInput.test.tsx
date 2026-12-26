@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { flush } from "solid-js";
 import { createTestHost, mount, type TestNode } from "@tv-ui/adapter-test";
 import { NumberInput, type NumberInputProps } from "./NumberInput";
 
@@ -146,4 +147,18 @@ test("without the adapter's images the buttons draw their − and + from bars", 
   // − is one bar, + two.
   expect([...minus.walk()].filter((n) => n.kind === "box" && n.get("color") === "#fafafaff").length).toBe(1);
   expect([...plus.walk()].filter((n) => n.kind === "box" && n.get("color") === "#fafafaff").length).toBe(2);
+});
+
+test("onEditingChange tells when typing begins, and its end after the kept value", async () => {
+  const said: unknown[] = [];
+  const { host, field } = await setup({ min: 5, defaultValue: 30, onValueChange: (v: number | null) => void said.push(v), onEditingChange: (on: boolean) => void said.push(on) });
+  field.focus();
+  host.keyDown("Enter");
+  flush();
+  expect(said).toEqual([true]);
+  for (const key of ["Backspace", "Backspace", "3"]) host.keyDown(key);
+  flush();
+  host.keyDown("Enter");
+  flush();
+  expect(said.slice(-3)).toEqual([3, 5, false]);
 });

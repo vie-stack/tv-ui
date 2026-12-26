@@ -130,13 +130,14 @@ function Quantity(props: NumberFieldProps) {
 
 ## Props
 
-Mọi prop của [Input](/base/input#props) trừ `value`, `defaultValue`, `onValueChange`, `format`, `allow`, `pattern`, `inputMode`, `onEditingChange`, `onPaste`, `multiline` và `masked`, cùng với:
+Mọi prop của [Input](/base/input#props) trừ `value`, `defaultValue`, `onValueChange`, `format`, `allow`, `pattern`, `inputMode`, `onPaste`, `multiline` và `masked`, cùng với:
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `value` | `number \| null` | | Giá trị controlled; `null` là ô trống. |
 | `defaultValue` | `number \| null` | `null` | Giá trị ban đầu khi uncontrolled. |
 | `onValueChange` | `(value: number \| null) => void` | | Mỗi lần sửa làm đổi số, mỗi bước, và giá trị được giữ trong khoảng khi sửa xong. |
+| `onEditingChange` | `(editing: boolean) => void` | | Khi bắt đầu gõ vào ô, và khi gõ xong, sau `onValueChange` của giá trị được giữ: ứng dụng áp dụng số ngay có thể chờ đến khi gõ xong. |
 | `min`, `max` | `number` | | Khoảng giá trị. Với `min` từ 0 trở lên, ô không nhận dấu trừ. |
 | `step` | `number` | `1` | Một bước. |
 | `largeStep` | `number` | `10` | Số bước của Page Up / Page Down. |
