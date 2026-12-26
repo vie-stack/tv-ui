@@ -216,6 +216,7 @@ function RankCard(props: RankCardProps): Element {
         width={room() + props.at.width}
         height={props.at.height}
         label={`${props.rank}, ${cardLabel(props.item)}`}
+        href={props.item.href}
         onPress={props.onPress}
         onFocusChange={(focused) => focused && props.onFocus()}
       >

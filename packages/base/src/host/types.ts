@@ -393,7 +393,7 @@ export interface FocusableProps extends BoxProps {
   /**
    * The address it leads to, which makes it a link: the adapter's `links` extension opens it in a new
    * tab on a middle click or Ctrl/Cmd+click, in a new window on Shift+click, and shows it in the link
-   * chip while the pointer is over it. Nothing else reads it; OK and a plain click still call
+   * chip while the pointer is over it, and an app's `ContextMenu` gets it on a right click. Nothing else reads it; OK and a plain click still call
    * `onPress`. A `Link` sets it; a card that is a link may set it too.
    */
   href?: string;
@@ -925,6 +925,25 @@ export interface ViewportScale {
 }
 
 /**
+ * A right click that nothing under it took ({@link FocusableProps.onContextMenu}), as
+ * {@link HostAdapter.onRightClick} reports it.
+ */
+export interface HostRightClick {
+  /** The point, in stage pixels. */
+  readonly x: number;
+  readonly y: number;
+  /** The focusable under the point (it does not take the focus), or `null` over anything else. */
+  readonly node: HostNode | null;
+  /** That focusable's `href`: the link that was right-clicked. */
+  readonly href?: string;
+  /**
+   * Presses again at the same point, for what is there now: call it after closing what covered it (an
+   * open menu). Returns whether that was taken.
+   */
+  retry(): boolean;
+}
+
+/**
  * The contract between tv-ui and a TV UI library. An adapter supplies these host components
  * and services; every kit component is built from them and from nothing else.
  */
@@ -975,6 +994,12 @@ export interface HostAdapter {
    * `open`), and its menu offers no new tab, window or share.
    */
   links?: HostLinks;
+  /**
+   * Hears the right clicks (a mouse's or a trackpad's) that no focusable under them took, anywhere on
+   * the stage. A listener that returns `true` takes one: the platform's own menu is not shown. Returns
+   * the function that stops it. Optional, from the adapter's `rightClick` extension; without it none come.
+   */
+  onRightClick?(listener: (event: HostRightClick) => boolean | void): () => void;
   /**
    * A box that holds focus for a layer: hears the keys left over inside it and keeps the arrows in.
    * Optional (with `Overlay`): dialogs, sheets and popovers close with Back through it; without it

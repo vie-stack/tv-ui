@@ -46,7 +46,7 @@ Put it in a vertical `List` with the screen's content so Down leaves the bar and
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `items` | `readonly NavItem[]` | required | `{ id, label, icon?, disabled? }` per tab. A `NavIcon` `icon` (`(p) => <Icon icon={search} color={p.color} size={p.size} strokeWidth={p.strokeWidth} />`) draws before the label, in its color, 1.25 times its font size, with a stroke as thick as its letters; a text glyph is for the side nav only. |
+| `items` | `readonly NavItem[]` | required | `{ id, label, icon?, disabled?, href? }` per tab. A `NavIcon` `icon` (`(p) => <Icon icon={search} color={p.color} size={p.size} strokeWidth={p.strokeWidth} />`) draws before the label, in its color, 1.25 times its font size, with a stroke as thick as its letters; a text glyph is for the side nav only. `href`, its page's address, is for the app's [Context Menu](/components/context-menu) and the `links` extension. |
 | `active` | `string` | | The id of the current section: filled, and the tab that takes focus when the bar does. |
 | `onActivate` | `(id: string) => void` | | Enter on a tab. |
 | `activateOnFocus` | `boolean` | `false` | Switches section as soon as a tab takes focus. |
@@ -89,6 +89,7 @@ import { search, settings } from "@tv-ui/core/icons";
 | `onPress` | `() => void` | | OK, a click or a tap. |
 | `current` | `boolean` | `false` | The current section: filled. |
 | `disabled` | `boolean` | `false` | Dimmed; the arrows and the pointer skip it. |
+| `href` | `string` | | The address of the page it opens, as an item's. |
 | `ref` | `(node: HostNode) => void` | | The button's node. |
 
 `navIconSize(theme, scale?)` and `navIconStroke(scale?)` give the size and stroke for an icon of your own beside a menu label; `navButtonSide(theme, width)` and `navButtonGap(theme, width)` the side of a button of your own for `end` and the room between them.

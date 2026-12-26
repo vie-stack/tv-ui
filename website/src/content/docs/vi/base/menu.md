@@ -181,7 +181,8 @@ let button!: HostNode;
 | `maxHeight` | `number` | chiều cao stage | Vượt quá thì menu cuộn để giữ mục đang focus trong khung nhìn. |
 | `wrap` | `boolean` | `false` | Qua mục cuối, Xuống về mục đầu. |
 | `label` | `string` | | Tên menu, đọc lên khi mở. |
-| `restoreFocus` | `boolean` | `true` | Focus quay về `anchor` khi menu đóng bằng phím hoặc bằng lựa chọn. |
+| `restoreFocus` | `boolean` | `true` | Focus quay về `anchor` khi menu đóng bằng phím hoặc bằng lựa chọn; không danh sách nào cuộn vì việc đó. |
+| `control` | `(menu: MenuControl) => void` | | Trao menu đang mở cho bạn: `bounds()`, vị trí của nó trên stage, và `close()`, đóng nó như một cú nhấn ra ngoài và trả focus về. |
 | `look` | `MenuLook` | | Màu, font, kích thước và dấu, xem bên dưới. |
 | `item` | `(item, state: Accessor<MenuItemState>) => Element` | icon hoặc dấu, nhãn, mô tả, gợi ý | Tự vẽ nội dung một mục. |
 | `words` | `MenuWords` | tiếng Anh | Các từ dùng khi đọc các mục. |
@@ -199,7 +200,7 @@ Các mục (`MenuEntry`):
 
 Mọi mục còn nhận `icon` (một glyph trước nhãn), `hint`, `description`, `disabled`, `destructive` (vẽ bằng `destructiveColor`) và `id`.
 
-`MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (màu nền), `focusColor` và `focusTextColor` (mục đang focus), `hoverColor` và `destructiveHoverColor` (mục dưới con trỏ: mặc định là dáng hover của theme, không có gì khi không có theme), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, và các dấu `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): một glyph của font, hoặc một hàm `(color) => Element` để vẽ dấu.
+`MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (màu nền), `focusColor` và `focusTextColor` (mục đang focus), `hoverColor` và `destructiveHoverColor` (mục dưới con trỏ: mặc định là dáng hover của theme, không có gì khi không có theme), `disabledAlpha` (độ mờ của mục bị vô hiệu hoá, 1; menu có sẵn dáng dùng 0.4), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, và các dấu `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): một glyph của font, hoặc một hàm `(color) => Element` để vẽ dấu.
 
 ### `createMenuTrigger(options?)`
 
@@ -216,7 +217,7 @@ Mọi mục còn nhận `icon` (một glyph trước nhãn), `hint`, `descriptio
 
 ## Trạng thái
 
-`MenuItemState` của một mục (cho `item`): `focused`, `disabled`, `checked` (mục đang được chọn, hoặc menu con đang mở) và `level` (0 cho menu, 1 cho menu con của nó). Mục đang focus được vẽ bằng `focusColor`; mục bị vô hiệu hoá bị bỏ qua.
+`MenuItemState` của một mục (cho `item`): `focused`, `disabled`, `checked` (mục đang được chọn, hoặc menu con đang mở) và `level` (0 cho menu, 1 cho menu con của nó). Mục đang focus được vẽ bằng `focusColor`; mục bị vô hiệu hoá bị bỏ qua và vẽ theo `disabledAlpha`.
 
 ## Focus và phím remote
 
@@ -243,7 +244,8 @@ Khi [`usePointer`](/base/pointer) đang chạy:
 - **Click** chọn một mục, giống như OK.
 - **Click ra ngoài** đóng menu (`onClose("outside")`); focus ở lại nơi con trỏ đặt nó.
 - **Cuộn chuột** trên menu di chuyển giữa các mục.
-- **Click chuột phải** trên trigger của menu ngữ cảnh mở menu tại con trỏ (cần module `rightClick`).
+- **Click chuột phải** trên trigger của menu ngữ cảnh mở menu tại con trỏ (cần module `rightClick`). Cho một menu dùng chung cả ứng dụng, xem [Context Menu](/base/context-menu).
+- Trong menu mở khi adapter đang ẩn dáng focus (`focusVisible`), phím **Lên** hoặc **Xuống** đầu tiên chỉ làm hiện focus, ở mục đang giữ nó; phím tiếp theo mới di chuyển.
 
 ## Cảm ứng
 

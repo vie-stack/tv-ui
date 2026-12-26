@@ -14,12 +14,12 @@ const settle = async () => {
   }
 };
 
-test("the item under the pointer takes the theme's hover fill, a destructive one a faint destructive; the focused one keeps the focus fill", async () => {
+test("the item under the pointer takes the theme's hover fill, a destructive one a faint destructive; the focused one keeps the focus fill, a disabled one is dimmed", async () => {
   const { host } = await mount(() => {
     usePointer();
     return (
       <ThemeProvider theme={darkTheme}>
-        <Menu open x={100} y={100} label="Layer" onClose={() => {}} items={[{ label: "Hide" }, { label: "Delete", destructive: true }]} />
+        <Menu open x={100} y={100} label="Layer" onClose={() => {}} items={[{ label: "Hide" }, { label: "Delete", destructive: true }, { label: "Lock", disabled: true }]} />
       </ThemeProvider>
     );
   });
@@ -29,6 +29,7 @@ test("the item under the pointer takes the theme's hover fill, a destructive one
   // The adapter shows `$hover` on the node under the pointer: a fill, never a ring.
   expect(del.props.style).toEqual({ color: "#00000000", $hover: { color: withAlpha(c.destructive, HOVER_TINT) } });
   expect(hide.props.style.color).toBe(focusFill(darkTheme).fill);
+  expect(item("Lock").props.style.$disabled).toEqual({ alpha: 0.4 });
   del.focus();
   await settle();
   expect(hide.props.style).toEqual({ color: "#00000000", $hover: { color: hoverTint("#00000000", c.foreground, c.background, HOVER_TINT) } });

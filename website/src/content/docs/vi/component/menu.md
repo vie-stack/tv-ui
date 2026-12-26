@@ -123,7 +123,7 @@ const [speed, setSpeed] = createSignal("1×");
 
 ### Menu ngữ cảnh
 
-Click chuột phải, nhấn giữ, hoặc phím Menu của bàn phím trên một poster mở menu của nó; click thường hoặc OK vẫn phát phim.
+Click chuột phải, nhấn giữ, hoặc phím Menu của bàn phím trên một poster mở menu của nó; click thường hoặc OK vẫn phát phim. Cho một menu dùng chung cả ứng dụng, thay cho menu của trình duyệt, xem [Context Menu](/components/context-menu).
 
 <tv-preview name="component/menu/contextMenu"></tv-preview>
 

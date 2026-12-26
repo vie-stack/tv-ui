@@ -88,6 +88,7 @@ export function SideNav(props: SideNavProps) {
                 width={(props.expandedWidth ?? 360) - 2 * theme.spacing.sm}
                 disabled={item.disabled}
                 label={active() ? `${item.label}, current` : item.label}
+                href={item.href}
                 onPress={() => props.onActivate?.(item.id)}
                 onFocusChange={(has) => {
                   look.focus(has);

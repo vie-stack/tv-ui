@@ -105,6 +105,8 @@ interface RowProps {
   /** The row is the current section: a `secondary` fill and `foreground` ink. */
   current?: boolean;
   disabled?: boolean;
+  /** The address of the page it opens, as `NavItem.href`. */
+  href?: string;
   ref?: (node: HostNode) => void;
   onPress: () => void;
   onFocusChange?: (focused: boolean) => void;
@@ -141,6 +143,7 @@ export function NavRailButton(props: RowProps) {
       transition={{ width: rail?.motion() ?? motionOf(theme) }}
       disabled={props.disabled}
       label={props.current ? `${props.label}, current` : props.label}
+      href={props.href}
       onPress={() => {
         rail?.chose();
         props.onPress();
@@ -377,6 +380,7 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
                         icon={navIcon(item) ?? (item.icon as string | undefined) ?? item.label.slice(0, 1).toUpperCase()}
                         current={item.id === slot.active}
                         disabled={item.disabled}
+                        href={item.href}
                         onPress={() => {
                           const id = item.id;
                           slot.onActivate?.(id);

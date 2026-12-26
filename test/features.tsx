@@ -48,6 +48,7 @@ import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as S
 import { dragToClose as styledDragToClose } from "@tv-ui/component/dialog/drag";
 import { ELLIPSIS, PRESS_DELAY, focusRing, noRing, revealReach, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
 import { Select as SelectField } from "@tv-ui/component";
+import { ContextMenu } from "@tv-ui/component/context-menu";
 
 /** The address the links specs lead to. */
 const LINK_URL = "https://example.test/title/1";
@@ -627,6 +628,118 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.key("Escape");
       expect(menuItems(a)).toEqual([]);
       expect(a.focused()).toBe("Title 1, link");
+      cleanup();
+    });
+
+    // Two links and a button with a menu of its own, over an app's right-click menu.
+    const menuPage = () => {
+      const pressed: string[] = [];
+      const own = vi.fn(() => true);
+      const chosen: string[] = [];
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <List orientation="vertical" gap={0} width={600} height={300}>
+              <Button label="One" autofocus y={0} width={400} height={100} onPress={() => void pressed.push("One")} />
+              <Button label="Two" href="/title/2" y={100} width={400} height={100} onPress={() => void pressed.push("Two")} />
+              <Button label="Own" y={200} width={400} height={100} onContextMenu={own} />
+            </List>
+            <ContextMenu
+              items={(t) => ["Back", "Reload", ...(t.href ? [`Copy ${t.href}`] : [])].map((label) => ({ label, disabled: label === "Back", onSelect: () => void chosen.push(label) }))}
+            />
+          </Box>
+        </ThemeProvider>
+      );
+      return { ui, pressed, own, chosen, items: (a: FeatureApp) => a.labels().filter((l) => /^(Back|Reload|Copy)/.test(l)) };
+    };
+
+    spec("context menu: a right click anywhere opens the app's menu in place of the browser's, with a link's entries over a link; the focus stays where it was and goes back there", async () => {
+      const { ui, own, chosen, items } = menuPage();
+      const a = await mount(ui, ["overlay", "focusScope", "rightClick"]);
+      await a.layout();
+      expect(a.focused()).toBe("One");
+      expect(await a.contextMenu(1000, 700)).toBe(true);
+      await a.wait(50);
+      expect(items(a)).toEqual(["Back", "Reload"]);
+      // The first entry that can be chosen has the focus; Enter picks it.
+      expect(a.focused()).toBe("Reload");
+      await a.key("Enter");
+      expect(chosen).toEqual(["Reload"]);
+      expect(items(a)).toEqual([]);
+      expect(a.focused()).toBe("One");
+      // Over a link, which is not focused for it.
+      expect(await a.contextMenu(100, 150)).toBe(true);
+      await a.wait(50);
+      expect(items(a)).toEqual(["Back", "Reload", "Copy /title/2"]);
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Copy /title/2");
+      await a.key("Escape");
+      expect(items(a)).toEqual([]);
+      expect(a.focused()).toBe("One");
+      // A control with a menu of its own keeps it.
+      expect(await a.contextMenu(100, 250)).toBe(true);
+      expect(own).toHaveBeenCalledOnce();
+      expect(items(a)).toEqual([]);
+      cleanup();
+    });
+
+    spec("context menu: a click outside closes it and presses nothing there; a right click on another link opens that one's; near the stage's corner it stays inside", async () => {
+      const { ui, pressed, items } = menuPage();
+      const a = await mount(ui, ["overlay", "focusScope", "rightClick"]);
+      await a.layout();
+      await a.contextMenu(1000, 700);
+      await a.wait(50);
+      await a.click(100, 150);
+      expect(items(a)).toEqual([]);
+      expect(pressed).toEqual([]);
+      expect(a.focused()).toBe("One");
+      await a.click(100, 150);
+      expect(pressed).toEqual(["Two"]);
+      expect(await a.contextMenu(1000, 700)).toBe(true);
+      await a.wait(50);
+      expect(await a.contextMenu(100, 150)).toBe(true);
+      await a.wait(50);
+      expect(items(a)).toEqual(["Back", "Reload", "Copy /title/2"]);
+      await a.key("Escape");
+      expect(a.focused()).toBe("Two");
+      await a.contextMenu(1910, 1070);
+      await a.wait(150);
+      const last = a.host().bounds!(a.host().activeNode!()!);
+      expect(last.x + last.width).toBeLessThanOrEqual(1920);
+      expect(last.y + last.height).toBeLessThanOrEqual(1080);
+      cleanup();
+    });
+
+    spec("context menu: opened with the mouse no entry looks chosen, and the first arrow shows the first one; Ctrl and a click opens it and presses nothing", async () => {
+      const { ui, pressed, items } = menuPage();
+      const a = await mount(ui, ["overlay", "focusScope", "rightClick", "focusVisible"]);
+      await a.layout();
+      const fill = () => a.fill(a.host().activeNode!()!);
+      await a.mouseMove(90, 140);
+      // A Mac's Ctrl and click: the main button goes down, then the menu comes.
+      await a.mouseDown(100, 150);
+      await a.contextMenu(100, 150);
+      await a.mouseUp(100, 150);
+      await a.wait(50);
+      expect(pressed).toEqual([]);
+      expect(items(a)).toEqual(["Back", "Reload", "Copy /title/2"]);
+      expect(a.focused()).toBe("Reload");
+      expect(fill()).toBe("#00000000");
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Reload");
+      expect(fill()).toBe(darkTheme.colors.focus!.toLowerCase());
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Copy /title/2");
+      await a.key("Escape");
+      cleanup();
+    });
+
+    spec("context menu: without the rightClick extension the browser's own menu opens", async () => {
+      const { ui, items } = menuPage();
+      const a = await mount(ui, ["overlay", "focusScope"]);
+      await a.layout();
+      expect(await a.contextMenu(1000, 700)).toBe(false);
+      expect(items(a)).toEqual([]);
       cleanup();
     });
 

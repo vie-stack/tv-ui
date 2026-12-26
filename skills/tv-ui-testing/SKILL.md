@@ -96,6 +96,8 @@ Nodes (`TestNode`, `packages/adapter-test/src/node.ts`):
 
 Host (`TestHost`, `packages/adapter-test/src/adapter.ts`):
 
+- `rightClick(x, y, node?)`: a right click no focusable took (`TestNode.contextMenu()` falls through to it), for
+  the app's `ContextMenu`; it returns whether it was taken.
 - `key("enter" | "up" | "down" | "left" | "right")` goes through the focus engine: Enter presses,
   arrows move in lists and bubble up the tree as a real engine does.
 - `keyDown("Delete")`, `keyDown("Back")`, `type("abc")` send any key to the focused node.

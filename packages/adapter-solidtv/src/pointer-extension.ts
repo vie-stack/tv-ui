@@ -7,8 +7,8 @@ import { hitPath, pressTarget } from "./press";
 
 const ratio = () => Config.rendererOptions?.deviceLogicalPixelRatio || 1;
 
-/** The innermost kit Focusable under a client point, when it has `handler` and is enabled; the event in its coordinates. */
-export function focusableAt(root: ElementNode, clientX: number, clientY: number, respectClipping: boolean, handler: keyof FocusableProps) {
+/** The innermost kit Focusable under a client point, when it is enabled and has `handler` (any without one); the event in its coordinates. */
+export function focusableAt(root: ElementNode, clientX: number, clientY: number, respectClipping: boolean, handler?: keyof FocusableProps) {
   const x = clientX / ratio();
   const y = clientY / ratio();
   const path = hitPath(root, x, y, respectClipping);
@@ -16,7 +16,7 @@ export function focusableAt(root: ElementNode, clientX: number, clientY: number,
     const node = path[i]!;
     const props = pressTarget(node)?.props;
     if (props) {
-      if (!props[handler] || props.disabled) return undefined;
+      if ((handler && !props[handler]) || props.disabled) return undefined;
       const event: HostPointerEvent = {
         x: x - ((node.lng.absX as number) || 0),
         y: y - ((node.lng.absY as number) || 0),

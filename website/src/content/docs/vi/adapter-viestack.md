@@ -135,7 +135,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | Tệp khi dán | `@tv-ui/adapter-solidtv/paste-files` | `@tv-ui/adapter-viestack/paste-files` |
 | `frames`, `reducedMotion` | `@tv-ui/adapter-solidtv/motion` | `@tv-ui/adapter-viestack/motion` |
 | `onHover` | `@tv-ui/adapter-solidtv/hover` | `@tv-ui/adapter-viestack/hover` |
-| `onContextMenu` | `@tv-ui/adapter-solidtv/right-click` | `@tv-ui/adapter-viestack/right-click` |
+| `onContextMenu`, `onRightClick` | `@tv-ui/adapter-solidtv/right-click` | `@tv-ui/adapter-viestack/right-click` |
 | `links`, `href` (chuột giữa, Ctrl/Cmd/Shift+nhấp, giữ OK) | `@tv-ui/adapter-solidtv/links` | `@tv-ui/adapter-viestack/links` |
 | Đưa focus vào tầm nhìn, `view`, `onScroll`, `listState`, `restoreList`, lần cuộn của phím đang giữ trong `SCROLL_LAG` | `@tv-ui/adapter-solidtv/reveal` | `@tv-ui/adapter-viestack/reveal` |
 | Thanh cuộn và con lăn (`scroll`) | `@tv-ui/adapter-solidtv/scroll` | `@tv-ui/adapter-viestack/scroll` |

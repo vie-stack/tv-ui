@@ -30,6 +30,10 @@
       "types": "./dist/pull-to-refresh/index.d.ts",
       "import": "./dist/pull-to-refresh/index.js"
     },
+    "./context-menu": {
+      "types": "./dist/context-menu/index.d.ts",
+      "import": "./dist/context-menu/index.js"
+    },
     "./ad-slot": {
       "types": "./dist/ad-slot/index.d.ts",
       "import": "./dist/ad-slot/index.js"

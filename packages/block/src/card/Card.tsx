@@ -14,6 +14,8 @@ export interface CardItem {
   subtitle?: string;
   /** How much has been watched, from 0 to 1: draws a progress bar on the artwork. */
   progress?: number;
+  /** The address the item's page has, which makes its card a link (see {@link FocusableProps.href}): what an app's right-click menu opens in a new tab or copies. */
+  href?: string;
 }
 
 export type CardVariant = "poster" | "landscape" | "square";
@@ -162,6 +164,7 @@ export function Card(props: CardProps) {
         width={props.area?.width ?? size().width}
         height={height()}
         label={props.label ?? cardLabel(props.item)}
+        href={props.item.href}
         {...rest}
         onHover={onHover}
         {...marquee?.focusable}

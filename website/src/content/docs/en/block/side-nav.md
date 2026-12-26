@@ -40,7 +40,7 @@ The menu and the content sit in a horizontal `List`: Left from the content's fir
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `items` | `readonly NavItem[]` | required | `{ id, label, icon?, disabled? }` per item. |
+| `items` | `readonly NavItem[]` | required | `{ id, label, icon?, disabled?, href? }` per item. `href`, its page's address, is for the app's [Context Menu](/components/context-menu) and the `links` extension. |
 | `active` | `string` | | The current section: a bar beside it, and the item that takes focus first. |
 | `onActivate` | `(id: string) => void` | | Enter on an item. |
 | `activateOnFocus` | `boolean` | `false` | Switches section as soon as an item takes focus. |

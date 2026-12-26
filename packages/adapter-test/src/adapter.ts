@@ -1,6 +1,6 @@
 import { createRenderEffect, createSignal, flush, mapArray, onCleanup, runWithOwner, untrack, type Accessor, type Element } from "solid-js";
 import { truncateText, type Direction } from "@tv-ui/core";
-import type { HostAdapter, HostFile, HostKeyEvent, HostNode, HostPasteData, PointerOptions, TextFont, TextInputHandle, TextInputSession, ViewportScale } from "@tv-ui/base";
+import type { HostAdapter, HostFile, HostKeyEvent, HostNode, HostPasteData, HostRightClick, PointerOptions, TextFont, TextInputHandle, TextInputSession, ViewportScale } from "@tv-ui/base";
 import { TestNode, type TestNodeKind } from "./node";
 
 /** A platform text entry the test adapter opened: what a field asked for, and what it holds now. */
@@ -67,6 +67,11 @@ export interface TestHost extends HostAdapter {
   readonly overlays: TestNode[];
   /** A pointer press on the stage outside every node (empty space): each overlay hears `onPressOutside`. */
   pressOutside(): void;
+  /**
+   * A right click at (`x`, `y`) on the stage over `node` (none: empty space) that nothing there took: the
+   * `onRightClick` listeners hear it. Returns whether one took it. A node's own is {@link TestNode.contextMenu}.
+   */
+  rightClick(x: number, y: number, node?: TestNode): boolean;
   /** The frame clock's time, in milliseconds: it moves only through {@link advance}. */
   time: number;
   /** Lets `ms` milliseconds pass on the frame clock, one frame per `step` (default 16), then settles updates. */
@@ -186,6 +191,7 @@ export function createTestHost(): TestHost {
     return created as unknown as Element;
   };
 
+  const rightClicks = new Set<(event: HostRightClick) => boolean | void>();
   const host: TestHost = {
     name: "test",
     Overlay: node("overlay") as HostAdapter["Overlay"],
@@ -373,6 +379,22 @@ export function createTestHost(): TestHost {
     pressOutside() {
       for (const overlay of [...host.overlays]) overlay.props.onPressOutside?.();
       flush();
+    },
+    onRightClick(listener) {
+      rightClicks.add(listener);
+      return () => void rightClicks.delete(listener);
+    },
+    rightClick(x, y, node) {
+      const event: HostRightClick = {
+        x,
+        y,
+        node: (node ?? null) as HostRightClick["node"],
+        href: node?.props.href,
+        retry: () => host.rightClick(x, y, node),
+      };
+      const taken = [...rightClicks].some((listener) => listener(event) === true);
+      flush();
+      return taken;
     },
     get textInput() {
       const last = host.textInputs[host.textInputs.length - 1];

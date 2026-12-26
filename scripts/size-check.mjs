@@ -116,6 +116,8 @@ const GESTURES = /\/adapter-(solidtv|viestack)\/dist\/gestures\.js$/;
 const PAGE_PLACE = /\/adapter-(solidtv|viestack)\/dist\/page-place\.js$|\/base\/dist\/host\/page-place\.js$/;
 // An ad slot (AdSlot, its providers): only ad-slot may hold it.
 const AD_SLOT = /\/(base|component)\/dist\/ad-slot\//;
+// The app's right-click menu (ContextMenu): only page-context-menu may hold it (an Input's own is `input/context-menu`).
+const PAGE_CONTEXT_MENU = /\/(base|component)\/dist\/context-menu\//;
 // The Picture Viewer block and its zoom and pan arithmetic in core: only block-picture-viewer may hold them.
 // It may also hold core's truncate.js: its hint wraps with `wrapText` on a narrow stage.
 const PICTURE_VIEWER = /\/block\/dist\/picture-viewer\/|\/core\/dist\/zoom-pan\.js$/;
@@ -384,6 +386,10 @@ for (const file of apps) {
   if (name !== "ad-slot") {
     const held = r.modules.filter((m) => AD_SLOT.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains the ad slot it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (name !== "page-context-menu") {
+    const held = r.modules.filter((m) => PAGE_CONTEXT_MENU.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the right-click menu it does not import:\n    ${held.join("\n    ")}`);
   }
   if (name !== "block-picture-viewer") {
     const held = r.modules.filter((m) => PICTURE_VIEWER.test(m.replaceAll("\\", "/")));

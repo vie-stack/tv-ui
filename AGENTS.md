@@ -1476,8 +1476,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   and Ctrl/Cmd+click, in a new window on Shift+click, through `window.open(url, "_blank", "noopener")`
   (`"noopener,popup"` for a window) in the event's own handler, and presses nothing then; it takes OK
   held on a link with a menu (`holdLinkKey`: press on keyup before 500 ms, the menu after, repeats
-  swallowed), tells the link under the pointer, and applies `rightClick` once (both mark the adapter
-  `rightClick: true`). Without `windows` the modifier clicks press as a plain click.
+  swallowed), tells the link under the pointer, and applies `rightClick` once (told by the adapter's
+  `onRightClick`). Without `windows` the modifier clicks press as a plain click.
 - The link's menu is drawn by the kit, never the browser: `linkMenu()` from `@tv-ui/base/link/menu`
   (styled `@tv-ui/component/link/menu`, the styled Menu), on `createMenuTrigger().context` (right
   click, Menu key, Shift+F10, a finger held) and `Menu`: Open link, Open in new tab, Open in new window
@@ -1487,6 +1487,28 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
 - Specs `links:` in `test/features.tsx` (both adapters; the probes' `click`, `contextMenu`, `hold`);
   size apps `link`, `links`, `link-menu`, `link-status`, `viestack-links` (`LINKS`, `LINK_MENU`,
   `LINK_STATUS` in `scripts/size-check.mjs`). Docs: `base/link.md` and `component/link.md`, en and vi.
+
+### Context menu
+
+- `ContextMenu` (base `packages/base/src/context-menu`, styled `packages/component/src/context-menu`; subpaths
+  `@tv-ui/base/context-menu` and `@tv-ui/component/context-menu` only, in no package index) is the app's own menu on a right
+  click anywhere, in place of the browser's: one per app, beside its screens. `items(target)` gives the entries for what was
+  pressed (`x`, `y`, `node`, `href`); an empty list leaves the browser's menu. It is `Menu` at the pointer (`offset` 0), read
+  where it draws, so a language or theme switch changes it in place.
+- The right click comes from the host's optional `onRightClick(listener)`, which each adapter's `rightClick` extension adds:
+  the focusable under the pointer has it first (`onContextMenu` returning `true`: an Input's menu, a link's), then the
+  listeners get a `HostRightClick` (`retry()` asks again once a menu that covered the place has closed); one that returns
+  `true` keeps the browser's menu away. It moves no focus, and a Mac's Ctrl+click presses nothing. On the test adapter
+  `host.rightClick(x, y, node?)`.
+- While it is open a clear `Overlay` lies over the stage under it, so the click that closes it presses nothing; the wheel (past
+  `WHEEL_SLOP`), a resize, Back, Escape and a click outside close it, a right click elsewhere moves it there. The focus goes back
+  where it was before the first one, with `{ scroll: false }`. `Menu`'s `control` hands over its `bounds()` and `close()`; in any
+  menu opened while the focus look is hidden, the first Up or Down only shows the focus.
+- A card's address is `CardItem.href` (rails, grids, the rank rail), an `href` prop on the card wins; a menu item's is
+  `NavItem.href` (every nav block), `href` on `NavIconButton` and `NavRailButton`.
+- Specs `context menu:` in `test/features.tsx` (both adapters), unit tests beside both components. Size app `page-context-menu`
+  (vs `menu`, `PAGE_CONTEXT_MENU`: the only app that may hold it). Docs: `base/context-menu.md` and `component/context-menu.md`,
+  en and vi.
 
 ### Highlight
 

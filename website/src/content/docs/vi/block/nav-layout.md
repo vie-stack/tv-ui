@@ -47,7 +47,7 @@ const width = navPageWidth(position(), stage.width);
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `position` | `"top" \| "left"` | `"top"` | Chỗ của menu. |
-| `items` | `readonly NavItem[]` | bắt buộc | `{ id, label, icon?, disabled? }` cho mỗi mục. Một `icon` kiểu `NavIcon` (`(p) => <Icon icon={search} color={p.color} size={p.size} strokeWidth={p.strokeWidth} />`) vẽ icon vector trước nhãn khi menu ở trên và ở chỗ ký tự khi menu ở bên trái, trên mọi thiết bị dù có font nào. |
+| `items` | `readonly NavItem[]` | bắt buộc | `{ id, label, icon?, disabled?, href? }` cho mỗi mục. Một `icon` kiểu `NavIcon` (`(p) => <Icon icon={search} color={p.color} size={p.size} strokeWidth={p.strokeWidth} />`) vẽ icon vector trước nhãn khi menu ở trên và ở chỗ ký tự khi menu ở bên trái, trên mọi thiết bị dù có font nào. `href`, địa chỉ trang của nó, dành cho [Context Menu](/components/context-menu) của ứng dụng và extension `links`. |
 | `active` | `string` | | Mục hiện tại. |
 | `onActivate` | `(id: string) => void` | | Enter trên một mục. |
 | `start` | `Element` | | Logo: trước các tab khi ở trên, phía trên các mục khi ở bên trái. |

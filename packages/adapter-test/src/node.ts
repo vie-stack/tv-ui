@@ -202,16 +202,17 @@ export class TestNode {
   }
 
   /**
-   * A right click at (`x`, `y`) in this node's own coordinates: focuses it and calls `onContextMenu`.
+   * A right click at (`x`, `y`) in this node's own coordinates: focuses it and calls `onContextMenu`; one
+   * it does not take goes to the host's `onRightClick` listeners.
    * Returns whether that took it (the platform's own menu would not show).
    */
   contextMenu(x = 0, y = 0, options: Partial<Omit<HostPointerEvent, "x" | "y">> = {}): boolean {
-    this.#pressOverlaysOutside();
     if (this.kind !== "focusable" || this.disabled) return false;
-    if (this.host.focused() !== this) this.focus();
+    if (this.props.onContextMenu && this.host.focused() !== this) this.focus();
     const taken = this.props.onContextMenu?.({ x, y, clicks: 1, shift: false, pointerType: "mouse", ...options }) === true;
     flush();
-    return taken;
+    const { x: left, y: top } = this.bounds();
+    return taken || this.host.rightClick(left + x, top + y, this);
   }
 
   /** The pointer hovers at (`x`, `y`) without pressing (`onHover` and enclosing `FocusScope.onHoverWithin`), or leaves (`null`). */
