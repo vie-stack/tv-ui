@@ -115,7 +115,8 @@ export interface SelectProps<V = string> extends OmitProps<FocusableProps, "chil
    * Options shown at once; more scroll, as a web page's select list does: the wheel and the trackpad
    * by pixels, the scroll bar beside them (`scrollBar`), a drag or a finger's swipe with its glide (the
    * adapter's `dragScroll`), and the arrows keep the focused option in view. The menu opens with the
-   * chosen option in view. Default 6.
+   * chosen option in view. A fraction shows a part of the next option (`6.5`: half of it), a sign that there are more
+   * where the scroll bar shows only while it scrolls, as on a phone. Default 6.
    */
   maxVisible?: number;
   /**
@@ -476,15 +477,14 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
   const width = () => props.menuWidth ?? at()?.width ?? props.width ?? 400;
   const searchHeight = () => (props.search ? k.itemHeight() + k.pad() : 0);
   const inner = () => width() - 2 * k.pad();
-  // Whole rows: the first `maxVisible` of them.
-  const rowsHeight = () =>
-    Math.max(
+  // The first `maxVisible` rows, and the part of the next one a fraction asks for.
+  const rowsHeight = () => {
+    const most = props.maxVisible ?? 6;
+    return Math.max(
       k.itemHeight(),
-      m
-        .rows()
-        .slice(0, props.maxVisible ?? 6)
-        .reduce((sum, e) => sum + rowHeight(e), 0),
+      Math.round(m.rows().reduce((sum, e, i) => sum + Math.min(1, Math.max(0, most - i)) * rowHeight(e), 0)),
     );
+  };
   const offset = () => k.look().offset ?? 8;
   const stage = () => props.stageHeight ?? stageSize().height;
   /** The menu's height around its options. */

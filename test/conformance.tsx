@@ -1963,6 +1963,24 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       expect(focused()).toBe("Pick, pop-up button, c");
     });
 
+    spec("a Select: a fraction of maxVisible shows that part of the next option, and never more than there is", async () => {
+      const height = async (maxVisible: number) => {
+        const { root, key, focus, overlays, settle } = await mount(() => (
+          <Box width={800} height={900}>
+            <Select label="Pick" items={["a", "b", "c", "d"]} defaultValue="a" maxVisible={maxVisible} x={100} y={50} width={300} height={60} />
+          </Box>
+        ));
+        await focus(root.children()[0]!);
+        await key("enter");
+        await settle();
+        return overlays()[0]!.style("height") as number;
+      };
+      const [two, half, three, four, more] = [await height(2), await height(2.5), await height(3), await height(4), await height(9.5)];
+      expect(three).toBeGreaterThan(two);
+      expect(half - two).toBe((three - two) / 2);
+      expect(more).toBe(four);
+    });
+
     spec("a NumberInput: Right reaches +, OK steps; a click on − steps down", async () => {
       const [value, setValue] = createSignal<number | null>(5);
       const { root, key, focus, focused, click } = await mount(() => (

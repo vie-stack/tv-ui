@@ -147,7 +147,7 @@ Nhận mọi prop của [Focusable](/base/host#focusable) trừ `children`, `onP
 | `match` | `(option, query) => boolean` | | Lựa chọn có khớp chuỗi tìm hay không. Mặc định: nhãn hoặc mô tả chứa chuỗi tìm, không phân biệt hoa thường và dấu. |
 | `emptyText` | `string` | `"No results"` | Hiện khi tìm không thấy gì. |
 | `menuWidth` | `number` | của ô | Chiều rộng của menu. |
-| `maxVisible` | `number` | `6` | Số lựa chọn hiện cùng lúc; phần còn lại cuộn (phím, con lăn, thanh cuộn, kéo, vuốt: xem bên dưới). |
+| `maxVisible` | `number` | `6` | Số lựa chọn hiện cùng lúc; phần còn lại cuộn (phím, con lăn, thanh cuộn, kéo, vuốt: xem bên dưới). `6.5` hiện thêm nửa lựa chọn kế tiếp, để thấy là còn nữa ở nơi thanh cuộn chỉ hiện khi đang cuộn (điện thoại). |
 | `scrollBar` | `ScrollBarFeature` | của ứng dụng | Thanh cuộn bên cạnh các lựa chọn khi có nhiều hơn `maxVisible`: `scrollBar()` từ `@tv-ui/component/scroll-bar`. Mặc định là `bar` của `ScrollBarProvider` gần nhất (không có trên TV). Nó được vẽ trong phần đệm ở mép phải của menu, bên trong viền, không bao giờ đè lên một lựa chọn. |
 | `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Nơi menu mở ra: `auto` mở bên dưới, hoặc bên trên khi bên dưới không đủ chỗ. Khi cả hai phía đều thiếu chỗ, nó dùng phía rộng hơn và thấp lại; các lựa chọn cuộn bên trong. |
 | `stageHeight` | `number` | của stage | Chiều cao mà menu phải nằm gọn bên trong. |

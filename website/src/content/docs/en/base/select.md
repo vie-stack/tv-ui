@@ -147,7 +147,7 @@ Every [Focusable](/base/host#focusable) prop except `children`, `onPress`, `onKe
 | `match` | `(option, query) => boolean` | | Whether an option matches a search. Default: its label or description contains the query, case and accents ignored. |
 | `emptyText` | `string` | `"No results"` | Shown when a search finds nothing. |
 | `menuWidth` | `number` | the field's | The menu's width. |
-| `maxVisible` | `number` | `6` | Options shown at once; the rest scroll (keys, wheel, scroll bar, drag, swipe: see below). |
+| `maxVisible` | `number` | `6` | Options shown at once; the rest scroll (keys, wheel, scroll bar, drag, swipe: see below). `6.5` shows half of the next one too, a sign that there are more where the scroll bar shows only while it scrolls (a phone). |
 | `scrollBar` | `ScrollBarFeature` | the app's | The scroll bar beside the options while there are more than `maxVisible`: `scrollBar()` from `@tv-ui/component/scroll-bar`. Default the `bar` of the nearest `ScrollBarProvider` (none on a TV). It is drawn in the menu's padding at its right edge, inside the border, never over an option. |
 | `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Where the menu opens: `auto` opens below, or above when there is no room below. With too little room on both sides it takes the larger one and is made shorter; its options scroll. |
 | `stageHeight` | `number` | the stage's | The height the menu has to fit in. |
