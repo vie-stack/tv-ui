@@ -626,7 +626,9 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   every list whose items reach past where it shows, with a bar or without one (a row of chips, a
   tab row): a list with no bar moves through `scroll.scrollTo` (`ownArea` in each adapter's
   `drag-scroll.ts`), and a bar with `drag` (`scrollBar({ drag: true })`, `{ snap: true }` to settle on
-  an item) routes its list's drag through the bar instead. A press that
+  an item) routes its list's drag through the bar instead. A list whole in its own box, inside another
+  along its axis with no clip box between (a card's rows in a page), is the outer's to scroll for the
+  pointer, whatever its `scroll` (`carried` in each adapter's `scroll.ts`). A press that
   moves more than 6 stage pixels (`DRAG_THRESHOLD`) is a drag: it stops the mouse moves and the
   click from reaching hover and press, so it presses nothing and moves no focus; a smaller move still
   clicks. Every drag move, the glide after it (`inertia` in `packages/core/src/scroll-bar/drag.ts`:
