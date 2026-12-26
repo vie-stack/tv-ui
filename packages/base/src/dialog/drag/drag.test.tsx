@@ -237,7 +237,7 @@ describe("dragToClose", () => {
     const surface = host.overlays[1]!.children[0]!;
     expect(surface.get("scale")).toBe(1);
     expect(surface.get("y")).toBe(0);
-    expect(surface.props.transition).toEqual({ alpha: { duration: 200 }, scale: { duration: 200 }, y: { duration: 200 } });
+    expect(surface.props.transition).toMatchObject({ alpha: { duration: 200 }, scale: { duration: 200 }, y: { duration: 200 } });
     const pillStrip = surface.find((n) => n.label === "Close")!;
     pillStrip.pointerDown(200, 10);
     pillStrip.pointerMove(200, 150);

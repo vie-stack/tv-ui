@@ -20,6 +20,18 @@ vi.hoisted(() => void (globalThis.requestAnimationFrame ??= (cb) => setTimeout((
 
 runLive("viestack", {
   text: true,
+  alpha(near, width) {
+    type Drawn = { parent: Drawn | null; children: Drawn[]; width: number; _alpha: number };
+    let root = near as unknown as Drawn;
+    while (root.parent) root = root.parent;
+    let alpha: number | undefined;
+    const visit = (node: Drawn) => {
+      if (node !== root && node.width === width) alpha = (alpha ?? 1) * node._alpha;
+      node.children?.forEach(visit);
+    };
+    visit(root);
+    return alpha;
+  },
   mount(ui, canvas, { motion: withMotion = true } = {}) {
     const renderer = createRenderer({ canvas, imageWorker: false });
     const app = render(ui, renderer, { extensions: [liveTexture, backdrop, liveViewport, ...(withMotion ? [motion] : []), reveal, overlay, focusScope, fixedFocus, scrollMargin, springScroll()] });

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, omit, type Element } from "solid-js";
+import { omit, type Element } from "solid-js";
 import { sheetRect, type SheetSide } from "@tv-ui/core/overlay";
 import { type Motion, type OmitProps, useViewport } from "../host";
 
@@ -77,20 +77,8 @@ export function Sheet(props: SheetProps): Element {
     const s = side();
     return { x: s === "left" ? -r.width : s === "right" ? r.width : 0, y: (s === "top" ? -r.height : s === "bottom" ? r.height : 0) + d.y };
   };
-  // In once its enter has run: from then on it is eased by its exit, set before it leaves, so every
-  // adapter takes the exit's curve with the move (a transition set in the same flush as the value it
-  // eases may be applied after it). Back to its enter as it opens, a frame before it shows.
-  const [entered, setEntered] = createSignal(false);
-  createEffect(state.disclosure.open, (on) => {
-    if (on) setEntered(false);
-  });
-  createEffect(state.presence.shown, (on) => {
-    if (!on || !props.exitMotion) return;
-    const timer = setTimeout(() => setEntered(true), props.motion?.duration ?? 0);
-    return () => clearTimeout(timer);
-  });
   /** The panel's motion now: its enter until it is in, then its exit. */
-  const motion = (): Motion => (entered() && props.exitMotion) || props.motion || { duration: 0 };
+  const motion = (): Motion => (state.entered() && props.exitMotion) || props.motion || { duration: 0 };
   const held = () => !!props.pull?.held && state.presence.shown();
   const transition = () => {
     // Held by a drag: at once; let go short of closing: back on its enter.

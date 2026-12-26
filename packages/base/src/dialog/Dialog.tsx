@@ -1,6 +1,6 @@
 import { children, createEffect, createMemo, createSignal, omit, untrack, type Element } from "solid-js";
 import { centerRect, type CloseReason, type DisclosureProps } from "@tv-ui/core/overlay";
-import type { Color } from "@tv-ui/core";
+import type { Color, Easing } from "@tv-ui/core";
 import { type OmitProps, Box, useViewport, type HostLayout, type HostNode, type Motion, type Padding } from "../host";
 import { useReducedMotion } from "../motion";
 import { Layer, OverlayProvider, createDisclosure, createPresence, firstHostNode, type LayerProps, type OverlayControl } from "../overlay";
@@ -126,7 +126,11 @@ export interface DialogProps
   scrim?: Color | false;
   /** The arrows cannot leave it. Default `true`. */
   trap?: boolean;
-  /** Its enter and exit. Default: none, it shows at once. */
+  /**
+   * Its enter and exit. Default: none, it shows at once. The size and the place follow its `easing`; over a scrim the
+   * opacities take `duration` on curves of their own, the panel there before the scrim and gone after it, so the page
+   * behind never darkens a light panel on its way.
+   */
   motion?: Motion;
   /**
    * Eases a change of its height while it is open (a tab that shows other content, a message that
@@ -172,6 +176,18 @@ export function createDialogState(props: DialogProps & { exitMotion?: Motion; sc
   const [drag, setDrag] = createSignal<{ y: number; motion?: Motion; dismiss?: boolean }>({ y: 0 });
   createEffect(disclosure.open, (on) => {
     if (on) setDrag({ y: 0 });
+  });
+  // In once its enter has run: from then on it is eased by its exit, set before it leaves, so every
+  // adapter takes the exit's curve with the move (a transition set in the same flush as the value it
+  // eases may be applied after it). Back to its enter as it opens, a frame before it shows.
+  const [entered, setEntered] = createSignal(false);
+  createEffect(disclosure.open, (on) => {
+    if (on) setEntered(false);
+  });
+  createEffect(presence.shown, (on) => {
+    if (!on || !props.motion) return;
+    const timer = setTimeout(() => setEntered(true), props.motion.duration);
+    return () => clearTimeout(timer);
   });
   const reduced = useReducedMotion();
   const docked = untrack(() => !!props.drag?.touch);
@@ -229,8 +245,15 @@ export function createDialogState(props: DialogProps & { exitMotion?: Motion; sc
       props.children
     );
   const autofocus = () => props.autofocus ?? (handle ? () => content : undefined);
-  return { disclosure, presence, close, control, trigger: trigger as () => Element, returnFocusTo, drag, docked, handle, reduced, body, autofocus, roomIn };
+  return { disclosure, presence, entered, close, control, trigger: trigger as () => Element, returnFocusTo, drag, docked, handle, reduced, body, autofocus, roomIn };
 }
+
+// A panel fades over its scrim: with both on one curve they are half there together, and what is behind the panel
+// shows dark through it, so a light panel over a light page goes dark and back (a flash) each way. The panel is there
+// before the scrim is, and leaves after it.
+const PANEL_IN: Easing = [0.2, 0.8, 0.2, 1];
+const PANEL_OUT: Easing = [0.8, 0, 0.8, 0.2];
+const SCRIM: Easing = "ease-in-out";
 
 /** The props {@link Layer} takes from a dialog's own: everything a dialog does not use itself. */
 export const DIALOG_OWN = [
@@ -311,6 +334,9 @@ export function Dialog(props: DialogProps): Element {
   const shown = () => state.presence.shown();
   const entrance = () => (!props.motion ? "none" : state.reduced() ? "fade" : docked ? "dock" : (props.entrance ?? "fade"));
   const motion = () => props.motion ?? { duration: 0 };
+  /** The panel comes and goes by its opacity, over a scrim. */
+  const fades = () => props.scrim !== false && (entrance() === "fade" || entrance() === "scale" || entrance() === "slide");
+  const fade = (): Motion => (fades() ? { duration: motion().duration, easing: state.entered() ? PANEL_OUT : PANEL_IN } : motion());
   const announce = () => [props.title, props.description].filter(Boolean).join(", ") || undefined;
   // How far down a drag-dismiss slides from where the pill was let go: off the bottom when docked,
   // or a smooth drop while fading out on a centered dialog.
@@ -324,12 +350,13 @@ export function Dialog(props: DialogProps): Element {
     const d = state.drag();
     if (!shown() && d.dismiss) return d.y + drop();
     const e = entrance();
-    const from = shown() ? 0 : e === "slide" ? -40 : e === "dock" ? rect().height || viewport().height : 0;
+    // Not measured yet, a docked panel has no height and stands at the stage's edge already: it never starts lower.
+    const from = shown() ? 0 : e === "slide" ? -40 : e === "dock" ? rect().height : 0;
     return from + d.y;
   };
   const transition = () => {
     const e = entrance();
-    const own = e === "none" ? undefined : { alpha: motion(), scale: motion(), y: motion() };
+    const own = e === "none" ? undefined : { alpha: fade(), scale: motion(), y: motion() };
     const d = state.drag();
     const exit = d.motion ? (d.dismiss && !docked ? { y: d.motion, alpha: d.motion } : { y: d.motion }) : undefined;
     return own || exit || props.transition ? { ...own, ...exit, ...props.transition } : undefined;
@@ -356,7 +383,7 @@ export function Dialog(props: DialogProps): Element {
             }}
             scrim={props.scrim === false ? "#00000000" : (props.scrim ?? "#000000b3")}
             scrimAlpha={shown() ? 1 : 0}
-            scrimTransition={state.drag().dismiss && state.drag().motion ? state.drag().motion : motion()}
+            scrimTransition={state.drag().dismiss && state.drag().motion ? state.drag().motion : fades() ? { duration: motion().duration, easing: SCRIM } : motion()}
             active={state.disclosure.open()}
             returnFocusTo={state.returnFocusTo}
             trap={props.trap ?? true}
