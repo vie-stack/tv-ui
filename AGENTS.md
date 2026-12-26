@@ -1838,6 +1838,12 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   screen in the same update is kept for the screen it was on, so Back shows that card focused where it
   showed and its row where it was (spec "back after a click or a tap…" in `test/features.tsx`, both
   adapters, a plain row and one with fixed focus).
+- What it keeps is the way to a node (each node's index in its parent), so a row that came or went meanwhile (a message
+  above the list) makes the way lead to another node: a list or a box takes the focus for something inside it, which
+  counts as given (`within`). A restore looks again in microtasks only while something moved, `MOST_MOVES` (32) times at
+  most: without that end a focus that is never taken, or two that move one list, held the page for good (the owner's
+  phone froze on it). Specs "back to a page whose rows moved meanwhile…" in `test/features.tsx`, "a restore ends…" in
+  `packages/app/src/focus-memory.test.tsx`.
 - A screen with no menu bar (a title's page that opens on its full-bleed picture) gets a Back button for
   a mouse and a finger: `BackButton` from `@tv-ui/app/back-button` (`packages/app/src/back-button.tsx`),
   rendered after the page in a box that does not scroll, so it stays put while the page scrolls under it.

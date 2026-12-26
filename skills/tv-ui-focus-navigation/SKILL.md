@@ -89,6 +89,9 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   lists whose restored offset is past the first page keep retrying as more pages load until they
   reach it or the user interacts. Use `focus(node, { instant: true })` only for focus that should
   not be seen moving.
+  What is kept is a way of indexes, so it may lead to a list or a box once a row came or went: focus inside it counts
+  as given, and a restore looks again at once at most `MOST_MOVES` (32) times, so it always ends. Never retry in
+  microtasks without such an end: the page freezes.
 - Focus that lands without a list's own arrows (a key into a rail the pointer scrolled, focus memory,
   `useFocus` to a far item) never stays hidden: the solidtv adapter scrolls every list around the
   focused node that leaves it hidden to where its arrows would rest it, and selects it there, so the
