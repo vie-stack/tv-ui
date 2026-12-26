@@ -197,6 +197,8 @@ const { render } = await startVieStack({ weights: [600] });
 
 Ứng dụng vẽ phông khác thì truyền phông của mình: `fonts: [{ url: "/fonts/My-Font" }]` (`My-Font.json`, `.png` và `.woff`) cho `startSolidTV`, `fontUrl` cho `startVieStack`, và tên phông trong `typography.fontFamily` của theme. Tệp cùng tên trong `public/fonts` của ứng dụng thắng tệp của bộ kit; `tvApp({ font: false })` không chép tệp nào. `scripts/fonts/build-font.py` dựng các tệp của bộ kit từ bản phát hành của phông.
 
+Tên phông có thể kèm phông vẽ thay những chữ nó không có (chữ Kirin, chữ Hán), như trong CSS: `fontFamily: "Geist, sans-serif"`. Cả hai hàm khởi động tải phông dưới tên đầu tiên, ở mọi độ đậm của `weights`. Phông thay thế có tác dụng ở nơi trình duyệt vẽ chữ: với `startVieStack`, và trong bản Canvas2D của `@solidtv/renderer`. Không khai báo thì trình duyệt tự chọn phông, trên máy tính thường là phông có chân. Chữ WebGL của `startSolidTV` chỉ vẽ các ký tự có trong atlas, dù có phông thay thế hay không: hãy truyền một atlas có những chữ đó trong `fonts`.
+
 ## Điện thoại cầm dọc
 
 Điện thoại cầm dọc dàn trang theo một stage rộng 960, vẽ ở bề rộng của điện thoại chia 960 pixel CSS cho mỗi pixel của stage (`stage.ratio`: 0,41 trên điện thoại rộng 390 pixel CSS), nên 24 pixel stage chỉ hiện thành 10 pixel CSS ở đó. Hai hàm của `@tv-ui/core` giữ cho màn hình như vậy dễ đọc, đều từ chính các token của theme, và không đổi gì trên TV, máy tính hay máy tính bảng:
