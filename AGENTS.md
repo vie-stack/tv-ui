@@ -1240,6 +1240,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   moves that come off the frames' beat…"; the harnesses mock `performance.now` to their frame clock and stamp every pointer and touch
   event with it (`timeStamp`; the probes' `time` gives an earlier one). `@tv-ui/app` turns it on on the
   desktop and on every touch screen (`defaultScrollBar` in `packages/app/src/scroll-bars.ts`).
+  A list whose own box holds all its rows, in another along its axis with no clip box between (a card's rows in a page), is the outer's
+  to scroll for the pointer, whatever its `scroll`: what cuts it is the page's end (`carried` in each adapter's `src/scroll.ts`; before, a
+  swipe that began on it moved it in place of the page; spec "drag-scroll: a swipe that begins on a list the page's end cuts…").
   Nothing of one gesture is left for the next (the owner's iPhone: Home stuck once swipes over a rail, the billboard and
   the page followed each other). Every press, whoever takes it (a control's own swipe, a second finger), stops the glide
   that runs, and a new glide stops the one before: a glide left with no handle went on pushing the page under every later

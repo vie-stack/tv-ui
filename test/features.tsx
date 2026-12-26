@@ -3867,6 +3867,30 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(up.rails.every((o) => Math.abs(o) < 1e-6)).toBe(true);
     });
 
+    spec("drag-scroll: a swipe that begins on a list the page's end cuts, inside the page's own list, scrolls the page: the inner list is whole in its own box and stays in its place", async () => {
+      for (const mode of ["none", "auto", "edge"] as const) {
+        const refs: { page?: HostNode; inner?: HostNode } = {};
+        const a = await mount(
+          () => (
+            <Box width={1920} height={1080}><List ref={(n) => void (refs.page = n)} orientation="vertical" width={1920} height={2100} gap={0} scroll="edge">
+              <Focusable width={400} height={800} label="top" />
+              <List ref={(n) => void (refs.inner = n)} orientation="vertical" y={800} width={800} height={1000} gap={0} scroll={mode}>
+                {[0, 1, 2, 3, 4].map((i) => <Focusable y={i * 200} width={400} height={200} label={`row ${i}`} />)}
+              </List>
+              <Focusable y={1800} width={400} height={300} label="end" />
+            </List></Box>
+          ),
+          ["scroll", "dragScroll", "touch", "overscroll", "motion"],
+        );
+        const page = metricsOf(a, refs.page!);
+        const inner = metricsOf(a, refs.inner!);
+        await swipe(a, 100, 1000, [[0, -40], [0, -150], [0, -300]]);
+        expect(page.get().offset, `${mode}: the page`).toBeGreaterThan(280);
+        expect(inner.history.every((o) => Math.abs(o) < 1e-6), `${mode}: the inner list`).toBe(true);
+        cleanup();
+      }
+    });
+
     spec("drag-scroll: a finger's slop is counted in CSS pixels, on a phone's stage too", async () => {
       const { refs, ui } = bouncePage();
       const a = await mount(ui, ["scroll", "dragScroll", "touch", "overscroll", "motion"]);
