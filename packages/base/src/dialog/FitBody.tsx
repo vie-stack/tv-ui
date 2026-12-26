@@ -74,7 +74,8 @@ const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
  */
 export function FitBody(props: FitBodyProps): Element {
   const round = useRound();
-  const scroll = useHost().scroll;
+  const host = useHost();
+  const scroll = host.scroll;
   const bounds = useBounds();
   const active = useActiveNode();
   const hasFocusable = useHasFocusable();
@@ -108,13 +109,19 @@ export function FitBody(props: FitBodyProps): Element {
   createEffect(over, (on) => {
     if (!on && untrack(y) !== 0) scrollTo(0);
   });
+  /** Whether `node` is in the content: an option of a menu open over it lies in its box, but in an overlay of its own. */
+  const contains = (node: HostNode) => {
+    if (!host.parentNode) return true;
+    for (let n: HostNode | null | undefined = node; n; n = host.parentNode(n)) if (n === box) return true;
+    return false;
+  };
   /**
    * Scrolls as little as it takes to show `node` with `reach` around it, when it is in the content; and on to
    * the content's end (or its start) when that still shows it, so the last control brings the rest after it
    * (a card's bottom edge, a line of text) into view, as the first brings what is before it.
    */
   const keepInView = (node: HostNode | null) => {
-    if (!node || !box || !over()) return;
+    if (!node || !box || !over() || !contains(node)) return;
     const n = bounds(node);
     const c = bounds(box);
     if (!n || !c) return;

@@ -18,7 +18,7 @@ import {
   type TokenTable,
 } from "@tv-ui/core/text-tokens";
 import type { Color } from "@tv-ui/core";
-import { Box, Focusable, Overlay, Text, useBounds, useFocus, useMeasureText, type HostNode } from "../../host";
+import { Box, Focusable, Overlay, Text, useBounds, useFocus, useMeasureText, useHost, followDrift, type HostNode } from "../../host";
 import type { TextFieldExtension } from "../createTextField";
 
 export * from "@tv-ui/core/text-tokens";
@@ -127,6 +127,7 @@ export function tokens(options: TokensOptions): TextFieldExtension {
     const look = () => options.look ?? {};
     const measureText = useMeasureText();
     const bounds = useBounds();
+    const host = useHost();
     const focus = useFocus();
 
     // Room for a chip: as many spaces as it is wide, so the text the field draws (with spaces in the
@@ -322,13 +323,17 @@ export function tokens(options: TokensOptions): TextFieldExtension {
       setHovered(e ? (chipAt(e.x - o.x, e.y - o.y) ?? null) : null);
     };
     const previewed = () => hovered() ?? (field.editing() ? chips().find((c) => c.index === selected()?.index) : undefined);
-    const card = (children: Element, x: number, y: number, width: number, height: number, onPressOutside: () => void) => (
-      <Overlay x={x} y={y} width={width} height={height} anchor={node} onPressOutside={onPressOutside}>
-        <Box width={width} height={height} radius={look().radius ?? 8} color={look().menuColor ?? "#262626ff"} border={look().border}>
-          {children}
-        </Box>
-      </Overlay>
-    );
+    const card = (children: Element, x: number, y: number, width: number, height: number, onPressOutside: () => void, holdScroll = false) => {
+      // It goes along when the field moves (a page that scrolls, a resize).
+      const drift = followDrift(host, node);
+      return (
+        <Overlay x={x + drift().x} y={y + drift().y} width={width} height={height} anchor={node} holdScroll={holdScroll} onPressOutside={onPressOutside}>
+          <Box width={width} height={height} radius={look().radius ?? 8} color={look().menuColor ?? "#262626ff"} border={look().border}>
+            {children}
+          </Box>
+        </Overlay>
+      );
+    };
     const fontSize = () => Math.round(view.lineHeight() * 0.6);
     const row = () => Math.round(view.lineHeight() * 1.2);
     const text = (label: string, color?: Color) => (
@@ -395,6 +400,7 @@ export function tokens(options: TokensOptions): TextFieldExtension {
           w,
           h,
           () => setSuggestions(null),
+          true,
         ),
       );
     });

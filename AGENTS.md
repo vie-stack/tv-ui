@@ -398,6 +398,17 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   Select's label is a `Focusable` placed after the field (so focus given to the Select lands on the
   field and the remote never stops on it) that presses like it through base `labelPress`. Specs
   `select:` in `test/features.tsx` (a click and a tap, both orders, the cursor).
+- A popup that hangs on a node stays against it. `followNode(host, node, onGone)` (`packages/base/src/host/follow.ts`) reads the
+  node's place once a frame while the popup is open (`frames`, else `animationFrames`), so a scroll, a resize, a turn or content
+  that changes takes it along, and `onGone` closes it once the node is out of view: Select, Menu (submenus go with their panel),
+  Popover and Tooltip; `followDrift` for one placed at a point of a field (the Input's edit menu, its suggestions). Never measure an
+  anchor once at opening, nor again on a timer. A Select's menu takes the side with room, else the larger one, made shorter, inside
+  `useViewport()`'s stage. An overlay with `holdScroll` (`OverlayProps`: menus, a trapping Popover) lets no list under it scroll,
+  also outside its box: `layerAt` in adapter-viestack's `src/scroll.ts`, `heldAt` in adapter-solidtv's `src/layer.ts`; a trackpad's
+  gesture under way as it opens ends there. A dialog's body (`FitBody`) brings only a focused node inside it into view, told by the
+  tree and never by where the node lies: a Select's option drawn over the body once scrolled it to its end behind the open menu, far
+  from its field (the owner's tablet). Specs "select: its menu …", "select: while its menu is open…", "select: opened on a field
+  cut…" and "menu|popover|tooltip: open beside a button…" in `test/features.tsx`.
 - A Select's menu with more options than `maxVisible` scrolls as a web page's select list does: its
   options are a List as tall as the menu shows (`scroll="edge"`, in a clipping box), so the keys keep the
   focused option in view, the adapter's `scroll` moves it for the wheel and the trackpad by pixels (only in

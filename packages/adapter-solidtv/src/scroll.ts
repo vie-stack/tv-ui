@@ -8,7 +8,7 @@ import { smoothScrollAt, wheelAlong, wheelKind, wheelPixels } from "@tv-ui/core/
 import type { HostAdapterExtension, HostScroll, HostScrollBarInput, HostScrollMetrics, HostWheelEvent, PointerOptions, TargetFilter } from "@tv-ui/base";
 import type { Orientation } from "@tv-ui/core";
 import { clearCursor, holdCursor, wheelFirst } from "./cursor";
-import { inTopLayer } from "./layer";
+import { heldAt, inTopLayer } from "./layer";
 import { listHooks } from "./list-hooks";
 import { animationFrames, prefersReducedMotion } from "./motion";
 import { reveal, restingOffset, settleFocus } from "./reveal";
@@ -330,7 +330,9 @@ function listen(ignoreTarget?: TargetFilter): () => void {
       const raw = wheelAlong(e, area.o);
       return raw === 0 ? 0 : wheelPixels(raw, e.deltaMode, scrollMetrics(area.node, area.o).viewport * ratio()) / ratio();
     };
-    if (!ctrl && gesture && areas.has(gesture)) {
+    const held = heldAt(x, y);
+    // A gesture under way when a menu opened over its list ends there (a trackpad's momentum).
+    if (!ctrl && gesture && areas.has(gesture) && (!held || inTopLayer(gesture.node, x, y))) {
       const area = gesture;
       latch(area);
       const d = delta(area);
@@ -357,7 +359,8 @@ function listen(ignoreTarget?: TargetFilter): () => void {
     }
     // Over lists that scroll this way but are all at their end: the wheel does nothing (it does not
     // step their focus either).
-    if (!ctrl && along) e.stopImmediatePropagation();
+    // Nor beside an open menu that holds the scroll.
+    if (!ctrl && (along || (held && !inside(held, x, y)))) e.stopImmediatePropagation();
   };
   const onKey = (e: KeyboardEvent) => {
     if (ignoreTarget?.(e.target)) return;

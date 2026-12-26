@@ -149,8 +149,8 @@ Nhận mọi prop của [Focusable](/base/host#focusable) trừ `children`, `onP
 | `menuWidth` | `number` | của ô | Chiều rộng của menu. |
 | `maxVisible` | `number` | `6` | Số lựa chọn hiện cùng lúc; phần còn lại cuộn (phím, con lăn, thanh cuộn, kéo, vuốt: xem bên dưới). |
 | `scrollBar` | `ScrollBarFeature` | của ứng dụng | Thanh cuộn bên cạnh các lựa chọn khi có nhiều hơn `maxVisible`: `scrollBar()` từ `@tv-ui/component/scroll-bar`. Mặc định là `bar` của `ScrollBarProvider` gần nhất (không có trên TV). Nó được vẽ trong phần đệm ở mép phải của menu, bên trong viền, không bao giờ đè lên một lựa chọn. |
-| `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Nơi menu mở ra: `auto` mở bên dưới, hoặc bên trên khi bên dưới không đủ chỗ. |
-| `stageHeight` | `number` | `1080` | Chiều cao của stage, cho `placement: "auto"`. |
+| `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Nơi menu mở ra: `auto` mở bên dưới, hoặc bên trên khi bên dưới không đủ chỗ. Khi cả hai phía đều thiếu chỗ, nó dùng phía rộng hơn và thấp lại; các lựa chọn cuộn bên trong. |
+| `stageHeight` | `number` | của stage | Chiều cao mà menu phải nằm gọn bên trong. |
 | `equals` | `(a: V, b: V) => boolean` | `Object.is` | So sánh các giá trị. |
 | `renderValue` | `(option: SelectOption<V> \| null) => Element` | | Vẽ nội dung của ô. Mặc định: nhãn, hoặc placeholder. |
 | `renderItem` | `(option: SelectOption<V>, state: SelectItemState) => Element` | | Vẽ một lựa chọn bên trong hàng của nó. Mặc định: nhãn, mô tả và một chấm khi được chọn. |
@@ -188,6 +188,8 @@ Khi con trỏ đang được dùng với một adapter ẩn dáng focus (`focusV
 Khi [`usePointer`](/base/pointer) đang chạy, click hay chạm vào ô mở menu, và lần nữa thì đóng nó lại, như select của một trang web (cú bấm bên ngoài menu đi kèm không bao giờ mở lại nó); focus quay về ô. Rê chuột lên một lựa chọn sẽ đánh dấu nó, click hay chạm sẽ chọn nó, và một cú bấm ở chỗ khác bên ngoài menu sẽ đóng nó.
 
 Một menu có nhiều lựa chọn hơn `maxVisible` cuộn như danh sách select của một trang web. Với extension `scroll` của adapter, con lăn và trackpad cuộn các lựa chọn theo từng pixel khi con trỏ ở trên chúng (không bao giờ cuộn trang phía sau menu, kể cả khi đã tới hai đầu, và focus vẫn ở nguyên chỗ), và thanh cuộn (`scrollBar`, hoặc của ứng dụng) kéo được chúng; không có thanh cuộn thì con lăn vẫn cuộn chúng. Với `dragScroll`, kéo chuột hay vuốt ngón tay sẽ di chuyển chúng và trôi tiếp, không chọn gì. Phím mũi tên kế tiếp đi tiếp từ lựa chọn có focus và đưa nó trở lại tầm nhìn.
+
+Menu đang mở luôn nằm sát ô của nó: nếu ô di chuyển (stage đổi kích thước hoặc xoay, nội dung xung quanh thay đổi), menu đi theo ngay trong cùng khung hình, và nó đóng khi ô ra khỏi tầm nhìn. Không gì phía sau cuộn khi menu đang mở: con lăn ở bên cạnh menu, cú vuốt quá đầu danh sách, hay focus chuyển tới lựa chọn đang được chọn đều không làm cuộn.
 
 ## Trợ năng
 

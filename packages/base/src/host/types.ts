@@ -610,6 +610,12 @@ export interface OverlayProps {
   layer?: number;
   /** The pointer goes through it to what is under it: a tooltip, a notice that is only read. */
   inert?: boolean;
+  /**
+   * While it is open the wheel, a drag and a swipe scroll no list under it, wherever the pointer is, so what
+   * it hangs on (a menu's field) stays where it is. A press outside still reaches `onPressOutside` and what
+   * it lands on. Default `false`: outside its box the pointer scrolls the app.
+   */
+  holdScroll?: boolean;
   /** Called once its content is on the stage and can take focus. */
   onMount?: () => void;
 }

@@ -3,7 +3,7 @@
 // drawn in the adapter's overlay. Opt-in: nothing here is in an app that does not import it.
 import { createComponent, createMemo, createRenderEffect, createSignal, untrack, type Accessor, type Element } from "solid-js";
 import { EDIT_COMMAND_LABELS, editCommands, type EditCommand } from "@tv-ui/core/edit-commands";
-import { Box, Focusable, HostList, Overlay, Text, useBounds, useClipboard, useFocus, useMeasureText, type HostKeyEvent, type HostNode, useFocusVisible } from "../../host";
+import { Box, Focusable, HostList, Overlay, Text, useBounds, useClipboard, useFocus, useMeasureText, type HostKeyEvent, type HostNode, useFocusVisible, useHost, followDrift } from "../../host";
 import { selectionRange, type Color, microtask } from "@tv-ui/core";
 import type { TextField, TextFieldPlace, TextFieldProps } from "../createTextField";
 
@@ -99,7 +99,7 @@ export function EditMenu(props: EditMenuProps): Element {
     return true;
   };
   return (
-    <Overlay x={x()} y={y()} width={width()} height={height()} anchor={props.anchor} onPressOutside={() => props.onClose("outside")}>
+    <Overlay x={x()} y={y()} width={width()} height={height()} anchor={props.anchor} holdScroll={vertical()} onPressOutside={() => props.onClose("outside")}>
       <Box width={width()} height={height()} color={look().color ?? "#262626ff"} radius={look().radius ?? 12} border={look().border}>
         <HostList orientation={props.orientation ?? "vertical"} x={pad()} y={pad()} width={width() - 2 * pad()} height={height() - 2 * pad()} gap={0}>
           {props.items.map((item, i) => (
@@ -177,6 +177,7 @@ let kitClipboard = "";
 export function createEditMenu(field: TextField, props: TextFieldProps, place: TextFieldPlace, options: EditMenuOptions) {
   const focus = useFocus();
   const bounds = useBounds();
+  const host = useHost();
   const clipboard = useClipboard();
   const [state, setState] = createSignal<{
     x: number;
@@ -298,19 +299,25 @@ export function createEditMenu(field: TextField, props: TextFieldProps, place: T
     const menu = createMemo(() => {
       const s = state();
       if (!s || !visible()) return null;
-      return untrack(() =>
-        createComponent(options.render ?? EditMenu, {
+      return untrack(() => {
+        // It goes along when the field moves (a page that scrolls, a resize).
+        const drift = followDrift(host, node);
+        return createComponent(options.render ?? EditMenu, {
           items: items(),
-          x: s.x,
-          y: s.y,
+          get x() {
+            return s.x + drift().x;
+          },
+          get y() {
+            return s.y + drift().y;
+          },
           placement: s.placement,
           orientation,
           autofocus,
           anchor: node,
           look: options.look,
           onClose: (reason) => (reason === "key" ? close() : onPressOutside()),
-        }),
-      );
+        });
+      });
     });
     createRenderEffect(menu, () => {});
   }

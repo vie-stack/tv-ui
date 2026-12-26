@@ -149,8 +149,8 @@ Every [Focusable](/base/host#focusable) prop except `children`, `onPress`, `onKe
 | `menuWidth` | `number` | the field's | The menu's width. |
 | `maxVisible` | `number` | `6` | Options shown at once; the rest scroll (keys, wheel, scroll bar, drag, swipe: see below). |
 | `scrollBar` | `ScrollBarFeature` | the app's | The scroll bar beside the options while there are more than `maxVisible`: `scrollBar()` from `@tv-ui/component/scroll-bar`. Default the `bar` of the nearest `ScrollBarProvider` (none on a TV). It is drawn in the menu's padding at its right edge, inside the border, never over an option. |
-| `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Where the menu opens: `auto` opens below, or above when there is no room below. |
-| `stageHeight` | `number` | `1080` | The stage's height, for `placement: "auto"`. |
+| `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Where the menu opens: `auto` opens below, or above when there is no room below. With too little room on both sides it takes the larger one and is made shorter; its options scroll. |
+| `stageHeight` | `number` | the stage's | The height the menu has to fit in. |
 | `equals` | `(a: V, b: V) => boolean` | `Object.is` | Compares values. |
 | `renderValue` | `(option: SelectOption<V> \| null) => Element` | | Draws the field's content. Default: the label, or the placeholder. |
 | `renderItem` | `(option: SelectOption<V>, state: SelectItemState) => Element` | | Draws an option inside its row. Default: the label, the description and a dot when selected. |
@@ -188,6 +188,8 @@ While the pointer is in use under an adapter that hides the focus look (`focusVi
 With [`usePointer`](/base/pointer) running, a click or a tap on the field opens the menu, and another closes it again, as a web page's select does (the press outside the menu that comes with it never opens it again); focus goes back to the field. Hovering an option marks it, a click or a tap chooses it, and a press anywhere else outside the menu closes it.
 
 A menu with more options than `maxVisible` scrolls as a web page's select list does. With the adapter's `scroll` extension the wheel and the trackpad scroll the options by pixels while the pointer is over them (never the page behind the menu, even at their ends, and the focus stays where it is), and the scroll bar (`scrollBar`, else the app's) drags them; with no bar the wheel still scrolls them. With `dragScroll` a mouse's drag or a finger's swipe moves them and glides on, choosing nothing. The next arrow goes on from the focused option and brings it back into view.
+
+The open menu stays against its field: if the field moves (the stage resizes or turns, the content around it changes) the menu goes with it in the same frame, and it closes once the field is out of view. Nothing behind it scrolls while it is open: neither the wheel beside the menu nor a finger's swipe past its end, nor the focus going to the chosen option.
 
 ## Accessibility
 

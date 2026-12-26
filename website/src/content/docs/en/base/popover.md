@@ -120,7 +120,7 @@ The panel's [Box](/base/host#box) props, the [Dialog](/base/dialog#props)'s open
 
 ## Mouse and pointer
 
-Hover and presses reach its content. A press anywhere outside closes it (`"outside"`), and a press on the trigger right after does not open it again, so a click on the trigger toggles it. The app around it is not covered, but takes no press while it is open.
+Hover and presses reach its content. A press anywhere outside closes it (`"outside"`), and a press on the trigger right after does not open it again, so a click on the trigger toggles it. The app around it is not covered, but takes no press while it is open. It follows its anchor when that moves, and with `trap` nothing behind it scrolls while it is open.
 
 ## Touch
 

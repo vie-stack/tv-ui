@@ -243,7 +243,8 @@ Khi [`usePointer`](/base/pointer) đang chạy:
 - **Hover** gán `$hover` cho một mục; focus vẫn ở chỗ cũ. Click chuyển focus tới mục và chọn nó.
 - **Click** chọn một mục, giống như OK.
 - **Click ra ngoài** đóng menu (`onClose("outside")`); focus ở lại nơi con trỏ đặt nó.
-- **Cuộn chuột** trên menu di chuyển giữa các mục.
+- **Cuộn chuột** trên menu di chuyển giữa các mục. Không gì phía sau một menu đang mở cuộn: con lăn ở bên cạnh nó, kéo hay vuốt đều không.
+- Menu mở cạnh một `anchor` luôn ở đó: nó đi theo anchor ngay trong cùng khung hình, và đóng (`onClose("outside")`) khi anchor ra khỏi tầm nhìn.
 - **Click chuột phải** trên trigger của menu ngữ cảnh mở menu tại con trỏ (cần module `rightClick`). Cho một menu dùng chung cả ứng dụng, xem [Context Menu](/base/context-menu).
 - Trong menu mở khi adapter đang ẩn dáng focus (`focusVisible`), phím **Lên** hoặc **Xuống** đầu tiên chỉ làm hiện focus, ở mục đang giữ nó; phím tiếp theo mới di chuyển.
 

@@ -6,7 +6,7 @@ import { Config, ElementNode, insertNode } from "@solidtv/solid";
 import type { HostAdapterExtension, HostLayout, OverlayProps } from "@tv-ui/base";
 import { viewport } from "./viewport";
 import { microtask } from "@tv-ui/core";
-import { OVERLAY_Z, isAbove, topLayerAt, topOf } from "./layer";
+import { OVERLAY_Z, holdsScroll, isAbove, topLayerAt, topOf } from "./layer";
 import { pressHooks } from "./press-hooks";
 
 const ratio = () => Config.rendererOptions?.deviceLogicalPixelRatio || 1;
@@ -78,6 +78,7 @@ function listenPresses(): void {
 export function Overlay(props: OverlayProps): Element {
   let anchor: ElementNode | undefined;
   let disposed = false;
+  let release: (() => void) | undefined;
   const layer = (
     <view
       x={props.x ?? 0}
@@ -105,6 +106,7 @@ export function Overlay(props: OverlayProps): Element {
     }
     insertNode(top, layer);
     layers.add(layer);
+    release = holdsScroll(layer, () => !!props.holdScroll);
     listenPresses();
     if (props.onMount) runWithOwner(null, () => props.onMount?.());
   };
@@ -137,6 +139,7 @@ if (p?.e === e) outside(p, e.clientX, e.clientY);
   onCleanup(() => {
     disposed = true;
     layers.delete(layer);
+    release?.();
     if (listen) {
       window.removeEventListener("mousedown", onMouseDown, true);
       window.removeEventListener("touchstart", onTouchStart, true);

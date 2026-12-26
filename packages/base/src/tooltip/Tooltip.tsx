@@ -18,7 +18,7 @@ import {
   Overlay,
   useActiveNode,
   useAnnounce,
-  useBounds,
+  followNode,
   useHost,
   useViewport,
   type BoxProps,
@@ -83,13 +83,15 @@ let lastClosedAt = -Infinity;
 export function Tooltip(props: TooltipProps): Element {
   const host = useHost();
   const viewport = useViewport();
-  const bounds = useBounds();
   const say = useAnnounce();
   const activeNode = useActiveNode();
   const disclosure = createDisclosure(props);
   let instant = false;
   const presence = createPresence(disclosure.open, () => (instant ? 0 : (props.motion?.duration ?? 0)));
-  const [anchor, setAnchor] = createSignal<HostLayout>({ x: 0, y: 0, width: 0, height: 0 });
+  // The trigger, followed in every frame while the tooltip shows; it goes once the trigger is out of view.
+  const [target, setTarget] = createSignal<HostNode | undefined>();
+  const followed = createMemo(() => (presence.mounted() ? followNode(host, target(), () => dismiss()) : null));
+  const anchor = () => followed()?.() ?? { x: 0, y: 0, width: 0, height: 0 };
   const [height, setHeight] = createSignal(0);
   let node: HostNode | undefined;
   let hoverTarget: HostNode | undefined;
@@ -105,8 +107,8 @@ export function Tooltip(props: TooltipProps): Element {
     if (props.disabled || suppressed || untrack(disclosure.open)) return;
     instant = false;
     // The hovered or focused trigger, else the whole of what it wraps.
-    const target = (hoveredWithin ? hoverTarget : undefined) ?? activeNode() ?? node;
-    if (target) setAnchor(bounds(target) ?? anchor());
+    const at = (hoveredWithin ? hoverTarget : undefined) ?? activeNode() ?? node;
+    if (at) setTarget(() => at);
     disclosure.set(true);
     const text = props.announcement ?? (typeof props.content === "string" ? props.content : undefined);
     if (text) say(text);

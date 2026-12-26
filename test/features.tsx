@@ -566,6 +566,273 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       });
     }
 
+    /** A dialog taller than the stage, as an app's settings: a Select part-way down its scrolling body. */
+    const settingsPage = (first = 500) => {
+      const refs = { field: undefined as HostNode | undefined, first: undefined as HostNode | undefined };
+      const [above, setAbove] = createSignal(0);
+      const countries = Array.from({ length: 40 }, (_, i) => `Country ${i}`);
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <ScrollBarProvider bar={scrollBar({ drag: true, show: "always" })}>
+            <Box width={1920} height={1080}>
+              <StyledDialog open animated={false} title="Settings" width={800}>
+                <List orientation="vertical" width={700}>
+                  <Box width={700} height={above()} />
+                  <Focusable ref={(n) => (refs.first = n)} label="First" width={700} height={first} />
+                  <Box width={700} height={100}>
+                    <SelectField ref={(n: HostNode) => (refs.field = n)} label="Region" items={countries} defaultValue="Country 39" maxVisible={6} />
+                  </Box>
+                  <Focusable label="Last" width={700} height={1500} />
+                </List>
+              </StyledDialog>
+            </Box>
+          </ScrollBarProvider>
+        </ThemeProvider>
+      );
+      return { refs, ui, setAbove };
+    };
+    /** The open menu's options view on the stage, from its focused option; the menu's box is `pad` larger. */
+    const optionsView = (a: FeatureApp) => {
+      const host = a.host();
+      return host.bounds!(host.parentNode!(host.parentNode!(host.activeNode!()!)!)!);
+    };
+    const settled = async (a: FeatureApp) => {
+      await a.wait(50);
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+    };
+
+    spec("select: its menu takes the focus to the chosen option over a dialog's body and the body does not scroll to it", async () => {
+      // The field at several heights: the chosen option, the menu's last, comes to lie at the body's bottom edge.
+      for (const first of [360, 380, 400, 420, 440, 460, 480, 500, 520, 540]) {
+        const { refs, ui } = settingsPage(first);
+        const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+        a.ease?.();
+        await settled(a);
+        await a.focus(refs.field!);
+        await a.wait(400);
+        await a.layout();
+        const at = a.drawn(refs.field!).y;
+        const height = a.host().bounds!(refs.field!).height;
+        await a.key("Enter");
+        await a.wait(16);
+        expect(a.focused()?.startsWith("Country 39"), `first ${first}`).toBe(true);
+        for (let i = 0; i < 30; i++) {
+          await a.wait(16);
+          expect(a.drawn(refs.field!).y, `first ${first}, frame ${i}`).toBeCloseTo(at, 0);
+        }
+        const view = optionsView(a);
+        const gap = view.y > at ? view.y - at - height : at - view.y - view.height;
+        expect(gap, `first ${first}`).toBeCloseTo(2 * darkTheme.spacing.xs, 0);
+        cleanup();
+      }
+    });
+
+    for (const by of ["touch", "mouse"] as const) {
+      spec(`select: while its menu is open in a dialog that scrolls nothing behind it scrolls by ${by === "touch" ? "a finger that lands at the menu's edge" : "the wheel beside it or past its end"}, and the menu stays against its field`, async () => {
+        const { refs, ui } = settingsPage();
+        const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch", "overscroll"]);
+        await settled(a);
+        // The dialog's content scrolled a little first, as the owner's was.
+        const f0 = a.drawn(refs.field!);
+        await a.mouseMove(f0.x + 100, f0.y - 200);
+        await a.wheel(f0.x + 100, f0.y - 200, 0, 300);
+        await a.wait(400);
+        await a.layout();
+        const f = a.drawn(refs.field!);
+        expect(f0.y - f.y).toBeCloseTo(300, 0);
+        const field = a.host().bounds!(refs.field!);
+        await a.focus(refs.field!);
+        await a.wait(400);
+        await a.key("Enter");
+        await a.wait(50);
+        await a.layout();
+        expect(a.focused()?.startsWith("Country 39")).toBe(true);
+        const view = optionsView(a);
+        expect(view.y).toBeGreaterThan(f.y + field.height);
+        expect(view.y - f.y - field.height).toBeLessThan(40);
+        // A press the adapter takes as outside the menu closes it; the drag is then the dialog's, as any other.
+        const isOpen = () => a.labels().some((l) => l.startsWith("Country 39"));
+        const still = () => {
+          if (by === "touch" && !isOpen()) return;
+          expect(a.drawn(refs.field!).y).toBeCloseTo(f.y, 0);
+          expect(a.focused()?.startsWith("Country 39")).toBe(true);
+          expect(optionsView(a).y).toBeCloseTo(view.y, 0);
+        };
+        if (by === "touch") {
+          // Just past the menu's right and bottom edges, within a finger's reach of its options.
+          for (const [x, y] of [[view.x + view.width + darkTheme.spacing.xs + 2, view.y + view.height / 2], [view.x + 100, view.y + view.height + darkTheme.spacing.xs + 2]] as const) {
+            await a.touchStart(x, y);
+            for (let i = 1; i <= 6; i++) {
+              await a.touchMove(x, y - 40 * i, 16);
+              still();
+            }
+            await a.touchEnd(x, y - 240, 1, undefined, 16);
+            for (let i = 0; i < 20; i++) {
+              await a.wait(16);
+              still();
+            }
+            if (!isOpen()) break;
+          }
+        } else {
+          for (const [x, y] of [[view.x + 100, view.y + 100], [f.x + 60, f.y - 200], [view.x + view.width + 150, view.y + 100]] as const) {
+            await a.mouseMove(x, y);
+            for (const d of [120, 120, -120, -120]) {
+              await a.wheel(x, y, 0, d, { ms: 16 });
+              expect(a.drawn(refs.field!).y).toBeCloseTo(f.y, 0);
+            }
+            await a.wait(600);
+            await a.wheel(x, y, 0, 5000);
+            await a.wait(400);
+            still();
+          }
+        }
+        // Once it closed, the dialog scrolls again.
+        if (isOpen()) await a.key("Escape");
+        await a.wait(1500);
+        const before = a.drawn(refs.field!).y;
+        await a.mouseMove(f.x + 60, f.y - 200);
+        await a.wheel(f.x + 60, f.y - 200, 0, -120);
+        await a.wait(400);
+        expect(a.drawn(refs.field!).y - before).toBeCloseTo(120, 0);
+        await a.click(5, 5);
+        cleanup();
+      });
+    }
+
+    spec("select: its menu follows the field in every frame when the content moves it, and closes once the field no longer shows", async () => {
+      const { refs, ui, setAbove } = settingsPage(100);
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      await settled(a);
+      await a.focus(refs.field!);
+      await a.wait(400);
+      await a.key("Enter");
+      await a.wait(50);
+      await a.layout();
+      const gap = () => optionsView(a).y - a.drawn(refs.field!).y;
+      const at = a.drawn(refs.field!).y;
+      const start = gap();
+      expect(start).toBeGreaterThan(0);
+      // A row above the field grows, then the dialog's list is moved by the app.
+      for (const h of [20, 40, 60, 80]) {
+        setAbove(h);
+        await a.layout();
+        await a.wait(32);
+        await a.layout();
+        expect(gap()).toBeCloseTo(start, 0);
+      }
+      expect(a.drawn(refs.field!).y - at).toBeCloseTo(80, 0);
+      setAbove(2000);
+      await a.layout();
+      await a.wait(50);
+      expect(a.labels().some((l) => l.startsWith("Country 39"))).toBe(false);
+      cleanup();
+    });
+
+    spec("select: opened on a field cut at the edge of a dialog's body, its menu stays against it while the body scrolls it into view", async () => {
+      const { refs, ui } = settingsPage();
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      a.ease?.();
+      await settled(a);
+      const f0 = a.drawn(refs.field!);
+      // Scrolled until the field is half out of the body's top.
+      const top = a.drawn(refs.first!).y;
+      await a.mouseMove(f0.x + 100, f0.y);
+      await a.wheel(f0.x + 100, f0.y, 0, f0.y - top + 20);
+      await a.wait(600);
+      await a.layout();
+      const f = a.drawn(refs.field!);
+      expect(f.y).toBeLessThan(top);
+      // The focus starts the body's scroll to the field, and OK opens the menu while it runs.
+      await a.focus(refs.field!);
+      await a.repeat("Enter", 16);
+      expect(a.focused()?.startsWith("Country 39")).toBe(true);
+      const height = a.host().bounds!(refs.field!).height;
+      for (let i = 0; i < 30; i++) {
+        await a.wait(16);
+        expect(optionsView(a).y - a.drawn(refs.field!).y - height).toBeCloseTo(darkTheme.spacing.xs * 2, -1);
+      }
+      cleanup();
+    });
+
+    for (const kind of ["menu", "popover", "tooltip"] as const) {
+      spec(`${kind}: open beside a button it follows the button in every frame${kind === "tooltip" ? "" : ", and the wheel beside it or over it scrolls no page behind it"}`, async () => {
+        const refs = { list: undefined as HostNode | undefined, button: undefined as HostNode | undefined, popup: undefined as HostNode | undefined };
+        const [open, setOpen] = createSignal(false);
+        const [above, setAbove] = createSignal(0);
+        const button = () => <Button ref={(n: HostNode) => (refs.button = n)} label="More" width={200} height={60} />;
+        const ui = () => (
+          <ThemeProvider theme={darkTheme}>
+            <Box width={1920} height={1080}>
+              <List ref={(n) => (refs.list = n)} orientation="vertical" gap={0} width={1800} height={3000} scroll="edge">
+                <Box width={1800} height={300 + above()} />
+                <Box width={1800} height={60}>
+                  {kind === "tooltip" ? (
+                    <Tooltip delay={0} side="bottom" announcement="More" content={<Box ref={(n) => (refs.popup = n)} width={300} height={40} />}>
+                      {button()}
+                    </Tooltip>
+                  ) : (
+                    button()
+                  )}
+                </Box>
+                <Box width={1800} height={2600} />
+              </List>
+              <ScrollBar target={() => refs.list} x={1904} y={0} height={1080} show="always" />
+              {kind === "menu" ? (
+                <StyledMenu items={[{ label: "Copy" }, { label: "Paste" }]} open={open()} onClose={() => setOpen(false)} anchor={refs.button} />
+              ) : kind === "popover" ? (
+                <StyledPopover open={open()} onOpenChange={setOpen} anchor={refs.button} width={400}>
+                  <Button ref={(n: HostNode) => (refs.popup = n)} label="Copy" width={200} height={60} />
+                </StyledPopover>
+              ) : null}
+            </Box>
+          </ThemeProvider>
+        );
+        const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+        await a.layout();
+        await a.focus(refs.button!);
+        setOpen(true);
+        await a.wait(150);
+        await a.layout();
+        await a.wait(32);
+        await a.layout();
+        const host = a.host();
+        const popupNode = kind === "menu" ? host.activeNode!()! : refs.popup!;
+        const popup = () => host.bounds!(popupNode).y;
+        const gap = popup() - host.bounds!(refs.button!).y;
+        expect(gap).toBeGreaterThan(60);
+        expect(gap).toBeLessThan(140);
+        const page = metricsOf(a, refs.list!);
+        if (kind !== "tooltip") {
+          for (const [x, y] of [[1200, 700], [60, host.bounds!(refs.button!).y + gap + 10]] as const) {
+            await a.mouseMove(x, y);
+            for (let i = 0; i < 3; i++) {
+              await a.wheel(x, y, 0, 120, { ms: 16 });
+              expect(page.get().offset).toBe(0);
+            }
+            await a.wait(600);
+            expect(page.get().offset).toBe(0);
+          }
+        }
+        for (const h of [20, 40, 60, 80]) {
+          setAbove(h);
+          await a.layout();
+          await a.wait(32);
+          await a.layout();
+          expect(popup() - host.bounds!(refs.button!).y).toBeCloseTo(gap, 0);
+        }
+        if (kind === "tooltip") return cleanup();
+        await a.key("Escape");
+        await a.mouseMove(1200, 700);
+        await a.wheel(1200, 700, 0, 120);
+        await a.wait(400);
+        expect(page.get().offset).toBeCloseTo(120, 0);
+        await a.click(1900, 5);
+        cleanup();
+      });
+    }
+
     spec("links: a middle click opens the link in a new tab, Ctrl or Cmd+click a new tab, Shift+click a new window; none presses it", async () => {
       const onPress = vi.fn(() => true);
       const { ui } = linkPage(onPress, false);

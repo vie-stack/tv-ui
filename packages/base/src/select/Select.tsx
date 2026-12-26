@@ -7,7 +7,6 @@ import {
   Overlay,
   Text,
   useAnnounce,
-  useBounds,
   useFocus,
   useHost,
   useHasImages,
@@ -19,6 +18,8 @@ import {
   type HostNode,
   type OmitProps,
   useFocusVisible,
+  useViewport,
+  followNode,
 } from "../host";
 import { chevronDown } from "@tv-ui/core/icons";
 import { Icon } from "../icon";
@@ -124,9 +125,13 @@ export interface SelectProps<V = string> extends OmitProps<FocusableProps, "chil
    * scroll the options, with the adapter's `scroll` extension.
    */
   scrollBar?: ScrollBarFeature;
-  /** Where the menu opens. `"auto"` (default) opens below, or above when there is no room below. */
+  /**
+   * Where the menu opens. `"auto"` (default) opens below, or above when there is no room below. With room
+   * for it on neither side it takes the larger one and shows fewer options. While it is open it follows the
+   * field, which the pointer cannot scroll meanwhile, and it closes once the field is out of view.
+   */
   placement?: "auto" | "below" | "above";
-  /** The stage's height, for `placement: "auto"`. Default 1080. */
+  /** The height the menu stays inside, from the stage's top. Default: the stage's. */
   stageHeight?: number;
   /** Compares values. Default `Object.is`. */
   equals?: (a: V, b: V) => boolean;
@@ -184,7 +189,6 @@ export function Select<V = string>(props: SelectProps<V>) {
   const host = useHost();
   const images = useHasImages();
   const focus = useFocus();
-  const bounds = useBounds();
   const announce = useAnnounce();
   const bar = useScrollBar(() => props.scrollBar);
   const look = () => props.look ?? {};
@@ -399,7 +403,7 @@ export function Select<V = string>(props: SelectProps<V>) {
       if (!open() || props.disabled) return null;
       return untrack(() =>
         Menu<V>(
-          { props, rows, query, setQuery, choose, close, pressOutside, isSelected, anchor: () => trigger, bounds, typeQuery, bar },
+          { props, rows, query, setQuery, choose, close, pressOutside, isSelected, anchor: () => trigger, typeQuery, bar },
           { fontSize, small, textColor, muted, pad, itemPad, itemHeight, headingHeight, descHeight, look, focus, announce },
         ),
       );
@@ -421,7 +425,6 @@ interface MenuProps<V> {
   pressOutside: () => void;
   isSelected: (option: SelectOption<V | null>) => boolean;
   anchor: () => HostNode | undefined;
-  bounds: (node: HostNode) => { x: number; y: number; width: number; height: number } | null;
   typeQuery: (key: string) => string;
   /** The scroll bar beside the options: the Select's own, else the app's, else none. */
   bar: () => ScrollBarFeature | undefined;
@@ -453,14 +456,17 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
   const nodes: (HostNode | undefined)[] = [];
   let searchNode: HostNode | undefined;
   const anchor = m.anchor();
-  const at = anchor ? m.bounds(anchor) : null;
+  // Followed in every frame: the menu stays against its field when that moves (a resize, content that grows
+  // above it, the field itself scrolled into view), and closes once the field is out of view.
+  const at = followNode(host, anchor, m.close);
+  const stageSize = useViewport();
   const rowHeight = (e: SelectEntry<V | null>) =>
     k.itemHeight() + (e.option.description && !props.renderItem ? k.descHeight() : 0) + (e.first && e.group ? k.headingHeight() : 0);
-  const width = () => props.menuWidth ?? at?.width ?? props.width ?? 400;
+  const width = () => props.menuWidth ?? at()?.width ?? props.width ?? 400;
   const searchHeight = () => (props.search ? k.itemHeight() + k.pad() : 0);
   const inner = () => width() - 2 * k.pad();
   // Whole rows: the first `maxVisible` of them.
-  const viewport = () =>
+  const rowsHeight = () =>
     Math.max(
       k.itemHeight(),
       m
@@ -468,18 +474,30 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
         .slice(0, props.maxVisible ?? 6)
         .reduce((sum, e) => sum + rowHeight(e), 0),
     );
-  const height = () => 2 * k.pad() + searchHeight() + viewport();
   const offset = () => k.look().offset ?? 8;
-  const stage = () => props.stageHeight ?? 1080;
-  const below = () => (at ? at.y + at.height + offset() : 0);
-  const above = () => {
+  const stage = () => props.stageHeight ?? stageSize().height;
+  /** The menu's height around its options. */
+  const around = () => 2 * k.pad() + searchHeight();
+  /** The room on either side of the field. */
+  const over = () => (at()?.y ?? 0) - offset();
+  const under = () => stage() - (at() ? at()!.y + at()!.height + offset() : 0);
+  // The side it opened on stays while the menu fits there: a field that moves does not flip it back and forth.
+  const above = createMemo<boolean>((was) => {
     const place = props.placement ?? "auto";
-    if (!at || place === "below") return false;
+    if (!at() || place === "below") return false;
     if (place === "above") return true;
-    return below() + height() > stage() && at.y - offset() - height() >= 0;
+    const full = around() + rowsHeight();
+    const [here, there] = was ? [over(), under()] : [under(), over()];
+    return here >= full || (there < full && here >= there) ? !!was : !was;
+  });
+  // As many options as the side has room for, at least one.
+  const viewport = () => Math.max(k.itemHeight(), Math.min(rowsHeight(), (above() ? over() : under()) - around()));
+  const height = () => around() + viewport();
+  const y = () => {
+    const a = at();
+    return a ? Math.max(0, Math.min(above() ? over() - height() : a.y + a.height + offset(), stage() - height())) : 0;
   };
-  const y = () => (at ? (above() ? at.y - offset() - height() : below()) : 0);
-  const x = () => Math.max(0, at?.x ?? 0);
+  const x = () => Math.max(0, Math.min(at()?.x ?? 0, stageSize().width - width()));
   const enabled = () => m.rows().map((e) => !e.option.disabled);
   const firstEnabled = () => enabled().indexOf(true);
   const lastEnabled = () => enabled().lastIndexOf(true);
@@ -662,7 +680,7 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
 
   const border = () => k.look().border?.width ?? 0;
   return (
-    <Overlay x={x()} y={y()} width={width()} height={height()} anchor={anchor} onPressOutside={m.pressOutside}>
+    <Overlay x={x()} y={y()} width={width()} height={height()} anchor={anchor} holdScroll onPressOutside={m.pressOutside}>
       <Box
         width={width()}
         height={height()}
