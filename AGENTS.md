@@ -426,6 +426,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `packages/base/src/select/Select.tsx`); an Input's padding is its own. A box in a column takes the column's side padding
   under @solidtv/solid only where the column has an `align`: the menu sets `align="start"`. Spec "select: its options line up
   with its field…" in `test/features.tsx`.
+- A Select's `maxVisible` may be a fraction (`6.5`): the menu shows that part of the next option, a sign on a phone, whose bar
+  shows only while it scrolls, that there are more. Spec "a Select: a fraction of maxVisible…" in `test/conformance.tsx`.
 - A Select's menu with more options than `maxVisible` scrolls as a web page's select list does: its
   options are a List as tall as the menu shows (`scroll="edge"`, in a clipping box), so the keys keep the
   focused option in view, the adapter's `scroll` moves it for the wheel and the trackpad by pixels (only in
