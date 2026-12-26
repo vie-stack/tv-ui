@@ -8547,6 +8547,82 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("back to a page whose rows moved meanwhile (a message shown above them): the focus lands in what now stands there, a list or a box, and the restoring ends", async () => {
+      const [entry, setEntry] = createSignal("home");
+      const [said, setSaid] = createSignal(false);
+      forgetFocus("home");
+      forgetFocus("detail");
+      let frame: HostNode | undefined;
+      const ui = () => {
+        useFocusMemory(() => frame, entry);
+        return (
+          <Box width={1920} height={1080} ref={(n: HostNode) => (frame = n)}>
+            <Show when={entry()} keyed>
+              {(screen) =>
+                screen === "home" ? (
+                  <List orientation="vertical" gap={40} width={1920} height={1080}>
+                    <Show when={said()}>
+                      <Box width={600} height={80} />
+                    </Show>
+                    <Button autofocus label="First" width={600} height={80} />
+                    <List gap={40} width={600} height={80}>
+                      <Button label="Pause" width={280} height={80} />
+                      <Button label="Add" width={280} height={80} />
+                    </List>
+                    <Box width={600} height={80}>
+                      <Button label="Boxed" width={600} height={80} />
+                    </Box>
+                    <Button label="Edit" width={600} height={80} />
+                  </List>
+                ) : (
+                  <Button autofocus label="Detail" width={200} height={80} />
+                )
+              }
+            </Show>
+          </Box>
+        );
+      };
+      const a = await mount(ui, ["focusScope", "scroll"]);
+      await a.layout();
+      const host = a.host();
+      const focus = host.focus;
+      let given = 0;
+      // Without an end it never gives the page back: this one breaks it off.
+      host.focus = (node, o) => {
+        if (++given > 200) throw new Error("the focus is given without end");
+        focus.call(host, node, o);
+      };
+      const leaveAndBack = async () => {
+        setEntry("detail");
+        await a.layout();
+        await a.wait(0);
+        expect(a.focused()).toBe("Detail");
+        given = 0;
+        setSaid((v) => !v);
+        setEntry("home");
+        await a.layout();
+        await a.wait(0);
+        expect(given).toBeLessThan(20);
+      };
+      for (let i = 0; i < 3; i++) await a.key("ArrowDown");
+      expect(a.focused()).toBe("Edit");
+      // One row on: the box's button stands there now.
+      await leaveAndBack();
+      expect(a.focused()).toBe("Boxed");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("Pause");
+      await a.key("ArrowUp");
+      expect(a.focused()).toBe("First");
+      // One row back: the first row's place is taken by the row of two.
+      await leaveAndBack();
+      expect(a.focused()).toBe("Pause");
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Add");
+      host.focus = focus;
+      forgetFocus("home");
+      forgetFocus("detail");
+    });
+
     spec("back after a click or a tap: the item it opened is focused where it showed, cut at the row's edge or not, and every row, the focus mask and the page are where they were", async () => {
       const [entry, setEntry] = createSignal("home");
       forgetFocus("home");

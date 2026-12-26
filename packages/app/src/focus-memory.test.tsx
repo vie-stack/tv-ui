@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { createEffect, createSignal, flush, Show } from "solid-js";
 import { mount } from "@tv-ui/adapter-test";
-import { Box, Focusable, List, useFocus, type HostNode } from "@tv-ui/base";
+import { Box, Focusable, List, useFocus, useHost, type HostNode } from "@tv-ui/base";
 import { forgetFocus, keepLists, useFocusMemory } from "./focus-memory";
 
 const tick = async () => {
@@ -306,4 +306,58 @@ test("lists whose selected the app sets keep the app's index when a screen is sh
   expect(host.focused()?.label).toBe("a 1.3");
   host.key("up");
   expect(host.focused()?.label).toBe("a 0.3");
+});
+
+test("a restore ends when the focus is not taken, and when something moves a list back each time", async () => {
+  forgetFocus("a");
+  forgetFocus("b");
+  const [entry, setEntry] = createSignal("a");
+  let frame: HostNode | undefined;
+  let lists: HostNode[] = [];
+  let refuses = false;
+  let given = 0;
+  let placed = 0;
+  const App = () => {
+    const host = useHost();
+    const { focus, restoreList } = host;
+    // Breaks off what would never give the page back.
+    const count = (n: number) => {
+      if (n > 1000) throw new Error("the restore goes on without end");
+    };
+    host.focus = (node, o) => {
+      count(++given);
+      if (!refuses) focus.call(host, node, o);
+    };
+    host.restoreList = (node, state) => {
+      count(++placed);
+      const done = restoreList!(node, state);
+      // The page list never stays where it is put.
+      if (refuses && node === lists[0]) restoreList!(node, { offset: placed % 2 ? 60 : 10 });
+      return done;
+    };
+    useFocusMemory(() => frame, entry);
+    return (
+      <Box width={800} height={600} ref={(n: HostNode) => (frame = n)}>
+        <Show when={entry()} keyed>
+          {(name) => <Screen name={name} onLists={(l) => (lists = l)} />}
+        </Show>
+      </Box>
+    );
+  };
+  const { host } = await mount(() => <App />);
+  await tick();
+  host.key("down");
+  host.key("down");
+  for (let i = 0; i < 8; i++) host.key("right");
+  await tick();
+  setEntry("b");
+  await tick();
+  refuses = true;
+  given = placed = 0;
+  setEntry("a");
+  for (let i = 0; i < 40; i++) await tick();
+  expect(placed).toBeGreaterThan(0);
+  expect(given).toBeGreaterThan(0);
+  expect(given).toBeLessThan(60);
+  expect(placed).toBeLessThan(200);
 });

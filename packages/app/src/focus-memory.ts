@@ -44,6 +44,12 @@ function pathTo(tree: Tree, node: HostNode, root: HostNode): number[] | undefine
   return path;
 }
 
+/** Whether `node` is `around` or lies in it: focusing a list or a box gives the focus to something inside it. */
+function within(tree: Tree, node: HostNode | null, around: HostNode): boolean {
+  for (let n = node; n; n = tree.parentNode(n)) if (n === around) return true;
+  return false;
+}
+
 /** The node at the end of the way, and the last node of the way that exists. */
 function follow(tree: Tree, root: HostNode, path: readonly number[]): { node: HostNode | undefined; near: HostNode } {
   let near = root;
@@ -96,6 +102,12 @@ export function keepLists(host: HostAdapter, root: HostNode): ((root: HostNode) 
 
 /** How long a screen whose content comes later (a grid after its loading state, or paged rails) may take to restore. */
 export const FOCUS_MEMORY_WAIT = 2000;
+
+/**
+ * How often a restore may find that something moved and look again at once, before the page can draw or hear a key.
+ * A handful is normal; a list that something else moves back, or a focus that is not taken, would go on for good.
+ */
+const MOST_MOVES = 32;
 
 interface Pending {
   stop(): void;
@@ -274,6 +286,7 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
     // After every list and focus match, confirm across 2 trailing microtasks so an `autofocus`
     // queued by a mounted child cannot steal focus or pull a list back after we stop.
     let confirm = 2;
+    let moves = MOST_MOVES;
 
     const stop = () => {
       clearTimeout(timer);
@@ -319,7 +332,8 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
           const waitForWindow = movedAny && (!node || childNodes(node).length === 0);
           if (!waitForWindow) {
             if (node && focusable(node)) {
-              if (activeNode() !== node) {
+              // The way may lead to a list or a box now (a row came or went above it): the focus then lies in it.
+              if (!within(tree, activeNode(), node)) {
                 host.focus(node, { instant: true });
                 movedAny = true;
               }
@@ -334,12 +348,16 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
       } finally {
         current.applying = false;
       }
+      if (movedAny && moves-- <= 0) movedAny = false;
       const focusDone = !focusPath || current.focusRestored;
       if (focusDone && remaining.size === 0 && !movedAny) {
         if (--confirm <= 0) {
           // Where DOM user-input listeners exist, keep guarding against a late-mounting `autofocus`
           // (such as an async hero banner) until user input or the rest of FOCUS_MEMORY_WAIT.
           if (unlisten && Date.now() < until) {
+            const at = activeNode();
+            const path = at && r && pathTo(tree, at, r);
+            if (path) current.focusKey = pathKey(path);
             current.settled = true;
             timer = setTimeout(stop, until - Date.now());
           } else {
