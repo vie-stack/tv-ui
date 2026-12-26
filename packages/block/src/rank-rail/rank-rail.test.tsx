@@ -217,3 +217,8 @@ test("each digit is one silhouette: no contour crosses itself or another, so an 
     expect(found, `digit ${digit}`).toEqual([]);
   });
 });
+
+test("a rank card's address is its item's", async () => {
+  const { root } = await mount(() => <RankRail title="Top 10" items={items.map((item) => ({ ...item, href: `/title/${item.id}` }))} />);
+  expect(cards(root).map((n) => n.props.href).slice(0, 2)).toEqual(["/title/100", "/title/101"]);
+});

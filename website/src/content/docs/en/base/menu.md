@@ -181,7 +181,8 @@ let button!: HostNode;
 | `maxHeight` | `number` | the stage's height | Past it, the menu scrolls to keep the focused item in view. |
 | `wrap` | `boolean` | `false` | Past the last item, Down goes to the first. |
 | `label` | `string` | | The menu's name, announced when it opens. |
-| `restoreFocus` | `boolean` | `true` | Focus goes back to `anchor` when the menu closes by a key or a choice. |
+| `restoreFocus` | `boolean` | `true` | Focus goes back to `anchor` when the menu closes by a key or a choice; no list scrolls for it. |
+| `control` | `(menu: MenuControl) => void` | | Hands over the open menu: `bounds()`, its place on the stage, and `close()`, which closes it as a press outside does and gives the focus back. |
 | `look` | `MenuLook` | | Colors, font, sizes and marks, below. |
 | `item` | `(item, state: Accessor<MenuItemState>) => Element` | icon or mark, label, description, hint | Draws an item's content your own way. |
 | `words` | `MenuWords` | English | The words items are announced with. |
@@ -243,7 +244,8 @@ With [`usePointer`](/base/pointer) running:
 - **Click** chooses an item, the same path as OK.
 - **Click outside** closes the menu (`onClose("outside")`); focus stays where the pointer put it.
 - **Wheel** over the menu moves through the items.
-- **Right click** on a context menu's trigger opens the menu at the pointer (needs the `rightClick` module).
+- **Right click** on a context menu's trigger opens the menu at the pointer (needs the `rightClick` module). For one menu over the whole app, see [Context Menu](/base/context-menu).
+- In a menu opened while the adapter hides the focus look (`focusVisible`), the first **Up** or **Down** only shows the focus, on the item it is on; the next one moves.
 
 ## Touch
 

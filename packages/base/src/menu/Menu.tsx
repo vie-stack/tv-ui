@@ -143,6 +143,14 @@ export interface MenuLook {
   submenuMark?: MenuMark;
 }
 
+/** What an open menu lets the app do, from {@link MenuProps.control}. */
+export interface MenuControl {
+  /** The box around the menu and its open submenus, on the stage. */
+  bounds(): Rect;
+  /** Closes it as a press outside does: the focus goes back, then `onClose("outside")`. */
+  close(): void;
+}
+
 export interface MenuProps {
   items: readonly MenuEntry[];
   /** Shown while true. Set it from `onClose` (or use {@link createMenuTrigger}). */
@@ -176,6 +184,8 @@ export interface MenuProps {
    */
   restoreFocus?: boolean;
   look?: MenuLook;
+  /** Called as the menu opens, with what closes it from outside (setting `open` leaves the focus where it is). */
+  control?: (menu: MenuControl) => void;
   /** Draws an item's content your own way. Default: icon or mark, label, description, hint. */
   item?: (item: MenuItem, state: Accessor<MenuItemState>) => Element;
   /** The words items are announced with. Default: English. */
@@ -214,8 +224,8 @@ function OpenMenu(props: MenuProps): Element {
   const stage = useViewport();
   const announce = useAnnounce();
   const activeNode = useActiveNode();
-  // What had focus as the menu opened: where focus goes back to when there is no anchor.
-  const opener = untrack(activeNode);
+  // Where focus goes back to: the anchor, else what had focus as the menu opened.
+  const opener = untrack(() => props.anchor ?? activeNode());
   const host = useHost();
   // Where it sat: an opener gone by the time the menu closes gives the focus to the nearest part still shown.
   const openerPath = opener ? focusPath(host, opener) : undefined;
@@ -343,7 +353,7 @@ function OpenMenu(props: MenuProps): Element {
     if (back && root && !stillShown(host, back, root)) back = focusFallback(host, openerPath!) ?? undefined;
     // A press outside leaves focus where the pointer puts it, but never on the items about to go:
     // the next OK would choose a hidden item.
-    if (back && (reason === "outside" ? focusInside() : props.restoreFocus !== false)) focus(back);
+    if (back && (reason === "outside" ? focusInside() : props.restoreFocus !== false)) focus(back, { scroll: false });
     props.onClose(reason);
   };
   const closeLevel = (level: number) => {
@@ -361,6 +371,10 @@ function OpenMenu(props: MenuProps): Element {
     microtask(() => microtask(() => focusItem(level + 1, initial(level + 1))));
   };
 
+  // The focus look shows only while the focus is visible (not while the pointer is in use).
+  const shown = useFocusVisible();
+  // Opened with the pointer, no item looks chosen: the first arrow shows the focused one rather than skip it.
+  let unseen = !untrack(shown);
   let query = "";
   let queryTimer: ReturnType<typeof setTimeout> | undefined;
   const onKeyDown = (level: number, index: number) => (e: HostKeyEvent) => {
@@ -381,6 +395,7 @@ function OpenMenu(props: MenuProps): Element {
         return true;
       case "ArrowUp":
       case "ArrowDown": {
+        if (unseen) return !(unseen = false);
         // Focus never leaves the menu: at an end the key is kept.
         const step = e.key === "ArrowUp" ? -1 : 1;
         let i = index + step;
@@ -419,10 +434,9 @@ function OpenMenu(props: MenuProps): Element {
   };
 
   const [focused, setFocused] = createSignal<string>("");
-  // The focus look shows only while the focus is visible (not while the pointer is in use).
-  const shown = useFocusVisible();
   const name = untrack(() => props.label);
   if (name) announce(`${name}, menu`);
+  props.control?.({ bounds: union, close: () => close("outside") });
   // After the overlay has put itself on top of the app (a microtask after it is made).
   microtask(() => microtask(() => focusItem(0, initial(0))));
 

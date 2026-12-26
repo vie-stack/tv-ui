@@ -682,8 +682,11 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   (`href` and `onContextMenu`) is taken from the focus engine (`holdLinkKey` in
   `packages/base/src/host/dom.ts`): let go before `LINK_LONG_PRESS` (500 ms) it presses on the keyup;
   held, its menu opens and the repeats choose nothing. The extension applies `rightClick` (once:
-  both mark the adapter `rightClick: true`). The link's menu is the kit's own (`linkMenu()` from
+  told by the adapter's `onRightClick`). The link's menu is the kit's own (`linkMenu()` from
   `@tv-ui/base/link/menu`, built on `createMenuTrigger().context` and `Menu`), never the browser's.
+- A right click goes to the focusable's `onContextMenu`, and what it does not take to the host's
+  `onRightClick` listeners: the app's `ContextMenu` (`@tv-ui/component/context-menu`), one menu over the whole
+  app. It moves no focus; the menu gives the focus back where it was, scrolling no list.
 - `onPointerDown` / `onPointerMove` / `onPointerUp` are for drags (a slider's thumb, text
   selection). Return `true` from `onPointerDown` to take the press, and `true` from `onPointerMove`
   for each move you keep: a move you do not keep goes on to the page, whose `dragScroll` then drags

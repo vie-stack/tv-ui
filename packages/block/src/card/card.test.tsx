@@ -39,6 +39,13 @@ test("label: title, subtitle and progress", () => {
   expect(cardLabel({ id: 2, title: "Quiet Field" })).toBe("Quiet Field");
 });
 
+test("a card's address: from its item, an href prop wins, none by default", async () => {
+  const hrefOf = async (props: { item: typeof item & { href?: string }; href?: string }) => focusable((await mount(() => <Card {...props} />)).root).props.href;
+  expect(await hrefOf({ item: { ...item, href: "/title/1" } })).toBe("/title/1");
+  expect(await hrefOf({ item: { ...item, href: "/title/1" }, href: "/other" })).toBe("/other");
+  expect(await hrefOf({ item })).toBeUndefined();
+});
+
 test("a poster card: focus draws the ring without scaling, Enter presses, progress bar drawn", async () => {
   const onPress = vi.fn();
   const { root } = await mount(() => <Card item={item} onPress={onPress} />);

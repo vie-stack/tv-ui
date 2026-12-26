@@ -264,6 +264,12 @@ environment: never commit a publisher's client id or a slot id. Put it behind a 
 give it a `fallback` of its size, and leave `enabled` at its default: a TV and the app's desktop and phone shells
 load no web ads. See `website/src/content/docs/en/component/ad-slot.md`.
 
+**A right-click menu.** On the web an app shows its own menu in place of the browser's: `ContextMenu` from
+`@tv-ui/component/context-menu`, one beside the screens inside the theme, with the adapter's `rightClick` added
+off a TV only. `items(target)` returns the page's entries (Back, Reload) and, when `target.href` is set, the
+link's (Open in new tab, Copy link): give every card its page's address as `item.href`, and a `Focusable` that
+opens a page its `href`. See `website/src/content/docs/en/component/context-menu.md`.
+
 ## Phones and tablets
 
 Every app on `@tv-ui/app` runs on a phone or a tablet too (`isTouch` from

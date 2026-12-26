@@ -135,7 +135,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | Files in a paste | `@tv-ui/adapter-solidtv/paste-files` | `@tv-ui/adapter-viestack/paste-files` |
 | `frames`, `reducedMotion` | `@tv-ui/adapter-solidtv/motion` | `@tv-ui/adapter-viestack/motion` |
 | `onHover` | `@tv-ui/adapter-solidtv/hover` | `@tv-ui/adapter-viestack/hover` |
-| `onContextMenu` | `@tv-ui/adapter-solidtv/right-click` | `@tv-ui/adapter-viestack/right-click` |
+| `onContextMenu`, `onRightClick` | `@tv-ui/adapter-solidtv/right-click` | `@tv-ui/adapter-viestack/right-click` |
 | `links`, `href` (middle click, Ctrl/Cmd/Shift+click, OK held) | `@tv-ui/adapter-solidtv/links` | `@tv-ui/adapter-viestack/links` |
 | Focus brought into view, `view`, `onScroll`, `listState`, `restoreList`, a held key's scroll within `SCROLL_LAG` | `@tv-ui/adapter-solidtv/reveal` | `@tv-ui/adapter-viestack/reveal` |
 | Scroll bars and the wheel (`scroll`) | `@tv-ui/adapter-solidtv/scroll` | `@tv-ui/adapter-viestack/scroll` |

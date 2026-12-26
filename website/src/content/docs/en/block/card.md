@@ -35,6 +35,7 @@ interface CardItem {
   image?: string; // poster or thumbnail URL
   subtitle?: string; // "2024", "S1 · E3", "12 min left"
   progress?: number; // 0 to 1: draws a progress bar
+  href?: string; // the page it opens, for a link's actions
 }
 ```
 
@@ -144,7 +145,7 @@ Give a card the address it opens as `href` (a [Focusable](/base/host#focusable) 
 />;
 ```
 
-Without the extension the `href` costs nothing and does nothing. See [Link](/base/link).
+In a rail or a grid, give the address on the item (`item.href`); an `href` prop on the card wins. The app's [Context Menu](/components/context-menu) reads it too, for "Open in new tab" and "Copy link" on a card. Without either the `href` costs nothing and does nothing. See [Link](/base/link).
 
 ## Helpers
 

@@ -181,7 +181,8 @@ let button!: HostNode;
 | `maxHeight` | `number` | chiều cao stage | Vượt quá thì menu cuộn để giữ mục đang focus trong khung nhìn. |
 | `wrap` | `boolean` | `false` | Qua mục cuối, Xuống về mục đầu. |
 | `label` | `string` | | Tên menu, đọc lên khi mở. |
-| `restoreFocus` | `boolean` | `true` | Focus quay về `anchor` khi menu đóng bằng phím hoặc bằng lựa chọn. |
+| `restoreFocus` | `boolean` | `true` | Focus quay về `anchor` khi menu đóng bằng phím hoặc bằng lựa chọn; không danh sách nào cuộn vì việc đó. |
+| `control` | `(menu: MenuControl) => void` | | Trao menu đang mở cho bạn: `bounds()`, vị trí của nó trên stage, và `close()`, đóng nó như một cú nhấn ra ngoài và trả focus về. |
 | `look` | `MenuLook` | | Màu, font, kích thước và dấu, xem bên dưới. |
 | `item` | `(item, state: Accessor<MenuItemState>) => Element` | icon hoặc dấu, nhãn, mô tả, gợi ý | Tự vẽ nội dung một mục. |
 | `words` | `MenuWords` | tiếng Anh | Các từ dùng khi đọc các mục. |
@@ -243,7 +244,8 @@ Khi [`usePointer`](/base/pointer) đang chạy:
 - **Click** chọn một mục, giống như OK.
 - **Click ra ngoài** đóng menu (`onClose("outside")`); focus ở lại nơi con trỏ đặt nó.
 - **Cuộn chuột** trên menu di chuyển giữa các mục.
-- **Click chuột phải** trên trigger của menu ngữ cảnh mở menu tại con trỏ (cần module `rightClick`).
+- **Click chuột phải** trên trigger của menu ngữ cảnh mở menu tại con trỏ (cần module `rightClick`). Cho một menu dùng chung cả ứng dụng, xem [Context Menu](/base/context-menu).
+- Trong menu mở khi adapter đang ẩn dáng focus (`focusVisible`), phím **Lên** hoặc **Xuống** đầu tiên chỉ làm hiện focus, ở mục đang giữ nó; phím tiếp theo mới di chuyển.
 
 ## Cảm ứng
 

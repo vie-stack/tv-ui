@@ -123,7 +123,7 @@ A submenu's `hint` shows its current value. Right, OK or a click opens it beside
 
 ### Context menu
 
-A right click, a long press, or the keyboard's Menu key on a poster opens its menu; a plain click or OK still plays it.
+A right click, a long press, or the keyboard's Menu key on a poster opens its menu; a plain click or OK still plays it. For one menu over the whole app, in place of the browser's, see [Context Menu](/components/context-menu).
 
 <tv-preview name="component/menu/contextMenu"></tv-preview>
 
