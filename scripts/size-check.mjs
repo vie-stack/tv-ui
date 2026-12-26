@@ -87,6 +87,8 @@ const OVERSCROLL_MATH = /\/core\/dist\/overscroll\/index\.js$/;
 // (pull-to-refresh, viestack-pull-to-refresh) may hold it; they may hold overscroll's math in core (its
 // rubber band and spring), never the overscroll extension.
 const PULL_TO_REFRESH = /\/adapter-(solidtv|viestack)\/dist\/pull-to-refresh\.js$|\/(core|base|component)\/dist\/pull-to-refresh\//;
+// The swipe row (a row dragged aside to show an action): only the app named for it (swipe-row) may hold it.
+const SWIPE_ROW = /\/(core|base|component)\/dist\/swipe-row\//;
 // Line breaks in scripts without spaces (core's rules, each adapter's extension): only line-breaks and viestack-line-breaks.
 const LINE_BREAKS = /\/(core\/dist\/line-break\/|adapter-(solidtv|viestack)\/dist\/line-breaks\.js$)/;
 // The adapter's truncate extension (text cut after every character that fits before the ellipsis):
@@ -342,6 +344,10 @@ for (const file of apps) {
   if (!name.endsWith("pull-to-refresh")) {
     const held = r.modules.filter((m) => PULL_TO_REFRESH.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains pull to refresh it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (feature !== "swipe-row") {
+    const held = r.modules.filter((m) => SWIPE_ROW.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the swipe row it does not import:\n    ${held.join("\n    ")}`);
   }
   if (feature !== "truncate" && feature !== "line-breaks" && !DEFAULTS.test(name)) {
     const held = r.modules.filter((m) => TRUNCATE.test(m.replaceAll("\\", "/")));

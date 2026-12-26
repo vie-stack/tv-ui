@@ -32,6 +32,7 @@ import { CardPlace, GridSkeleton, HeroSkeleton, RailSkeleton, SearchSkeleton, Ti
 import { TitleDetail, detailLogoSize } from "@tv-ui/block/title-detail";
 import { Dialog } from "@tv-ui/base/dialog";
 import { PullToRefresh, type PullPhase } from "@tv-ui/base/pull-to-refresh";
+import { SwipeRow } from "@tv-ui/base/swipe-row";
 import { Link } from "@tv-ui/base/link";
 import { linkMenu } from "@tv-ui/base/link/menu";
 import { LinkStatus } from "@tv-ui/base/link/status";
@@ -10383,6 +10384,162 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         await a.touchEnd(500, 600 - css / 0.4);
         expect(index(), `${css} CSS pixels`).toBe(item);
       }
+      cleanup();
+    });
+
+    // Three swipe rows in a page of buttons that scrolls.
+    const swipeRows = async (log: string[]) => {
+      let page: HostNode | undefined;
+      const rows: HostNode[] = [];
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (page = n)} orientation="vertical" width={1920} height={1080} scroll="edge">
+            {["A", "B", "C"].map((name, i) => (
+              <SwipeRow
+                ref={(n: HostNode) => (rows[i] = n)}
+                width={1000}
+                height={100}
+                label={name}
+                autofocus={i === 0}
+                actionLabel={`Delete ${name}`}
+                actionWidth={200}
+                action={<Text>Delete</Text>}
+                onPress={() => log.push(`press ${name}`)}
+                onAction={() => log.push(`delete ${name}`)}
+                onOpenChange={(on) => log.push(`${on ? "open" : "close"} ${name}`)}
+              />
+            ))}
+            {Array.from({ length: 12 }, (_, i) => (
+              <Button width={400} height={150} label={`b${i}`} />
+            ))}
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["overlay", "scroll", "dragScroll", "touch", "focusScope", "focusVisible"]);
+      await a.layout();
+      const at = (i: number) => a.drawn(rows[i]!).x;
+      const swipe = async (y: number, ...xs: number[]) => {
+        await a.touchStart(xs[0]!, y);
+        for (const x of xs.slice(1)) await a.touchMove(x, y, 100);
+        await a.wait(200);
+        await a.touchEnd(xs[xs.length - 1]!, y);
+        await a.wait(300);
+        await a.layout();
+      };
+      const tap = async (x: number, y: number) => {
+        await a.touchStart(x, y);
+        await a.touchEnd(x, y);
+      };
+      return { a, at, swipe, tap, page: () => page! };
+    };
+
+    spec("swipe row: a finger's swipe past a third of the action opens it and a shorter one springs back; the row never presses, and the action does its work", async () => {
+      const log: string[] = [];
+      const { a, at, swipe, tap } = await swipeRows(log);
+      await swipe(50, 800, 780, 730);
+      expect(at(0)).toBe(0);
+      expect(log).toEqual([]);
+      await a.touchStart(800, 50);
+      await a.touchMove(780, 50, 100);
+      await a.touchMove(700, 50, 100);
+      // It follows the finger from where the drag began.
+      expect(at(0)).toBe(-80);
+      await a.touchMove(640, 50, 100);
+      await a.wait(200);
+      await a.touchEnd(640, 50);
+      await a.wait(300);
+      await a.layout();
+      expect(at(0)).toBe(-200);
+      expect(log).toEqual(["open A"]);
+      await tap(900, 50);
+      await a.wait(300);
+      expect(log).toEqual(["open A", "close A", "delete A"]);
+      expect(at(0)).toBe(0);
+      cleanup();
+    });
+
+    spec("swipe row: one row is open at a time; a tap on it or on another row only closes it, and a flick opens", async () => {
+      const log: string[] = [];
+      const { a, at, swipe, tap } = await swipeRows(log);
+      await swipe(50, 800, 780, 600);
+      await swipe(150, 800, 780, 600);
+      expect([at(0), at(1)]).toEqual([0, -200]);
+      expect(log).toEqual(["open A", "close A", "open B"]);
+      log.length = 0;
+      await tap(300, 150);
+      await a.wait(300);
+      expect(log).toEqual(["close B"]);
+      await swipe(150, 800, 780, 600);
+      await tap(300, 250);
+      await a.wait(300);
+      expect(log).toEqual(["close B", "open B", "close B"]);
+      await tap(300, 250);
+      expect(log.at(-1)).toBe("press C");
+      // Quick and short of a third.
+      await a.touchStart(800, 50);
+      await a.touchMove(785, 50, 16);
+      await a.touchMove(765, 50, 16);
+      await a.touchMove(735, 50, 16);
+      await a.touchEnd(735, 50);
+      await a.wait(300);
+      expect(at(0)).toBe(-200);
+      cleanup();
+    });
+
+    spec("swipe row: a swipe up or down scrolls the page and presses nothing; a scroll closes an open row, and so does Back", async () => {
+      const log: string[] = [];
+      const { a, at, swipe, page } = await swipeRows(log);
+      const offset = () => a.host().listState!(page())!.offset;
+      await a.touchStart(500, 250);
+      for (const y of [230, 200, 150, 100]) await a.touchMove(505, y, 100);
+      await a.wait(200);
+      await a.touchEnd(505, 100);
+      expect(Math.abs(offset())).toBeGreaterThan(50);
+      expect(log).toEqual([]);
+      await a.touchStart(1500, 300);
+      for (const y of [400, 600, 700]) await a.touchMove(1500, y, 100);
+      await a.wait(200);
+      await a.touchEnd(1500, 700);
+      expect(Math.abs(offset())).toBe(0);
+      await swipe(50, 800, 780, 600);
+      expect(at(0)).toBe(-200);
+      await a.wheel(1500, 500, 0, 60);
+      await a.wait(300);
+      expect(log).toEqual(["open A", "close A"]);
+      await a.wheel(1500, 500, 0, -600);
+      await swipe(50, 800, 780, 600);
+      await a.key("Escape");
+      await a.wait(300);
+      expect(log.slice(2)).toEqual(["open A", "close A"]);
+      cleanup();
+    });
+
+    spec("swipe row: Right shows the action with the focus on it, OK does it, Left and Back close it with the focus back, and Delete does it at once", async () => {
+      const log: string[] = [];
+      const { a, at } = await swipeRows(log);
+      expect(a.focused()).toBe("A");
+      await a.key("ArrowRight");
+      await a.wait(300);
+      expect(a.focused()).toBe("Delete A");
+      expect(at(0)).toBe(-200);
+      await a.key("ArrowLeft");
+      await a.wait(300);
+      expect(a.focused()).toBe("A");
+      expect(at(0)).toBe(0);
+      await a.key("ArrowRight");
+      await a.wait(50);
+      await a.key("Enter");
+      await a.wait(300);
+      expect(log).toEqual(["open A", "close A", "open A", "close A", "delete A"]);
+      expect(a.focused()).toBe("A");
+      await a.key("ArrowRight");
+      await a.key("ArrowDown");
+      await a.wait(300);
+      expect(a.focused()).toBe("B");
+      expect(at(0)).toBe(0);
+      log.length = 0;
+      await a.key("Delete");
+      expect(log).toEqual(["delete B"]);
       cleanup();
     });
 
