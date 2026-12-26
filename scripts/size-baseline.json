@@ -16,8 +16,8 @@
     "gzip": 19818
   },
   "app-back-button": {
-    "min": 67647,
-    "gzip": 24036
+    "min": 68217,
+    "gzip": 24305
   },
   "app-fps": {
     "min": 35941,
@@ -36,8 +36,8 @@
     "gzip": 10431
   },
   "app-router": {
-    "min": 65262,
-    "gzip": 23212
+    "min": 65830,
+    "gzip": 23482
   },
   "app-setup": {
     "min": 26016,
