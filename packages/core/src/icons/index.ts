@@ -69,6 +69,8 @@ export const thumbsDown: IconData = { body: "<path d=\"M9 18.12 10 14H4.17a2 2 0
 export const share2: IconData = { body: "<circle cx=\"18\" cy=\"5\" r=\"3\"/><circle cx=\"6\" cy=\"12\" r=\"3\"/><circle cx=\"18\" cy=\"19\" r=\"3\"/><line x1=\"8.59\" x2=\"15.42\" y1=\"13.51\" y2=\"17.49\"/><line x1=\"15.41\" x2=\"8.59\" y1=\"6.51\" y2=\"10.49\"/>" };
 /** link */
 export const link: IconData = { body: "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>" };
+/** external link */
+export const externalLink: IconData = { body: "<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>" };
 /** download */
 export const download: IconData = { body: "<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>" };
 /** upload */
@@ -113,6 +115,8 @@ export const circleHelp: IconData = { body: "<circle cx=\"12\" cy=\"12\" r=\"10\
 export const loaderCircle: IconData = { body: "<path d=\"M21 12a9 9 0 1 1-6.219-8.56\"/>" };
 /** refresh cw */
 export const refreshCw: IconData = { body: "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>" };
+/** rotate cw */
+export const rotateCw: IconData = { body: "<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/>" };
 /** tv */
 export const tv: IconData = { body: "<path d=\"m17 2-5 5-5-5\"/><rect width=\"20\" height=\"15\" x=\"2\" y=\"7\" rx=\"2\"/>" };
 /** film */

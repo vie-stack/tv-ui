@@ -198,7 +198,7 @@ Entries (`MenuEntry`):
 | `"separator"` | A line between groups; not a focus stop. |
 | `"label"` | `label`: a heading over a group; not a focus stop. |
 
-Every item also takes `icon` (a glyph before the label), `hint`, `description`, `disabled`, `destructive` (drawn in `destructiveColor`) and `id`.
+Every item also takes `icon` (before the label, in the item's text color: a vector icon of `@tv-ui/base/icons`, a glyph of the font or a function `(color) => Element`; the menu's labels then start after the icons' column), `hint`, `description`, `disabled`, `destructive` (drawn in `destructiveColor`) and `id`.
 
 `MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (the fill), `focusColor` and `focusTextColor` (the focused item), `hoverColor` and `destructiveHoverColor` (the item under the pointer: by default the theme's hover look, none without a theme), `disabledAlpha` (a disabled item's opacity, 1; the styled menu's is 0.4), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, and the marks `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): a glyph of the font, or a function `(color) => Element` that draws one.
 

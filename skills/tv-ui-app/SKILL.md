@@ -268,7 +268,9 @@ load no web ads. See `website/src/content/docs/en/component/ad-slot.md`.
 `@tv-ui/component/context-menu`, one beside the screens inside the theme, with the adapter's `rightClick` added
 off a TV only. `items(target)` returns the page's entries (Back, Reload) and, when `target.href` is set, the
 link's (Open in new tab, Copy link): give every card its page's address as `item.href`, and a `Focusable` that
-opens a page its `href`. See `website/src/content/docs/en/component/context-menu.md`.
+opens a page its `href`. Give every entry an `icon` from `@tv-ui/component/icons` (`arrowLeft`, `rotateCw`,
+`externalLink`, `link`), or none: one entry with an icon indents them all. See
+`website/src/content/docs/en/component/context-menu.md`.
 
 ## Phones and tablets
 

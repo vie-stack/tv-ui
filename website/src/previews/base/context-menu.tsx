@@ -1,6 +1,7 @@
 // Live versions of the examples on docs/base/context-menu.
 import { createSignal } from "solid-js";
 import { Button, List, Text, type MenuEntry } from "@tv-ui/base";
+import { link, rotateCw } from "@tv-ui/base/icons";
 import { ContextMenu, type ContextMenuTarget } from "@tv-ui/base/context-menu";
 import { menuLook, useLook, usePalette } from "./look";
 
@@ -13,9 +14,9 @@ export const usage = () => {
   const p = usePalette();
   const [last, setLast] = createSignal("Right-click a title, or anywhere else");
   const items = ({ href }: ContextMenuTarget): readonly MenuEntry[] => {
-    const page: MenuEntry[] = [{ label: "Reload", onSelect: () => setLast("Reload") }];
+    const page: MenuEntry[] = [{ label: "Reload", icon: rotateCw, onSelect: () => setLast("Reload") }];
     if (!href) return page;
-    return [{ label: "Copy link", onSelect: () => setLast(`Copied ${href}`) }, { type: "separator" }, ...page];
+    return [{ label: "Copy link", icon: link, onSelect: () => setLast(`Copied ${href}`) }, { type: "separator" }, ...page];
   };
   return (
     <>

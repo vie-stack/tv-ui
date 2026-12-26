@@ -14,7 +14,7 @@ import { Icon } from "@tv-ui/base";
 import { heart, play } from "@tv-ui/base/icons";
 ```
 
-`@tv-ui/base/icons` holds the kit's 105 icons, each its own export, so an app ships only the ones it imports; see the styled [Icon](/components/icon#the-icon-set) for the list. Icons draw through the adapter's image module (see [Adapters](#adapters)).
+`@tv-ui/base/icons` holds the kit's 108 icons, each its own export, so an app ships only the ones it imports; see the styled [Icon](/components/icon#the-icon-set) for the list. Icons draw through the adapter's image module (see [Adapters](#adapters)).
 
 ## Usage
 

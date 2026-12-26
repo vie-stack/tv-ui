@@ -1,6 +1,7 @@
 // Live versions of the examples on docs/component/context-menu.
 import { createSignal } from "solid-js";
 import { Button, List, Text, useTheme, type MenuEntry } from "@tv-ui/component";
+import { arrowLeft, externalLink, link, rotateCw } from "@tv-ui/component/icons";
 import { ContextMenu, type ContextMenuTarget } from "@tv-ui/component/context-menu";
 
 const TITLES = [
@@ -14,14 +15,14 @@ export const usage = () => {
   const [last, setLast] = createSignal("Right-click a title, or anywhere else");
   const items = (target: ContextMenuTarget): readonly MenuEntry[] => {
     const page: MenuEntry[] = [
-      { label: "Back", disabled: true },
-      { label: "Reload", onSelect: () => setLast("Reload") },
+      { label: "Back", icon: arrowLeft, disabled: true },
+      { label: "Reload", icon: rotateCw, onSelect: () => setLast("Reload") },
     ];
     const { href } = target;
     if (!href) return page;
     return [
-      { label: "Open in new tab", onSelect: () => setLast(`Open ${href}`) },
-      { label: "Copy link", onSelect: () => setLast(`Copied ${href}`) },
+      { label: "Open in new tab", icon: externalLink, onSelect: () => setLast(`Open ${href}`) },
+      { label: "Copy link", icon: link, onSelect: () => setLast(`Copied ${href}`) },
       { type: "separator" },
       ...page,
     ];

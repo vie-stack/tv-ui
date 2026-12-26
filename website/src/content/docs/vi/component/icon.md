@@ -146,13 +146,13 @@ const [liked, setLiked] = createSignal(false);
 
 ### Bộ icon
 
-`@tv-ui/component/icons` (giống `@tv-ui/base/icons` và `@tv-ui/core/icons`) chứa 105 icon nét cho app TV, chuyển thể từ [Lucide](https://lucide.dev) (giấy phép ISC):
+`@tv-ui/component/icons` (giống `@tv-ui/base/icons` và `@tv-ui/core/icons`) chứa 108 icon nét cho app TV, chuyển thể từ [Lucide](https://lucide.dev) (giấy phép ISC):
 
 <tv-preview name="component/icon/set"></tv-preview>
 
 - **Phát:** `play`, `pause`, `skipForward`, `skipBack`, `rewind`, `fastForward`, `square`, `circle`, `volume2`, `volume1`, `volumeX`, `captions`, `repeat`, `shuffle`, `maximize`, `minimize`, `cast`, `headphones`.
 - **Điều hướng:** `chevronLeft`, `chevronRight`, `chevronUp`, `chevronDown`, `arrowLeft`, `arrowRight`, `arrowUp`, `arrowDown`, `house`, `menu`, `ellipsis`, `ellipsisVertical`, `list`, `layoutGrid`, `filter`, `slidersHorizontal`, `search`, `settings`.
-- **Hành động:** `check`, `x`, `plus`, `minus`, `pencil`, `trash2`, `download`, `upload`, `share2`, `link`, `refreshCw`, `logOut`, `power`.
+- **Hành động:** `check`, `x`, `plus`, `minus`, `pencil`, `trash2`, `download`, `upload`, `share2`, `link`, `externalLink`, `refreshCw`, `rotateCw`, `logOut`, `power`.
 - **Người và mạng xã hội:** `user`, `users`, `userRound`, `circleUser`, `heart`, `star`, `starHalf`, `thumbsUp`, `thumbsDown`, `bookmark`, `bell`, `mail`, `messageCircle`, `inbox`.
 - **Trạng thái:** `info`, `circleAlert`, `triangleAlert`, `circleCheck`, `circleX`, `circleHelp`, `badgeCheck`, `loaderCircle`, `lock`, `lockOpen`, `eye`, `eyeOff`, `shieldCheck`, `wifi`, `wifiOff`, `bluetooth`.
 - **Media và đồ vật:** `tv`, `film`, `clapperboard`, `music`, `mic`, `radio`, `gamepad2`, `image`, `camera`, `monitor`, `smartphone`, `globe`, `calendar`, `clock`, `mapPin`, `car`, `tag`, `sun`, `moon`, `flame`, `trophy`, `crown`, `sparkles`, `zap`.

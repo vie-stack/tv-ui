@@ -1,5 +1,5 @@
 import { For, Match, Show, Switch, createMemo, createSignal, flush, onCleanup, untrack, type Accessor, type Element } from "solid-js";
-import { MENU_WORDS, edgeIndex, edgeKey, isTypeaheadKey, menuItemLabel, placePopup, typeaheadIndex, type Color, type MenuWords, type PopupPlacement, type Rect, microtask } from "@tv-ui/core";
+import { MENU_WORDS, edgeIndex, edgeKey, isTypeaheadKey, menuItemLabel, placePopup, typeaheadIndex, type Color, type IconData, type MenuWords, type PopupPlacement, type Rect, microtask } from "@tv-ui/core";
 import {
   Box,
   Focusable,
@@ -20,6 +20,7 @@ import {
   type HostNode,
   useFocusVisible,
 } from "../host";
+import { Icon } from "../icon";
 import { Inert } from "../navigation";
 
 export type { MenuWords, PopupPlacement } from "@tv-ui/core";
@@ -33,8 +34,12 @@ interface MenuItemBase {
   label: string;
   /** Identifies the item for your own `item` renderer. */
   id?: string;
-  /** A glyph drawn before the label (an icon font's character, an emoji). */
-  icon?: string;
+  /**
+   * Drawn before the label, in the item's text color: a vector icon (one of `@tv-ui/core/icons`), a
+   * glyph of the font, or a drawing in the given color. Once one item has an icon, every label of its
+   * menu starts after the icons' column.
+   */
+  icon?: MenuMark | IconData;
   /** Text at the item's end: a value (`"English"`), a shortcut. Announced after the label. */
   hint?: string;
   /** A second line under the label, also announced. */
@@ -272,6 +277,7 @@ function OpenMenu(props: MenuProps): Element {
     ) : (
       m(color ?? "#fafafaff")
     );
+  const vectorIcon = (icon: MenuItem["icon"]) => (typeof icon === "object" ? icon : undefined);
   const size = (entries: readonly MenuEntry[]) => {
     const lead = hasMarks(entries) ? markWidth() + gap() : 0;
     const content = Math.max(
@@ -480,9 +486,9 @@ function OpenMenu(props: MenuProps): Element {
                       return look().textColor ?? "#fafafaff";
                     };
                     const muted = () => (state().focused ? color() : (look().mutedTextColor ?? look().textColor ?? "#fafafaff"));
-                    const mark = () => {
+                    const mark = (): MenuMark => {
                       const e = item();
-                      return e.icon ?? (e.type === "checkbox" && e.checked ? marks().check : e.type === "radio" && e.checked ? marks().radio : "");
+                      return (e.icon as MenuMark | undefined) ?? (e.type === "checkbox" && e.checked ? marks().check : e.type === "radio" && e.checked ? marks().radio : "");
                     };
                     return (
                       <Switch>
@@ -540,7 +546,10 @@ function OpenMenu(props: MenuProps): Element {
                               <>
                                 <Show when={lead()}>
                                   <Box width={markWidth()} direction="row" justify="center" align="center">
-                                    {drawMark(mark(), color())}
+                                    {/* Only its color changes with the focus: the picture stays. */}
+                                    <Show when={vectorIcon(item().icon)} fallback={drawMark(mark(), color())}>
+                                      {(icon) => <Icon icon={icon()} size={fontSize()} color={color()} />}
+                                    </Show>
                                   </Box>
                                 </Show>
                                 <Box

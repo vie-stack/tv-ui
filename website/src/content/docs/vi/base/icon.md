@@ -14,7 +14,7 @@ import { Icon } from "@tv-ui/base";
 import { heart, play } from "@tv-ui/base/icons";
 ```
 
-`@tv-ui/base/icons` chứa 105 icon của kit, mỗi icon một export riêng, nên app chỉ mang theo những icon nó import; xem [Icon](/components/icon#bộ-icon) có style để biết danh sách. Icon vẽ qua module image của adapter (xem [Adapter](#adapter)).
+`@tv-ui/base/icons` chứa 108 icon của kit, mỗi icon một export riêng, nên app chỉ mang theo những icon nó import; xem [Icon](/components/icon#bộ-icon) có style để biết danh sách. Icon vẽ qua module image của adapter (xem [Adapter](#adapter)).
 
 ## Cách dùng
 
