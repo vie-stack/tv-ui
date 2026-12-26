@@ -53,15 +53,15 @@ OK, click hoặc chạm mở menu bên dưới nút; menu lật lên trên khi k
   {...menu.menu}
   items={[
     { label: "Play from the start" },
-    { label: "Add to my list", icon: "+" },
+    { label: "Add to my list", icon: plus },
     { label: "Download", description: "1.2 GB in HD" },
     { type: "separator" },
-    { label: "Not interested", icon: "×", destructive: true },
+    { label: "Not interested", icon: x, destructive: true },
   ]}
 />;
 ```
 
-`icon` là một glyph của font theme (hoặc của một icon font): hãy chắc chắn font có glyph đó.
+`icon` là một icon vector của `@tv-ui/component/icons` (ở đây là `plus` và `x`), vẽ bằng màu chữ của mục: đổi theo focus, theo `destructive` và mờ đi cùng mục bị vô hiệu hoá. Khi một mục có icon, mọi nhãn của menu bắt đầu sau cột icon nên luôn thẳng hàng. `icon` cũng nhận một glyph của font (hãy chắc chắn font có glyph đó) hoặc một hàm `(color) => Element`. Icon vector cần module ảnh của adapter, như [Icon](/components/icon#adapter).
 
 ### Mục checkbox và radio
 

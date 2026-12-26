@@ -198,7 +198,7 @@ Các mục (`MenuEntry`):
 | `"separator"` | Đường kẻ giữa các nhóm; không phải điểm focus. |
 | `"label"` | `label`: tiêu đề của một nhóm; không phải điểm focus. |
 
-Mọi mục còn nhận `icon` (một glyph trước nhãn), `hint`, `description`, `disabled`, `destructive` (vẽ bằng `destructiveColor`) và `id`.
+Mọi mục còn nhận `icon` (trước nhãn, bằng màu chữ của mục: một icon vector của `@tv-ui/base/icons`, một glyph của font hoặc một hàm `(color) => Element`; các nhãn của menu bắt đầu sau cột icon), `hint`, `description`, `disabled`, `destructive` (vẽ bằng `destructiveColor`) và `id`.
 
 `MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (màu nền), `focusColor` và `focusTextColor` (mục đang focus), `hoverColor` và `destructiveHoverColor` (mục dưới con trỏ: mặc định là dáng hover của theme, không có gì khi không có theme), `disabledAlpha` (độ mờ của mục bị vô hiệu hoá, 1; menu có sẵn dáng dùng 0.4), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, và các dấu `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): một glyph của font, hoặc một hàm `(color) => Element` để vẽ dấu.
 

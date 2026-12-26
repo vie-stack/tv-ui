@@ -1506,6 +1506,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   menu opened while the focus look is hidden, the first Up or Down only shows the focus.
 - A card's address is `CardItem.href` (rails, grids, the rank rail), an `href` prop on the card wins; a menu item's is
   `NavItem.href` (every nav block), `href` on `NavIconButton` and `NavRailButton`.
+- An entry's `icon` (`MenuItemBase`, so every Menu's) is a vector icon (`IconData`), a glyph or a `(color) => Element`. A vector
+  one is drawn at the text's size in the item's text color (focused, `destructive`), dims with a disabled item, and keeps its
+  node as the focus moves. Any icon, checkbox or radio in a panel gives every item of it the same leading column.
 - Specs `context menu:` in `test/features.tsx` (both adapters), unit tests beside both components. Size app `page-context-menu`
   (vs `menu`, `PAGE_CONTEXT_MENU`: the only app that may hold it). Docs: `base/context-menu.md` and `component/context-menu.md`,
   en and vi.

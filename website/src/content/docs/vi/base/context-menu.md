@@ -17,6 +17,7 @@ import {
   type ContextMenuProps,
   type ContextMenuTarget,
 } from "@tv-ui/base/context-menu";
+import { link, rotateCw } from "@tv-ui/base/icons";
 import { rightClick } from "@tv-ui/adapter-solidtv/right-click";
 ```
 
@@ -31,11 +32,11 @@ Click chuột phải vào một tên phim, rồi vào chỗ trống của phần
 ```tsx
 const items = ({ href }: ContextMenuTarget): readonly MenuEntry[] => {
   const page: MenuEntry[] = [
-    { label: "Reload", onSelect: () => location.reload() },
+    { label: "Reload", icon: rotateCw, onSelect: () => location.reload() },
   ];
   if (!href) return page;
   return [
-    { label: "Copy link", onSelect: () => copy(href) },
+    { label: "Copy link", icon: link, onSelect: () => copy(href) },
     { type: "separator" },
     ...page,
   ];
@@ -50,6 +51,10 @@ const items = ({ href }: ContextMenuTarget): readonly MenuEntry[] => {
 ```
 
 Đặt một `ContextMenu` trong ứng dụng, cạnh các màn hình và bên trong theme. `items` được gọi với thứ vừa được click chuột phải: `target.href` là `href` của focusable dưới con trỏ, thứ mà một [Link](/base/link), một [Card](/blocks/card) (`item.href`) hay bất kỳ [Focusable](/base/host#focusable) nào cũng có thể có. Click chuột phải không di chuyển focus.
+
+### Icon
+
+Mỗi mục có thể có một `icon`: một icon vector của `@tv-ui/base/icons`, như `rotateCw` và `link` ở trên. Icon dùng màu chữ của mục, trên theme tối cũng như sáng, và mờ đi cùng mục bị vô hiệu hoá. Mọi nhãn bắt đầu sau cột icon, kể cả nhãn của mục không có icon. Xem [Menu](/base/menu) để biết các kiểu `icon` khác.
 
 ### Nhãn đổi theo ngôn ngữ
 
@@ -134,6 +139,8 @@ const { render } = createRendererWith([overlay, rightClick]);
 ```tsx
 if (!isTV()) add.push(rightClick);
 ```
+
+Icon vector của các mục cần thêm module `image`, như [Icon](/components/icon#adapter): không có nó, cột icon để trống.
 
 Thiếu `overlay` hoặc `rightClick` thì không vẽ gì và menu của trình duyệt mở ra.
 

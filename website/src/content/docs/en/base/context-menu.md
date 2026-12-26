@@ -17,6 +17,7 @@ import {
   type ContextMenuProps,
   type ContextMenuTarget,
 } from "@tv-ui/base/context-menu";
+import { link, rotateCw } from "@tv-ui/base/icons";
 import { rightClick } from "@tv-ui/adapter-solidtv/right-click";
 ```
 
@@ -31,11 +32,11 @@ Right-click a title, then the empty part of the preview: the entries differ.
 ```tsx
 const items = ({ href }: ContextMenuTarget): readonly MenuEntry[] => {
   const page: MenuEntry[] = [
-    { label: "Reload", onSelect: () => location.reload() },
+    { label: "Reload", icon: rotateCw, onSelect: () => location.reload() },
   ];
   if (!href) return page;
   return [
-    { label: "Copy link", onSelect: () => copy(href) },
+    { label: "Copy link", icon: link, onSelect: () => copy(href) },
     { type: "separator" },
     ...page,
   ];
@@ -50,6 +51,10 @@ const items = ({ href }: ContextMenuTarget): readonly MenuEntry[] => {
 ```
 
 Put one `ContextMenu` in the app, beside its screens and inside its theme. `items` is called with what was right-clicked: `target.href` is the `href` of the focusable under the pointer, which a [Link](/base/link), a [Card](/blocks/card) (`item.href`) or any [Focusable](/base/host#focusable) can have. The right click moves no focus.
+
+### Icons
+
+Any item can have an `icon`: a vector icon of `@tv-ui/base/icons`, as `rotateCw` and `link` above. It takes the item's text color, on a dark theme and a light one, and dims with a disabled item. Every label starts after the icons' column, an item's without an icon too. See [Menu](/base/menu) for the other kinds of `icon`.
 
 ### Labels that follow the language
 
@@ -134,6 +139,8 @@ An app that also runs on TVs adds `rightClick` off a TV only:
 ```tsx
 if (!isTV()) add.push(rightClick);
 ```
+
+Vector icons in the items need the `image` module too, as [Icon](/components/icon#adapters) does: without it their column stays empty.
 
 Without `overlay` or `rightClick` nothing is drawn and the browser's menu opens.
 

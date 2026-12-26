@@ -53,15 +53,15 @@ OK, a click or a tap opens the menu below the button; it flips above when there 
   {...menu.menu}
   items={[
     { label: "Play from the start" },
-    { label: "Add to my list", icon: "+" },
+    { label: "Add to my list", icon: plus },
     { label: "Download", description: "1.2 GB in HD" },
     { type: "separator" },
-    { label: "Not interested", icon: "×", destructive: true },
+    { label: "Not interested", icon: x, destructive: true },
   ]}
 />;
 ```
 
-`icon` is a glyph of the theme's font (or of an icon font): check that the font has it.
+`icon` is a vector icon of `@tv-ui/component/icons` (here `plus` and `x`), drawn in the item's text color: it follows the focus and `destructive`, and dims with a disabled item. Once one item has an icon, every label of the menu starts after the icons' column, so they stay aligned. It also takes a glyph of the font (check that the font has it) or a function `(color) => Element`. A vector icon needs the adapter's image module, as [Icon](/components/icon#adapters) does.
 
 ### Checkbox and radio items
 

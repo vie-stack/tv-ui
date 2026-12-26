@@ -17,6 +17,12 @@ import {
   type ContextMenuProps,
   type ContextMenuTarget,
 } from "@tv-ui/component/context-menu";
+import {
+  arrowLeft,
+  externalLink,
+  link,
+  rotateCw,
+} from "@tv-ui/component/icons";
 import { rightClick } from "@tv-ui/adapter-solidtv/right-click";
 ```
 
@@ -31,13 +37,22 @@ Right-click a title, then the empty part of the preview: the entries differ.
 ```tsx
 const items = ({ href }: ContextMenuTarget): readonly MenuEntry[] => {
   const page: MenuEntry[] = [
-    { label: "Back", disabled: !canGoBack(), onSelect: goBack },
-    { label: "Reload", onSelect: () => location.reload() },
+    {
+      label: "Back",
+      icon: arrowLeft,
+      disabled: !canGoBack(),
+      onSelect: goBack,
+    },
+    { label: "Reload", icon: rotateCw, onSelect: () => location.reload() },
   ];
   if (!href) return page;
   return [
-    { label: "Open in new tab", onSelect: () => openTab(href) },
-    { label: "Copy link", onSelect: () => copy(href) },
+    {
+      label: "Open in new tab",
+      icon: externalLink,
+      onSelect: () => openTab(href),
+    },
+    { label: "Copy link", icon: link, onSelect: () => copy(href) },
     { type: "separator" },
     ...page,
   ];
@@ -54,6 +69,10 @@ const items = ({ href }: ContextMenuTarget): readonly MenuEntry[] => {
 ```
 
 Put one `ContextMenu` in the app, beside its screens and inside its theme. `items` is called with what was right-clicked: `target.href` is the `href` of the focusable under the pointer, which a [Link](/components/link), a [Card](/blocks/card) (`item.href`) or any [Focusable](/base/host#focusable) can have. The right click moves no focus.
+
+### Icons
+
+Any item can have an `icon`: a vector icon of `@tv-ui/component/icons`, as `arrowLeft`, `rotateCw`, `externalLink` and `link` above. It takes the item's text color, on a dark theme and a light one, and dims with a disabled item. Every label starts after the icons' column, an item's without an icon too. See [Menu](/components/menu) for the other kinds of `icon`.
 
 ### Labels that follow the language
 
@@ -134,6 +153,8 @@ An app that also runs on TVs adds `rightClick` off a TV only:
 ```tsx
 if (!isTV()) add.push(rightClick);
 ```
+
+Vector icons in the items need the `image` module too, as [Icon](/components/icon#adapters) does: without it their column stays empty.
 
 Without `overlay` or `rightClick` nothing is drawn and the browser's menu opens.
 

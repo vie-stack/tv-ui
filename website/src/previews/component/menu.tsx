@@ -1,6 +1,7 @@
 // Live versions of the examples on docs/component/menu.
 import { createSignal, onSettled } from "solid-js";
 import { Button, List, Menu, MenuButton, Text, createMenuTrigger, useTheme, type MenuEntry } from "@tv-ui/component";
+import { plus, x } from "@tv-ui/component/icons";
 
 /** A MenuButton whose menu is open as the page loads, so the example shows it. */
 function Opened(props: { items: readonly MenuEntry[]; label: string }) {
@@ -44,10 +45,10 @@ export const open = () => (
     label="Options"
     items={[
       { label: "Play from the start" },
-      { label: "Add to my list", icon: "+" },
+      { label: "Add to my list", icon: plus },
       { label: "Download", description: "1.2 GB in HD" },
       { type: "separator" },
-      { label: "Not interested", icon: "×", destructive: true },
+      { label: "Not interested", icon: x, destructive: true },
     ]}
   />
 );
