@@ -351,6 +351,8 @@ import { dragToClose } from "@tv-ui/component/dialog/drag";
 | `color` | `Color` | `colors.border` | Màu của pill. |
 | `focusColor` | `Color` | màu nền focus | Màu của pill khi dải của nó có focus. |
 | `pill` | `{ width?: number; height?: number; radius?: number }` | `9 × spacing.xs` × `spacing.xs` (`36×4` desktop, `72×8` TV/điện thoại); `radius` bằng nửa chiều cao, tối đa `radius.full` của theme | Kích thước và bán kính góc của pill theo pixel stage: theme có góc vuông (`radius.full` bằng 0) cho pill vuông. |
+| `elastic` | `boolean` | `false` | Lớp phủ mờ dần theo tấm khi kéo xuống và đậm lại theo nó, và tấm gắn ở đáy nhích lên được một chút, như các tấm của điện thoại. Không có nó, lớp phủ giữ nguyên tới khi hộp thoại đóng. |
+| `onScrim` | `(left: number, motion: Motion) => void` | | Khi có `elastic`: cho biết lớp phủ còn bao nhiêu (1 đến 0) khi việc kéo làm nó đổi, để app tự làm tối phần của mình. |
 
 Khi có chuột mà không có màn hình cảm ứng (ở đây là `touch: false, pointer: true`, để nó hiện trên mọi màn hình):
 

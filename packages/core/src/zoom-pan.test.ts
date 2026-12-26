@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { clampPan, fitSize, panRange, pictureSpacing, pinchZoom, rubberBand, rubberScale, swipeTurn, wheelZoom, zoomAbout, ZOOM_MAX } from "./zoom-pan";
+import { clampPan, fitSize, panRange, pictureSpacing, pinchZoom, rubberScale, swipeTurn, wheelZoom, zoomAbout, ZOOM_MAX } from "./zoom-pan";
+import { rubberBand } from "./swipe";
 
 describe("zoom-pan", () => {
   test("fitSize keeps the shape inside the room", () => {

@@ -5478,6 +5478,52 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("pointerTarget: an elastic sheet's scrim fades as its title is dragged down and comes back with it; upwards it gives a little, never more than what lies past the stage's edge", async () => {
+      const [open, setOpen] = createSignal(true);
+      let bodyNode: HostNode | undefined;
+      const said: number[] = [];
+      const drag = styledDragToClose({ touch: true, elastic: true, onScrim: (left) => said.push(left) });
+      const ui = () => (
+        <ThemeProvider theme={darkTheme}>
+          <Box width={1920} height={1080}>
+            <StyledDialog open={open()} onOpenChange={setOpen} animated={false} title="Settings" closeButton drag={drag}>
+              <Button ref={(n) => (bodyNode = n)} label="Inside" width={120} height={300} />
+            </StyledDialog>
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "pointerTarget", "scroll", "dragScroll", "touch"]);
+      await a.layout();
+      await a.wait(600);
+      const host = a.host();
+      let surface = bodyNode!;
+      while (host.bounds!(surface).width !== 1920) surface = host.parentNode!(surface)!;
+      const top = a.drawn(surface).y;
+      const height = host.bounds!(surface).height;
+      const header = host.bounds!(host.childNodes!(host.childNodes!(host.childNodes!(surface)[1]!)[0]!)[0]!);
+      const ty = header.y + header.height / 2;
+      await a.touchStart(400, ty);
+      await a.touchMove(400, ty - 400, 100);
+      const up = a.drawn(surface).y;
+      expect(up).toBeLessThan(top);
+      expect(top - up).toBeLessThanOrEqual(darkTheme.radius.lg);
+      await a.touchMove(400, ty + height / 4, 100);
+      expect(a.drawn(surface).y).toBeCloseTo(top + height / 4, 0);
+      expect(said.at(-1)).toBeCloseTo(0.75, 1);
+      await a.touchMove(400, ty + 20, 200);
+      await a.wait(200);
+      await a.touchEnd(400, ty + 20);
+      await a.wait(400);
+      expect([open(), a.drawn(surface).y, said.at(-1)]).toEqual([true, top, 1]);
+      await a.touchStart(400, ty);
+      await a.touchMove(400, ty + 150, 100);
+      await a.touchMove(400, ty + 300, 100);
+      await a.touchEnd(400, ty + 300);
+      await a.wait(400);
+      expect(open()).toBe(false);
+      cleanup();
+    });
+
     spec("pointerTarget: a press on the ×, in the dialog's title region, is the ×'s: it closes the dialog and drags nothing", async () => {
       const [open, setOpen] = createSignal(true);
       let bodyNode: HostNode | undefined;

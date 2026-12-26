@@ -351,6 +351,8 @@ import { dragToClose } from "@tv-ui/component/dialog/drag";
 | `color` | `Color` | `colors.border` | The pill's color. |
 | `focusColor` | `Color` | the focus fill | The pill's color while its strip has the focus. |
 | `pill` | `{ width?: number; height?: number; radius?: number }` | `9 × spacing.xs` by `spacing.xs` (`36×4` desktop, `72×8` TV/phone); `radius` half the height, at most the theme's `radius.full` | The pill's size and corner radius in stage pixels: a theme with square corners (`radius.full` 0) gets a square pill. |
+| `elastic` | `boolean` | `false` | The scrim fades with the panel as it is dragged down and comes back with it, and a docked panel gives a little upwards, as a phone's own sheets do. Without it the scrim stays until the dialog closes. |
+| `onScrim` | `(left: number, motion: Motion) => void` | | With `elastic`: told how much of the scrim is left (1 to 0) as a drag changes it, for what an app dims itself. |
 
 With a mouse and no touch screen (`touch: false, pointer: true` here, so it shows on any screen):
 

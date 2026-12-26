@@ -13,8 +13,15 @@ export interface DialogDragControl {
   /** The panel's width and padding: the pill spans the width less the padding. */
   width(): number;
   padding(): Padding | undefined;
-  /** Moves the panel down by `y` from its place, with `motion` (`{ duration: 0 }` to follow a finger; none: the dialog's own). */
-  move(y: number, motion?: Motion): void;
+  /**
+   * Moves the panel down by `y` from its place, with `motion` (`{ duration: 0 }` to follow a finger; none: the dialog's
+   * own). `scrim`: how much of the scrim is left meanwhile, 1 (all of it, the default) to 0.
+   */
+  move(y: number, motion?: Motion, scrim?: number): void;
+  /** How far up the panel may go with nothing showing under it: a docked one runs its corner radius past the stage's edge. */
+  give(): number;
+  /** The panel's height, 0 before it is measured. */
+  height(): number;
   /**
    * Closes it with the reason `"dismiss"`; it leaves from where the drag left it, sliding down
    * with `motion` (or the dialog's own `motion` when none is passed) unless reduced motion is on.
@@ -155,7 +162,7 @@ const bottomOf = (p: Padding | undefined) => (p === undefined ? 0 : typeof p ===
  * Opens and closes a dialog-like overlay: what Dialog, AlertDialog and Sheet share. `close(reason)`
  * runs `closeOnBack`, `closeOnPressOutside` and `onBeforeClose` first.
  */
-export function createDialogState(props: DialogProps & { exitMotion?: Motion; scrimMotion?: Motion }) {
+export function createDialogState(props: DialogProps & { exitMotion?: Motion; scrimMotion?: Motion }, panel: { give?: () => number; height?: () => number } = {}) {
   const disclosure = createDisclosure({
     get open() {
       return props.open;
@@ -173,7 +180,7 @@ export function createDialogState(props: DialogProps & { exitMotion?: Motion; sc
     Math.max(props.motion ? Math.max((props.exitMotion ?? props.motion).duration, props.scrimMotion?.duration ?? 0) : 0, drag().motion?.duration ?? 0),
   );
   // Where a drag left the panel (down from its place), and how it gets there.
-  const [drag, setDrag] = createSignal<{ y: number; motion?: Motion; dismiss?: boolean }>({ y: 0 });
+  const [drag, setDrag] = createSignal<{ y: number; motion?: Motion; dismiss?: boolean; scrim?: number }>({ y: 0 });
   createEffect(disclosure.open, (on) => {
     if (on) setDrag({ y: 0 });
   });
@@ -197,7 +204,9 @@ export function createDialogState(props: DialogProps & { exitMotion?: Motion; sc
   const dragControl = (width: () => number): DialogDragControl => ({
     width,
     padding: () => props.padding,
-    move: (y, motion) => setDrag({ y, motion }),
+    move: (y, motion, scrim) => setDrag({ y, motion, scrim }),
+    give: () => panel.give?.() ?? 0,
+    height: () => panel.height?.() ?? 0,
     // A signal's new value shows only after the next flush: report the request, not the state.
     close: (fall) => {
       if (!close("dismiss")) return false;
@@ -290,7 +299,7 @@ export const DIALOG_OWN = [
  */
 export function Dialog(props: DialogProps): Element {
   const viewport = useViewport();
-  const state = createDialogState(props);
+  const state = createDialogState(props, { give: () => sunk(), height: () => rect().height });
   const docked = state.docked;
   const [size, setSize] = createSignal({ width: 0, height: 0 });
   const rest = omit(props, ...DIALOG_OWN);
@@ -406,8 +415,8 @@ export function Dialog(props: DialogProps): Element {
               props.onLayout?.(l);
             }}
             scrim={props.scrim === false ? "#00000000" : (props.scrim ?? "#000000b3")}
-            scrimAlpha={shown() ? 1 : 0}
-            scrimTransition={state.drag().dismiss && state.drag().motion ? state.drag().motion : fades() ? { duration: motion().duration, easing: SCRIM } : motion()}
+            scrimAlpha={shown() ? (state.drag().scrim ?? 1) : 0}
+            scrimTransition={(state.drag().dismiss || (shown() && state.drag().scrim !== undefined)) && state.drag().motion ? state.drag().motion : fades() ? { duration: motion().duration, easing: SCRIM } : motion()}
             active={state.disclosure.open()}
             returnFocusTo={state.returnFocusTo}
             trap={props.trap ?? true}
