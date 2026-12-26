@@ -90,6 +90,7 @@ export function TopNav(props: TopNavProps) {
               style={rowStyle(theme, { padding: [0, narrow() ? theme.spacing.sm : theme.spacing.md], height: tabHeight, direction: "row", align: "center", gap: theme.spacing.sm }, active() ? theme.colors.secondary : "#00000000")}
               disabled={item.disabled}
               label={active() ? `${item.label}, current` : item.label}
+              href={item.href}
               onPress={() => props.onActivate?.(item.id)}
               onFocusChange={(focused) => {
                 look.focus(focused);

@@ -53,6 +53,8 @@ export interface NavItem {
    */
   icon?: string | NavIcon;
   disabled?: boolean;
+  /** The address of its page: for an app's right-click menu (ContextMenu) and the `links` extension. A press still calls `onActivate`. */
+  href?: string;
 }
 
 /** The item's vector icon, when it has one rather than a glyph of text. */

@@ -26,6 +26,15 @@ test("TopNav: enters on the active tab, skips disabled ones, Enter activates", a
   expect(onActivate).toHaveBeenCalledWith("search");
 });
 
+test("a menu item's address: on the bar, the side nav and an icon button; a press still activates", async () => {
+  const linked = items.map((item) => ({ ...item, href: `/${item.id}` }));
+  const hrefs = async (draw: Parameters<typeof mount>[0]) => [...(await mount(draw)).root.walk()].filter((n) => n.kind === "focusable").map((n) => n.props.href);
+  expect(await hrefs(() => <TopNav items={linked} active="home" />)).toEqual(["/home", "/movies", "/series", "/search"]);
+  expect(await hrefs(() => <SideNav items={linked} active="home" />)).toEqual(["/home", "/movies", "/series", "/search"]);
+  expect(await hrefs(() => <NavIconButton icon={search} label="Search" href="/search" />)).toEqual(["/search"]);
+  expect(await hrefs(() => <TopNav items={items} active="home" />)).toEqual([undefined, undefined, undefined, undefined]);
+});
+
 test("TopNav: activateOnFocus switches without Enter", async () => {
   const onActivate = vi.fn();
   const { host } = await mount(() => <TopNav items={items} active="home" activateOnFocus autofocus onActivate={onActivate} />);

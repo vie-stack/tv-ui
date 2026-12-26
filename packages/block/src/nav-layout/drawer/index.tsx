@@ -297,6 +297,7 @@ function DrawerRow(props: { item: NavItem; current: boolean; width: number; ref:
       style={rowStyle(theme, { direction: "row", align: "center", gap: theme.spacing.md, padding: [0, theme.spacing.md], height: rowHeight(theme) }, props.current ? theme.colors.secondary : "#00000000")}
       disabled={props.item.disabled}
       label={props.current ? `${props.item.label}, current` : props.item.label}
+      href={props.item.href}
       onPress={() => props.onPress()}
       onFocusChange={look.focus}
     >

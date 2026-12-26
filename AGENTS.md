@@ -1503,7 +1503,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `WHEEL_SLOP`), a resize, Back, Escape and a click outside close it, a right click elsewhere moves it there. The focus goes back
   where it was before the first one, with `{ scroll: false }`. `Menu`'s `control` hands over its `bounds()` and `close()`; in any
   menu opened while the focus look is hidden, the first Up or Down only shows the focus.
-- A card's address is `CardItem.href` (rails, grids, the rank rail), an `href` prop on the card wins.
+- A card's address is `CardItem.href` (rails, grids, the rank rail), an `href` prop on the card wins; a menu item's is
+  `NavItem.href` (every nav block), `href` on `NavIconButton` and `NavRailButton`.
 - Specs `context menu:` in `test/features.tsx` (both adapters), unit tests beside both components. Size app `page-context-menu`
   (vs `menu`, `PAGE_CONTEXT_MENU`: the only app that may hold it). Docs: `base/context-menu.md` and `component/context-menu.md`,
   en and vi.

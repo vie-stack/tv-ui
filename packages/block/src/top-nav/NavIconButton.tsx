@@ -14,6 +14,8 @@ export interface NavIconButtonProps {
   /** The button is the current section (a search button on the search page): the menu's `secondary` fill, as a current tab. */
   current?: boolean;
   disabled?: boolean;
+  /** The address of the page it opens, as `NavItem.href`. */
+  href?: string;
 }
 
 /**
@@ -37,6 +39,7 @@ export function NavIconButton(props: NavIconButtonProps) {
       ref={(n: HostNode) => props.ref?.(n)}
       label={props.current ? `${props.label}, current` : props.label}
       disabled={props.disabled}
+      href={props.href}
       onPress={() => props.onPress?.()}
       onFocusChange={look.focus}
       style={rowStyle(theme, { width: side(), height: side(), direction: "row", justify: "center", align: "center" }, props.current ? theme.colors.secondary : "#00000000")}
