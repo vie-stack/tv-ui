@@ -90,7 +90,7 @@ const changed = (a: HostScrollMetrics | undefined, b: HostScrollMetrics) =>
 
 /**
  * The layer a stage point is over: the topmost overlay whose box holds it (one that lets presses
- * through passed over), else the app. The wheel, a drag and a scroll bar reach only its lists.
+ * through passed over) or that holds the scroll (`holdScroll`), else the app. The wheel, a drag and a scroll bar reach only its lists.
  */
 export function layerAt(k: VieStackInternal, x: number, y: number): Node {
   const overlays = k.overlayRoot.children;
@@ -98,7 +98,8 @@ export function layerAt(k: VieStackInternal, x: number, y: number): Node {
     const o = overlays[i]!;
     if (metas.get(o)?.props.inert) continue;
     const r = k.rect(o);
-    if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return o;
+    // One that holds the scroll (an open menu) keeps the pointer from every list under it, outside its box too.
+    if (metas.get(o)?.props.holdScroll || (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) return o;
   }
   return k.app;
 }
@@ -302,7 +303,10 @@ export const scroll: HostAdapterExtension = (base) => {
         const raw = wheelAlong(input, area.o);
         return raw === 0 ? 0 : wheelPixels(raw, input.deltaMode, scrollMetrics(k, area.node).viewport / ratio) * ratio;
       };
-      if (!ctrl && gesture && areas.has(gesture)) {
+      const layer = layerAt(k, p.x, p.y);
+      const held = !!metas.get(layer)?.props.holdScroll;
+      // A gesture under way when a menu opened over its list ends there (a trackpad's momentum).
+      if (!ctrl && gesture && areas.has(gesture) && (!held || within(gesture.node, layer))) {
         const area = gesture;
         latch(area);
         const d = delta(area);
@@ -323,7 +327,10 @@ export const scroll: HostAdapterExtension = (base) => {
       }
       // Over lists that scroll this way but are all at their end: the wheel does nothing (it does not
       // step their focus either).
-      return !ctrl && alongAny;
+      // Nor beside an open menu that holds the scroll.
+      if (ctrl) return false;
+      const r = k.rect(layer);
+      return alongAny || (held && !(p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h));
     },
   });
 

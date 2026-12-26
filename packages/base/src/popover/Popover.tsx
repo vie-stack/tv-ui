@@ -1,6 +1,6 @@
 import { children, createMemo, createSignal, omit, untrack, type Element } from "solid-js";
 import { placeAnchored, type Align, type CloseReason, type DisclosureProps, type Placement, type Rect, type Side } from "@tv-ui/core/overlay";
-import { type OmitProps, useActiveNode, useBounds, useViewport, type HostLayout, type HostNode, type Motion } from "../host";
+import { type OmitProps, useActiveNode, useHost, useViewport, followNode, type HostLayout, type HostNode, type Motion } from "../host";
 import { Layer, OverlayProvider, createDisclosure, createPresence, firstHostNode, type LayerProps, type OverlayControl } from "../overlay";
 import { microtask } from "@tv-ui/core";
 
@@ -22,7 +22,7 @@ export interface PopoverProps
     OmitProps<LayerProps, "x" | "y" | "width" | "height" | "autoHeight" | "offset" | "active" | "onBack" | "onPressOutside" | "scrim" | "scrimAlpha" | "scrimTransition" | "children"> {
   /** What opens it, drawn in place: a button that calls `toggle`. */
   trigger?: (control: PopoverTriggerControl) => Element;
-  /** The node it opens next to. Default: the node that had focus when it opened (its trigger). */
+  /** The node it opens next to, and follows when that moves. Default: the node that had focus when it opened (its trigger). */
   anchor?: HostNode;
   /** A stage point to open at, in place of an anchor node. */
   point?: { x: number; y: number };
@@ -51,7 +51,7 @@ export interface PopoverProps
   onClose?: (reason: CloseReason) => void;
   /** Called with where it went: the side it opened on (after a flip) and where an arrow would point. */
   onPlacement?: (placement: Placement) => void;
-  /** The arrows cannot leave it. Default `true`. */
+  /** The arrows cannot leave it, and the pointer scrolls nothing behind it while it is open. Default `true`. */
   trap?: boolean;
   /** Its fade in and out. Default: none. */
   motion?: Motion;
@@ -69,7 +69,7 @@ const REOPEN_GUARD = 300;
  */
 export function Popover(props: PopoverProps): Element {
   const viewport = useViewport();
-  const bounds = useBounds();
+  const host = useHost();
   const activeNode = useActiveNode();
   const disclosure = createDisclosure({
     get open() {
@@ -84,14 +84,16 @@ export function Popover(props: PopoverProps): Element {
     },
   });
   const presence = createPresence(disclosure.open, () => props.motion?.duration ?? 0);
-  const [anchorRect, setAnchorRect] = createSignal<Rect | null>(null);
+  // What it opened next to: a node, followed in every frame while it shows, or a point.
+  const [anchorAt, setAnchorAt] = createSignal<{ node?: HostNode; point?: Rect } | null>(null);
+  const followed = createMemo(() => (presence.mounted() ? followNode(host, anchorAt()?.node ?? props.anchor) : null));
+  const anchorRect = () => anchorAt()?.point ?? followed()?.() ?? { x: 0, y: 0, width: 0, height: 0 };
   const [height, setHeight] = createSignal(0);
   let closedOutsideAt = -Infinity;
 
   const measureAnchor = () => {
-    const node = props.anchor ?? activeNode();
-    const b = node ? bounds(node) : null;
-    setAnchorRect(b ?? { x: 0, y: 0, width: 0, height: 0 });
+    const node = props.anchor ?? activeNode() ?? undefined;
+    setAnchorAt({ node });
   };
   const open = () => {
     if (Date.now() - closedOutsideAt < REOPEN_GUARD) return;
@@ -107,11 +109,11 @@ export function Popover(props: PopoverProps): Element {
   };
   const control: OverlayControl = { close };
   // Opened from outside (`open`, `defaultOpen`): measure the anchor as it mounts.
-  if (untrack(disclosure.open)) microtask(() => !props.point && untrack(anchorRect) === null && measureAnchor());
+  if (untrack(disclosure.open)) microtask(() => !props.point && untrack(anchorAt) === null && measureAnchor());
 
   const placement = createMemo(() => {
     const p = props.point;
-    const anchor = p ? { x: p.x, y: p.y, width: 0, height: 0 } : (anchorRect() ?? { x: 0, y: 0, width: 0, height: 0 });
+    const anchor = p ? { x: p.x, y: p.y, width: 0, height: 0 } : anchorRect();
     const v = viewport();
     const size = { width: props.width ?? 480, height: props.height ?? height() };
     const placed = placeAnchored({
@@ -158,7 +160,7 @@ export function Popover(props: PopoverProps): Element {
       close: () => close(),
       toggle: () => (untrack(disclosure.open) ? close() : open()),
       openAt: (x, y) => {
-        setAnchorRect({ x, y, width: 0, height: 0 });
+        setAnchorAt({ point: { x, y, width: 0, height: 0 } });
         disclosure.set(true);
       },
       opened: disclosure.open,
@@ -187,6 +189,7 @@ export function Popover(props: PopoverProps): Element {
             active={disclosure.open()}
             returnFocusTo={returnFocusTo}
             trap={props.trap ?? true}
+            holdScroll={props.trap ?? true}
             onBack={() => close("back")}
             onPressOutside={() => close("outside")}
             alpha={!props.motion || presence.shown() ? 1 : 0}

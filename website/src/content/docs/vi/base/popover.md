@@ -120,7 +120,7 @@ Các prop [Box](/base/host#box) của bảng, các prop trạng thái mở và �
 
 ## Chuột và con trỏ
 
-Rê chuột và lần nhấn tới nội dung của nó. Một lần nhấn ở bất kỳ đâu bên ngoài đóng nó (`"outside"`), và một lần nhấn lên trigger ngay sau đó không mở lại nó, nên click vào trigger sẽ bật tắt nó. Ứng dụng xung quanh không bị che, nhưng không nhận lần nhấn nào khi nó đang mở.
+Rê chuột và lần nhấn tới nội dung của nó. Một lần nhấn ở bất kỳ đâu bên ngoài đóng nó (`"outside"`), và một lần nhấn lên trigger ngay sau đó không mở lại nó, nên click vào trigger sẽ bật tắt nó. Ứng dụng xung quanh không bị che, nhưng không nhận lần nhấn nào khi nó đang mở. Nó đi theo anchor khi anchor di chuyển, và với `trap`, không gì phía sau cuộn khi nó đang mở.
 
 ## Cảm ứng
 

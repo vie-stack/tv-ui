@@ -73,7 +73,7 @@ Nó không nhận focus. Focus đi vào các con của nó bắt đầu thời g
 
 ## Chuột và con trỏ
 
-Lớp của nó là inert: con trỏ đi xuyên qua nó. Mặc định, rê chuột lên một con không chuyển focus hay làm tooltip hiện; truyền `hover` (cùng extension `desktop` của adapter) để tooltip cũng hiện khi rê chuột mà vẫn giữ cơ chế hiện theo focus. Một cú click hay chạm sẽ chuyển focus tới con và hiện tooltip.
+Lớp của nó là inert: con trỏ đi xuyên qua nó. Mặc định, rê chuột lên một con không chuyển focus hay làm tooltip hiện; truyền `hover` (cùng extension `desktop` của adapter) để tooltip cũng hiện khi rê chuột mà vẫn giữ cơ chế hiện theo focus. Một cú click hay chạm sẽ chuyển focus tới con và hiện tooltip. Khi đang hiện, nó đi theo trigger (trang cuộn thì nó cuộn cùng), và ẩn khi trigger ra khỏi tầm nhìn.
 
 ## Cảm ứng
 

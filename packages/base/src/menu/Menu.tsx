@@ -8,6 +8,7 @@ import {
   Text,
   focusFallback,
   focusPath,
+  followNode,
   stillShown,
   useActiveNode,
   useHost,
@@ -24,8 +25,6 @@ import { Icon } from "../icon";
 import { Inert } from "../navigation";
 
 export type { MenuWords, PopupPlacement } from "@tv-ui/core";
-
-const sameRect = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
 /** A menu's mark: a glyph, or a drawing in the given color. */
 export type MenuMark = string | ((color: Color) => Element);
@@ -298,21 +297,19 @@ function OpenMenu(props: MenuProps): Element {
 
   // Every focusable item's node, per panel, for focus moves.
   const nodes: HostNode[][] = [];
+  /** Where the item that opened each submenu is, in its own panel: the submenu moves with it. */
   const opened: (Rect | null)[] = [];
-  const anchorRect = (): Rect => {
-    const b = props.anchor && props.x === undefined ? bounds(props.anchor) : null;
-    return b ?? { x: props.x ?? 0, y: props.y ?? 0, width: 0, height: 0 };
-  };
-  // A menu opened with its anchor (open as the screen mounts) may come before the anchor's first
-  // layout: its place is read again once the renderer has had a frame or two.
-  const [anchorBox, setAnchorBox] = createSignal<Rect>(untrack(anchorRect), { equals: sameRect });
-  const remeasure = [0, 100].map((ms) => setTimeout(() => setAnchorBox(anchorRect()), ms));
-  onCleanup(() => remeasure.forEach(clearTimeout));
+  // Followed in every frame: the menu stays against what opened it (which may have no layout yet when the menu
+  // opens with the screen), and closes once that is out of view. One opened at a point stays there.
+  const anchorPlace = untrack(() => (props.x === undefined ? followNode(host, props.anchor, () => close("outside")) : null));
+  const anchorBox = (): Rect => anchorPlace?.() ?? { x: props.x ?? 0, y: props.y ?? 0, width: 0, height: 0 };
   const rects = createMemo<Rect[]>(() => {
     const out: Rect[] = [];
     panels().forEach((panel, level) => {
       const s = size(panel.entries);
-      const anchor = level === 0 ? anchorBox() : (opened[level] ?? out[level - 1]!);
+      const from = out[level - 1];
+      const item = opened[level];
+      const anchor = level === 0 ? anchorBox() : item ? { ...item, x: from!.x + item.x, y: from!.y + item.y } : from!;
       const placed = placePopup({
         anchor,
         size: s,
@@ -373,7 +370,8 @@ function OpenMenu(props: MenuProps): Element {
   const openSubmenu = (level: number, index: number) => {
     const node = nodes[level]?.[index];
     const b = node ? bounds(node) : null;
-    opened[level + 1] = b ?? null;
+    const panel = rects()[level];
+    opened[level + 1] = b && panel ? { ...b, x: b.x - panel.x, y: b.y - panel.y } : null;
     setPath((p) => [...p.slice(0, level), index]);
     flush();
     microtask(() => microtask(() => focusItem(level + 1, initial(level + 1))));
@@ -449,7 +447,7 @@ function OpenMenu(props: MenuProps): Element {
   microtask(() => microtask(() => focusItem(0, initial(0))));
 
   return (
-    <Overlay x={union().x} y={union().y} width={union().width} height={union().height} anchor={props.anchor} onPressOutside={() => close("outside")}>
+    <Overlay x={union().x} y={union().y} width={union().width} height={union().height} anchor={props.anchor} holdScroll onPressOutside={() => close("outside")}>
       <For each={panels()} keyed={false}>
         {(panel, level) => {
           nodes[level] = [];

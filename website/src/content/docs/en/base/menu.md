@@ -243,7 +243,8 @@ With [`usePointer`](/base/pointer) running:
 - **Hover** gives an item `$hover`; the focus stays where it is. A click focuses and chooses it.
 - **Click** chooses an item, the same path as OK.
 - **Click outside** closes the menu (`onClose("outside")`); focus stays where the pointer put it.
-- **Wheel** over the menu moves through the items.
+- **Wheel** over the menu moves through the items. Nothing behind an open menu scrolls: not by the wheel beside it, a drag or a swipe.
+- A menu opened next to an `anchor` stays there: it moves with the anchor in the same frame, and closes (`onClose("outside")`) once the anchor is out of view.
 - **Right click** on a context menu's trigger opens the menu at the pointer (needs the `rightClick` module). For one menu over the whole app, see [Context Menu](/base/context-menu).
 - In a menu opened while the adapter hides the focus look (`focusVisible`), the first **Up** or **Down** only shows the focus, on the item it is on; the next one moves.
 

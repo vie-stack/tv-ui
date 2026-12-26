@@ -193,6 +193,8 @@ export interface LayerProps extends OmitProps<FocusScopeProps, "x" | "y" | "widt
   layer?: number;
   /** The pointer passes through it: it never takes a press. */
   inert?: boolean;
+  /** The pointer scrolls no list behind it, wherever it is (see {@link OverlayProps.holdScroll}). */
+  holdScroll?: boolean;
   /** Spoken when it opens. */
   announce?: string;
   /** Speak `announce` at once, stopping what is being said (an alert). Default `false`. */
@@ -307,6 +309,7 @@ export function Layer(props: LayerProps): Element {
     "returnFocusTo",
     "layer",
     "inert",
+    "holdScroll",
     "announce",
     "urgent",
     "onFocusWithin",
@@ -335,6 +338,7 @@ export function Layer(props: LayerProps): Element {
         height={props.height}
         layer={props.layer}
         inert={!!props.inert || !active()}
+        holdScroll={props.holdScroll}
         onMount={onMount}
         onPressOutside={() => active() && props.onPressOutside?.()}
       >

@@ -226,6 +226,10 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   `onPointerDown` by adapter, must not leave the click to open it again (see `pressedOpen` in
   `packages/base/src/select/Select.tsx`). A label that presses like its control is a `Focusable` placed
   after the control in the tree, so focus given to the pair lands on the control.
+- A popup that hangs on a node follows it: `followNode(host, node, onGone)` from `packages/base/src/host/follow.ts` (a place read once
+  a frame while open; `onGone` closes it as the node leaves the view), never a place measured once. A menu's `Overlay` takes
+  `holdScroll`, so the wheel, a drag or a swipe scrolls nothing behind it. Code that scrolls the focused node into view (`FitBody`)
+  first checks the node is inside its box by `parentNode`: a popup's items lie over the box without being in it.
 - A menu's list longer than it shows (a Select's options past `maxVisible`) is a List as tall as the
   part that shows, in a clipping box: the keys keep the focused item in view (`scroll="edge"`), the
   adapter's `scroll` and `dragScroll` move it for the wheel, a bar, a drag and a swipe, and it opens on the
