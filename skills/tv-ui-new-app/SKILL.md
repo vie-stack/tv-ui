@@ -55,7 +55,9 @@ The kit's themes draw titles and headings semibold (`typography.weight`): an app
 loads Geist SemiBold with `weights: [600]` on its start and `fontWeights: [600]` on `tvApp` (Geist
 Medium is `500`); without them they draw regular (docs `new-app.md#weights`).
 Under viestack `tvApp` preloads those web fonts from the page's head; an app that loads another font (`fontUrl`)
-sets `fontPreload: false`. Bars in the place of text not drawn yet are opt-in: `add: [textSkeleton(theme)]`
+sets `fontPreload: false`. An app that shows letters the font lacks (Cyrillic, Chinese) names what draws
+them in its theme, `fontFamily: "Geist, sans-serif"`: both starts load the font under the first name, and the
+fallback draws under viestack (solidtv's WebGL text needs an atlas with those letters). Bars in the place of text not drawn yet are opt-in: `add: [textSkeleton(theme)]`
 (`@tv-ui/adapter-<name>/text-skeleton`, docs `text-skeleton.md`), with the live theme the frame gets.
 
 No `public/fonts` (the preset serves and copies `packages/app/fonts`), no `desktop.ts`,

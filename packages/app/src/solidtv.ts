@@ -7,7 +7,7 @@
 import { Config, activeElement, loadFonts } from "@solidtv/solid";
 import { useFocusManager, type KeyEventTarget } from "@solidtv/solid/primitives";
 import { registerDefaultShaders } from "@solidtv/solid/shaders";
-import { addFontFace, faceFamily, usePointer, type HostAdapterExtension, type ExternalTarget } from "@tv-ui/base";
+import { addFontFace, usePointer, type HostAdapterExtension, type ExternalTarget } from "@tv-ui/base";
 import type { FontWeight } from "@tv-ui/core";
 import { darkTheme } from "@tv-ui/component";
 import { createRendererWith } from "@tv-ui/adapter-solidtv";
@@ -25,6 +25,7 @@ import type { Element } from "solid-js";
 import { appRoot, setupBrowser, type BrowserOptions } from "./browser";
 import { hasTouch, startsWithPointer, stage as defaultStage, type Stage } from "./stage";
 import { atlasFile, fontFile, glyphsFor, type AppGlyphs, type AppWeight } from "./font";
+import { faceNames, ownFamily } from "./family";
 
 export type { AppGlyphs } from "./font";
 import { globalScope } from "@tv-ui/core";
@@ -94,7 +95,11 @@ export interface AppFont {
 }
 
 export interface SolidTVStartOptions {
-  /** The app's theme: its font family is the renderer's default. Default `darkTheme`. */
+  /**
+   * The app's theme: its font family is the renderer's default. Default `darkTheme`. The family may name
+   * a fallback, as on `startVieStack` (`"Geist, sans-serif"`): the renderer's Canvas2D build draws the
+   * letters the font lacks with it; WebGL text draws only what the font's atlas holds.
+   */
   theme?: { typography: { fontFamily: string } };
   /** The stage to draw. Default this window's (`stage` from `@tv-ui/app`). */
   stage?: Stage;
@@ -160,7 +165,7 @@ export async function startSolidTV(options: SolidTVStartOptions = {}) {
     fonts.map((font) => {
       const weight = font.weight ?? 400;
       const own = font.family ?? family;
-      const fontFamily = faceFamily(own, weight);
+      const fontFamily = faceNames(own, weight);
       const kit = weight === 400 || weight === 500 || weight === 600 ? weight : 400;
       const woff = `${font.url ?? `${root}fonts/${fontFile(kit)}`}.woff`;
       const url = font.url ?? `${root}fonts/${atlasFile(glyphs, kit)}`;
@@ -168,7 +173,7 @@ export async function startSolidTV(options: SolidTVStartOptions = {}) {
         ? (renderer as { loadFont(kind: "canvas", o: object): Promise<void> }).loadFont("canvas", { fontFamily, fontUrl: woff })
         : loadFonts([{ type: "msdf", fontFamily, atlasUrl: `${url}.png`, atlasDataUrl: `${url}.json` }]);
       return Promise.resolve(loaded).then(() => {
-        if (weight !== 400) addFontFace(own, weight);
+        if (weight !== 400) for (const name of [own, ownFamily(own)]) addFontFace(name, weight);
       });
     }),
   );

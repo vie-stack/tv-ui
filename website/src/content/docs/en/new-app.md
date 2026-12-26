@@ -197,6 +197,8 @@ const { render } = await startVieStack({ weights: [600] });
 
 An app that draws another font gives its own: `fonts: [{ url: "/fonts/My-Font" }]` (`My-Font.json`, `.png` and `.woff`) on `startSolidTV`, `fontUrl` on `startVieStack`, and the family in its theme's `typography.fontFamily`. A file of the same name in the app's `public/fonts` wins over the kit's; `tvApp({ font: false })` copies none of them. `scripts/fonts/build-font.py` builds the kit's files from the font's release.
 
+The family may name what draws the letters the font lacks (Cyrillic, Chinese), as in CSS: `fontFamily: "Geist, sans-serif"`. The font loads under the first name on both starts, in every weight of `weights`. The fallback draws wherever the browser draws the text: under `startVieStack`, and in the Canvas2D build of `@solidtv/renderer`. Without one the browser picks a font itself, on a desktop often a serif one. The WebGL text of `startSolidTV` draws only the characters its atlas holds, with or without a fallback: give it an atlas with those letters in `fonts`.
+
 ## Phones held upright
 
 A phone held upright lays out to a stage 960 wide, drawn at the phone's width over 960 CSS pixels per stage pixel (`stage.ratio`: 0.41 on a phone 390 CSS pixels wide), so 24 stage pixels show as 10 CSS pixels there. Two helpers from `@tv-ui/core` keep such a screen readable, both from the theme's own tokens, and change nothing on a TV, a desktop or a tablet:
