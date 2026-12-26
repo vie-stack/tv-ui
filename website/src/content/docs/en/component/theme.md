@@ -98,7 +98,7 @@ function App() {
 }
 ```
 
-Every component keeps the same theme object, and each token it reads reads the current theme: `setName("light")` recolors every node in place. Nothing is made again, so the focus, every list's scroll, an open dialog and its focus stay where they are, with no blank frame. Its parts are live too (`const c = theme.colors` still follows a switch). A token copied out of the theme at setup (`const muted = theme.colors.mutedForeground`) keeps the value it had: read tokens where you draw them, or through a function.
+Every component keeps the same theme object, and each token it reads reads the current theme: `setName("light")` recolors every node in place. Nothing is made again, so the focus, every list's scroll, an open dialog and its focus stay where they are, with no blank frame. All colors change in the same frame, also those with a transition of their own. Its parts are live too (`const c = theme.colors` still follows a switch). A token copied out of the theme at setup (`const muted = theme.colors.mutedForeground`) keeps the value it had: read tokens where you draw them, or through a function.
 
 Never switch a theme by drawing the app again (a `<Show keyed>` or a remount around it): that loses the focus, the scroll and every open dialog. The language is switched in place the same way: see [Languages and themes at runtime](/docs/languages).
 

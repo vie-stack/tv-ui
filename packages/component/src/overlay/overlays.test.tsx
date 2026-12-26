@@ -121,12 +121,13 @@ describe("styled Dialog", () => {
     const gap = darkTheme.spacing.sm;
     const closeSize = closeButtonSize + gap;
     expect(header.props.width).toBe(innerWidth);
-    // Header children: [left spacer, title column, CloseButton].
-    expect(header.children).toHaveLength(3);
-    const [spacer, column, close] = header.children;
+    // The header is the title's row, [left spacer, title, CloseButton], and the description under it.
+    expect(header.children).toHaveLength(2);
+    const [row, descNode] = header.children;
+    expect(row!.children).toHaveLength(3);
+    const [spacer, column, close] = row!.children;
     expect(spacer!.kind).toBe("box");
     expect(spacer!.props.width).toBe(closeButtonSize);
-    expect(column!.props.align).toBe("center");
     expect(column!.props.width).toBe(innerWidth - 2 * closeSize);
     expect(close!.label).toBe("Close");
     expect(close!.props.width).toBe(closeButtonSize);
@@ -134,8 +135,10 @@ describe("styled Dialog", () => {
     const columnStart = spacer!.props.width + gap;
     expect(columnStart + column!.props.width / 2).toBe(innerWidth / 2);
     // Title and description are a centered column of lines, each line its own width, so every line is centered.
-    const [titleNode, descNode] = column!.children;
+    const [titleNode] = column!.children;
     expect(titleNode!.props.align).toBe("center");
+    expect(titleNode!.props.width).toBe(column!.props.width);
+    expect([descNode!.props.align, descNode!.props.width]).toEqual(["center", innerWidth]);
     expect(titleNode!.children.map((l) => l.text)).toEqual(["Settings"]);
     expect(titleNode!.children[0]!.props.width).toBeUndefined();
     expect(descNode!.children.map((l) => l.text)).toEqual(["Short subtitle"]);
@@ -154,13 +157,12 @@ describe("styled Dialog", () => {
     const panelScope = host.overlays[1]!.children[0]!.children[0]!;
     const header = panelScope.children[0]!;
     const innerWidth = 880 - 2 * darkTheme.spacing.lg;
-    expect(header.children).toHaveLength(1);
-    const [column] = header.children;
-    expect(column!.props.align).toBe("center");
-    expect(column!.props.width).toBe(innerWidth);
-    expect(column!.props.width / 2).toBe(innerWidth / 2);
-    expect(column!.children[0]!.children[0]!.props.width).toBeUndefined();
-    expect(column!.children[1]!.children[0]!.props.width).toBeUndefined();
+    const [row, description] = header.children;
+    expect(row!.children).toHaveLength(1);
+    for (const part of [row!.children[0]!.children[0]!, description!]) {
+      expect([part.props.align, part.props.width]).toEqual(["center", innerWidth]);
+      expect(part.children[0]!.props.width).toBeUndefined();
+    }
   });
 
   test("titleAlign=\"center\" wraps long title/description at textWidth and adds no left spacer when icon is present", async () => {
@@ -175,17 +177,18 @@ describe("styled Dialog", () => {
     await settle();
     const panelScope = host.overlays[1]!.children[0]!.children[0]!;
     const header = panelScope.children[0]!;
-    // Header children: [icon wrapper, title column, CloseButton] — no extra left spacer.
-    expect(header.children).toHaveLength(3);
-    const [, column, close] = header.children;
-    expect(column!.props.align).toBe("center");
+    // The title's row: [icon wrapper, title, CloseButton] — no extra left spacer.
+    const [row, description] = header.children;
+    expect(row!.children).toHaveLength(3);
+    const [, column, close] = row!.children;
+    expect(description!.props.width).toBe(640 - 2 * darkTheme.spacing.lg);
     expect(close!.label).toBe("Close");
     // Wrapped a line at a time: every line fits the column and is centered on its own.
-    for (const part of column!.children) {
+    for (const part of [column!.children[0]!, description!]) {
       expect(part.props.align).toBe("center");
       expect(part.children.length).toBeGreaterThan(1);
       expect(part.children.map((l) => l.text).join(" ")).toBe(longText);
-      for (const l of part.children) expect(testMeasureText(l.text, { fontSize: l.props.fontSize })).toBeLessThanOrEqual(column!.props.width);
+      for (const l of part.children) expect(testMeasureText(l.text, { fontSize: l.props.fontSize })).toBeLessThanOrEqual(part.props.width);
     }
   });
 
@@ -200,7 +203,7 @@ describe("styled Dialog", () => {
     ));
     await settle();
     const header = host.overlays[1]!.children[0]!.children[0]!.children[0]!;
-    const [column, close] = header.children;
+    const [column, close] = header.children[0]!.children;
     expect(close!.label).toBe("Close");
     const title = column!.children[0]!;
     expect(title.text).toBe(longText);
@@ -247,9 +250,8 @@ describe("styled Dialog", () => {
     expect(pillBar.props.x + pillBar.props.width / 2).toBe(innerWidth / 2);
     // Title column is balanced and centered on the same centerline alongside CloseButton.
     const header = contentBox!.children[0]!.children[0]!;
-    expect(header.children).toHaveLength(3);
-    const [spacer, column, close] = header.children;
-    expect(column!.props.align).toBe("center");
+    const [spacer, column, close] = header.children[0]!.children;
+    expect(column!.children[0]!.props.align).toBe("center");
     expect(spacer!.props.width + zeroRadiusTheme.spacing.sm + column!.props.width / 2).toBe(innerWidth / 2);
     expect(close!.label).toBe("Close");
     // Dragging the pill moves the dialog and slides it down while fading out past the threshold.
@@ -391,12 +393,12 @@ describe("styled AlertDialog", () => {
     ));
     await settle();
     const header = host.overlays[1]!.children[0]!.children[0]!.children[0]!;
-    expect(header.children).toHaveLength(1);
-    const [column] = header.children;
-    expect(column!.props.align).toBe("center");
-    expect(column!.props.width).toBe(720 - 2 * darkTheme.spacing.lg);
-    expect(column!.children[0]!.children[0]!.props.width).toBeUndefined();
-    expect(column!.children[1]!.children[0]!.props.width).toBeUndefined();
+    const [row, description] = header.children;
+    expect(row!.children).toHaveLength(1);
+    for (const part of [row!.children[0]!.children[0]!, description!]) {
+      expect([part.props.align, part.props.width]).toEqual(["center", 720 - 2 * darkTheme.spacing.lg]);
+      expect(part.children[0]!.props.width).toBeUndefined();
+    }
   });
 
   test("by default its header is centered and Cancel and the action share the panel's width, Cancel first, each with the ring for focus", async () => {
@@ -407,7 +409,8 @@ describe("styled AlertDialog", () => {
     ));
     await settle();
     const header = host.overlays[1]!.children[0]!.children[0]!.children[0]!;
-    expect(header.children[0]!.props.align).toBe("center");
+    expect(header.children[0]!.children[0]!.children[0]!.props.align).toBe("center");
+    expect(header.children[1]!.props.align).toBe("center");
     const inner = 720 - 2 * darkTheme.spacing.lg;
     expect(host.focused()?.label).toBe("Cancel");
     const cancel = host.focused()!;
@@ -543,10 +546,9 @@ test("styled Sheet: titleAlign=\"center\" balances CloseButton and centers the h
   const innerWidth = 640 - 2 * darkTheme.spacing.lg;
   const closeButtonSize = darkTheme.typography.md.lineHeight + darkTheme.spacing.xs;
   const header = host.overlays[1]!.children[0]!.children[0]!.children[0]!;
-  expect(header.children).toHaveLength(3);
-  const [spacer, column, close] = header.children;
+  const [spacer, column, close] = header.children[0]!.children;
   expect(spacer!.props.width).toBe(closeButtonSize);
-  expect(column!.props.align).toBe("center");
+  expect(column!.children[0]!.props.align).toBe("center");
   expect(spacer!.props.width + darkTheme.spacing.sm + column!.props.width / 2).toBe(innerWidth / 2);
   expect(close!.label).toBe("Close");
 });

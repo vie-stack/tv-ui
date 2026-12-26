@@ -5,7 +5,7 @@
 // keys. A missing extension or one that behaves otherwise fails here, on either adapter. It lives
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
-import { createSignal, onCleanup, Show, type Element } from "solid-js";
+import { createSignal, onCleanup, Repeat, Show, type Element } from "solid-js";
 import { Box, Button, Carousel, CarouselContent, CarouselItem, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Toaster, Tooltip, createMarqueeTrigger, createToaster, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
@@ -450,6 +450,48 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       });
     }
 
+    spec("select: its options line up with its field: the text starts where the field's does and ends where it does, the chevron's stroke as far from the edge as the text and over the end of the chosen mark, the menu as wide", async () => {
+      for (const size of ["sm", "md", "lg"] as const) {
+        let field: HostNode | undefined;
+        const ui = () => (
+          <ThemeProvider theme={lightTheme}>
+            <Box width={1920} height={1080}>
+              <SelectField size={size} ref={(n: HostNode) => (field = n)} x={100} y={100} width={420} items={["Auto", "A name far longer than the field it is chosen in is wide"]} defaultValue="Auto" />
+            </Box>
+          </ThemeProvider>
+        );
+        const a = await mount(ui, ["overlay", "focusScope", "image"]);
+        await a.layout();
+        const host = a.host();
+        await a.focus(field!);
+        await a.key("Enter");
+        await a.wait(50);
+        await a.layout();
+        const box = (node: HostNode) => ({ x: a.drawn(node).x, width: host.bounds!(node)?.width ?? 0 });
+        const end = (node: HostNode) => box(node).x + box(node).width;
+        // Down to a leaf by each node's first child, or its last.
+        const leaf = (node: HostNode, last: boolean): HostNode => {
+          // Not a focus ring, which reaches past its box.
+          const inside = (host.childNodes!(node) ?? []).filter((n) => "children" in (n as object) && host.bounds!(n) && box(n).x >= 100);
+          return inside.length ? leaf(inside[last ? inside.length - 1 : 0]!, last) : node;
+        };
+        const row = host.activeNode!()!;
+        expect(a.focused()?.startsWith("Auto")).toBe(true);
+        expect(box(leaf(row, false)).x).toBeCloseTo(box(leaf(field!, false)).x, 1);
+        expect(box(leaf(row, false)).width).toBeCloseTo(box(leaf(field!, false)).width, 1);
+        // The chevron's stroke, 2.5 wide, ends at 18 of its box's 24 units; places are whole pixels.
+        const chevron = box(leaf(field!, true));
+        const stroke = chevron.x + (chevron.width * (18 + 1.25)) / 24;
+        const text = box(leaf(field!, false)).x;
+        expect(Math.abs(520 - stroke - (text - 100))).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(end(leaf(row, true)) - stroke)).toBeLessThanOrEqual(0.5);
+        let menu = row;
+        while (host.parentNode!(menu) && box(menu).width < 420) menu = host.parentNode!(menu)!;
+        expect(box(menu)).toEqual({ x: 100, width: 420 });
+        cleanup();
+      }
+    });
+
     spec("select: the pointer's cursor is the hand over the field and over its label", async () => {
       const a = await mount(selectPage(() => {}), ["overlay", "focusScope"]);
       await a.layout();
@@ -537,6 +579,14 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         await a.wheel(x, y, 0, -100000);
         await a.wait(400);
         expect(at()).toBeCloseTo(view.y, 0);
+        // One that starts in the menu's padding, beside the options, is not the page's either, and the menu stays.
+        for (const edge of [view.x - 3, view.x + view.width + 3]) {
+          for (const dy of [100, 50, 0]) await (dy === 100 ? a.touchStart(edge, y + dy) : a.touchMove(edge, y + dy));
+          await a.touchEnd(edge, y);
+          await a.wait(300);
+          expect(behind.get().offset).toBe(0);
+          expect(a.focused()?.startsWith("Country 20")).toBe(true);
+        }
         await a.touchStart(x, y + 100);
         await a.touchMove(x, y + 50);
         await a.touchMove(x, y);
@@ -1960,6 +2010,88 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.wait(800);
       expect(a.focused()).toBe("Row 19");
       expect(gap()).toBeCloseTo(darkTheme.spacing.lg, 0);
+      cleanup();
+    });
+
+    spec("fit body: content that gets shorter while it is scrolled, dragged or gliding is never left above its panel", async () => {
+      // Rows that fit, and room under them that comes and goes (what a phone's keyboard covers): with it they do not.
+      const sheet = async (first: number) => {
+        const [room, setRoom] = createSignal(900);
+        const [rows, setRows] = createSignal(first);
+        const nodes: HostNode[] = [];
+        let last: HostNode | undefined;
+        const a = await mount(
+          () => (
+            <ThemeProvider theme={darkTheme}>
+              <ScrollBarProvider bar={scrollBar({ drag: true, show: "always" })}>
+                <Box width={1920} height={1080}>
+                  <StyledDialog open animated={false} title="Apps" width={800} drag={styledDragToClose({ touch: true })}>
+                    <List orientation="vertical" width={700}>
+                      <Repeat count={rows()}>{(i) => <Focusable ref={(n) => (nodes[i] = n)} label={`Row ${i}`} width={700} height={100} />}</Repeat>
+                      <Focusable ref={(n) => (last = n)} label="Field" width={700} height={100} />
+                      <Show when={room()}>
+                        <Box width={700} height={room()} />
+                      </Show>
+                    </List>
+                  </StyledDialog>
+                </Box>
+              </ScrollBarProvider>
+            </ThemeProvider>
+          ),
+          ["overlay", "focusScope", "scroll", "dragScroll", "touch", "overscroll"],
+        );
+        const settle = async () => {
+          await a.wait(50);
+          for (let i = 0; i < 3; i++) await a.layout();
+          await a.wait(50);
+        };
+        await settle();
+        return { a, settle, setRoom, setRows, top: () => a.drawn(nodes[0]!).y, last: () => last!, x: a.drawn(nodes[2]!).x + 100 };
+      };
+      type Sheet = Awaited<ReturnType<typeof sheet>>;
+      const swipe = async ({ a, x }: Sheet, lift: boolean) => {
+        await a.touchStart(x, 900);
+        for (const y of [800, 700, 600, 500]) await a.touchMove(x, y);
+        if (lift) await a.touchEnd(x, 500);
+      };
+      const ways: Record<string, [(s: Sheet) => Promise<unknown>, ((s: Sheet) => Promise<unknown>)?]> = {
+        "the wheel": [async ({ a, x }) => (await a.mouseMove(x, 700), await a.wheel(x, 700, 0, 500), a.wait(400))],
+        "a glide": [(s) => swipe(s, true)],
+        "a spring past its end": [async (s) => (await swipe(s, true), await s.a.wait(1500), await swipe(s, true), s.a.wait(32))],
+        "a drag still down": [(s) => swipe(s, false), async ({ a, x }) => (await a.touchMove(x, 480), a.touchEnd(x, 480))],
+      };
+      const rest = await sheet(5);
+      rest.setRoom(0);
+      await rest.settle();
+      await rest.a.wait(1500);
+      await rest.settle();
+      const fits = rest.top();
+      cleanup();
+      for (const [way, [scroll, after]] of Object.entries(ways)) {
+        const s = await sheet(5);
+        const top = s.top();
+        await scroll(s);
+        expect([way, s.top() < top - 50]).toEqual([way, true]);
+        // The room goes, the keyboard closed: every row fits, so the first is under the title again.
+        s.setRoom(0);
+        await s.settle();
+        await after?.(s);
+        await s.a.wait(1500);
+        await s.settle();
+        expect([way, Math.round(s.top())]).toEqual([way, Math.round(fits)]);
+        cleanup();
+      }
+      // Fewer rows, still more than fit: it rests at its new end, not past it.
+      const s = await sheet(30);
+      s.setRoom(0);
+      await s.settle();
+      s.a.host().focus(s.last());
+      await s.a.wait(600);
+      const end = s.a.drawn(s.last()).y;
+      s.setRows(14);
+      await s.settle();
+      await s.a.wait(600);
+      expect(Math.round(s.a.drawn(s.last()).y)).toBe(Math.round(end));
       cleanup();
     });
 
@@ -5035,6 +5167,30 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("dialog drag to close: a quick flick down closes it, though the last move before the finger lifts is a short one; a slow drag as long springs back", async () => {
+      const [open, setOpen] = createSignal(true);
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Dialog width={800} height={400} open={open()} onOpenChange={setOpen} drag={dragToClose({ touch: true })}>
+            <Button label="Inside" width={200} height={100} />
+          </Dialog>
+        </Box>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "touch"]);
+      await a.wait(400);
+      const swipe = async (ms: number) => {
+        await a.touchStart(960, 700);
+        for (const by of [40, 80, 118, 120]) await a.touchMove(960, 700 + by, ms / 4);
+        await a.touchEnd(960, 820);
+        await a.wait(400);
+      };
+      await swipe(600);
+      expect(open()).toBe(true);
+      await swipe(60);
+      expect(open()).toBe(false);
+      cleanup();
+    });
+
     spec("dialog drag to close with the mouse: centered, the mouse drags the pill down; a short drag springs back, a long one closes", async () => {
       let opener: HostNode | undefined;
       const onOpenChange = vi.fn();
@@ -5109,10 +5265,11 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         const panelScope = a.host().parentNode!(bodyScope)!;
         const headerScope = a.host().childNodes!(panelScope)[0]!;
         const headerBounds = a.host().bounds!(headerScope);
-        const headerChildren = a.host().childNodes!(headerScope);
-        const titleColumn = closeButton ? headerChildren[1]! : headerChildren[0]!;
+        // The title's row, then the description under it.
+        const [titleRow, descPart] = a.host().childNodes!(headerScope);
+        const titlePart = a.host().childNodes!(a.host().childNodes!(titleRow!)[closeButton ? 1 : 0]!)[0]!;
         // Each part is a column of lines, each line centered on its own: read the first line.
-        const [titleNode, descNode] = a.host().childNodes!(titleColumn).map((part) => a.host().childNodes!(part)[0]!);
+        const [titleNode, descNode] = [titlePart, descPart!].map((part) => a.host().childNodes!(part)[0]!);
         const titleBounds = a.host().bounds!(titleNode!);
         const descBounds = a.host().bounds!(descNode!);
         const headerCenter = headerBounds.x + headerBounds.width / 2;
@@ -5285,7 +5442,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       while (host.bounds!(surface).height !== 240) surface = host.parentNode!(surface)!;
       // The panel's header: the first part of the panel in the box after the pill's strip.
       const header = host.childNodes!(host.childNodes!(host.childNodes!(surface)[1]!)[0]!)[0]!;
-      const close = host.childNodes!(header).at(-1)!;
+      const close = host.childNodes!(host.childNodes!(header)[0]!).at(-1)!;
       const h = host.bounds!(header);
       const x = host.bounds!(close);
       const [tx, ty] = [h.x + 40, h.y + h.height / 2];
@@ -5339,7 +5496,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       let surface = bodyNode!;
       while (host.bounds!(surface).height !== 240) surface = host.parentNode!(surface)!;
       const header = host.childNodes!(host.childNodes!(host.childNodes!(surface)[1]!)[0]!)[0]!;
-      const x = host.bounds!(host.childNodes!(header).at(-1)!);
+      const x = host.bounds!(host.childNodes!(host.childNodes!(header)[0]!).at(-1)!);
       const top = a.drawn(surface).y;
       const [cx, cy] = [x.x + x.width / 2, x.y + x.height / 2];
       await a.mouseMove(cx, cy);
@@ -5370,7 +5527,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       let surface = bodyNode!;
       while (host.bounds!(surface).height !== 240) surface = host.parentNode!(surface)!;
       const header = host.childNodes!(host.childNodes!(host.childNodes!(surface)[1]!)[0]!)[0]!;
-      const x = host.bounds!(host.childNodes!(header).at(-1)!);
+      const x = host.bounds!(host.childNodes!(host.childNodes!(header)[0]!).at(-1)!);
       // 8 pixels left of the ×, in the title region the pointer target drags.
       const [tx, ty] = [x.x - 8, x.y + x.height / 2];
       await a.touchStart(tx, ty);
@@ -7065,6 +7222,77 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("overlay: a dialog opened again while it is still leaving takes the focus again, and gives it back", async () => {
+      const [open, setOpen] = createSignal(false);
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Button label="Opener" width={300} height={100} autofocus onPress={() => setOpen(true)} />
+          <Dialog open={open()} onOpenChange={setOpen} x={400} y={200} width={600} height={400} motion={{ duration: 3000, easing: "linear" }}>
+            <Button label="Inside" width={200} height={100} />
+          </Dialog>
+        </Box>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      for (let round = 0; round < 3; round++) {
+        await a.key("Enter");
+        await a.wait(20);
+        expect(a.focused()).toBe("Inside");
+        await a.key("Escape");
+        await a.wait(20);
+        expect(a.focused()).toBe("Opener");
+      }
+      await a.wait(400);
+      expect(a.focused()).toBe("Opener");
+      cleanup();
+    });
+
+    spec("select: a choice that makes the page longer leaves the page where it is, also when it was opened from a place a little down", async () => {
+      const page = { list: undefined as HostNode | undefined, field: undefined as HostNode | undefined };
+      const [end, setEnd] = createSignal("off");
+      const body = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (page.list = n)} orientation="vertical" gap={0} width={1800} height={1080} scroll="edge">
+            <Box width={1800} height={end() === "later" ? 1338 : 1098}>
+              <Button label="Top" width={1800} height={700} />
+              <SelectField ref={(n: HostNode) => (page.field = n)} x={0} y={700} label="At the end" items={["off", "later"]} value={end()} onValueChange={(v: string | null) => v && setEnd(v)} stageHeight={1080} />
+              <Button label="Last" y={end() === "later" ? 1036 : 796} width={1800} height={302} />
+            </Box>
+            <Button label="Below" width={1800} height={900} />
+          </List>
+        </Box>
+      );
+      const ui = () => <ThemeProvider theme={darkTheme}>{body()}</ThemeProvider>;
+      const a = await mount(ui, ["overlay", "focusScope", "scroll", "dragScroll", "touch"]);
+      await a.layout();
+      const m = metricsOf(a, page.list!);
+      const host = a.host();
+      const tap = async (x: number, y: number) => {
+        await a.touchStart(x, y);
+        await a.touchEnd(x, y);
+        await a.wait(400);
+        await a.layout();
+      };
+      for (const from of [0, 1, 40]) {
+        host.scroll!.scrollTo(page.list!, "vertical", from);
+        await a.wait(300);
+        for (const to of ["later", "off"]) {
+          const at = m.get().offset;
+          const field = { ...host.bounds!(page.field!)!, ...a.drawn(page.field!) };
+          await tap(field.x + 60, field.y + field.height / 2);
+          const chosen = host.activeNode!()!;
+          const b = host.bounds!(chosen)!;
+          expect(a.focused()).toContain(end());
+          // The other option: under the chosen one, or over it.
+          await tap(b.x + 20, b.y + b.height * (to === "off" ? -0.5 : 1.5));
+          await a.wait(2500);
+          expect(end()).toBe(to);
+          expect(`${from} ${to} ${m.get().offset}`).toBe(`${from} ${to} ${at}`);
+        }
+      }
+      cleanup();
+    });
+
     spec("overlay: a layer that closes gives the focus back where it shows: a page the wheel scrolled stays where it was", async () => {
       // A page as a title page lays out: a header with its button, then rows, with margins.
       const refs = { page: undefined as HostNode | undefined, button: undefined as HostNode | undefined };
@@ -7202,6 +7430,35 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.focused()).toBe("Beside");
       await a.key("ArrowUp");
       expect(a.focused()).toBe("First");
+      cleanup();
+    });
+
+    spec("focus keeper: a click that focuses a button and opens another screen in the same update never gives the focus back to that button, so Back reaches the new screen", async () => {
+      const [edit, setEdit] = createSignal(false);
+      const seen: string[] = [];
+      const ui = () => (
+        <AppFrame keepFocus onBack={() => (seen.push("back"), true)}>
+          <Show
+            when={edit()}
+            fallback={
+              <Box width={1800} height={1000}>
+                <Button label="Edit" width={300} height={100} onPress={() => setEdit(true)} />
+              </Box>
+            }
+          >
+            <Box width={1800} height={1000}>
+              <Button label="Name" y={200} width={300} height={100} />
+            </Box>
+          </Show>
+        </AppFrame>
+      );
+      const a = await mount(ui, ["focusScope", "overlay"]);
+      await a.layout();
+      await a.click(100, 50);
+      await a.wait(FOCUS_GRACE + 50);
+      await a.key("Escape");
+      expect(a.focused()).toBe("Name");
+      expect(seen).toEqual(["back"]);
       cleanup();
     });
 

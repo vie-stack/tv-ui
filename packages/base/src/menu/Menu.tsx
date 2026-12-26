@@ -355,10 +355,11 @@ function OpenMenu(props: MenuProps): Element {
   const close = (reason: "select" | "key" | "outside") => {
     let back = props.anchor ?? opener ?? undefined;
     const root = openerPath?.nodes[openerPath.nodes.length - 1];
-    if (back && root && !stillShown(host, back, root)) back = focusFallback(host, openerPath!) ?? undefined;
+    const gone = !!back && !!root && !stillShown(host, back, root);
+    if (gone) back = focusFallback(host, openerPath!) ?? undefined;
     // A press outside leaves focus where the pointer puts it, but never on the items about to go:
     // the next OK would choose a hidden item.
-    if (back && (reason === "outside" ? focusInside() : props.restoreFocus !== false)) focus(back, { scroll: false });
+    if (back && (reason === "outside" ? focusInside() : props.restoreFocus !== false)) focus(back, { scroll: gone });
     props.onClose(reason);
   };
   const closeLevel = (level: number) => {

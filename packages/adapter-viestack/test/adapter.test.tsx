@@ -2,13 +2,14 @@ import { describe, expect, test, vi } from "vitest";
 import { createSignal, flush } from "solid-js";
 import { hoverTint, PRESS_DELAY, PRESS_FADE } from "@tv-ui/core";
 import { addFontFace, Box, Focusable, HOVER_TINT, HostImage, Image, List, Text, Button, Icon, usePointer, type HostLayout } from "@tv-ui/base";
-import { Checkbox, Radio, RadioGroup, Switch, ThemeProvider, darkTheme } from "@tv-ui/component";
+import { Checkbox, Radio, RadioGroup, Switch, ThemeProvider, darkTheme, lightTheme, useTheme } from "@tv-ui/component";
 import { toRgba, type Node } from "@js-stack/renderer";
 import { kitChildren, metaOf } from "../src";
 import { internalOf } from "../src/kit";
 import { Card } from "@tv-ui/block/card";
 import { truncate } from "../src/truncate";
 import { touch } from "../src/touch";
+import { liveTheme } from "@tv-ui/component/theme/live";
 import { mount } from "./harness";
 import { image } from "../src/image";
 import { liveViewport } from "../src/live-viewport";
@@ -619,4 +620,35 @@ test("a finger's press look shows after PRESS_DELAY and eases out over PRESS_FAD
   expect(a._color).toBe(0x000000ff);
   h.dispose();
   vi.useRealTimers();
+});
+
+test("a live theme's switch lands a color with a transition at once; the next change of its own eases again", async () => {
+  const [light, setLight] = createSignal(false);
+  const [on, setOn] = createSignal(false);
+  const Fill = () => {
+    const c = useTheme().colors;
+    return <Box width={100} height={100} color={on() ? c.primary : c.secondary} transition={{ color: { duration: 200 } }} />;
+  };
+  const h = await mount(
+    () => (
+      <ThemeProvider theme={liveTheme(() => (light() ? lightTheme : darkTheme))}>
+        <Fill />
+      </ThemeProvider>
+    ),
+    { animate: true },
+  );
+  Object.assign(h.stage, { canvas: {} });
+  const color = () => h.root._color;
+  setLight(true);
+  flush();
+  expect(color()).toBe(toRgba(lightTheme.colors.secondary));
+  await Promise.resolve();
+  setOn(true);
+  flush();
+  expect(color()).toBe(toRgba(lightTheme.colors.secondary));
+  h.advance(100);
+  expect(color()).not.toBe(toRgba(lightTheme.colors.primary));
+  h.advance(200);
+  expect(color()).toBe(toRgba(lightTheme.colors.primary));
+  h.dispose();
 });

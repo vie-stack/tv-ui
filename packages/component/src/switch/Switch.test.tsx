@@ -110,3 +110,11 @@ test("an icon is drawn before the label, as high as its line, and the descriptio
   expect(description.props.width).toBe(600 - 2 * darkTheme.spacing.sm - darkTheme.spacing.md - (track.get("width") as number) - line - darkTheme.spacing.sm);
   expect(root.label).toBe("Autoplay, off, Trailers");
 });
+
+test("in a switch with a width the label takes the track's leavings, so the track stands at the row's end", async () => {
+  const { root } = await mount(() => <Switch width={600} label="Autoplay the next episode" />);
+  const [label, track] = root.children as [typeof root, typeof root];
+  const { sm, md } = darkTheme.spacing;
+  expect(sm + label.get("width")! + md + track.get("width")! + sm).toBe(600);
+  expect(label.props.maxLines).toBe(2);
+});

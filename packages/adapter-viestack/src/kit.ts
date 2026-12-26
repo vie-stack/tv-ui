@@ -2,11 +2,11 @@
 // kit's meta of each node, the node classes, and the internal API an extension reaches through the
 // adapter it is handed. Not a public entry: an app imports the extensions, never this module.
 import { createContext, onCleanup, runWithOwner, type Accessor, type Element } from "solid-js";
-import { Node, type Renderer } from "@js-stack/renderer";
+import { Node, runLayout, type Renderer } from "@js-stack/renderer";
 import type { Animator, SpringOptions } from "@js-stack/renderer/animation";
 import type { BoxProps, BoxStyle, HostAdapter, HostAdapterExtension, HostPointerEvent, HostPointerType, PointerOptions, TargetFilter } from "@tv-ui/base";
 import type { Orientation } from "@tv-ui/core";
-import { globalScope } from "@tv-ui/core";
+import { globalScope, microtask } from "@tv-ui/core";
 
 /** What the adapter needs of a renderer: a {@link Renderer}, or a stand-in with these (tests run without WebGL). */
 export type Stage = Pick<Renderer, "root" | "width" | "height" | "measureText" | "addTicker" | "onFrame" | "requestFrame"> & {
@@ -95,6 +95,29 @@ export const isDisabled = (m: Meta) => !!m.props.disabled || !!m.props.states?.$
 // App callbacks run with no owner, as an ordinary event handler does: Solid 2 refuses signal writes under one.
 export const call = <T>(fn: () => T): T => runWithOwner(null, fn) as T;
 
+/** The top of each renderer's tree, by the owner its nodes have. The adapter sets it. */
+export const roots = new WeakMap<object, Node>();
+
+/** The renderer whose rows and columns are to be laid out before its next frame. */
+let waiting: Node["owner"];
+
+/**
+ * Lays the tree `node` is in out once the update is in, to the outermost box: each pass of a layout tells one more box
+ * around the one that changed, and the renderer's frame stops after 4 and forgets the rest, so a dialog's panel, a
+ * dozen boxes around its content, kept its height as a part of the content came or went. A list's content asks for it
+ * as a box does: asked for by the boxes around it alone, inside that frame, it came too late.
+ */
+function layOut(node: Node): void {
+  const owner = node.owner;
+  const root = owner && roots.get(owner);
+  if (!root || waiting === owner) return;
+  waiting = owner;
+  microtask(() => {
+    runLayout(root, 64);
+    waiting = undefined;
+  });
+}
+
 /**
  * A list's content: a row or column the renderer lays out. A list given no size takes its
  * content's, so the content tells its list each size it takes.
@@ -108,6 +131,10 @@ export class ListContent extends Node {
     if (!outer || !m) return;
     outer.setSize(m.userW ? outer._w : w, m.userH ? outer._h : h);
     if (changed) m.resized?.();
+  }
+  override markLayout(): void {
+    super.markLayout();
+    layOut(this);
   }
 }
 
@@ -163,6 +190,10 @@ export class KitNode extends Node {
   override setSize(w: number, h: number): void {
     super.setSize(w, h);
     if (this.ring) this.syncRing();
+  }
+  override markLayout(): void {
+    super.markLayout();
+    layOut(this);
   }
   override get radius(): number {
     return this._radius;

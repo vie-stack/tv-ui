@@ -80,6 +80,15 @@ const probeNode = (el: ElementNode): ProbeNode & { el: ElementNode } => ({
   },
 });
 
+/** @solidtv/solid's own layout of `node`, its children first, so a line has its children's sizes. */
+const arrange = (node: ElementNode): void => {
+  for (const c of node.children) if (c instanceof ElementNode) arrange(c);
+  if (node.display !== "flex") return;
+  // As the renderer's first draw of a node: a row with no height of its own takes its tallest child's.
+  if (!node.height) (node as unknown as { _calcHeight?: boolean })._calcHeight = true;
+  node.updateLayout();
+};
+
 // The renderer's texture events, as a node with `onEvent` hears them once its image settles.
 const emit = (node: unknown, name: "loaded" | "failed", payload: object) => {
   const el = (node as { el: ElementNode }).el;
@@ -157,6 +166,10 @@ runConformance("solidtv", {
       bounds: (node) => {
         // Each node's place in its parent, as @solidtv/solid's own layout and a list's scroll set it.
         const el = (node as ReturnType<typeof probeNode>).el;
+        // An overlay comes after the harness's own layout: lay it out as the renderer's frame would, children first.
+        let top: ElementNode = el;
+        while (top.parent && top.parent !== pointer.root) top = top.parent as ElementNode;
+        if ((top.zIndex ?? 0) >= OVERLAY_Z) arrange(top);
         let x = 0;
         let y = 0;
         for (let n: ElementNode | undefined = el; n && n !== pointer.root; n = n.parent as ElementNode | undefined) {

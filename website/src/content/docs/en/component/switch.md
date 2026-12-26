@@ -78,7 +78,7 @@ Every [base Button](/base/button) prop except `children`, `onPress` and `label` 
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `label` | `string` | required | Text beside the track, also announced with the state. |
+| `label` | `string` | required | Text beside the track, also announced with the state. With a `width` it takes the room the track leaves, so the track stands at the row's end, and wraps to two lines, then is cut. |
 | `description` | `string` | | A muted line under the label, also announced. With a `width` it wraps to two lines in the room the track leaves, then is cut. |
 | `icon` | `(size: number) => Element` | | Draws an icon or a small picture before the label, `size` high and wide (`md.lineHeight`). Not announced. |
 | `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the row to `colors.focus` with its label in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |

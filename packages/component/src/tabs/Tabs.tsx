@@ -1,4 +1,4 @@
-import { roundRadius, focusFill, focusFills, focusRing, borderWidth } from "@tv-ui/core";
+import { withAlpha, type Color, roundRadius, focusFill, focusFills, focusRing, borderWidth } from "@tv-ui/core";
 import { merge, omit, untrack, type Accessor, type Element } from "solid-js";
 import {
   Box,
@@ -12,7 +12,6 @@ import {
   type TabsProps as BaseTabsProps,
   type OmitProps,
 } from "@tv-ui/base";
-import type { Color } from "@tv-ui/core";
 import { useTheme } from "../theme";
 
 export type { TabItem, TabState, TabsActivation, TabWords } from "@tv-ui/base";
@@ -63,8 +62,6 @@ export interface TabsProps
   indicator?: StyledTabsIndicatorFeature;
 }
 
-const CLEAR: Color = "#00000000";
-
 /**
  * A styled tab bar: `underline` (a line under the selected tab, for a page's top navigation),
  * `pill`, `segmented` (a track the selected tab sits raised in), `outline`, `chip` (filled chips, the
@@ -84,14 +81,16 @@ export function Tabs(props: TabsProps) {
   const fills = () => focusFills(theme, props.focusStyle);
   // With a sliding indicator, it draws the selected look (fill, underline, border) and the tabs do not.
   const slides = !!untrack(() => props.indicator);
+  // A tab with no fill is clear in the selected fill's own color: a fade to it from "#00000000" goes through grey.
+  const clear = (): Color => withAlpha(variant() === "pill" || variant() === "chip" ? c.primary : variant() === "nav" ? c.secondary : c.background, 0);
   const fill = (s: TabState): Color => {
     if (s.focused && fills()) return focusFill(theme).fill;
     if (!slides && (variant() === "pill" || variant() === "chip") && s.selected) return c.primary;
     // A chip's own fill hides a sliding indicator: the selected chip goes clear as the indicator covers it.
-    if (variant() === "chip") return slides && s.covered ? CLEAR : c.secondary;
+    if (variant() === "chip") return slides && s.covered ? withAlpha(c.secondary, 0) : c.secondary;
     if (!slides && variant() === "segmented" && s.selected) return c.background;
     if (!slides && variant() === "nav" && s.selected) return c.secondary;
-    return s.focused ? c.surface : CLEAR;
+    return s.focused ? c.surface : clear();
   };
   const ink = (s: TabState): Color => {
     if (s.focused && fills()) return focusFill(theme).ink;
@@ -161,7 +160,7 @@ export function Tabs(props: TabsProps) {
           )}
         </Box>
         {variant() === "underline" && (
-          <Box width={width() + badgeWidth(item)} height={4} radius={roundRadius(theme, 2)} color={s().selected && !slides ? c.primary : CLEAR} transition={{ color: motion() }} />
+          <Box width={width() + badgeWidth(item)} height={4} radius={roundRadius(theme, 2)} color={s().selected && !slides ? c.primary : withAlpha(c.primary, 0)} transition={{ color: motion() }} />
         )}
       </Box>
     );

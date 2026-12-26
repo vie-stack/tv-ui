@@ -1,4 +1,4 @@
-import { focusRing, noRing, borderWidth } from "@tv-ui/core";
+import { focusRing, noRing, borderWidth, withAlpha } from "@tv-ui/core";
 import { Show, omit } from "solid-js";
 import { Box, Stepper as BaseStepper, Text, useMeasureText, type BoxStyleSheet, type OmitProps, type StepItem, type StepState, type StepperProps as BaseStepperProps } from "@tv-ui/base";
 import type { Color } from "@tv-ui/core";
@@ -17,8 +17,6 @@ export interface StepperProps
   size?: StepperSize;
 }
 
-const CLEAR: Color = "#00000000";
-
 /**
  * A styled stepper: a round indicator per step (filled with `primary` once complete or current,
  * `destructive` on error, outlined while upcoming), its label and description, and lines that fill
@@ -32,7 +30,7 @@ export function Stepper(props: StepperProps) {
   const motion = () => ({ duration: theme.motion.duration, easing: theme.motion.easing });
   // Done steps sit back on `secondary`, the current one stands out on `primary`, the ones ahead are outlined.
   const fill = (s: StepState): Color =>
-    s.status === "complete" ? c.secondary : s.status === "current" ? c.primary : s.status === "error" ? c.destructive : CLEAR;
+    s.status === "complete" ? c.secondary : s.status === "current" ? c.primary : s.status === "error" ? c.destructive : withAlpha(c.primary, 0);
   const ink = (s: StepState): Color =>
     s.status === "complete"
       ? c.secondaryForeground
@@ -44,7 +42,7 @@ export function Stepper(props: StepperProps) {
   const stepStyle = (): BoxStyleSheet => ({
     padding: props.interactive ? [theme.spacing.xs, theme.spacing.sm] : 0,
     radius: theme.radius.md,
-    color: CLEAR,
+    color: withAlpha(c.surface, 0),
     scale: 1,
     alpha: 1,
     border: noRing(theme),

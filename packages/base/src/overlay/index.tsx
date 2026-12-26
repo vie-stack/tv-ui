@@ -229,10 +229,10 @@ export function Layer(props: LayerProps): Element {
   const activeNode = useActiveNode();
   const viewport = useViewport();
   const announce = useAnnounce();
-  const opener = untrack(activeNode);
+  let opener = untrack(activeNode);
   // Where the opener sat, read now: once it is gone (a setting the layer changed made its row again), the
   // focus goes back to the nearest part of the screen still there.
-  const path = opener ? focusPath(host, opener) : undefined;
+  let path = opener ? focusPath(host, opener) : undefined;
   let scope: HostNode | undefined;
   let within = false;
   let restored = false;
@@ -243,6 +243,7 @@ export function Layer(props: LayerProps): Element {
     if (!opener && !props.returnFocusTo) return;
     restored = true;
     microtask(() => {
+      if (!restored) return;
       const root = path?.nodes[path.nodes.length - 1];
       // The opener goes back to where it shows, and no list moves: the page stays where the user left it
       // (scrolled by the wheel or a finger while the opener stayed focused), as nothing behind a layer
@@ -253,20 +254,30 @@ export function Layer(props: LayerProps): Element {
       const back = props.returnFocusTo?.();
       if (back && (!root || stillShown(host, back, root))) return focus(back);
       // A layer that opened in the same update (a dialog that gives way to a sheet) takes its own focus first.
-      if (path)
+      const way = path;
+      if (way)
         microtask(() =>
           microtask(() => {
             flush();
             if (activeNode() && !within) return;
-            const near = focusFallback(host, path);
+            const near = focusFallback(host, way);
             if (near) focus(near);
           }),
         );
     });
   };
   createEffect(active, (on, previous) => {
-    if (on) notifyLayerOpen();
-    else if (previous !== undefined) restore();
+    if (on) {
+      notifyLayerOpen();
+      if (previous !== false) return;
+      // Opened again while it was still leaving: the same nodes stay, so it takes the focus as it did when they were made.
+      restored = false;
+      if (!within) {
+        opener = untrack(activeNode);
+        path = opener ? focusPath(host, opener) : undefined;
+      }
+      onMount();
+    } else if (previous !== undefined) restore();
   });
   onCleanup(restore);
 

@@ -144,25 +144,10 @@ export function externalTarget(filter?: string | TargetFilter): ExternalTarget {
 export function openTextInput(session: TextInputSession): TextInputHandle | null {
   if (typeof document === "undefined" || typeof document.createElement !== "function" || !document.body) return null;
   const el = document.createElement(session.multiline ? "textarea" : "input") as HTMLInputElement & HTMLTextAreaElement;
-  // In view (an off-screen input makes some browsers scroll to it) but invisible and click-through.
-  Object.assign(el.style, {
-    position: "fixed",
-    left: "0",
-    top: "0",
-    width: "1px",
-    height: "1px",
-    padding: "0",
-    border: "0",
-    margin: "0",
-    opacity: "0",
-    color: "transparent",
-    background: "transparent",
-    caretColor: "transparent",
-    pointerEvents: "none",
-    // 16px stops iOS from zooming the page in on focus.
-    fontSize: "16px",
-    resize: "none",
-  });
+  // In view (an off-screen input makes some browsers scroll to it) but invisible and click-through; 16px stops
+  // iOS from zooming the page in on focus.
+  el.style.cssText =
+    "position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;margin:0;opacity:0;color:transparent;background:transparent;caret-color:transparent;pointer-events:none;font-size:16px;resize:none";
   for (const [name, value] of [
     ["autocomplete", "off"],
     ["autocorrect", "off"],
@@ -176,7 +161,11 @@ export function openTextInput(session: TextInputSession): TextInputHandle | null
     el.setAttribute(name!, value!);
   }
   let masked = !!session.masked;
-  if (!session.multiline) el.type = masked ? "password" : "text";
+  if (!session.multiline) {
+    el.type = masked ? "password" : "text";
+    // Without it Android's keyboard breaks a line in a field outside a form, and no Enter comes to submit it.
+    el.enterKeyHint = "done";
+  }
   el.readOnly = !!session.readOnly;
   el.value = session.value;
 
@@ -190,7 +179,6 @@ export function openTextInput(session: TextInputSession): TextInputHandle | null
     }
   };
   const report = () => call(() => session.onInput(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, composing));
-  const onInput = () => report();
   const onCompositionStart = () => {
     composing = true;
   };
@@ -218,7 +206,7 @@ export function openTextInput(session: TextInputSession): TextInputHandle | null
     if (!session.multiline && (e.key === "ArrowUp" || e.key === "ArrowDown")) e.preventDefault();
   };
   el.addEventListener("keydown", onKeyDown as EventListener);
-  el.addEventListener("input", onInput);
+  el.addEventListener("input", report);
   el.addEventListener("compositionstart", onCompositionStart);
   el.addEventListener("compositionend", onCompositionEnd);
   el.addEventListener("paste", onPaste as EventListener);
@@ -229,7 +217,7 @@ export function openTextInput(session: TextInputSession): TextInputHandle | null
     if (closed) return;
     closed = true;
     el.removeEventListener("keydown", onKeyDown as EventListener);
-    el.removeEventListener("input", onInput);
+    el.removeEventListener("input", report);
     el.removeEventListener("compositionstart", onCompositionStart);
     el.removeEventListener("compositionend", onCompositionEnd);
     el.removeEventListener("paste", onPaste as EventListener);
@@ -258,8 +246,14 @@ export function openTextInput(session: TextInputSession): TextInputHandle | null
       if (el.value !== value) el.value = value;
       select(start, end);
     },
+    commit() {
+      if (!closed && composing) flush(onCompositionEnd);
+    },
     close() {
       if (closed) return;
+      // A word an input method was still building (a phone's keyboard, as another control is pressed) is kept,
+      // and flushed: that control's `onPress`, next in the same event, reads the whole value.
+      if (composing) flush(onCompositionEnd);
       teardown();
       el.blur();
     },

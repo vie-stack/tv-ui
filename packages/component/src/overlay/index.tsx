@@ -173,75 +173,66 @@ export function Panel(props: PanelProps) {
     const foot = footHeight() > 0 ? footHeight() + Math.max(gap, props.footerGap ?? gap) : 0;
     return Math.max(2 * type.md.lineHeight, room() - head - foot);
   };
-  // The title column gets a set width (what the icon and the × leave): a row of text that only
-  // grows is not laid out again once its text is measured.
+  // The title gets a set width (what the icon and the × leave): a row of text that only grows is
+  // not laid out again once its text is measured.
   const [iconWidth, setIconWidth] = createSignal(0);
   const closeButtonSize = type.md.lineHeight + theme.spacing.xs;
   const closeSize = () => (props.closeButton ? closeButtonSize + theme.spacing.sm : 0);
   const balanceClose = () => centered() && !!props.closeButton && !icon();
   const textWidth = () =>
     Math.max(0, props.width - closeSize() - (balanceClose() ? closeSize() : icon() ? iconWidth() + theme.spacing.sm : 0));
-  // Centered text is laid out a line at a time, each line its own width, so the column centers every
-  // line (a wrapped description too). A text box centers no line itself.
+  // The title's row, with the icon and the ×. The description goes under it over the panel's whole inner
+  // width: only what stands beside the × makes room for it (a description with no title above it does).
+  const hasRow = () => !!(props.title || icon() || props.closeButton);
+  // Centered text is laid out a line at a time, each line its own width, so its box centers every
+  // line. A text box centers no line itself.
+  const words = (text: string, width: () => number, t: () => { fontSize: number; lineHeight: number }, color: () => Color, weight?: () => FontWeight | undefined) =>
+    centered() ? (
+      <Box direction="column" align="center" width={width()}>
+        {wrapText(text, width(), (l) => measure(l, { fontFamily: type.fontFamily, fontWeight: weight?.(), fontSize: t().fontSize })).map((l) => (
+          <Text fontFamily={type.fontFamily} fontWeight={weight?.()} fontSize={t().fontSize} lineHeight={t().lineHeight} color={color()}>
+            {l}
+          </Text>
+        ))}
+      </Box>
+    ) : (
+      <Text
+        fontFamily={type.fontFamily}
+        fontWeight={weight?.()}
+        fontSize={t().fontSize}
+        lineHeight={t().lineHeight}
+        color={color()}
+        width={width()}
+      >
+        {text}
+      </Text>
+    );
   // The title in the theme's title weight (`typography.weight.title`), measured in it.
-  const titleWeight = () => type.weight?.title;
-  const lines = (text: string, t: { fontSize: number }, fontWeight?: FontWeight) =>
-    wrapText(text, textWidth(), (line) => measure(line, { fontFamily: type.fontFamily, fontWeight, fontSize: t.fontSize }));
-  const line = (text: string, t: { fontSize: number; lineHeight: number }, color: Color, fontWeight?: FontWeight) => (
-    <Text fontFamily={type.fontFamily} fontWeight={fontWeight} fontSize={t.fontSize} lineHeight={t.lineHeight} color={color}>
-      {text}
-    </Text>
-  );
+  const title = () => props.title && words(props.title, textWidth, () => type.lg, () => theme.colors.surfaceForeground, () => type.weight?.title);
+  const description = (width: () => number) =>
+    props.description && words(props.description, width, () => type.sm, () => theme.colors.mutedForeground);
   return (
     <FocusScope direction="column" gap={theme.spacing.md} width={props.width} onKeyDown={sections.onKeyDown}>
       {hasHeader() && (
         <FocusScope
-          direction="row"
-          gap={theme.spacing.sm}
-          align="start"
+          direction="column"
+          gap={theme.spacing.xs}
           width={props.width}
           {...head}
           ref={(n: HostNode) => (head.ref(n), grip?.(n))}
           onLayout={(l: HostLayout) => setHeadHeight(l.height)}
         >
-          {icon() && <Box direction="row" onLayout={(l: HostLayout) => setIconWidth(l.width)}>{icon()}</Box>}
-          {balanceClose() && <Box width={closeButtonSize} height={closeButtonSize} />}
-          <Box direction="column" gap={theme.spacing.xs} width={textWidth()} align={centered() ? "center" : "start"}>
-            {props.title &&
-              (centered() ? (
-                <Box direction="column" align="center" width={textWidth()}>
-                  {lines(props.title, type.lg, titleWeight()).map((l) => line(l, type.lg, theme.colors.surfaceForeground, titleWeight()))}
-                </Box>
-              ) : (
-                <Text
-                  fontFamily={type.fontFamily}
-                  fontWeight={titleWeight()}
-                  fontSize={type.lg.fontSize}
-                  lineHeight={type.lg.lineHeight}
-                  color={theme.colors.surfaceForeground}
-                  width={textWidth()}
-                >
-                  {props.title}
-                </Text>
-              ))}
-            {props.description &&
-              (centered() ? (
-                <Box direction="column" align="center" width={textWidth()}>
-                  {lines(props.description, type.sm).map((l) => line(l, type.sm, theme.colors.mutedForeground))}
-                </Box>
-              ) : (
-                <Text
-                  fontFamily={type.fontFamily}
-                  fontSize={type.sm.fontSize}
-                  lineHeight={type.sm.lineHeight}
-                  color={theme.colors.mutedForeground}
-                  width={textWidth()}
-                >
-                  {props.description}
-                </Text>
-              ))}
-          </Box>
-          {props.closeButton && <CloseButton label={props.closeLabel} />}
+          {hasRow() && (
+            <Box direction="row" gap={theme.spacing.sm} align="start" width={props.width}>
+              {icon() && <Box direction="row" onLayout={(l: HostLayout) => setIconWidth(l.width)}>{icon()}</Box>}
+              {balanceClose() && <Box width={closeButtonSize} height={closeButtonSize} />}
+              <Box direction="column" width={textWidth()}>
+                {props.title ? title() : description(textWidth)}
+              </Box>
+              {props.closeButton && <CloseButton label={props.closeLabel} />}
+            </Box>
+          )}
+          {!!(props.title || !hasRow()) && description(() => props.width)}
         </FocusScope>
       )}
       {props.children != null && (

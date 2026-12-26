@@ -370,7 +370,7 @@ Phần kéo là một module riêng: ứng dụng không import `@tv-ui/componen
 
 ### Tiêu đề căn giữa
 
-`titleAlign="center"` căn giữa tiêu đề và mô tả theo toàn bộ chiều rộng phần đầu, từng dòng một, nên mô tả dài xuống thành các dòng căn giữa (khi có `closeButton` mà không có `icon`, một khoảng đệm tương ứng ở bên trái cân bằng với nút ×). Nó đi cùng `drag={dragToClose()}` rất gọn gàng:
+`titleAlign="center"` căn giữa tiêu đề và mô tả theo toàn bộ chiều rộng phần đầu, từng dòng một, nên mô tả dài xuống thành các dòng căn giữa (khi có `closeButton` mà không có `icon`, một khoảng đệm tương ứng ở bên trái tiêu đề cân bằng với nút ×; mô tả nằm dưới cả hai). Nó đi cùng `drag={dragToClose()}` rất gọn gàng:
 
 <tv-preview name="component/dialog/centeredTitle"></tv-preview>
 
@@ -412,7 +412,7 @@ Mọi prop của [Dialog base](/base/dialog#props) đều được nhận (`open
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `title` | `string` | | Tiêu đề, theo cỡ chữ `lg` và độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó); cũng được đọc lên. Tiêu đề dài xuống dòng trong phần chỗ biểu tượng và nút × chừa lại, không bao giờ nằm dưới nút ×. |
-| `description` | `string` | | Văn bản dưới tiêu đề, màu nhạt; cũng được đọc lên. |
+| `description` | `string` | | Văn bản dưới tiêu đề, màu nhạt, rộng hết phần trong của khung (chỉ tiêu đề chừa chỗ cho nút ×); cũng được đọc lên. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
 | `icon` | `Element` | | Trước tiêu đề. |
 | `children` | `Element` | | Phần thân. |

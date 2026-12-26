@@ -890,16 +890,18 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       const tabs = app.root.children();
       const focus = focusFill(darkTheme).fill.toLowerCase();
       const selected = darkTheme.colors.primary.toLowerCase();
+      // Clear in the selected fill's own color, so its fade in and out goes through no grey.
+      const clear = withAlpha(darkTheme.colors.primary, 0).toLowerCase();
       const fills = () => tabs.map((t) => t.fill());
-      expect(fills()).toEqual([focus, "#00000000", "#00000000"]);
+      expect(fills()).toEqual([focus, clear, clear]);
       await app.key("right");
-      expect(fills()).toEqual([selected, focus, "#00000000"]);
+      expect(fills()).toEqual([selected, focus, clear]);
       await app.key("enter");
       await app.key("right");
-      expect(fills()).toEqual(["#00000000", selected, focus]);
+      expect(fills()).toEqual([clear, selected, focus]);
       await app.key("left");
       await app.key("left");
-      expect(fills()).toEqual([focus, selected, "#00000000"]);
+      expect(fills()).toEqual([focus, selected, clear]);
     });
 
     spec("the styled Color Picker's panel, swatches and preview take the theme's frame border; a focused swatch its ring", async () => {
@@ -1084,6 +1086,46 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       await settle();
       expect(onSelect).not.toHaveBeenCalled();
       expect(onSubSelect).not.toHaveBeenCalled();
+    });
+
+    spec("a styled Dialog's description takes the panel's whole inner width; only its title makes room for the ×", async () => {
+      const long = "This title is not in your plan and cannot be played here. Open the settings of your account, find the list of plans, choose another one and then try again.";
+      const inner = 640 - 2 * darkTheme.spacing.lg;
+      const close = darkTheme.typography.md.lineHeight + darkTheme.spacing.xs;
+      for (const titleAlign of ["start", "center"] as const)
+        for (const closeButton of [true, false])
+          for (const title of ["Cannot play this title on your current plan", undefined]) {
+            const { overlays, bounds, settle } = await mount(() => (
+              <Box width={1920} height={1080}>
+                <StyledDialog open animated={false} width={640} title={title} description={long} titleAlign={titleAlign} closeButton={closeButton}>
+                  <Button label="Try again" width={200} height={60} />
+                </StyledDialog>
+              </Box>
+            ));
+            await settle();
+            const all = (n: ProbeNode): ProbeNode[] => [n, ...n.children().flatMap(all)];
+            const nodes = overlays().flatMap(all);
+            // The innermost node of a set width that holds the words alone: the text, or centered the column of its lines.
+            const holding = (words: string) =>
+              nodes.filter((n) => n.style("width") !== undefined && (n.text() === words || n.children().map((c) => c.text()).join(" ") === words));
+            const described = holding(long).at(-1)!;
+            // With no title above it, the description stands beside the × and makes room for it.
+            const beside = closeButton ? (titleAlign === "center" ? 2 : 1) * (close + darkTheme.spacing.sm) : 0;
+            expect(described.style("width")).toBe(title ? inner : inner - beside);
+            const titled = title && holding(title).at(-1)!;
+            if (titled) expect(titled.style("width")).toBe(inner - beside);
+            if (!bounds) continue;
+            const button = nodes.find((n) => n.label() === "Close");
+            const panel = bounds(nodes.find((n) => n.style("width") === 640)!);
+            const at = bounds(described);
+            if (button) expect(bounds(button).x + bounds(button).width).toBe(panel.x + 640 - darkTheme.spacing.lg);
+            if (!titled) continue;
+            // As far from the panel's right edge as from its left, and under the title and the ×.
+            expect(at.x).toBe(panel.x + darkTheme.spacing.lg);
+            expect(at.x + at.width).toBe(panel.x + 640 - darkTheme.spacing.lg);
+            expect(at.y).toBeGreaterThan(bounds(titled).y);
+            if (button) expect(at.y).toBeGreaterThanOrEqual(bounds(button).y + bounds(button).height);
+          }
     });
 
     spec("a Dialog, Sheet or Popover opened with the screen (defaultOpen) gives focus to its trigger when it closes", async () => {

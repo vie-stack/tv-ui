@@ -370,7 +370,7 @@ The drag is its own module: an app that does not import `@tv-ui/component/dialog
 
 ### Centered title
 
-`titleAlign="center"` centers the title and description across the full header width, each line on its own, so a long description wraps into centered lines (when `closeButton` is shown without an `icon`, a matching spacer balances the × button on the left). It pairs naturally with `drag={dragToClose()}`:
+`titleAlign="center"` centers the title and description across the full header width, each line on its own, so a long description wraps into centered lines (when `closeButton` is shown without an `icon`, a matching spacer balances the × button on the title's left; the description runs under both). It pairs naturally with `drag={dragToClose()}`:
 
 <tv-preview name="component/dialog/centeredTitle"></tv-preview>
 
@@ -412,7 +412,7 @@ Every [base Dialog](/base/dialog#props) prop is accepted (`open`, `defaultOpen`,
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `title` | `string` | | The heading, in the theme's `lg` type and title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face); also announced. A long one wraps in the room the icon and the × leave, never under the ×. |
-| `description` | `string` | | Text under the title, muted; also announced. |
+| `description` | `string` | | Text under the title, muted, over the panel's whole inner width (only the title makes room for the × button); also announced. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Where the header's title and description sit; `"center"` centers them across the full header width. |
 | `icon` | `Element` | | Before the title. |
 | `children` | `Element` | | The body. |

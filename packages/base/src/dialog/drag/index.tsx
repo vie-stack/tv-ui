@@ -2,6 +2,7 @@
 // none of it.
 import { createSignal, onCleanup, type Accessor, type Element } from "solid-js";
 import { focusFill, isTouch, roundRadius, type Color, type Easing } from "@tv-ui/core";
+import { keepSample, releaseVelocity, type DragSample } from "@tv-ui/core/scroll-bar";
 import { Box, Focusable, useFocusVisible, useHost, type HostAdapter, type HostNode, type HostPointerEvent, type HostPointerUpEvent, type Motion, type Padding } from "../../host";
 import { useProvidedTheme } from "../../theme";
 import type { DialogDrag, DialogDragControl } from "../Dialog";
@@ -40,6 +41,8 @@ export interface DragToCloseOptions {
 
 /** How far a flick carries: its speed (pixels per millisecond) times this many milliseconds. */
 const CARRY = 150;
+/** A finger or a mouse that sent nothing for this long, in milliseconds, before it let go stood still: no flick. */
+const FLICK_REST = 100;
 /** Let go short of the distance: it springs back, quickly and then gently. */
 const SPRING = { duration: 250, easing: [0.2, 0.9, 0.3, 1] as Easing };
 /** Let go past it: it falls away, gathering speed. */
@@ -108,8 +111,8 @@ function grab(host: HostAdapter, c: DialogDragControl, o: DragToCloseOptions, un
   const slop = unit * 2;
   // `30 * spacing.xs`: 120 in compact desktop themes, 240 in 1080p/phone themes or without a theme.
   const threshold = o.distance ?? unit * 30;
-  // The press: where it started, the panel's offset now, the last point and time, the speed.
-  let press: { start: number; at: number; last: number; time: number; speed: number; moved: boolean } | undefined;
+  // The press: where it started, the panel's offset now, and its points since it came down.
+  let press: { start: number; at: number; samples: DragSample[]; moved: boolean } | undefined;
   const [grabbing, setGrabbing] = createSignal(false);
   let closing = false;
   const close = (fall?: Motion) => {
@@ -128,7 +131,7 @@ function grab(host: HostAdapter, c: DialogDragControl, o: DragToCloseOptions, un
   const down = (e: HostPointerEvent) => {
     if (closing) return false;
     const y = e.y + top(0);
-    press = { start: y, at: 0, last: y, time: performance.now(), speed: 0, moved: false };
+    press = { start: y, at: 0, samples: [{ time: performance.now(), at: y }], moved: false };
     setGrabbing(true);
     // Held while the press lasts, wherever the pointer goes: the desktop extension's held cursor.
     host.setCursor?.("grabbing");
@@ -137,10 +140,7 @@ function grab(host: HostAdapter, c: DialogDragControl, o: DragToCloseOptions, un
   const move = (e: HostPointerEvent) => {
     if (!press) return false;
     const y = e.y + top(press.at);
-    const now = performance.now();
-    press.speed = (y - press.last) / Math.max(now - press.time, 16);
-    press.last = y;
-    press.time = now;
+    keepSample(press.samples, { time: performance.now(), at: y });
     if (Math.abs(y - press.start) >= slop) press.moved = true;
     press.at = Math.max(0, y - press.start);
     c.move(press.at, { duration: 0 });
@@ -153,7 +153,9 @@ function grab(host: HostAdapter, c: DialogDragControl, o: DragToCloseOptions, un
     host.setCursor?.();
     if (!p) return;
     if (!e.canceled && !p.moved && tapCloses) return close();
-    if (!e.canceled && dragCloses(p.at, p.speed, threshold)) {
+    // The speed over the last 100 ms, never the last move's alone: a finger's last one is often a pixel or two long.
+    const rested = performance.now() - p.samples[p.samples.length - 1]!.time > FLICK_REST;
+    if (!e.canceled && dragCloses(p.at, rested ? 0 : releaseVelocity(p.samples), threshold)) {
       return close(c.reduced() ? undefined : FALL);
     }
     c.move(0, c.reduced() ? { duration: 0 } : SPRING);

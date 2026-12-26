@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { flush } from "solid-js";
 import { mount, type TestNode } from "@tv-ui/adapter-test";
+import { withAlpha } from "@tv-ui/core";
 import { darkTheme } from "./theme";
 import { Tabs } from "./tabs";
 import { Pagination } from "./pagination";
@@ -22,7 +23,7 @@ test("Tabs: underline marks the selected tab with primary; focus gets the focus 
   const [home, movies] = root.children as [TestNode, TestNode];
   const line = (t: TestNode) => t.children[0]!.children[1]!;
   expect(line(home).get("color")).toBe(c.primary);
-  expect(line(movies).get("color")).toBe("#00000000");
+  expect(line(movies).get("color")).toBe(withAlpha(darkTheme.colors.primary, 0));
   expect(texts(movies)).toEqual(["Movies", "3"]);
   movies.focus();
   expect(movies.get("scale")).toBe(1);
@@ -71,7 +72,7 @@ test("Tabs: nav looks like a menu bar's items: the selected one in the secondary
   const label = (t: TestNode, text: string) => t.find((n) => n.kind === "text" && n.text === text)!;
   expect(info.get("color")).toBe(c.secondary);
   expect(label(info, "Info").props.color).toBe(c.foreground);
-  expect(cast.get("color")).toBe("#00000000");
+  expect(cast.get("color")).toBe(withAlpha(darkTheme.colors.secondary, 0));
   expect(label(cast, "Cast").props.color).toBe(c.mutedForeground);
   // A menu bar's item: its corners, its height and the gap between items.
   expect(info.get("radius")).toBe(darkTheme.radius.md);
@@ -111,7 +112,7 @@ test("Stepper: complete steps on secondary, the current one primary, upcoming ou
   const { root } = await mount(() => <Stepper defaultCurrent={1} steps={[{ label: "Account" }, { label: "Plan" }, { label: "Pay", error: true }, { label: "Done" }]} />);
   const steps = root.children.filter((_, i) => i % 2 === 0);
   const dot = (s: TestNode) => s.children[0]!;
-  expect(steps.map((s) => dot(s).get("color"))).toEqual([c.secondary, c.primary, c.destructive, "#00000000"]);
+  expect(steps.map((s) => dot(s).get("color"))).toEqual([c.secondary, c.primary, c.destructive, withAlpha(darkTheme.colors.primary, 0)]);
   expect(steps.map((s) => dot(s).children[0]!.text)).toEqual(["1", "2", "!", "4"]);
   expect(root.children[1]!.get("color")).toBe(c.primary);
   expect(root.children[3]!.get("color")).toBe(c.border);
@@ -144,7 +145,7 @@ test("Sidebar: a surface panel; the current page on secondary with the foregroun
   expect(root.get("color")).toBe(c.surface);
   const [home, tv] = root.children[0]!.children as [TestNode, TestNode];
   expect(tv.get("color")).toBe(c.secondary);
-  expect(home.get("color")).toBe("#00000000");
+  expect(home.get("color")).toBe(withAlpha(darkTheme.colors.secondary, 0));
   expect(tv.find((n) => n.kind === "text" && n.text === "TV")!.props.color).toBe(c.foreground);
   expect(home.find((n) => n.kind === "text" && n.text === "Home")!.props.color).toBe(c.mutedForeground);
   home.focus();
