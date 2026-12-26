@@ -4,7 +4,7 @@
 // and the state each adapter's opt-in `overscroll` extension keeps per list. Pure: the adapter gives
 // it a list's metrics, a way to move a list and a frame clock.
 import type { Orientation } from "../list";
-import { canScroll, dragOffset, glideStart, keepSample, maxScroll, releaseVelocity, resample, trackSample, type DragSample, type ScrollMetrics } from "../scroll-bar";
+import { canScroll, dragOffset, glideStart, keepSample, maxScroll, releaseVelocity, resample, trackSample, type DragSample, type ScrollMetrics, type WheelInput } from "../scroll-bar";
 
 /** The most a list goes past its end, as a share of its view: the rubber band's limit. */
 export const OVERSCROLL_LIMIT = 0.25;
@@ -24,10 +24,7 @@ export const OVERSCROLL_WHEEL_IDLE = 120;
 /** Wheel events closer together than this, in milliseconds, are one gesture (a trackpad's swipe and its momentum). */
 export const OVERSCROLL_GESTURE = 150;
 
-/** The share of a mouse wheel's notch the content bounces out by, before the rubber band holds it back. */
-export const OVERSCROLL_NOTCH = 0.6;
-
-/** The share of the limit a glide that runs into the end, or a wheel's notches, bounce out at most. */
+/** The share of the limit a glide that runs into the end bounces out at most. */
 export const OVERSCROLL_BOUNCE = 0.5;
 
 /**
@@ -122,11 +119,11 @@ export interface Overscroll<N> {
    */
   fling(node: N, o: Orientation, velocity: number): void;
   /**
-   * A mouse wheel's notch of `delta` (the offset's way) over a list at that end. With `out` it bounces out
-   * by a share of the notch and springs back; notches that follow add to it, held to half the limit. A
-   * notch back the other way takes a list past an end home quicker. Returns whether it took the notch.
+   * A mouse wheel's `delta` (the offset's way), which never takes a list past an end: a list already past
+   * one goes on springing back, home quicker when the wheel turns that way. Returns whether it is past one
+   * (it took the event).
    */
-  notch(node: N, o: Orientation, delta: number, out: boolean): boolean;
+  notch(node: N, delta: number): boolean;
   /** Whether the list is past an end (pulled, held or springing back). */
   active(node: N): boolean;
   /** Every list past an end that is not pulled or springing back (held by a press that took none of them) springs back. */
@@ -255,21 +252,11 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
       if (!states.has(node)) fling(node, o, velocity);
     },
     fling,
-    notch(node, o, delta, out) {
-      const held = states.get(node);
-      if (held && sideOf(held) * delta < 0) {
-        // Back towards the end: it goes there first, in a time of `shown / (2 * omega * delta)`; the next one scrolls it.
-        if (!held.back) spring(node, held, held.shown && (2 * delta - held.shown) * OVERSCROLL_SPRING);
-        return true;
-      }
-      const s = out && (held ?? atEndOf(node, o, delta));
-      // Without `out`, one further out leaves a list on its way home alone.
-      if (!s) return !!held;
-      // As far out as a share of the notch, less the nearer it shows to the most a bounce goes.
-      const most = s.viewport * limit * OVERSCROLL_BOUNCE;
-      const by = overscrollResist(delta * OVERSCROLL_NOTCH, s.viewport, limit) * Math.max(0, 1 - Math.abs(s.shown) / most);
-      spring(node, s, by * OVERSCROLL_SPRING * Math.E);
-      return true;
+    notch(node, delta) {
+      const s = states.get(node);
+      // Back towards the end: it goes there first, in a time of `shown / (2 * omega * delta)`; the next one scrolls it.
+      if (s && !s.back && sideOf(s) * delta < 0) spring(node, s, s.shown && (2 * delta - s.shown) * OVERSCROLL_SPRING);
+      return !!s;
     },
     hold() {
       states.forEach((s) => {
@@ -449,8 +436,37 @@ export interface OverscrollWheelPlatform<N, A extends OverscrollWheelArea<N>> {
   on(node: N): boolean;
   /** Whether the area still takes the wheel. */
   has(area: A): boolean;
-  /** Whether a mouse wheel's notches bounce a list at its end too. */
-  notches: boolean;
+}
+
+/** Steps of a Mac's mouse wheel in a pixel: its lines, 40 pixels each, come in 65536ths. */
+const MAC_LINE_STEPS = 65536 / 40;
+/** Whether a number is whole, as near as the engine's 32-bit one tells. */
+const whole = (n: number) => Math.abs(n - Math.round(n)) <= n * 1e-7;
+
+/**
+ * Whether fingers on a trackpad made a wheel event: `true`, `false` (a mouse's wheel) or `undefined` (it may
+ * be either). No engine says so; what tells is how the pixels compare with the legacy delta. For a
+ * trackpad both are the same number: three times the pixels (Chrome, Safari and Firefox on a Mac, Firefox on
+ * Windows) or the pixels themselves (Chrome on Windows). A mouse's wheel comes in lines or pages, or with a legacy delta that
+ * counts its notches, 120 each, beside pixels of the system's own (100 a notch on Windows, 4 to hundreds, accelerated,
+ * in Chrome on a Mac). Safari's mouse alone keeps the three times, but its pixels are lines in 65536ths
+ * (3.9996, 95.9998), which no trackpad sends. Without a legacy delta nothing tells.
+ */
+export function wheelFingers(e: WheelInput): boolean | undefined {
+  if (e.deltaMode !== 0) return false;
+  const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+  const delta = Math.abs(sideways ? e.deltaX : e.deltaY);
+  const legacy = Math.abs((sideways ? e.wheelDeltaX : e.wheelDeltaY) ?? 0);
+  if (delta === 0 || legacy === 0) return undefined;
+  // The legacy delta is cut to a whole number: too small a one compares with anything.
+  const sure = legacy % 120 !== 0 && legacy >= 8;
+  const near = (pixels: number) => Math.abs(pixels - legacy) < 1.01;
+  if (near(delta * 3)) {
+    // Eighths of a pixel are a zoomed page's trackpad, not a mouse's lines.
+    if (whole(delta * MAC_LINE_STEPS) && !whole(delta * 8)) return false;
+    return sure || (legacy % 120 !== 0 && whole(delta)) || undefined;
+  }
+  return near(delta) ? sure || undefined : false;
 }
 
 /** Events in a row, each no larger than the last, that make a trackpad's momentum. */
@@ -466,15 +482,18 @@ const MOMENTUM_DROP = 0.9;
  * sends after it, events that get smaller and smaller: once they do, the list springs back (a momentum
  * that runs into the end bounces there), and the rest of that momentum does nothing, so the list is never
  * held past its end by it. A new push, a turn back or a pause begins anew.
+ *
+ * A mouse's wheel stops at the ends: a gesture pulls a list only once two of its events in a row are surely a
+ * trackpad's (`fingers`, {@link wheelFingers}), and one that is not told apart stops there too.
  */
 export function overscrollWheel<N, A extends OverscrollWheelArea<N>>(
   os: Overscroll<N>,
   platform: OverscrollWheelPlatform<N, A>,
-): (areas: () => readonly A[], delta: (area: A) => number, notch: boolean, time: number) => boolean {
+): (areas: () => readonly A[], delta: (area: A) => number, fingers: boolean | undefined, time: number) => boolean {
   let gesture: A | undefined;
   let last = -Infinity;
-  // Whether a trackpad made the gesture: one of its deltas may look like a notch.
-  let fine = false;
+  // How many events in a row were surely a trackpad's; at 2 the whole gesture is one.
+  let sure = 0;
   // The momentum: the events since the last that grew, and whether the list has sprung back from it.
   let run: { time: number; size: number }[] = [];
   let way = 0;
@@ -512,14 +531,15 @@ export function overscrollWheel<N, A extends OverscrollWheelArea<N>>(
     const sum = recent.reduce((all, e) => all + e.size, 0);
     return (way * sum) / Math.max(MOMENTUM_EVENTS * 4, recent[recent.length - 1]!.time - run[n - MOMENTUM_EVENTS]!.time);
   };
-  return (areas, delta, notch, time) => {
+  return (areas, delta, fingers, time) => {
     if (time - last > OVERSCROLL_GESTURE) {
       gesture = undefined;
-      fine = false;
+      sure = 0;
       reset();
     }
     last = time;
-    if (!notch) fine = true;
+    if (fingers) sure++;
+    else if (fingers === false && sure < 2) sure = 0;
     // The list that scrolls that way, or is past an end; else the innermost of those at their end.
     let at: A | undefined;
     let d = 0;
@@ -545,7 +565,7 @@ export function overscrollWheel<N, A extends OverscrollWheelArea<N>>(
     gesture = at;
     follow(d, time);
     if (scrolls || !platform.on(at.node)) return false;
-    if (!fine) return os.notch(at.node, at.o, d, platform.notches);
+    if (sure < 2) return os.notch(at.node, d);
     if (spent) return true;
     // A list pulled back towards its end by the fingers follows them, slowing down or not.
     const speed = inward ? 0 : momentum();

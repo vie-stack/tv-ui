@@ -62,7 +62,7 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
   // The Text skeleton page's preview alone shows bars for its text, whose font it holds back for a while.
   const lateText = id.startsWith("app/text-skeleton/");
   const bounce = id.startsWith("app/overscroll/")
-    ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/overscroll")]).then(([d, t, o]) => [d.dragScroll, t.touch, o.overscroll({ notches: true })])
+    ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/overscroll")]).then(([d, t, o]) => [d.dragScroll, t.touch, o.overscroll()])
     : /^(base|component)\/pull-to-refresh\//.test(id)
       ? await Promise.all([import("@tv-ui/adapter-solidtv/drag-scroll"), import("@tv-ui/adapter-solidtv/touch"), import("@tv-ui/adapter-solidtv/pull-to-refresh")]).then(([d, t, p]) => [d.dragScroll, t.touch, p.pullToRefresh()])
       : /^(base|component)\/ad-slot\//.test(id)

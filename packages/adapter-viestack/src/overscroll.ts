@@ -10,8 +10,8 @@
 // `@tv-ui/adapter-viestack/overscroll`. It applies `scroll` when missing.
 import type { Node } from "@js-stack/renderer";
 import { microtask, type Orientation } from "@tv-ui/core";
-import { createOverscroll, overscrollPointer, overscrollWheel } from "@tv-ui/core/overscroll";
-import { canScroll, dragLock, eventTime, keepSample, samplesAlong, wheelAlong, wheelKind, wheelPixels, type PressSample } from "@tv-ui/core/scroll-bar";
+import { createOverscroll, overscrollPointer, overscrollWheel, wheelFingers } from "@tv-ui/core/overscroll";
+import { canScroll, dragLock, eventTime, keepSample, samplesAlong, wheelAlong, wheelPixels, type PressSample } from "@tv-ui/core/scroll-bar";
 import type { HostAdapterExtension, HostScroll } from "@tv-ui/base";
 import { internalOf, metas, shown, type WheelLike } from "./kit";
 import { areasAt, layerAt, scroll, scrollMetrics, stageRatio } from "./scroll";
@@ -22,15 +22,10 @@ export interface OverscrollOptions {
   all?: boolean;
   /**
    * The pointers that pull a list past its ends: `"any"` (a finger, a pen, a mouse's drag, a trackpad)
-   * or `"touch"` (a finger or a pen only, as a phone's own lists do; a mouse and the wheel stop at the
-   * ends). Default `"any"`.
+   * or `"touch"` (a finger or a pen only, as a phone's own lists do; a mouse and the trackpad stop at
+   * the ends). A mouse's wheel always stops at the ends. Default `"any"`.
    */
   input?: "any" | "touch";
-  /**
-   * With `input: "any"`, whether a mouse wheel's notches bounce a list too: one more notch at an end takes
-   * the list a little past it, and it springs back. Default false: a notch stops at the end.
-   */
-  notches?: boolean;
   /** The most a list goes past its end, as a share of its view. Default `OVERSCROLL_LIMIT` (0.25). */
   limit?: number;
 }
@@ -47,7 +42,7 @@ interface Area {
  * `overscroll={false}` keeps it from bouncing. It needs `dragScroll` for drags; the wheel needs `scroll`.
  */
 export function overscroll(options: OverscrollOptions = {}): HostAdapterExtension {
-  const { all = true, input = "any", notches = false, limit } = options;
+  const { all = true, input = "any", limit } = options;
   return (base) => {
     const adapter = base.scroll ? base : scroll(base);
     const host = adapter.scroll;
@@ -179,7 +174,6 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
       metrics: (node) => scrollMetrics(k, node),
       on: (node) => on(node, false),
       has: (area) => wheelAreas.has(area),
-      notches,
     });
     k.addLayer({
       // Just before the wheel's (10): a list past an end takes the delta first.
@@ -189,13 +183,13 @@ export function overscroll(options: OverscrollOptions = {}): HostAdapterExtensio
         if (w.ctrlKey) return;
         // Read field by field: a DOM event's fields are getters on its prototype, which a spread drops.
         const wheelInput = { deltaX: w.deltaX, deltaY: w.deltaY, deltaMode: w.deltaMode ?? 0, shiftKey: w.shiftKey, wheelDeltaX: w.wheelDeltaX, wheelDeltaY: w.wheelDeltaY };
-        const notch = wheelKind(wheelInput) === "notch";
+        const fingers = wheelFingers(wheelInput);
         const ratio = stageRatio(k);
         const delta = (a: Area) => {
           const raw = wheelAlong(wheelInput, a.o);
           return raw === 0 ? 0 : wheelPixels(raw, wheelInput.deltaMode, scrollMetrics(k, a.node).viewport / ratio) * ratio;
         };
-        return turn(() => areasAt(k, wheelAreas, p.x, p.y), delta, notch, eventTime(w.timeStamp, performance.now()));
+        return turn(() => areasAt(k, wheelAreas, p.x, p.y), delta, fingers, eventTime(w.timeStamp, performance.now()));
       },
     });
     // A key puts every list back at its end at once: the keys never move a list past one.

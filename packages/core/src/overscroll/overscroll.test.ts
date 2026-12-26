@@ -7,6 +7,7 @@ import {
   overscrollSlope,
   overscrollSpring,
   overscrollWheel,
+  wheelFingers,
   OVERSCROLL_LIMIT,
   OVERSCROLL_WHEEL_IDLE,
   type OverscrollWheelArea,
@@ -301,7 +302,7 @@ describe("overscroll wheel", () => {
   afterEach(() => vi.useRealTimers());
 
   /** A page and a rail in it, the wheel's own scrolling played by hand, an event a frame. */
-  const setup = (notches = false) => {
+  const setup = () => {
     const os = createOverscroll<string>({
       metrics: (n) => ({ ...lists[n]! }),
       scrollTo: (n, _o, offset) => void (lists[n]!.offset = offset),
@@ -310,7 +311,7 @@ describe("overscroll wheel", () => {
         return () => void (frames = frames.filter((f) => f !== fn));
       },
     });
-    const turn = overscrollWheel<string, Area>(os, { metrics: (n) => ({ ...lists[n]! }), on: () => true, has: () => true, notches });
+    const turn = overscrollWheel<string, Area>(os, { metrics: (n) => ({ ...lists[n]! }), on: () => true, has: () => true });
     const frame = (n = 1) => {
       for (let i = 0; i < n; i++) {
         now += 16;
@@ -318,11 +319,11 @@ describe("overscroll wheel", () => {
         for (const f of [...frames]) f(now);
       }
     };
-    const wheel = (dx: number, dy: number, notch = false) => {
+    const wheel = (dx: number, dy: number, fingers: boolean | "either" = true) => {
       const took = turn(
         () => under,
         (a) => (Math.abs(dx) > Math.abs(dy) ? (a.o === "horizontal" ? dx : 0) : a.o === "vertical" ? dy : 0),
-        notch,
+        fingers === "either" ? undefined : fingers,
         now,
       );
       if (!took && Math.abs(dy) >= Math.abs(dx)) lists.page!.offset = Math.min(2000, Math.max(0, lists.page!.offset + dy));
@@ -388,53 +389,78 @@ describe("overscroll wheel", () => {
     expect(lists.rail!.offset).toBe(0);
   });
 
-  test("a notch at the end does nothing, or with notches bounces out a little and springs back; a held spin never passes half the limit and one back scrolls at once", () => {
-    const off = setup();
-    expect(off.wheel(0, 120, true)).toBe(false);
+  test("a mouse's wheel, or one not told apart, stops at the end; over a list springing back it never pulls it on, and one back takes it home, then scrolls", () => {
+    const t = setup();
+    for (const fingers of [false, "either"] as const) for (let i = 0; i < 20; i++) expect(t.wheel(0, 40 + i, fingers)).toBe(false);
+    // One event of a mouse's that looks like a trackpad's is not two in a row.
+    for (let i = 0; i < 20; i++) expect(t.wheel(0, 40, i % 2 === 0)).toBe(false);
     expect(lists.page!.offset).toBe(2000);
-    // One further out while the list a trackpad pulled springs back leaves it on its way.
-    off.wheel(0, 40);
-    off.frame(12);
+    t.frame(12);
+    for (let i = 0; i < 6; i++) t.wheel(0, 40 + (i % 2));
+    t.frame(12);
     const out = lists.page!.offset;
     expect(out).toBeGreaterThan(2000);
-    expect(off.wheel(0, 120, true)).toBe(true);
+    expect(t.wheel(0, 120, false)).toBe(true);
     expect(lists.page!.offset).toBeGreaterThan(2000);
     expect(lists.page!.offset).toBeLessThanOrEqual(out);
-    off.frame(60);
-    expect(lists.page!.offset).toBe(2000);
-    const t = setup(true);
-    const seen: number[] = [];
-    expect(t.wheel(0, 120, true)).toBe(true);
-    for (let i = 0; i < 60; i++) {
-      t.frame();
-      seen.push(lists.page!.offset);
-    }
-    expect(Math.max(...seen)).toBeGreaterThan(2020);
-    expect(lists.page!.offset).toBe(2000);
-    for (let i = 0; i < 60; i++) {
-      t.wheel(0, 120, true);
-      expect(lists.page!.offset).toBeLessThanOrEqual(2000 + 1000 * OVERSCROLL_LIMIT * 0.5 + 1);
-    }
-    expect(lists.page!.offset).toBeGreaterThan(2020);
     // One back takes it home first, quicker than its spring; the next scrolls it.
-    expect(t.wheel(0, -120, true)).toBe(true);
+    expect(t.wheel(0, -120, false)).toBe(true);
     t.frame(8);
     expect(lists.page!.offset).toBe(2000);
     expect(t.os.active("page")).toBe(false);
-    expect(t.wheel(0, -120, true)).toBe(false);
+    expect(t.wheel(0, -120, false)).toBe(false);
     expect(lists.page!.offset).toBe(1880);
   });
 
-  test("a trackpad's delta that looks like a notch pulls as the others; a list that fits lets the one around it bounce", () => {
+  test("a trackpad's delta that a mouse may send too pulls as the others; a list that fits lets the one around it bounce", () => {
     const t = setup();
-    for (let i = 0; i < 6; i++) t.wheel(0, 40, i === 3);
+    for (let i = 0; i < 6; i++) t.wheel(0, 40, i === 3 ? "either" : true);
     const at = lists.page!.offset;
     expect(at).toBeGreaterThan(2040);
     t.frame(60);
     lists.inner = { content: 500, viewport: 500, offset: 0 };
     under = [{ node: "inner", o: "vertical" }, page];
     t.wheel(0, 40);
+    t.wheel(0, 40);
     expect(lists.page!.offset).toBeGreaterThan(2005);
     expect(lists.inner.offset).toBe(0);
+  });
+});
+
+describe("wheel fingers", () => {
+  const of = (deltaY: number, wheelDeltaY?: number, deltaMode = 0) => wheelFingers({ deltaX: 0, deltaY, deltaMode, wheelDeltaY });
+
+  test("a mouse's wheel is never a trackpad", () => {
+    // Firefox: lines, and pixels when the page read those first; a page a notch.
+    expect(of(3, -360, 1)).toBe(false);
+    expect(of(54, -120)).toBe(false);
+    expect(of(1, -120, 2)).toBe(false);
+    // Chrome on Windows: a notch, at 125% too, and a fine wheel's parts of one, at three lines a notch and at one.
+    expect(of(100, -120)).toBe(false);
+    expect(of(80, -96)).toBe(false);
+    for (let w = 1; w < 120; w++) for (const notch of [100, 100 / 3]) expect(of((w * notch) / 120, -w)).not.toBe(true);
+    // Chrome on a Mac: whole notches beside accelerated pixels, and at 110%.
+    for (const [d, w] of [[4.000244140625, 120], [11.995849609375, 120], [228, 240], [3.6365855823, 109]] as const) expect(of(d, -w)).toBe(false);
+    // Safari on a Mac, as it sends them; a whole line may be either.
+    for (const [d, w] of [[3.9996337890625, 11], [4.000244140625, 12], [11.995849609375, 35], [95.999755859375, 287], [227.9998779296875, 683]] as const) expect(of(d, -w)).toBe(false);
+    expect(of(40, -120)).toBeUndefined();
+  });
+
+  test("a trackpad is told by a legacy delta that says the same as the pixels", () => {
+    // A Mac, and Firefox on Windows: three times, sideways too.
+    for (const d of [1, 2, 3, 7, 12, 20, 33, 200.5]) expect(of(d, Math.trunc(-3 * d))).toBe(true);
+    expect(wheelFingers({ deltaX: -12, deltaY: 1, deltaMode: 0, wheelDeltaX: 36, wheelDeltaY: -3 })).toBe(true);
+    // Chrome at another zoom: the same, but for the few that may be either.
+    for (const zoom of [0.5, 0.75, 0.8, 0.9, 1.1, 1.25, 1.5, 2]) for (let n = 8; n < 40; n++) expect(of(n / zoom, Math.trunc((-3 * n) / zoom))).toBe(Math.trunc((3 * n) / zoom) % 120 ? true : undefined);
+    // Chrome on Windows: the pixels themselves.
+    expect(of(17.4, -17)).toBe(true);
+  });
+
+  test("nothing tells without a legacy delta, or by one too small", () => {
+    expect(of(37)).toBeUndefined();
+    expect(of(120)).toBeUndefined();
+    expect(of(0.4, 0)).toBeUndefined();
+    expect(of(2.4, -2)).toBeUndefined();
+    expect(of(0, 0)).toBeUndefined();
   });
 });

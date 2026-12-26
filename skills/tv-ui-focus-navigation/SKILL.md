@@ -433,7 +433,7 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   on the core's own animator) and `hooks.geometry`; adapter-solidtv's `listHooks.scrolling` (called
   by `trailAtMost` before its catch-up). Specs `springScroll:` in `test/features.tsx`, and
   `packages/adapter-solidtv/test/spring-scroll.test.ts` for the frames under adapter-solidtv.
-- Overscroll is opt-in and the pointer's alone: the adapter's `overscroll({ all, input, notches, limit })`
+- Overscroll is opt-in and the pointer's alone: the adapter's `overscroll({ all, input, limit })`
   (`@tv-ui/adapter-<name>/overscroll`, applying `scroll`) lets a finger's or a mouse's drag, its fling and a
   trackpad pull a list past its start or end as a rubber band (`overscrollResist`: about half of the first
   pixels, never past `limit`, 0.25, of the view) and springs it back on release on a critically damped
@@ -441,8 +441,12 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   an end bounces (`bounce`, at most half the limit); a trackpad springs back `OVERSCROLL_WHEEL_IDLE` after its last event, or as soon as
   its events shrink one after another (the system's momentum after the fingers lift, or one that runs into the
   end: core's `overscrollWheel`, which both adapters feed each wheel event before their own), the rest of that
-  momentum taken and moving nothing, so a list is never held stretched by it; a mouse wheel's notch bounces only
-  with `notches: true` (`Overscroll.notch`, default off); an event off the gesture's axis moves no other list.
+  momentum taken and moving nothing, so a list is never held stretched by it; a mouse's wheel always stops at the
+  ends (the owner's rule): core's `wheelFingers` tells the two by an event's pixels against its legacy `wheelDelta` (three
+  times the pixels on a Mac and in Firefox, the same in Chrome on Windows, for a trackpad; lines, notches of 120 beside other pixels,
+  or Safari's lines in 65536ths for a mouse), a gesture pulls a list only after two events in a row surely a trackpad's, and one
+  not told apart stops at the ends; never use `wheelKind` for it, which says how to scroll and takes a Mac's or a zoomed page's
+  mouse for a trackpad; an event off the gesture's axis moves no other list.
   A list back at its end keeps its state one frame more (`home`): a scroll that read its place before that frame
   would leave it past the end. The keys never take a list past an end, and any key puts one that
   is back at once (`settle`). The state is core's `createOverscroll` (`packages/core/src/overscroll/index.ts`),

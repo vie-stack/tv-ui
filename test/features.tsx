@@ -77,7 +77,6 @@ export const FEATURES = [
   "springScroll",
   "overscroll",
   "overscrollTouch",
-  "overscrollNotches",
   "pullToRefresh",
   "pullToRefreshTouch",
   "liveViewport",
@@ -113,7 +112,6 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   springScroll: "spring-scroll",
   overscroll: "overscroll",
   overscrollTouch: "overscroll",
-  overscrollNotches: "overscroll",
   pullToRefresh: "pull-to-refresh",
   pullToRefreshTouch: "pull-to-refresh",
   liveViewport: "live-viewport",
@@ -203,8 +201,8 @@ export interface FeatureApp {
   doubleClick(x: number, y: number): Promise<void>;
   /** A remote key held down for `ms` (the page hears its repeats), then let go; then the scrolls it starts end. */
   hold(name: string, ms: number): Promise<void>;
-  /** The wheel turns over (x, y), by pixels, with optional modifier keys; then `ms` pass (600 by default; 16 for a gesture's events). */
-  wheel(x: number, y: number, deltaX: number, deltaY: number, options?: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean; ms?: number }): Promise<void>;
+  /** The wheel turns over (x, y), by pixels, with optional modifier keys; then `ms` pass (600 by default; 16 for a gesture's events). `legacy`: the event's `wheelDelta` for each pixel (3 for a Mac's trackpad); none without it. */
+  wheel(x: number, y: number, deltaX: number, deltaY: number, options?: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean; ms?: number; legacy?: number }): Promise<void>;
   /**
    * A finger (`finger`, 1 by default) touches, moves (then `ms` pass: 32 by default, two frames) and lifts, as a phone's
    * browser reports it (a tap's own mouse events too). `time` is when the browser made the event (its
@@ -3557,7 +3555,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("overscroll: a trackpad pulls a page past its end and it springs back once its events stop; a wheel's notch never does", async () => {
+    spec("overscroll: a trackpad pulls a page past its end and it springs back once its events stop; a mouse's wheel, on Windows or a Mac, never pulls it, nor one not told apart", async () => {
       const { refs, ui } = bouncePage();
       // The page takes the wheel through its (hidden) bar.
       const a = await mount(
@@ -3571,19 +3569,24 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       );
       await a.focus(refs.rows[0]!);
       const m = metricsOf(a, refs.page!);
-      // A trackpad (pixel deltas, not whole notches) to the end and on: past it, then back once the events stop.
-      for (let i = 0; i < 30; i++) await a.wheel(960, 200, 0, 37);
+      // A trackpad (the legacy delta three times the pixels) to the end and on: past it, then back once the events stop.
+      for (let i = 0; i < 40; i++) await a.wheel(960, 200, 0, 37 + (i % 3), { ms: 16, legacy: 3 });
+      await a.wait(1000);
       const most = Math.max(...m.history);
       expect(most).toBeGreaterThan(925);
       expect(most).toBeLessThan(920 + 1080 * 0.25);
       springsBack(m.history.slice(m.history.lastIndexOf(Math.max(...m.history.slice(-40)))), 920);
       await a.wait(1000);
       expect(m.get().offset).toBeCloseTo(920, 3);
-      // A notch (120) at the end does nothing.
+      // A mouse's wheel spun at the end does nothing: Windows, Chrome and Safari on a Mac, and an event with no legacy delta.
       m.history.length = 0;
-      await a.wheel(960, 200, 0, 120);
-      await a.wait(32);
+      for (const [by, legacy] of [[100, 1.2], [4.000244140625, 30], [95.999755859375, 1.25], [3.9996337890625, 3], [95.999755859375, 3], [120, undefined], [37, undefined]] as const)
+        for (let i = 0; i < 6; i++) await a.wheel(960, 200, 0, by * (1 + (i % 2)), { ms: 16, legacy });
+      await a.wait(200);
       expect(m.history.every((o) => Math.abs(o - 920) < 1e-3)).toBe(true);
+      // One the other way scrolls at once.
+      await a.wheel(960, 200, 0, -100, { legacy: 1.2 });
+      expect(m.get().offset).toBeCloseTo(820, 0);
       cleanup();
     });
 
@@ -3603,17 +3606,17 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       const page = metricsOf(a, refs.page!);
       const rail = metricsOf(a, refs.rail!, "horizontal");
       // Along the rail, past its start: the rail alone.
-      for (let i = 0; i < 8; i++) await a.wheel(960, 600, -30.5, 2, { ms: 16 });
+      for (let i = 0; i < 8; i++) await a.wheel(960, 600, -30.5, 2, { ms: 16, legacy: 3 });
       expect(rail.get().offset).toBeLessThan(-30);
       await a.wait(1000);
       expect(rail.get().offset).toBeCloseTo(0, 3);
       expect(page.history.every((o) => o === 0)).toBe(true);
       rail.history.length = 0;
       // Over the rail: fingers, then the momentum, whose events get smaller and smaller, each fourth with a sideways wobble.
-      for (let i = 0; i < 6; i++) await a.wheel(960, 600, 1, 50.5, { ms: 16 });
+      for (let i = 0; i < 6; i++) await a.wheel(960, 600, 1, 50.5, { ms: 16, legacy: 3 });
       const ends: number[] = [];
       for (let d = 60, i = 0; d > 0.5; d *= 0.95, i++) {
-        await a.wheel(960, 300, i % 4 === 3 ? -d : -1, i % 4 === 3 ? 1 : d + 0.01, { ms: 16 });
+        await a.wheel(960, 300, i % 4 === 3 ? -d : -1, i % 4 === 3 ? 1 : d + 0.01, { ms: 16, legacy: 3 });
         ends.push(page.get().offset);
       }
       const most = Math.max(...ends);
@@ -3628,7 +3631,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("overscroll: with notches, a mouse wheel's notch at the end takes the page a little past it and it springs back; a turn back takes it home, then scrolls; with input touch it stops at the end", async () => {
+    spec("overscroll: a page back and on in one frame from past its end is never left there; a mouse's wheel back takes it home, then scrolls; with input touch a trackpad stops at the end", async () => {
       const at = async (extension: FeatureName) => {
         const { refs, ui } = bouncePage();
         const a = await mount(
@@ -3643,34 +3646,32 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         await a.focus(refs.rows[0]!);
         return { a, m: metricsOf(a, refs.page!) };
       };
-      const p = await at("overscrollNotches");
-      // At the start, up: past it, and back.
-      await p.a.wheel(960, 200, 0, -120);
-      expect(Math.min(...p.m.history)).toBeLessThan(-15);
-      await p.a.wait(600);
-      expect(p.m.get().offset).toBeCloseTo(0, 3);
-      springsBack(p.m.history, 0);
-      // A quick spin, past the end by half the limit at most, then a notch back scrolls the page.
-      for (let i = 0; i < 40; i++) await p.a.wheel(960, 200, 0, 120, { ms: 32 });
-      const most = Math.max(...p.m.history);
-      expect(most).toBeGreaterThan(940);
-      expect(most).toBeLessThanOrEqual(920 + 1080 * 0.25 * 0.5 + 1);
-      // A notch back takes it home first, the next scrolls it.
-      await p.a.wheel(960, 200, 0, -120, { ms: 200 });
-      expect(p.m.get().offset).toBeCloseTo(920, 3);
-      await p.a.wheel(960, 200, 0, -120);
-      expect(p.m.get().offset).toBeCloseTo(800, 0);
-      // Trackpad events back and on in one frame, from past the end: never left there.
-      await p.a.wheel(960, 200, 0, 300);
-      for (let i = 0; i < 6; i++) await p.a.wheel(960, 200, 0, 40.5, { ms: 16 });
-      expect(p.m.get().offset).toBeGreaterThan(950);
-      await p.a.wheel(960, 200, 0, -400.5, { ms: 0 });
-      await p.a.wheel(960, 200, 0, -3.5, { ms: 0 });
+      const p = await at("overscroll");
+      const swipe = async () => {
+        for (let i = 0; i < 6; i++) await p.a.wheel(960, 200, 0, 40.5 + (i % 2), { ms: 16, legacy: 3 });
+        expect(p.m.get().offset).toBeGreaterThan(950);
+      };
+      await p.a.wheel(960, 200, 0, 1200);
+      await swipe();
+      await p.a.wheel(960, 200, 0, -400.5, { ms: 0, legacy: 3 });
+      await p.a.wheel(960, 200, 0, -3.5, { ms: 0, legacy: 3 });
       await p.a.wait(600);
       expect(p.m.get().offset).toBeLessThanOrEqual(920.001);
+      // A mouse's wheel while it springs back: on, it goes on back; back, it is home first, and the next scrolls it.
+      await p.a.wheel(960, 200, 0, 1200);
+      await swipe();
+      await p.a.wait(180);
+      const out = p.m.get().offset;
+      expect(out).toBeGreaterThan(921);
+      await p.a.wheel(960, 200, 0, 100, { ms: 16, legacy: 1.2 });
+      expect(p.m.get().offset).toBeLessThanOrEqual(out);
+      await p.a.wheel(960, 200, 0, -100, { ms: 200, legacy: 1.2 });
+      expect(p.m.get().offset).toBeCloseTo(920, 3);
+      await p.a.wheel(960, 200, 0, -100, { legacy: 1.2 });
+      expect(p.m.get().offset).toBeCloseTo(820, 0);
       cleanup();
       const t = await at("overscrollTouch");
-      for (const d of [-120, -20.5]) await t.a.wheel(960, 200, 0, d);
+      for (let i = 0; i < 6; i++) await t.a.wheel(960, 200, 0, -20.5 - i, { ms: 16, legacy: 3 });
       expect(t.m.history.every((o) => o === 0)).toBe(true);
       cleanup();
     });
