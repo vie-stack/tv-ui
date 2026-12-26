@@ -122,6 +122,25 @@ describe("overscroll state", () => {
     expect(o.release(node, "vertical", 1)).toBe(false);
   });
 
+  test("a list whose rows go while it springs back, or is held past its end, comes to rest at its new end", () => {
+    for (const [content, end] of [[1800, 800], [600, 0]] as const) {
+      list.offset = 2000;
+      const o = createOverscroll(platform);
+      o.pull(node, "vertical", 2000, 300);
+      o.release(node, "vertical", 0);
+      tick(3);
+      list.content = content;
+      tick(60);
+      expect(list.offset).toBe(end);
+      list.content = 3000;
+      o.pull(node, "vertical", 2000, 300);
+      list.content = content;
+      o.settle();
+      expect(list.offset).toBe(end);
+      list.content = 3000;
+    }
+  });
+
   test("a pull back to 0 puts the list where the drag puts it; a press holds a spring where it shows", () => {
     const o = createOverscroll(platform);
     o.pull(node, "vertical", 0, -200);

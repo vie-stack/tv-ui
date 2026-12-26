@@ -160,7 +160,7 @@ Nhận mọi prop của [Focusable](/base/host#focusable) trừ `children`, `onP
 | `width`, `height` | `number` | `400`, `itemHeight` | Kích thước của ô. |
 | `labelPress` | `(handlers: SelectLabelPress) => void` | | Nhận `onPointerDown` và `onPress`: trải chúng lên một `Focusable` của bạn (nhãn của ô), và một cú click hay chạm vào nó mở hoặc đóng menu như trên ô. Chỉ đọc một lần. |
 
-`SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, tiêu đề nhóm, mô tả), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, giữa ô và menu).
+`SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, tiêu đề nhóm, mô tả), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, giữa ô và menu). Ô chọn lấy cùng khoảng lề, nên chữ trong ô bắt đầu đúng chỗ chữ của các lựa chọn và mũi tên kết thúc cách mép đúng bằng chỗ chữ bắt đầu, thẳng với cuối dấu của lựa chọn đang chọn.
 
 Một giá trị hay một lựa chọn quá dài so với hộp của nó giữ trên một dòng, cắt bằng dấu ba chấm (`maxLines={1}`): giá trị của ô trước mũi tên, nhãn và mô tả của một lựa chọn trước dấu chọn. Ô và lựa chọn vẫn đọc lên cả nhãn. Một `renderValue` hay `renderItem` của riêng bạn tự đặt kích thước cho chữ của nó.
 

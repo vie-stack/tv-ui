@@ -55,13 +55,20 @@ function flexLayout(node: ElementNode): void {
     const pad = node.padding as number | number[] | undefined;
     const side = (i: number) => (typeof pad === "number" ? pad : Array.isArray(pad) ? (pad[pad.length === 2 ? i % 2 : pad.length === 3 && i === 3 ? 1 : i] ?? 0) : 0);
     const [lead, end] = vertical ? [side(0), side(2)] : [side(3), side(1)];
+    // Across the line the padding counts only for children the box aligns.
+    const across = node.alignItems === "flexStart" ? (vertical ? side(3) : side(0)) : undefined;
     let at = lead;
     let cross = 0;
+    // `space-between` in a line with a length: the room its children leave goes between them.
+    const kids = node.children.filter((c) => c instanceof ElementNode) as ElementNode[];
+    const length = (c: ElementNode) => (vertical ? c.height : c.width) || 0;
+    const left = node.justifyContent === "spaceBetween" && kids.length > 1 ? length(node) - lead - end - kids.reduce((sum, c) => sum + length(c), 0) - (node.gap ?? 0) * (kids.length - 1) : 0;
+    const between = Math.max(0, left) / Math.max(1, kids.length - 1);
     for (const child of node.children) {
       if (!(child instanceof ElementNode)) continue;
       if (vertical ? child.y !== at : child.x !== at) child[vertical ? "y" : "x"] = at;
-      if (child[vertical ? "x" : "y"] === undefined) child[vertical ? "x" : "y"] = 0;
-      at += ((vertical ? child.height : child.width) || 0) + (node.gap ?? 0);
+      if (across !== undefined || child[vertical ? "x" : "y"] === undefined) child[vertical ? "x" : "y"] = across ?? 0;
+      at += ((vertical ? child.height : child.width) || 0) + (node.gap ?? 0) + between;
       cross = Math.max(cross, (vertical ? child.width : child.height) || 0);
     }
     // A flex box without a length along its axis takes its children's, as the renderer sizes it.
@@ -69,7 +76,7 @@ function flexLayout(node: ElementNode): void {
     const crossKey = vertical ? "width" : "height";
     const given = grown.get(node) ?? {};
     const free = (key: "width" | "height") => !node[key] || given[key] === node[key];
-    if (free(size) && at > lead) given[size] = node[size] = at - (node.gap ?? 0) + end;
+    if (free(size) && at > lead) given[size] = node[size] = at - (node.gap ?? 0) - between + end;
     if (free(crossKey) && cross > 0) given[crossKey] = node[crossKey] = cross;
     grown.set(node, given);
   }

@@ -4,7 +4,10 @@ import { Box, Button, HOVER_TINT, Text, createToggle, useFocusVisible, type Butt
 import { useTheme } from "../theme";
 
 export interface SwitchProps extends ToggleStateProps, OmitProps<ButtonProps, "children" | "onPress" | "label"> {
-  /** Visible text beside the track, also announced with the state. */
+  /**
+   * Visible text beside the track, also announced with the state. In a switch with a `width` it takes the room the
+   * track leaves, so the track stands at the row's end, and wraps to two lines, then is cut.
+   */
   label: string;
   /**
    * A muted line under the label, also announced, after the state. In a switch with a `width` it wraps to two lines
@@ -42,10 +45,10 @@ export function Switch(props: SwitchProps) {
     return hovered() && !props.disabled ? hoverTint(base, c.foreground, c.background, HOVER_TINT) : base;
   };
   const ink = () => (fills() && focused() && shown() ? focusFill(theme).ink : undefined);
-  /** The width the description has beside the track; undefined: the switch fits its texts. */
+  /** The width the texts have beside the track; undefined: the switch fits its texts. */
   const room = () => (typeof props.width === "number" ? Math.max(0, props.width - 2 * theme.spacing.sm - theme.spacing.md - trackWidth - (props.icon ? text.lineHeight + theme.spacing.sm : 0)) : undefined);
   const name = () => (
-    <Text fontFamily={theme.typography.fontFamily} fontSize={text.fontSize} lineHeight={text.lineHeight} color={ink() ?? c.foreground}>
+    <Text fontFamily={theme.typography.fontFamily} fontSize={text.fontSize} lineHeight={text.lineHeight} color={ink() ?? c.foreground} width={room()} maxLines={room() === undefined ? undefined : 2}>
       {props.label}
     </Text>
   );

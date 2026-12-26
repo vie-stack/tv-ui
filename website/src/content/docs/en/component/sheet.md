@@ -287,7 +287,7 @@ Every [base Sheet](/base/sheet#props) prop is accepted (`side`, `size`, `open`, 
 | `side` | `"left" \| "right" \| "top" \| "bottom"` | `"right"` | The edge it slides in from. |
 | `size` | `number` | `640`, `400` | Width (left, right) or height (top, bottom). |
 | `title` | `string` | | The heading; also announced. In the theme's title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face). |
-| `description` | `string` | | Text under the title; also announced. |
+| `description` | `string` | | Text under the title, over the panel's whole inner width (only the title makes room for the × button); also announced. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Where the header's title and description sit; `"center"` centers them across the full header width. |
 | `icon` | `Element` | | Before the title. |
 | `children` | `Element` | | The body. |

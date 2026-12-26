@@ -98,7 +98,7 @@ function App() {
 }
 ```
 
-Mọi component giữ cùng một object theme, và mỗi token nó đọc là token của theme hiện tại: `setName("light")` tô lại mọi node tại chỗ. Không có gì được tạo lại, nên focus, vị trí cuộn của mọi list, một dialog đang mở và focus của nó vẫn ở nguyên chỗ, không có khung hình trống. Các phần của nó cũng sống (`const c = theme.colors` vẫn theo kịp khi đổi). Một token chép ra khỏi theme lúc setup (`const muted = theme.colors.mutedForeground`) giữ giá trị cũ: hãy đọc token ở chỗ vẽ, hoặc qua một hàm.
+Mọi component giữ cùng một object theme, và mỗi token nó đọc là token của theme hiện tại: `setName("light")` tô lại mọi node tại chỗ. Không có gì được tạo lại, nên focus, vị trí cuộn của mọi list, một dialog đang mở và focus của nó vẫn ở nguyên chỗ, không có khung hình trống. Mọi màu đổi trong cùng một khung hình, kể cả màu có transition riêng. Các phần của nó cũng sống (`const c = theme.colors` vẫn theo kịp khi đổi). Một token chép ra khỏi theme lúc setup (`const muted = theme.colors.mutedForeground`) giữ giá trị cũ: hãy đọc token ở chỗ vẽ, hoặc qua một hàm.
 
 Không bao giờ đổi theme bằng cách vẽ lại cả app (một `<Show keyed>` hay một lần mount lại quanh nó): như vậy mất focus, vị trí cuộn và mọi dialog đang mở. Ngôn ngữ cũng được đổi tại chỗ theo cùng cách: xem [Ngôn ngữ và giao diện lúc chạy](/docs/languages).
 

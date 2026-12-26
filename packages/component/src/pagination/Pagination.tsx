@@ -1,4 +1,4 @@
-import { focusFill, focusFills, focusRing, noRing } from "@tv-ui/core";
+import { focusFill, focusFills, focusRing, noRing, withAlpha } from "@tv-ui/core";
 import { omit } from "solid-js";
 import {
   Box,
@@ -36,7 +36,6 @@ export interface PaginationProps
   focusStyle?: "fill" | "ring";
 }
 
-const CLEAR: Color = "#00000000";
 // ASCII, so any font has them.
 const GLYPHS: Record<PaginationControl, string> = { first: "|<", previous: "<", next: ">", last: ">|" };
 
@@ -67,7 +66,7 @@ export function Pagination(props: PaginationProps) {
     align: "center",
     width: buttonWidth(s),
     height: dots() ? side() * 0.75 : side(),
-    color: s.current && !dots() ? c.primary : CLEAR,
+    color: s.current && !dots() ? c.primary : withAlpha(c.primary, 0),
     radius: theme.radius.full,
     scale: 1,
     alpha: 1,

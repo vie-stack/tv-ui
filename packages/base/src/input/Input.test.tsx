@@ -361,6 +361,110 @@ describe("platform text entry", () => {
     expect(field.value()).toBe("việt");
   });
 
+  test("a value the app holds shows the word an input method builds too, and the app hears it once it is committed", async () => {
+    const [name, setName] = createSignal("xem ");
+    const heard = vi.fn((v: string) => void setName(v));
+    const { host, field, lines } = await setup({
+      get value() {
+        return name();
+      },
+      onValueChange: heard,
+    });
+    host.key("enter");
+    host.textInput!.input("việ", { composing: true });
+    expect(lines()).toContain("xem việ");
+    expect(heard).not.toHaveBeenCalled();
+    host.textInput!.value = "xem ";
+    host.textInput!.selectionStart = host.textInput!.selectionEnd = 4;
+    host.textInput!.input("việt");
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveBeenCalledWith("xem việt", "xem việt");
+    expect(lines()).toContain("xem việt");
+    host.keyDown("Escape");
+    setName("khác");
+    flush();
+    expect(field.value()).toBe("khác");
+  });
+
+  test("an app that rewrites the value (to capitals) shows letters as they are composed, and rewrites only what is committed", async () => {
+    const [code, setCode] = createSignal("");
+    const { host, lines, field, dispose } = await setup({
+      get value() {
+        return code();
+      },
+      maxLength: 6,
+      onValueChange: (v) => void setCode(v.toUpperCase()),
+    });
+    host.key("enter");
+    const entry = host.textInput!;
+    const type = (value: string, composing: boolean) => {
+      entry.value = "";
+      entry.selectionStart = entry.selectionEnd = 0;
+      entry.input(value, { composing });
+      flush();
+    };
+    // Letters: drawn at once, the platform's text left alone while the word is built.
+    type("c", true);
+    type("ca", true);
+    expect(entry.value).toBe("ca");
+    expect(lines()).toContain("ca");
+    expect(code()).toBe("");
+    // A digit commits them.
+    type("ca5", false);
+    expect(code()).toBe("CA5");
+    expect(lines()).toContain("CA5");
+    // Mixed, then a letter deleted within the word.
+    type("CA5fe", true);
+    expect(lines()).toContain("CA5fe");
+    type("CA5f", true);
+    expect(lines()).toContain("CA5f");
+    // Another control that ends the editing keeps the word, and reads it at once.
+    field.stopEditing();
+    expect(code()).toBe("CA5F");
+    // A field that goes away mid-word writes nothing.
+    field.startEditing();
+    type("CA5Fa", true);
+    dispose();
+    expect(code()).toBe("CA5F");
+  });
+
+  test("a real keyboard's key edits after the word the phone's keyboard still builds, never beside it", async () => {
+    const [text, setText] = createSignal("");
+    const { host, lines } = await setup({
+      get value() {
+        return text();
+      },
+      onValueChange: (v) => void setText(v),
+    });
+    host.key("enter");
+    host.textInput!.input("com", { composing: true });
+    host.type(".tv");
+    expect([text(), host.textInput!.value]).toEqual(["com.tv", "com.tv"]);
+    expect(lines()).toContain("com.tv");
+  });
+
+  test("Enter commits the word still being composed before the app hears it", async () => {
+    const [text, setText] = createSignal("");
+    const submitted: string[] = [];
+    const { host } = await setup({
+      get value() {
+        return text();
+      },
+      onValueChange: (v) => void setText(v),
+      onSubmit: (v) => {
+        submitted.push(v, text());
+        setText("");
+      },
+    });
+    host.key("enter");
+    host.textInput!.input("phim", { composing: true });
+    host.key("enter");
+    flush();
+    expect(submitted).toEqual(["phim", "phim"]);
+    // What the app put in its place stays.
+    expect(text()).toBe("");
+  });
+
   test("dismissing the platform keyboard ends editing", async () => {
     const { host, field } = await setup();
     host.key("enter");

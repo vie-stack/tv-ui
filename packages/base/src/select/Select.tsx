@@ -172,6 +172,13 @@ export function Chevron(props: { color: Color; size?: number }) {
   );
 }
 
+const CHEVRON_STROKE = 2.5;
+/** The empty part of the chevron icon's box past its stroke, which ends at 18 of the 24 units. */
+const CHEVRON_MARGIN = (24 - 18 - CHEVRON_STROKE / 2) / 24;
+
+/** The size of the chosen option's mark. */
+const markSize = (fontSize: number) => Math.round(fontSize / 3);
+
 const TRANSPARENT: Color = "#00000000";
 /** Type-ahead keeps typed letters together for this long, in milliseconds. */
 const TYPEAHEAD_MS = 800;
@@ -242,7 +249,7 @@ export function Select<V = string>(props: SelectProps<V>) {
     setOpen(false);
     // The menu goes first, then focus comes back to the field.
     flush();
-    if (trigger) focus(trigger);
+    if (trigger) focus(trigger, { scroll: false });
   };
   // A press on the field (or its label) while the menu is open closes it, as a web page's select
   // does. That press is also outside the menu, which closes it first or right after, by adapter: the
@@ -262,7 +269,7 @@ export function Select<V = string>(props: SelectProps<V>) {
     if (!pressedOpen) return setOpen(!untrack(open));
     pressedOpen = false;
     close();
-    if (trigger) focus(trigger);
+    if (trigger) focus(trigger, { scroll: false });
   };
   untrack(() => props.labelPress)?.({ onPointerDown: pointerDown, onPress: press });
   const choose = (option: SelectOption<V | null>) => {
@@ -344,11 +351,13 @@ export function Select<V = string>(props: SelectProps<V>) {
     $focus: { color: look().focusColor ?? "#3b82f6ff" },
   });
 
+  // The field lines up with its menu: its text starts where an option's does (the menu's padding and the option's),
+  // and its chevron's stroke ends where the chosen option's mark does, as far from the edge as the text starts.
+  const inset = () => pad() + itemPad();
+  const chevronSize = () => (props.chevron === false ? 0 : images ? fontSize() : Math.round(fontSize() / 2));
+  const insetEnd = () => Math.max(0, inset() - (props.chevron !== false && images ? Math.round(fontSize() * CHEVRON_MARGIN) : 0));
   /** The room the value's text has: the field less its padding, the chevron and a gap before it. */
-  const valueWidth = () => {
-    const chevron = props.chevron === false ? 0 : (images ? fontSize() : Math.round(fontSize() / 2)) + Math.round(itemPad() / 2);
-    return Math.max(0, (props.width ?? 400) - 2 * itemPad() - chevron);
-  };
+  const valueWidth = (width: number) => Math.max(0, width - inset() - insetEnd() - chevronSize() - (chevronSize() && Math.round(itemPad() / 2)));
 
   const field = (
     <Focusable
@@ -362,7 +371,7 @@ export function Select<V = string>(props: SelectProps<V>) {
       direction="row"
       align="center"
       justify="space-between"
-      padding={[0, itemPad()]}
+      padding={[0, insetEnd(), 0, inset()]}
       style={props.style ?? defaultStyle()}
       label={selectLabel({
         label: props.label,
@@ -382,13 +391,13 @@ export function Select<V = string>(props: SelectProps<V>) {
         props.renderValue(selectedOption())
       ) : (
         // One line, cut with an ellipsis before the chevron: a long value never runs over it or out of the field.
-        <Text fontFamily={look().fontFamily} fontSize={fontSize()} color={selectedOption() ? textColor() : muted()} width={valueWidth()} maxLines={1}>
+        <Text fontFamily={look().fontFamily} fontSize={fontSize()} color={selectedOption() ? textColor() : muted()} width={valueWidth(props.width ?? 400)} maxLines={1}>
           {selectedOption()?.label ?? props.placeholder ?? ""}
         </Text>
       )}
       {props.chevron === false ? null : images ? (
         // A vector chevron, centered in its box; the drawn bars only where the adapter has no images.
-        <Icon icon={chevronDown} size={fontSize()} color={muted()} strokeWidth={2.5} />
+        <Icon icon={chevronDown} size={fontSize()} color={muted()} strokeWidth={CHEVRON_STROKE} />
       ) : (
         <Chevron color={muted()} size={Math.round(fontSize() / 2)} />
       )}
@@ -404,7 +413,7 @@ export function Select<V = string>(props: SelectProps<V>) {
       return untrack(() =>
         Menu<V>(
           { props, rows, query, setQuery, choose, close, pressOutside, isSelected, anchor: () => trigger, typeQuery, bar },
-          { fontSize, small, textColor, muted, pad, itemPad, itemHeight, headingHeight, descHeight, look, focus, announce },
+          { fontSize, small, textColor, muted, pad, itemPad, itemHeight, headingHeight, descHeight, valueWidth, look, focus, announce },
         ),
       );
     });
@@ -440,6 +449,8 @@ interface Metrics {
   itemHeight: () => number;
   headingHeight: () => number;
   descHeight: () => number;
+  /** The room the text has in a field `width` wide. */
+  valueWidth: (width: number) => number;
   look: () => SelectLook;
   focus: (node: HostNode, options?: FocusOptions) => void;
   announce: (message: string, options?: { interrupt?: boolean }) => void;
@@ -585,10 +596,10 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
     const fg = () => (option.disabled ? k.muted() : on() ? (k.look().focusTextColor ?? k.textColor()) : k.textColor());
     const radius = () => Math.max(0, (k.look().radius ?? 12) - k.pad() / 2);
     const inner = width() - 2 * k.pad();
-    const dot = Math.round(k.fontSize() / 3);
+    const dot = markSize(k.fontSize());
     // An option's text keeps to one line beside the selected mark, cut with an ellipsis; its label
-    // (announced, and the field's once chosen) stays whole.
-    const textWidth = Math.max(0, inner - 2 * k.itemPad() - dot - Math.round(k.itemPad() / 2));
+    // (announced, and the field's once chosen) stays whole. It is cut where the field cuts it.
+    const textWidth = Math.min(k.valueWidth(width()), Math.max(0, inner - 2 * k.itemPad() - dot - Math.round(k.itemPad() / 2)));
     const heading =
       entry.first && entry.group ? (
         <Box height={k.headingHeight()} width={inner} direction="row" align="end" padding={[0, k.itemPad(), Math.round(k.small() * 0.3), k.itemPad()]}>
@@ -689,6 +700,7 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
         border={k.look().border}
         padding={k.pad()}
         direction="column"
+        align="start"
       >
         <HostList orientation="vertical" width={inner()} height={searchHeight() + viewport()} gap={k.pad()} selected={props.search ? 1 : 0} scroll="none">
           {props.search ? (

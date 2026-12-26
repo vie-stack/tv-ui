@@ -187,7 +187,8 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
     `passiveNodes`. Spec "overlay: a layer whose
     opener is gone or hidden as it closes…" in `test/features.tsx`.
 - The focus is never lost (`keepFocus`, `packages/app/src/focus-keeper.ts`, on in `AppFrame` and
-  `nav.Frame`, `keepFocus={false}` turns it off): it keeps the path of the focused node; when
+  `nav.Frame`, `keepFocus={false}` turns it off): it keeps the path of the focused node (read as the
+  focus changes, before a screen opened by the same press takes the button off the stage); when
   `activeNode()` turns null and stays so for `FOCUS_GRACE` (250 ms), or a key comes while nothing has
   the focus (a window capture listener, before the adapter's: under adapter-solidtv a node taken off the
   stage reads as null only when asked), the focus goes to `focusFallback` of that path. That key does

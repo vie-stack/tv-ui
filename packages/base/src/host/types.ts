@@ -768,6 +768,8 @@ export interface TextInputSession {
 export interface TextInputHandle {
   /** The field changed the text or the selection itself (a key, a click, an undo). */
   update(value: string, selectionStart: number, selectionEnd: number, options?: { masked?: boolean }): void;
+  /** Ends the word an input method is building and gives it to the field (`onInput`), flushed: a key of a real keyboard edits next. */
+  commit?(): void;
   close(): void;
 }
 

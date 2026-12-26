@@ -160,7 +160,7 @@ Every [Focusable](/base/host#focusable) prop except `children`, `onPress`, `onKe
 | `width`, `height` | `number` | `400`, `itemHeight` | The field's size. |
 | `labelPress` | `(handlers: SelectLabelPress) => void` | | Gets `onPointerDown` and `onPress`: spread them on a `Focusable` of your own (the field's label) and a click or a tap on it opens or closes the menu as one on the field does. Read once. |
 
-`SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, headings, descriptions), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, between the field and the menu).
+`SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, headings, descriptions), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, between the field and the menu). The field takes the same inset, so its text starts where the options' text does and its chevron ends as far from the edge as the text starts, over the end of the chosen option's mark.
 
 A value or an option too long for its box keeps to one line, cut with an ellipsis (`maxLines={1}`): the field's value before the chevron, an option's label and description before the selected mark. The field and the option still announce the whole label. A `renderValue` or `renderItem` of your own sizes its text itself.
 

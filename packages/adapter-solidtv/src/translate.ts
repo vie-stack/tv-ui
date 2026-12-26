@@ -1,6 +1,6 @@
 import { merge, omit, runWithOwner, untrack } from "solid-js";
 import { easingToCss } from "@tv-ui/core";
-import type { Border, BoxProps, BoxStyle, BoxStyleSheet, HostLayout, ImageFit, Motion, TransitionProp } from "@tv-ui/base";
+import { themeSwitch, type Border, type BoxProps, type BoxStyle, type BoxStyleSheet, type HostLayout, type ImageFit, type Motion, type TransitionProp } from "@tv-ui/base";
 import type { ElementNode, NodeProps, NodeStyles } from "@solidtv/solid";
 
 const JUSTIFY = { start: "flexStart", center: "center", end: "flexEnd", "space-between": "spaceBetween" } as const;
@@ -94,7 +94,10 @@ export function toNodeTransition(transition: { [P in TransitionProp]?: Motion } 
   for (const key of Object.keys(transition)) {
     const motion = (transition as Record<string, Motion | undefined>)[key];
     if (!motion) continue;
-    out[key] = motion.easing === undefined ? { duration: motion.duration } : { duration: motion.duration, easing: easingToCss(motion.easing) };
+    const setting = motion.easing === undefined ? { duration: motion.duration } : { duration: motion.duration, easing: easingToCss(motion.easing) };
+    // Read at each write: a live theme's switch lands its colors at once.
+    if (key === "color") Object.defineProperty(out, key, { enumerable: true, get: () => (themeSwitch.on ? undefined : setting) });
+    else out[key] = setting;
   }
   return out as NodeProps["transition"];
 }

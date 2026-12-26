@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 import { externalTarget, isEditingText, openTextInput } from "./dom";
 import { desktopAdapter } from "./desktop";
@@ -111,4 +112,47 @@ test("desktop: the hidden input follows the caret in page pixels, and isEditingT
   handle.close();
   expect(isEditingText()).toBe(false);
   vi.unstubAllGlobals();
+});
+
+test("a text entry closed while an input method still builds a word gives that word first", () => {
+  const listeners = new Map<string, () => void>();
+  const el = {
+    style: {}, value: "", selectionStart: 5, selectionEnd: 5,
+    enterKeyHint: "",
+    setAttribute() {}, setSelectionRange() {}, focus() {}, blur() {}, remove() {}, removeEventListener() {},
+    addEventListener: (type: string, f: () => void) => void listeners.set(type, f),
+  };
+  const document = { createElement: () => el, body: { appendChild() {} }, addEventListener() {}, removeEventListener() {} };
+  Object.defineProperty(globalThis, "document", { value: document, configurable: true, writable: true });
+  const onInput = vi.fn();
+  const handle = openTextInput({ value: "", selectionStart: 0, selectionEnd: 0, onInput })!;
+  // A phone's keyboard then sends Enter from one line, never a line break.
+  expect(el.enterKeyHint).toBe("done");
+  listeners.get("compositionstart")!();
+  el.value = "hello";
+  listeners.get("input")!();
+  expect(onInput).toHaveBeenLastCalledWith("hello", 5, 5, true);
+  handle.close();
+  expect(onInput).toHaveBeenLastCalledWith("hello", 5, 5, false);
+  expect(onInput).toHaveBeenCalledTimes(2);
+
+  // What the app does with it is there at once: a Send button's press comes next, in the same event.
+  const [text, setText] = createSignal("");
+  const compose = () => {
+    const open = openTextInput({ value: "", selectionStart: 0, selectionEnd: 0, onInput: (value) => void setText(value) })!;
+    listeners.get("compositionstart")!();
+    el.value = "Xin chào";
+    return open;
+  };
+  compose().close();
+  expect(text()).toBe("Xin chào");
+
+  // A key of a real keyboard ends the word; the text it makes then goes in.
+  const open = compose();
+  open.update("no", 2, 2);
+  expect(el.value).toBe("Xin chào");
+  open.commit!();
+  open.update("Xin chào!", 9, 9);
+  expect(el.value).toBe("Xin chào!");
+  open.close();
 });

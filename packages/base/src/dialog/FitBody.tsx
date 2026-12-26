@@ -105,9 +105,18 @@ export function FitBody(props: FitBodyProps): Element {
     moved(v);
     return true;
   };
-  // Back at the top once it fits again.
-  createEffect(over, (on) => {
-    if (!on && untrack(y) !== 0) scrollTo(0);
+  // Back at the top once it fits again, however it is moved after that (a glide, an ease or a spring that ran as its
+  // content got shorter). Until it is there it stays cut to its place, never drawn over what is around the panel.
+  const astray = () => !over() && Math.abs(y()) >= 0.5;
+  createEffect(
+    () => (astray() ? y() : 0),
+    (at) => {
+      if (at !== 0) scrollTo(0);
+    },
+  );
+  // Fewer rows (or a larger room) that still scroll: back at its end when it was past where that is now.
+  createEffect(max, (end) => {
+    if (end > 0 && untrack(y) > end) scrollTo(end);
   });
   /** Whether `node` is in the content: an option of a menu open over it lies in its box, but in an overlay of its own. */
   const contains = (node: HostNode) => {
@@ -164,7 +173,7 @@ export function FitBody(props: FitBodyProps): Element {
       {/* The List clips (a list inside it with no height is then the List's to scroll, never its own), and so does
           the box around it: the adapter's scroll then ends the List at that box's end, never at the stage's with the
           List's inset from the stage's top kept after its content (the wheel and a fling stopped that far short). */}
-      <Box direction={over() ? undefined : "column"} x={over() ? -reach() : 0} y={-start()} width={inner()} height={view()} clip={over()}>
+      <Box direction={over() ? undefined : "column"} x={over() ? -reach() : 0} y={-start()} width={inner()} height={view()} clip={over() || astray()}>
         <HostList ref={setList} orientation="vertical" scroll="none" width={inner()} height={view()} y={scroll ? 0 : -y()} clip={over() && !!scroll}>
           <Box direction="column" width={inner()} padding={[padStart(), over() ? reach() : 0, padEnd(), over() ? reach() : 0]}>
             <FocusScope

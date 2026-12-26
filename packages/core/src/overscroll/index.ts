@@ -152,7 +152,12 @@ interface State {
 export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll<N> {
   const states = new Map<N, State>();
   const limit = platform.limit ?? OVERSCROLL_LIMIT;
-  const place = (node: N, s: State) => platform.scrollTo(node, s.o, s.edge + s.shown);
+  /**
+   * `at` inside the ends the list has now: one whose rows went (or whose view grew) while it springs back has its end
+   * nearer than where the pull began, and going to the old one would leave it scrolled past its content for good.
+   */
+  const inside = (node: N, s: State, at: number) => Math.min(maxScroll(platform.metrics(node, s.o)), Math.max(0, at));
+  const place = (node: N, s: State) => platform.scrollTo(node, s.o, (s.edge = inside(node, s, s.edge)) + s.shown);
   const halt = (s: State) => {
     s.stop?.();
     s.stop = undefined;
@@ -163,7 +168,7 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
   const finish = (node: N, s: State, at = s.edge) => {
     halt(s);
     states.delete(node);
-    platform.scrollTo(node, s.o, at);
+    platform.scrollTo(node, s.o, inside(node, s, at));
   };
   /** Which way out the end it is at lies: 1 its end, -1 its start. */
   const sideOf = (s: State) => (s.edge > 0 ? 1 : -1);
@@ -291,7 +296,7 @@ export function createOverscroll<N>(platform: OverscrollPlatform<N>): Overscroll
     settle() {
       states.forEach((s, node) => {
         finish(node, s);
-        platform.now?.(node, s.o, s.edge);
+        platform.now?.(node, s.o, inside(node, s, s.edge));
       });
     },
   };
