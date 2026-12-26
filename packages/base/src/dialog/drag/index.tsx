@@ -1,7 +1,7 @@
 // Drag to close: a pill at the top of a dialog or a sheet that a finger or the mouse drags down. Opt-in: `drag={dragToClose()}` from `@tv-ui/base/dialog/drag`; a dialog without it ships
 // none of it.
 import { createSignal, onCleanup, type Accessor, type Element } from "solid-js";
-import { focusFill, isTouch, roundRadius, type Color, type Easing } from "@tv-ui/core";
+import { focusFill, isTouch, roundRadius, rubberBand, type Color, type Easing } from "@tv-ui/core";
 import { keepSample, releaseVelocity, type DragSample } from "@tv-ui/core/scroll-bar";
 import { Box, Focusable, useFocusVisible, useHost, type HostAdapter, type HostNode, type HostPointerEvent, type HostPointerUpEvent, type Motion, type Padding } from "../../host";
 import { useProvidedTheme } from "../../theme";
@@ -37,6 +37,14 @@ export interface DragToCloseOptions {
    * square corners (`radius.full` 0) gets a square pill.
    */
   pill?: { width?: number; height?: number; radius?: number };
+  /**
+   * The dialog answers the whole drag, as a phone's own sheet does: the scrim fades with the panel on its way down and
+   * comes back with it, and a docked panel gives a little upwards. Default `false`: the scrim stays until it closes, and
+   * the panel goes no higher than its place.
+   */
+  elastic?: boolean;
+  /** With `elastic`: told how much of the scrim is left, 1 to 0, as a drag changes it, and the motion it changes with; for what an app dims itself. */
+  onScrim?: (left: number, motion: Motion) => void;
 }
 
 /** How far a flick carries: its speed (pixels per millisecond) times this many milliseconds. */
@@ -115,11 +123,18 @@ function grab(host: HostAdapter, c: DialogDragControl, o: DragToCloseOptions, un
   let press: { start: number; at: number; samples: DragSample[]; moved: boolean } | undefined;
   const [grabbing, setGrabbing] = createSignal(false);
   let closing = false;
+  const place = (at: number, motion: Motion) => {
+    if (!o.elastic) return c.move(at, motion);
+    const left = 1 - Math.min(1, Math.max(0, at) / Math.max(1, c.height() || threshold));
+    c.move(at, motion, left);
+    o.onScrim?.(left, motion);
+  };
+  const back = () => place(0, c.reduced() ? { duration: 0 } : SPRING);
   const close = (fall?: Motion) => {
     if (closing) return;
     closing = c.close(fall);
     // Kept open (onBeforeClose): back to its place.
-    if (!closing) c.move(0, c.reduced() ? { duration: 0 } : SPRING);
+    if (!closing) back();
   };
   // The point comes in the node's own coordinates, and the node moves with the panel: its place on
   // the stage, read the way the adapter read the point, gives the finger's. Without `bounds`, the
@@ -142,8 +157,9 @@ function grab(host: HostAdapter, c: DialogDragControl, o: DragToCloseOptions, un
     const y = e.y + top(press.at);
     keepSample(press.samples, { time: performance.now(), at: y });
     if (Math.abs(y - press.start) >= slop) press.moved = true;
-    press.at = Math.max(0, y - press.start);
-    c.move(press.at, { duration: 0 });
+    const by = y - press.start;
+    press.at = by < 0 && o.elastic ? rubberBand(by, c.give()) : Math.max(0, by);
+    place(press.at, { duration: 0 });
     return true;
   };
   const up = (e: HostPointerUpEvent) => {
@@ -158,7 +174,7 @@ function grab(host: HostAdapter, c: DialogDragControl, o: DragToCloseOptions, un
     if (!e.canceled && dragCloses(p.at, rested ? 0 : releaseVelocity(p.samples), threshold)) {
       return close(c.reduced() ? undefined : FALL);
     }
-    c.move(0, c.reduced() ? { duration: 0 } : SPRING);
+    back();
   };
   return { down, move, up, grabbing, close };
 }

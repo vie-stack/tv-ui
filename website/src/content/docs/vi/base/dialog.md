@@ -206,6 +206,8 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 | `color` | `Color` | `colors.border`, nếu không thì trắng 24% | Pill. |
 | `focusColor` | `Color` | màu nền focus của theme | Pill khi dải của nó có focus. |
 | `pill` | `{ width?: number; height?: number }` | `9 × spacing.xs` × `spacing.xs` (`36×4` desktop, `72×8` TV/điện thoại) | Kích thước pill theo pixel stage. |
+| `elastic` | `boolean` | `false` | Lớp phủ mờ dần theo tấm khi kéo xuống và đậm lại theo nó, và tấm gắn ở đáy nhích lên được một chút, như các tấm của điện thoại. Không có nó, lớp phủ giữ nguyên tới khi hộp thoại đóng. |
+| `onScrim` | `(left: number, motion: Motion) => void` | | Khi có `elastic`: cho biết lớp phủ còn bao nhiêu (1 đến 0) khi việc kéo làm nó đổi, để app tự làm tối phần của mình. |
 
 `dragCloses(distance, speed, threshold?)` là quy tắc nó dùng khi thả ra. Khi có pill, focus đầu tiên đi vào nội dung, không phải pill. Sheet cũng nhận `drag`: ở đâu pill của nó hiện (màn hình cảm ứng hoặc có chuột), nó thành bottom sheet bất kể `side`. Module này là opt-in: dialog không có `drag` thì không mang theo chút nào của nó.
 

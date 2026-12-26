@@ -45,3 +45,16 @@ export function dragLock(dx: number, dy: number, touch: boolean, scrolls: (axis:
   const other = axis === "vertical" ? "horizontal" : "vertical";
   return Math.abs(other === "vertical" ? dy : dx) > slop && scrolls(other) ? other : undefined;
 }
+
+/** How far past its end a drag may still move content (a carousel's track, a picture's swipe), as a share of what it is dragged (iOS's 0.55). */
+export const RUBBER_BAND = 0.55;
+
+/**
+ * How far content moves when dragged `over` pixels past its end in a view `size` long: less and less
+ * the further it goes, never more than `size` (a rubber band).
+ */
+export function rubberBand(over: number, size: number): number {
+  if (over === 0 || size <= 0) return 0;
+  const d = Math.abs(over);
+  return Math.sign(over) * size * (1 - 1 / ((d * RUBBER_BAND) / size + 1));
+}
