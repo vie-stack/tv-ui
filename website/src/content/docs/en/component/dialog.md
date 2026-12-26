@@ -264,7 +264,7 @@ const [open, setOpen] = createSignal(false);
 
 ### Motion
 
-The dialog fades in and grows from 96% to its size over the theme's `motion` (200 ms, ease-out), and the scrim (`colors.overlay`, black at 80% unless the theme sets it) fades in with it; closing runs the same in reverse (200 ms, ease-out, back to 96% as it fades), and the dialog takes no key or press while it leaves. `entrance` picks `"scale"` (the default), `"fade"`, `"slide"` (down a little as it fades) or `"none"`; `animated={false}` shows it at once:
+The dialog fades in and grows from 96% to its size over the theme's `motion` (200 ms, ease-out), and the scrim (`colors.overlay`, black at 80% unless the theme sets it) fades in in the same time, the panel's opacity ahead of it so that a light panel never goes dark on the way; closing runs the same in reverse (200 ms, back to 96% as it fades, the panel's opacity behind the scrim's), and the dialog takes no key or press while it leaves. `entrance` picks `"scale"` (the default), `"fade"`, `"slide"` (down a little as it fades) or `"none"`; `animated={false}` shows it at once:
 
 <tv-preview name="component/dialog/motion"></tv-preview>
 

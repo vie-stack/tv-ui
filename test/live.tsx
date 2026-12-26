@@ -19,6 +19,8 @@ export interface LiveProbe {
    * until `ready` (a font that loads late, or a renderer with time for one line a frame).
    */
   mountSlowText(ui: () => Element, gl: FakeGl, theme: ThemeTokens, options?: TextSkeletonOptions): SlowText;
+  /** How opaque the nodes `width` wide draw now, one in the other, in the tree `near` is in; undefined where there is none. */
+  alpha(near: HostNode, width: number): number | undefined;
   /** Whether text is drawn here: an adapter whose renderer needs a font file first has none to load. */
   text: boolean;
 }
@@ -402,7 +404,77 @@ export function runLive(name: string, probe: LiveProbe): void {
       unwatch();
     });
 
+    test("a docked dialog that starts before it was laid out comes up from the stage's edge, never from below it", async () => {
+      let host!: HostAdapter;
+      let inside: HostNode | undefined;
+      const [open, setOpen] = createSignal(false, { ownedWrite: true });
+      const drag = { touch: true, pointer: false, pill: () => <Box width={72} height={8} /> };
+      const ui = () => {
+        host = useHost();
+        return (
+          <Box width={1920} height={1080}>
+            <Dialog open={open()} drag={drag} padding={20} motion={{ duration: 200, easing: "ease-out" }}>
+              <Focusable ref={(n) => (inside = n)} label="Inside" width={560} height={300} />
+            </Dialog>
+          </Box>
+        );
+      };
+      const { frames } = await mount(ui);
+      const path: number[] = [];
+      const unwatch = host.frames!(() => void (inside && path.push(host.bounds!(inside).y)));
+      // A slow phone: its next frame, which measures the panel, comes after the dialog began to show.
+      vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 40));
+      setOpen(true);
+      await frames(600);
+      unwatch();
+      expect(path.at(-1)).toBeLessThan(800);
+      // From the edge: the content lies under it by the panel's own padding and pill at most.
+      for (const y of path) expect(y).toBeLessThan(1080 + 100);
+    });
+
     for (const reduced of [false, true]) {
+      test(`a light dialog over a light page never goes dark as it comes in over its scrim and leaves${reduced ? ", under reduced motion" : ""}`, async () => {
+        let host!: HostAdapter;
+        let panel: HostNode | undefined;
+        const [open, setOpen] = createSignal(false, { ownedWrite: true });
+        const ui = () => {
+          host = useHost();
+          return (
+            <ThemeProvider theme={{ ...lightTheme, motion: { ...lightTheme.motion, reduced } }}>
+              <Box width={1900} height={1080}>
+                <Dialog open={open()} width={600} height={300} color="#f0f0f0ff" scrim="#000000cc" entrance="scale" ref={(n: HostNode) => (panel = n)} motion={{ duration: 200, easing: "ease-out" }}>
+                  <Focusable label="Inside" width={560} height={160} />
+                </Dialog>
+              </Box>
+            </ThemeProvider>
+          );
+        };
+        const { frames } = await mount(ui);
+        let path: { panel: number; scrim: number; light: number }[] = [];
+        const unwatch = host.frames!(() => {
+          const [a, s] = panel ? [probe.alpha(panel, 600), probe.alpha(panel, 1920)] : [];
+          if (a === undefined || s === undefined) return;
+          // The white page under the scrim, and the panel over both.
+          path.push({ panel: a, scrim: s, light: (1 - a) * 255 * (1 - 0.8 * s) + a * 240 });
+        });
+        for (const on of [true, false]) {
+          path = [];
+          setOpen(on);
+          await frames(400);
+          // Both on their way at once, each one way only, in many frames.
+          expect(path.filter((f) => f.panel > 0 && f.panel < 1).length).toBeGreaterThan(5);
+          expect(path.filter((f) => f.scrim > 0 && f.scrim < 1).length).toBeGreaterThan(5);
+          for (const [i, f] of path.entries()) {
+            expect(f.light).toBeGreaterThan(225);
+            if (!i) continue;
+            const before = path[i - 1]!;
+            for (const key of ["panel", "scrim"] as const) expect((f[key] - before[key]) * (on ? 1 : -1)).toBeGreaterThan(-0.001);
+          }
+          if (on) expect(path.at(-1)).toMatchObject({ panel: 1, scrim: 1 });
+        }
+        unwatch();
+      });
+
       test(`a dialog whose content grows while it is open ${reduced ? "takes its new height at once under reduced motion" : "eases to its new height, from its middle, in every frame"}`, async () => {
         let host!: HostAdapter;
         let panel: HostNode | undefined;

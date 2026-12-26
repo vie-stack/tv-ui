@@ -264,7 +264,7 @@ const [open, setOpen] = createSignal(false);
 
 ### Chuyển động
 
-Dialog mờ dần vào và lớn dần từ 96% tới kích thước của nó theo `motion` của theme (200 ms, ease-out), lớp phủ (`colors.overlay`, đen 80% trừ khi theme đặt nó) mờ dần vào cùng lúc; khi đóng thì chạy ngược lại (200 ms, ease-out, thu về 96% trong lúc mờ đi), và trong lúc rời đi nó không nhận phím hay lần nhấn nào. `entrance` chọn `"scale"` (mặc định), `"fade"`, `"slide"` (trượt xuống một chút khi mờ dần) hoặc `"none"`; `animated={false}` hiện nó ngay lập tức:
+Dialog mờ dần vào và lớn dần từ 96% tới kích thước của nó theo `motion` của theme (200 ms, ease-out), lớp phủ (`colors.overlay`, đen 80% trừ khi theme đặt nó) mờ dần vào trong cùng thời gian, độ rõ của bảng đi trước nó để một bảng sáng không bị tối đi giữa chừng; khi đóng thì chạy ngược lại (200 ms, thu về 96% trong lúc mờ đi, độ rõ của bảng đi sau lớp phủ), và trong lúc rời đi nó không nhận phím hay lần nhấn nào. `entrance` chọn `"scale"` (mặc định), `"fade"`, `"slide"` (trượt xuống một chút khi mờ dần) hoặc `"none"`; `animated={false}` hiện nó ngay lập tức:
 
 <tv-preview name="component/dialog/motion"></tv-preview>
 

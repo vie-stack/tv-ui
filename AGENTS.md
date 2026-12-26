@@ -422,7 +422,11 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   outside closes it and goes on. Specs `modal:` in `test/features.tsx`.
 - Overlay motion: Dialog and AlertDialog (styled) fade in growing from 96% over the theme's `motion`
   (200 ms, ease-out), the scrim (`scrimColor`: `colors.overlay`, else black at 80%) fading with them,
-  and leave in reverse (200 ms ease-out back to 96%). A styled Sheet from a side comes in over 300 ms on
+  and leave in reverse (200 ms back to 96%). Over a scrim the opacities have curves of their own (`PANEL_IN`, `PANEL_OUT`, `SCRIM` in
+  `packages/base/src/dialog/Dialog.tsx`): the panel is opaque before the scrim is dark and fades after it, since both on one curve
+  showed the darkened page through a half-there light panel, a flash each way (spec "a light dialog over a light page never goes
+  dark…" in `test/live.tsx`); a docked one not measured yet starts at the stage's edge, never a stage lower ("a docked dialog that
+  starts before it was laid out…"). A styled Sheet from a side comes in over 300 ms on
   `[0.05, 0.7, 0.1, 1]` and leaves over 200 ms on `[0.3, 0, 0.8, 0.15]`, its scrim (`sheetScrimColor`:
   `colors.sheetOverlay`, else `colors.overlay`, else black at 60%) fading 200 ms `"ease-in-out"`: the
   optional `motion.sheet` token (`{ enter, exit, scrim? }`, `MotionToken`s in

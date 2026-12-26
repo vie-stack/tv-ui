@@ -21,6 +21,18 @@ import { numberToColor, type Color } from "@tv-ui/core";
 runLive("solidtv", {
   // The font is an MSDF atlas this test has none of.
   text: false,
+  alpha(near, width) {
+    type Drawn = { parent?: Drawn; children?: Drawn[]; width?: number; lng?: { alpha?: number } };
+    let root = near as unknown as Drawn;
+    while (root.parent) root = root.parent;
+    let alpha: number | undefined;
+    const visit = (node: Drawn) => {
+      if (node !== root && node.width === width) alpha = (alpha ?? 1) * (node.lng?.alpha ?? 1);
+      node.children?.forEach(visit);
+    };
+    visit(root);
+    return alpha;
+  },
   mount(ui, canvas, { motion: withMotion = true } = {}) {
     const options = { canvas, appWidth: 1920, appHeight: 1080, deviceLogicalPixelRatio: 1, devicePhysicalPixelRatio: 1, numImageWorkers: 0 };
     Config.rendererOptions = options;
