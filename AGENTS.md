@@ -468,7 +468,12 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   height and place step on the adapter's frame clock (`createElapsed`) from where they stand to the new
   height, centered from the middle and docked from the bottom, the panel clipping meanwhile; nothing runs
   at rest, and only the panel lays out per frame. Size app `dialog-resize`, the only one allowed to hold it
-  (`DIALOG_RESIZE` in `scripts/size-check.mjs`). Specs `a sheet comes in on its motion…` and `a dialog whose
+  (`DIALOG_RESIZE` in `scripts/size-check.mjs`). A body that scrolls reaches the title's edge; with
+  `headerFade={headerFade()}` (opt-in, `@tv-ui/component/dialog/header-fade`; Dialog, AlertDialog, Sheet) it ends in a fade a
+  little below it (`FitBody`'s `veil` over a shorter `bleed`), and rests where it rests without; the fade comes in with the scroll (`past`)
+  and a focused control is scrolled clear of it (`veilHeight`). `Fade`, in the same module, is the one definition of it (`fadeCover`,
+  flat at both ends, 2 pixels past the edge so no line of content shows there), for a page under a bar too (`edge`, `past`); specs "fit body: with
+  headerFade…", size app `dialog-header-fade` (`HEADER_FADE`). Specs `a sheet comes in on its motion…` and `a dialog whose
   content grows…` in `test/live.tsx` read the place in every frame on both real renderers. Drag to close is opt-in: `drag={dragToClose()}` from
   `@tv-ui/base/dialog/drag` (styled: `@tv-ui/component/dialog/drag`) docks a Dialog, AlertDialog
   or Sheet at the stage's bottom on a phone or a tablet (core's `isTouch`), and

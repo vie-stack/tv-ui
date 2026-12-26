@@ -42,6 +42,10 @@
       "types": "./dist/dialog/drag/index.d.ts",
       "import": "./dist/dialog/drag/index.js"
     },
+    "./dialog/header-fade": {
+      "types": "./dist/dialog/header-fade/index.d.ts",
+      "import": "./dist/dialog/header-fade/index.js"
+    },
     "./dialog/resize": {
       "types": "./dist/dialog/resize/index.d.ts",
       "import": "./dist/dialog/resize/index.js"

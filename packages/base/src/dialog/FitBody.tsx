@@ -36,6 +36,13 @@ export interface FitBodyProps {
    * panel's edge, and rests that far in from them at its ends. Default `[0, 0]`.
    */
   bleed?: [number, number];
+  /**
+   * Drawn from the view's top edge while it scrolls, in place of the content's hard edge there (the styled panel's
+   * `headerFade`): `height` is the `bleed` above the room, `past` how far the content has scrolled. Default none.
+   */
+  veil?: (size: { width: () => number; height: () => number; past: () => number }) => Element;
+  /** How tall the veil is: a focused control is scrolled clear of it. Default the `bleed` alone. */
+  veilHeight?: number;
   /** Space between its children. Default 0. */
   gap?: number;
   /** Pixels per Up or Down while a body of text holds the focus. Default 80. */
@@ -140,13 +147,14 @@ export function FitBody(props: FitBodyProps): Element {
     const top = padStart() + at;
     const room = props.room!;
     const r = reach();
+    const above = Math.max(r, props.veil ? (props.veilHeight ?? 0) - start() : 0);
     const off = y() + start();
-    if (top - r < off || n.height + 2 * r > room) {
-      const to = top - r - start();
+    if (top - above < off || n.height + above + r > room) {
+      const to = top - above - start();
       scrollTo(top + n.height + r - start() <= room ? 0 : to, true);
     } else if (top + n.height + r > off + room) {
       const to = top + n.height + r - room - start();
-      scrollTo(top - r - start() >= max() ? max() : to, true);
+      scrollTo(top - above - start() >= max() ? max() : to, true);
     }
   };
   // After every focus change (the bounds are read once the focus has moved).
@@ -194,6 +202,11 @@ export function FitBody(props: FitBodyProps): Element {
       {/* Over the view: the text's focus stop, the bar or the thumb. */}
       {over() && (
         <Box x={0} y={0} width={props.width + gutter()} height={props.room}>
+          {props.veil && (
+            <Box x={-reach()} y={-start()}>
+              {props.veil({ width: inner, height: start, past: y })}
+            </Box>
+          )}
           {!controls() && (
             <Focusable
               x={0}

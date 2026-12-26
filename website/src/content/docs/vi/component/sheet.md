@@ -289,6 +289,7 @@ Mọi prop của [Sheet base](/base/sheet#props) đều được nhận (`side`,
 | `title` | `string` | | Tiêu đề; cũng được đọc lên. Theo độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó). |
 | `description` | `string` | | Văn bản dưới tiêu đề, rộng hết phần trong của khung (chỉ tiêu đề chừa chỗ cho nút ×); cũng được đọc lên. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
+| `headerFade` | `HeaderFade` | | Làm mờ dần nội dung cuộn ở ngay dưới phần đầu: `headerFade()` từ `@tv-ui/component/dialog/header-fade` (xem [Khoảng trống dưới tiêu đề](/components/dialog#khoảng-trống-dưới-tiêu-đề)). Chỉ đọc một lần. |
 | `icon` | `Element` | | Trước tiêu đề. |
 | `children` | `Element` | | Phần thân. |
 | `footer` | `Element` | | Các nút ở dưới cùng. |

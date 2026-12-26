@@ -105,6 +105,16 @@ export function CloseButton(props: { label?: string; onPress?: () => void }) {
   );
 }
 
+/** A fade of a scrolling panel's content under its header: `headerFade()` from `@tv-ui/component/dialog/header-fade`. */
+export interface HeaderFade {
+  /** How far the content reaches into the gap under the header. */
+  height: (theme: ThemeTokens) => number;
+  /** How far the fade goes from there: over the content too, which a focused control is scrolled clear of. */
+  length: (theme: ThemeTokens) => number;
+  /** Draws it. `height`: that part of the gap; `past`: how far the content has scrolled. */
+  draw: (size: { width: () => number; height: () => number; past: () => number }) => Element;
+}
+
 export interface PanelProps {
   title?: string;
   description?: string;
@@ -138,6 +148,11 @@ export interface PanelProps {
    * through the gap to the header and the footer, resting that far in at its ends. Default 0.
    */
   gutter?: number;
+  /**
+   * A body that scrolls fades out a little below the header, so nothing comes near the title: `headerFade()` from
+   * `@tv-ui/component/dialog/header-fade`. Default none: it scrolls up to the header's edge.
+   */
+  headerFade?: HeaderFade;
   /** What the scrolling body announces when it takes focus. */
   bodyLabel?: string;
   /**
@@ -254,7 +269,9 @@ export function Panel(props: PanelProps) {
               width={props.width}
               room={bodyRoom()}
               gutter={props.gutter}
-              bleed={[hasHeader() ? theme.spacing.md : (props.gutter ?? 0), footHeight() > 0 ? Math.max(theme.spacing.md, props.footerGap ?? theme.spacing.md) : (props.gutter ?? 0)]}
+              bleed={[hasHeader() ? Math.min(theme.spacing.md, props.headerFade?.height(theme) ?? theme.spacing.md) : (props.gutter ?? 0), footHeight() > 0 ? Math.max(theme.spacing.md, props.footerGap ?? theme.spacing.md) : (props.gutter ?? 0)]}
+              veil={hasHeader() ? props.headerFade?.draw : undefined}
+              veilHeight={props.headerFade?.length(theme)}
               gap={theme.spacing.sm}
               reach={ringReach(theme)}
               label={props.bodyLabel ?? props.title}
