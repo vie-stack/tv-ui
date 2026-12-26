@@ -1982,6 +1982,23 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       expect(value()).toBe(5);
     });
 
+    spec("a NumberInput's onEditingChange tells when typing begins, and its end after the kept value", async () => {
+      const said: unknown[] = [];
+      const { root, key, keyDown, focus } = await mount(() => (
+        <Box width={800} height={200}>
+          <NumberInput label="Copies" defaultValue={30} min={5} onValueChange={(v) => said.push(v)} onEditingChange={(on) => said.push(on)} width={300} height={60} fontSize={20} />
+        </Box>
+      ));
+      await focus(root.children()[0]!.children()[1]!);
+      expect(said).toEqual([]);
+      await key("enter");
+      expect(said).toEqual([true]);
+      for (const name of ["Backspace", "Backspace", "3"]) await keyDown(name);
+      await keyDown("Enter");
+      // 3 is under the minimum: the end keeps 5, then tells that typing is over.
+      expect(said.slice(-3)).toEqual([3, 5, false]);
+    });
+
     spec("an OtpInput: typed digits fill its cells; Backspace goes back", async () => {
       const [code, setCode] = createSignal("");
       const { root, keyDown, focus, focused } = await mount(() => (

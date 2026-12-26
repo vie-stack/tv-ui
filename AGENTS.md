@@ -1295,6 +1295,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   meanwhile commits the word first (`TextInputHandle.commit`), then edits. So an app may
   rewrite the value (to capitals): letters show as they are typed and only what is committed is rewritten. The one-line entry has `enterkeyhint="done"`:
   without it Android's keyboard breaks a line in it and sends no Enter.
+- A Number Input's `onEditingChange` tells when typing begins and, after the kept value's `onValueChange`, when it has ended:
+  an app that applies a number at once waits for the end. Spec "a NumberInput's onEditingChange…" in `test/conformance.tsx`.
 - A Number Input centers its number between its buttons through the Input's `textAlign: "center"`
   (a one-line text only, and only while it fits): the Input shifts its text, caret, selection, handles
   and `origin` together and takes the shift off pointer points, so `indexAt` stays exact.

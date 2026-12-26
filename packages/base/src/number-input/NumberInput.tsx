@@ -259,7 +259,7 @@ export interface NumberInputProps
     NumberFieldProps,
     OmitProps<
       InputProps,
-      "value" | "defaultValue" | "onValueChange" | "format" | "allow" | "pattern" | "inputMode" | "onEditingChange" | "onPaste" | "multiline" | "masked"
+      "value" | "defaultValue" | "onValueChange" | "format" | "allow" | "pattern" | "inputMode" | "onPaste" | "multiline" | "masked"
     > {
   /** The − and + buttons either side of the field. Default `true`. */
   steppers?: boolean;
@@ -271,6 +271,8 @@ export interface NumberInputProps
   stepperLabels?: [decrease: string, increase: string];
   /** Opt-in horizontal drag-to-scrub feature (`numberScrub()` from `@tv-ui/base/number-input/scrub`). Read once. */
   scrub?: NumberScrubFeature;
+  /** Called when typing in the field begins, and once it has ended and the value was kept in range (after its `onValueChange`). */
+  onEditingChange?: (editing: boolean) => void;
   /** Where the number sits between the buttons. Default `"center"`. */
   textAlign?: "start" | "center";
 }
@@ -363,6 +365,10 @@ export function NumberInput(props: NumberInputProps): Element {
       <Input
         {...rest}
         {...number.input}
+        onEditingChange={(on) => {
+          number.input.onEditingChange(on);
+          props.onEditingChange?.(on);
+        }}
         textAlign={props.textAlign ?? "center"}
         extensions={[...number.input.extensions, ...scrubExtensions, ...(props.extensions ?? [])]}
         width={fieldWidth()}

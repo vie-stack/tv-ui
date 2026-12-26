@@ -202,6 +202,7 @@ export function NumberInput(props: NumberInputProps): Element {
           onEditingChange={(on) => {
             setEditing(on);
             number.input.onEditingChange(on);
+            props.onEditingChange?.(on);
           }}
           onFocusChange={(on) => {
             onFocus(on);
