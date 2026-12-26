@@ -51,6 +51,10 @@
       "types": "./dist/pull-to-refresh/index.d.ts",
       "import": "./dist/pull-to-refresh/index.js"
     },
+    "./line-break": {
+      "types": "./dist/line-break/index.d.ts",
+      "import": "./dist/line-break/index.js"
+    },
     "./scroll-bar": {
       "types": "./dist/scroll-bar/index.d.ts",
       "import": "./dist/scroll-bar/index.js"

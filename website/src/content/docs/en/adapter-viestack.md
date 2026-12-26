@@ -145,6 +145,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | `focusVisible` | `@tv-ui/adapter-solidtv/focus-visible` | `@tv-ui/adapter-viestack/focus-visible` |
 | `fixedFocus`, `onFocusPlace`, `slideMask` (a focus mask) | `@tv-ui/adapter-solidtv/fixed-focus` | `@tv-ui/adapter-viestack/fixed-focus` |
 | `truncate` (text cut after every character that fits) | `@tv-ui/adapter-solidtv/truncate` | `@tv-ui/adapter-viestack/truncate` |
+| `lineBreaks` (Chinese, Japanese and Thai wrap, with no space to wrap at) | `@tv-ui/adapter-solidtv/line-breaks` | `@tv-ui/adapter-viestack/line-breaks` |
 | `textSkeleton` (bars in the place of text not drawn yet: [Text skeleton](/docs/text-skeleton)) | `@tv-ui/adapter-solidtv/text-skeleton`: while a font loads | `@tv-ui/adapter-viestack/text-skeleton`: while lines wait to be drawn |
 | `scrollPastEnd` (fixed focus to the last item) | `@tv-ui/adapter-solidtv/scroll-past-end` | `@tv-ui/adapter-viestack/scroll-past-end` |
 | `scrollMargin` (room around the focused row) | `@tv-ui/adapter-solidtv/scroll-margin` | `@tv-ui/adapter-viestack/scroll-margin` |

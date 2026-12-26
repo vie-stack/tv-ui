@@ -75,6 +75,7 @@ export const FEATURES = [
   "scrollPastEnd",
   "scrollMargin",
   "truncate",
+  "lineBreaks",
   "springScroll",
   "overscroll",
   "overscrollTouch",
@@ -110,6 +111,7 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   scrollPastEnd: "scroll-past-end",
   scrollMargin: "scroll-margin",
   truncate: "truncate",
+  lineBreaks: "line-breaks",
   springScroll: "spring-scroll",
   overscroll: "overscroll",
   overscrollTouch: "overscroll",
@@ -9763,6 +9765,41 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
     spec("truncate: text that fits is not cut, and truncate=\"word\" keeps the renderer's cut", async () => {
       expect((await cutText("Short title", 600, 1)).shown).toBe("Short title");
       expect((await cutText("A Charlie Brown Christmas", 260, 1, { truncate: "word" })).shown).toBe("A Charlie Brown Christmas");
+    });
+
+    spec("lineBreaks: Chinese, Japanese and Thai wrap at the width with no space to wrap at, with and without maxLines; other text is left alone", async () => {
+      const texts = {
+        zh: "这部电影讲述一位老船长的故事，他最后一次出海。请打开字幕，然后重新播放。",
+        ja: "この映画は古い港町の物語です。字幕を表示して、もう一度ご覧ください。",
+        th: "ภาพยนตร์เรื่องนี้ เล่าเรื่องของกัปตันเรือที่ออกทะเลเป็นครั้งสุดท้าย",
+      };
+      const vi = "Phim kể về một thuyền trưởng già. Bật phụ đề rồi xem lại.";
+      const nodes: Record<string, HostNode> = {};
+      let measure: (s: string) => number = () => 0;
+      const Lines = () => {
+        const m = useMeasureText();
+        measure = (s) => m(s, { fontSize: 30 });
+        return Object.entries({ ...texts, vi }).map(([name, text]) => [
+          <Text ref={(n) => (nodes[name] = n)} width={180} fontSize={30}>{text}</Text>,
+          <Text ref={(n) => (nodes[`${name} cut`] = n)} width={180} maxLines={2} fontSize={30}>{text}</Text>,
+        ]);
+      };
+      const a = await mount(() => <Box width={800} height={400}><Lines /></Box>, ["truncate", "lineBreaks"]);
+      await a.layout();
+      for (const [name, text] of Object.entries(texts)) {
+        const lines = a.text(nodes[name]!).split("\n");
+        expect(lines.length).toBeGreaterThan(2);
+        for (const line of lines) {
+          expect(measure(line)).toBeLessThanOrEqual(180);
+          expect("、。，").not.toContain(line[0]);
+        }
+        expect(lines.join("").replace(/ /g, "")).toBe(text.replace(/ /g, ""));
+        const cut = a.text(nodes[`${name} cut`]!).split("\n");
+        expect(cut.length).toBe(2);
+        expect(cut[0]).toBe(lines[0]);
+        expect(cut[1]!.endsWith(ELLIPSIS)).toBe(true);
+      }
+      expect(a.text(nodes["vi"]!)).toBe(vi);
     });
 
     spec("desktop: Focusable cursor overrides pointer on hover, and useCursor holds and releases a drag cursor", async () => {
