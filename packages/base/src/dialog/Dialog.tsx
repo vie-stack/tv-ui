@@ -1,7 +1,7 @@
 import { children, createEffect, createMemo, createSignal, omit, untrack, type Element } from "solid-js";
 import { centerRect, type CloseReason, type DisclosureProps } from "@tv-ui/core/overlay";
 import type { Color, Easing } from "@tv-ui/core";
-import { type OmitProps, Box, useViewport, type HostLayout, type HostNode, type Motion, type Padding } from "../host";
+import { type OmitProps, Box, animationFrames, useHost, useViewport, type HostLayout, type HostNode, type Motion, type Padding } from "../host";
 import { useReducedMotion } from "../motion";
 import { Layer, OverlayProvider, createDisclosure, createPresence, firstHostNode, type LayerProps, type OverlayControl } from "../overlay";
 
@@ -334,6 +334,30 @@ export function Dialog(props: DialogProps): Element {
   const shown = () => state.presence.shown();
   const entrance = () => (!props.motion ? "none" : state.reduced() ? "fade" : docked ? "dock" : (props.entrance ?? "fade"));
   const motion = () => props.motion ?? { duration: 0 };
+  // A docked panel's place follows its height at once and only its offset is eased, so it waits just past the stage's
+  // edge, unseen, until its height is known and a frame left it as it was (content that measures itself in turn); then
+  // its motion is set, and in the update after it comes up. Once up it stays so until it is unmounted.
+  const [rise, setRise] = createSignal<"wait" | "set" | "up">(untrack(shown) || !docked ? "up" : "wait");
+  if (docked) {
+    const host = useHost();
+    const frames = host.frames ? host.frames.bind(host) : animationFrames;
+    createEffect(
+      () => (!state.presence.mounted() ? 0 : rise() === "wait" ? (shown() && rect().height) || 0 : rise() === "set" ? "up" : undefined),
+      (next) => {
+        if (next === 0) setRise("wait");
+        else if (next === "up") setRise("up");
+        else if (next !== undefined) {
+          let count = 0;
+          const stop = frames(() => {
+            if (++count < 2) return;
+            stop();
+            setRise("set");
+          });
+          return stop;
+        }
+      },
+    );
+  }
   /** The panel comes and goes by its opacity, over a scrim. */
   const fades = () => props.scrim !== false && (entrance() === "fade" || entrance() === "scale" || entrance() === "slide");
   const fade = (): Motion => (fades() ? { duration: motion().duration, easing: state.entered() ? PANEL_OUT : PANEL_IN } : motion());
@@ -351,12 +375,12 @@ export function Dialog(props: DialogProps): Element {
     if (!shown() && d.dismiss) return d.y + drop();
     const e = entrance();
     // Not measured yet, a docked panel has no height and stands at the stage's edge already: it never starts lower.
-    const from = shown() ? 0 : e === "slide" ? -40 : e === "dock" ? rect().height : 0;
+    const from = shown() && (e !== "dock" || rise() === "up") ? 0 : e === "slide" ? -40 : e === "dock" ? rect().height : 0;
     return from + d.y;
   };
   const transition = () => {
     const e = entrance();
-    const own = e === "none" ? undefined : { alpha: fade(), scale: motion(), y: motion() };
+    const own = e === "none" ? undefined : { alpha: fade(), scale: motion(), ...((e !== "dock" || rise() !== "wait") && { y: motion() }) };
     const d = state.drag();
     const exit = d.motion ? (d.dismiss && !docked ? { y: d.motion, alpha: d.motion } : { y: d.motion }) : undefined;
     return own || exit || props.transition ? { ...own, ...exit, ...props.transition } : undefined;

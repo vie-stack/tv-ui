@@ -404,33 +404,63 @@ export function runLive(name: string, probe: LiveProbe): void {
       unwatch();
     });
 
-    test("a docked dialog that starts before it was laid out comes up from the stage's edge, never from below it", async () => {
-      let host!: HostAdapter;
-      let inside: HostNode | undefined;
-      const [open, setOpen] = createSignal(false, { ownedWrite: true });
-      const drag = { touch: true, pointer: false, pill: () => <Box width={72} height={8} /> };
-      const ui = () => {
-        host = useHost();
-        return (
-          <Box width={1920} height={1080}>
-            <Dialog open={open()} drag={drag} padding={20} motion={{ duration: 200, easing: "ease-out" }}>
-              <Focusable ref={(n) => (inside = n)} label="Inside" width={560} height={300} />
-            </Dialog>
-          </Box>
-        );
-      };
-      const { frames } = await mount(ui);
-      const path: number[] = [];
-      const unwatch = host.frames!(() => void (inside && path.push(host.bounds!(inside).y)));
-      // A slow phone: its next frame, which measures the panel, comes after the dialog began to show.
-      vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 40));
-      setOpen(true);
-      await frames(600);
-      unwatch();
-      expect(path.at(-1)).toBeLessThan(800);
-      // From the edge: the content lies under it by the panel's own padding and pill at most.
-      for (const y of path) expect(y).toBeLessThan(1080 + 100);
-    });
+    // How a docked panel gets its height: before it shows, after (a slow phone: its next frame comes later), or
+    // short at first and whole only once its content was measured in turn (a dialog that fits its body).
+    for (const measured of ["at once", "late", "short at first"] as const) {
+      test(`a docked dialog measured ${measured} slides up from the stage's edge and back down, never from below it`, async () => {
+        let host!: HostAdapter;
+        let inside: HostNode | undefined;
+        const [open, setOpen] = createSignal(false, { ownedWrite: true });
+        const drag = { touch: true, pointer: false, pill: () => <Box width={72} height={8} /> };
+        const Body = () => {
+          onCleanup(() => (inside = undefined));
+          // Each height is known once the one before it was laid out.
+          const [tall, setTall] = createSignal(measured === "short at first" ? 60 : 300, { ownedWrite: true });
+          return (
+            <Box direction="column" width={560} onLayout={(l) => void (l.height > 0 && tall() < 300 && setTall(tall() + 120))}>
+              <Focusable ref={(n) => (inside = n)} label="Inside" width={560} height={60} />
+              <Box width={560} height={tall() - 60} />
+            </Box>
+          );
+        };
+        const ui = () => {
+          host = useHost();
+          return (
+            <Box width={1920} height={1080}>
+              <Dialog open={open()} drag={drag} padding={20} motion={{ duration: 400, easing: "ease-in-out" }}>
+                <Body />
+              </Dialog>
+            </Box>
+          );
+        };
+        const { frames } = await mount(ui);
+        let path: number[] = [];
+        const unwatch = host.frames!(() => void (inside && path.push(host.bounds!(inside).y)));
+        if (measured === "late") vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => setTimeout(() => cb(performance.now()), 40));
+        // Twice: the second time it knows its height from the first.
+        for (const on of [true, false, true, false]) {
+          path = [];
+          setOpen(on);
+          // On its way out it is read until just before it goes, 400 ms after.
+          await frames(on ? 800 : 380);
+          const seen = path;
+          if (!on) await frames(200);
+          // From the edge: the content lies under it by the panel's own padding and pill at most.
+          for (const y of seen) expect(y).toBeLessThan(1080 + 100);
+          const rest = on ? seen.at(-1)! : seen[0]!;
+          expect(rest).toBeLessThan(800);
+          // On its way in many frames, each one way, none far from the one before.
+          expect(new Set(seen.filter((y) => y > rest + 10 && y < 1070)).size).toBeGreaterThan(3);
+          const ways = seen.filter((y) => y < 1070);
+          for (let i = 1; i < ways.length; i++) {
+            const step = (ways[i]! - ways[i - 1]!) * (on ? -1 : 1);
+            expect(step).toBeGreaterThan(-1);
+            expect(step).toBeLessThan(250);
+          }
+        }
+        unwatch();
+      });
+    }
 
     for (const reduced of [false, true]) {
       test(`a light dialog over a light page never goes dark as it comes in over its scrim and leaves${reduced ? ", under reduced motion" : ""}`, async () => {
