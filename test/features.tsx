@@ -46,6 +46,7 @@ import { focusMask } from "@tv-ui/component/list/focus-mask";
 import { Link as StyledLink, linkBleed, linkReach } from "@tv-ui/component/link";
 import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as StyledBadge, Dialog as StyledDialog, Menu as StyledMenu, Popover as StyledPopover, Progress as StyledProgress, Select as StyledSelect, Sheet as StyledSheet, Slider as StyledSlider, Spinner as StyledSpinner, Switch as StyledSwitch, ThemeProvider } from "@tv-ui/component";
 import { dragToClose as styledDragToClose } from "@tv-ui/component/dialog/drag";
+import { headerFade } from "@tv-ui/component/dialog/header-fade";
 import { ELLIPSIS, PRESS_DELAY, focusRing, noRing, revealReach, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
 import { Select as SelectField } from "@tv-ui/component";
 import { ContextMenu } from "@tv-ui/component/context-menu";
@@ -2127,6 +2128,85 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       // runs past that edge is no part of it.
       expect(1080 - (a.drawn(rows[19]!).y + 100)).toBeCloseTo(darkTheme.spacing.lg, 0);
       cleanup();
+    });
+
+    spec("fit body: with headerFade the content of a dialog that scrolls ends in a fade below its title, and rests where it rests without", async () => {
+      const open = async (rows: number, faded: boolean) => {
+        let first: HostNode | undefined;
+        let size: { width: () => number; height: () => number; past: () => number } | undefined;
+        const fade = headerFade();
+        const ui = () => (
+          <ThemeProvider theme={darkTheme}>
+            <Box width={1920} height={1080}>
+              <StyledDialog open animated={false} title="Settings" width={800} headerFade={faded ? { ...fade, draw: (s) => ((size = s), fade.draw(s)) } : undefined}>
+                <List orientation="vertical" width={700}>
+                  {Array.from({ length: rows }, (_, i) => (
+                    <Focusable ref={(n) => i || (first = n)} label={`Row ${i}`} width={700} height={100} />
+                  ))}
+                </List>
+              </StyledDialog>
+            </Box>
+          </ThemeProvider>
+        );
+        const a = await mount(ui, ["overlay", "focusScope", "scroll"]);
+        await a.wait(50);
+        // Twice: the panel lays out again once it measured its body.
+        await a.layout();
+        await a.layout();
+        await a.wait(50);
+        let cut: HostNode | null | undefined = first;
+        while (cut && !a.clips(cut)) cut = a.host().parentNode!(cut);
+        const y = a.drawn(first!).y;
+        const seen = { y, above: cut ? y - a.drawn(cut).y : 0, fade: size && [size.width() > 700, size.height(), size.past()] };
+        cleanup();
+        return seen;
+      };
+      const [plain, faded, short] = [await open(20, false), await open(20, true), await open(2, true)];
+      const { sm, md } = darkTheme.spacing;
+      expect([plain.above, plain.fade]).toEqual([md, undefined]);
+      expect([faded.above, faded.fade]).toEqual([sm, [true, sm, 0]]);
+      expect(faded.y).toBeCloseTo(plain.y, 0);
+      // It fits: nothing is drawn.
+      expect(short.fade).toBeUndefined();
+    });
+
+    spec("fit body: with headerFade a focused control is scrolled clear of the fade, which comes in with the scroll", async () => {
+      const rows: HostNode[] = [];
+      let past: (() => number) | undefined;
+      const fade = headerFade();
+      const a = await mount(
+        () => (
+          <ThemeProvider theme={darkTheme}>
+            <Box width={1920} height={1080}>
+              <StyledDialog open animated={false} title="Settings" width={800} headerFade={{ ...fade, draw: (s) => ((past = s.past), fade.draw(s)) }}>
+                <List orientation="vertical" width={700} scroll="none">
+                  {Array.from({ length: 20 }, (_, i) => (
+                    <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={700} height={100} />
+                  ))}
+                </List>
+              </StyledDialog>
+            </Box>
+          </ThemeProvider>
+        ),
+        ["overlay", "focusScope", "scroll"],
+      );
+      await a.wait(50);
+      await a.layout();
+      await a.layout();
+      await a.wait(50);
+      expect(past!()).toBe(0);
+      const rest = a.drawn(rows[0]!).y;
+      a.host().focus(rows[15]!);
+      await a.wait(400);
+      expect(past!()).toBeGreaterThan(0);
+      a.host().focus(rows[6]!);
+      await a.wait(400);
+      // Its top is where the fade ends, or below: the view starts `spacing.sm` over the first row's place at rest.
+      const { sm, lg } = darkTheme.spacing;
+      expect(a.drawn(rows[6]!).y).toBeGreaterThanOrEqual(rest - sm + lg + sm - 1);
+      a.host().focus(rows[0]!);
+      await a.wait(400);
+      expect(past!()).toBeCloseTo(0, 0);
     });
 
     spec("fit body: without the adapter's scroll the body moves its content itself, so the keys still bring each focused control into view", async () => {

@@ -143,6 +143,8 @@ const DIALOG_DRAG = /\/dialog\/drag\//;
 // A dialog's eased height: only the app named for it (dialog-resize) may hold it; a Dialog without
 // `resize` must not.
 const DIALOG_RESIZE = /\/dialog\/resize\//;
+// A scrolling panel's fade under its title: only the app named for it (dialog-header-fade) may hold it.
+const HEADER_FADE = /\/dialog\/header-fade\//;
 // The Tabs' sliding indicator: only the app named for it (tabs-indicator) may hold it; a Tabs bar
 // without `indicator` must not.
 const TABS_INDICATOR = /\/tabs\/indicator\//;
@@ -436,6 +438,10 @@ for (const file of apps) {
   if (name !== "dialog-drag") {
     const held = r.modules.filter((m) => DIALOG_DRAG.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains drag to close it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (name !== "dialog-header-fade") {
+    const held = r.modules.filter((m) => HEADER_FADE.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the dialog's header fade it does not import:\n    ${held.join("\n    ")}`);
   }
   if (name !== "dialog-resize") {
     const held = r.modules.filter((m) => DIALOG_RESIZE.test(m.replaceAll("\\", "/")));

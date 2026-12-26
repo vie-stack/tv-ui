@@ -289,6 +289,7 @@ Every [base Sheet](/base/sheet#props) prop is accepted (`side`, `size`, `open`, 
 | `title` | `string` | | The heading; also announced. In the theme's title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face). |
 | `description` | `string` | | Text under the title, over the panel's whole inner width (only the title makes room for the × button); also announced. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Where the header's title and description sit; `"center"` centers them across the full header width. |
+| `headerFade` | `HeaderFade` | | Fades a body that scrolls out a little below the header: `headerFade()` from `@tv-ui/component/dialog/header-fade` (see [A gap under the title](/components/dialog#a-gap-under-the-title)). Read once. |
 | `icon` | `Element` | | Before the title. |
 | `children` | `Element` | | The body. |
 | `footer` | `Element` | | Buttons along the bottom. |

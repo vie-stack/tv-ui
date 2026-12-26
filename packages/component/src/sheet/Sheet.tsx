@@ -2,7 +2,7 @@ import { omit, untrack, type Element } from "solid-js";
 import { borderWidth } from "@tv-ui/core";
 import { type OmitProps, Sheet as BaseSheet, useViewport, type SheetProps as BaseSheetProps, type HostNode, type Padding } from "@tv-ui/base";
 import { useTheme } from "../theme";
-import { Panel, scrimColor, sheetScrimColor } from "../overlay";
+import { Panel, scrimColor, sheetScrimColor, type HeaderFade } from "../overlay";
 
 export type { SheetPull } from "@tv-ui/base";
 
@@ -18,6 +18,11 @@ export interface SheetProps extends OmitProps<BaseSheetProps, "children" | "scri
   description?: string;
   /** Where the header's title and description sit. Default `"start"`. */
   titleAlign?: "start" | "center";
+  /**
+   * Content that scrolls fades out a little below the header, so nothing comes near the title: `headerFade()` from
+   * `@tv-ui/component/dialog/header-fade`. Default none: it scrolls up to the header's edge. Read once.
+   */
+  headerFade?: HeaderFade;
   icon?: Element;
   children?: Element;
   /** Buttons along the bottom. */
@@ -53,7 +58,7 @@ export function Sheet(props: SheetProps) {
   // The panel's first focus: its body, else its footer, else its header.
   let first: (() => HostNode | null) | undefined;
   const viewport = useViewport();
-  const rest = omit(props, "title", "description", "titleAlign", "icon", "children", "footer", "footerAlign", "closeButton", "closeLabel", "bodyHeight", "bodyLabel", "scrim", "animated", "padding");
+  const rest = omit(props, "title", "description", "titleAlign", "headerFade", "icon", "children", "footer", "footerAlign", "closeButton", "closeLabel", "bodyHeight", "bodyLabel", "scrim", "animated", "padding");
   // With drag to close: docked at the bottom; the pill strip takes the place of the top padding, the
   // pill close above the title.
   const docked = untrack(() => !!props.drag && (props.drag.touch || props.drag.pointer));
@@ -86,6 +91,7 @@ export function Sheet(props: SheetProps) {
         title={props.title}
         description={props.description}
         titleAlign={props.titleAlign}
+        headerFade={props.headerFade}
         icon={props.icon}
         closeButton={props.closeButton ?? true}
         closeLabel={props.closeLabel}

@@ -2,7 +2,7 @@ import { omit, untrack, type Element } from "solid-js";
 import { borderWidth } from "@tv-ui/core";
 import { type OmitProps, useViewport, Dialog as BaseDialog, type DialogProps as BaseDialogProps, type HostNode, type Padding } from "@tv-ui/base";
 import { useTheme } from "../theme";
-import { Panel, scrimColor } from "../overlay";
+import { Panel, scrimColor, type HeaderFade } from "../overlay";
 
 export type DialogSize = "sm" | "md" | "lg";
 
@@ -13,6 +13,11 @@ export interface DialogProps extends OmitProps<BaseDialogProps, "children" | "sc
   description?: string;
   /** Where the header's title and description sit. Default `"start"`. */
   titleAlign?: "start" | "center";
+  /**
+   * Content that scrolls fades out a little below the header, so nothing comes near the title: `headerFade()` from
+   * `@tv-ui/component/dialog/header-fade`. Default none: it scrolls up to the header's edge. Read once.
+   */
+  headerFade?: HeaderFade;
   /** Before the title: an icon, a status mark. */
   icon?: Element;
   /** The body. */
@@ -54,6 +59,7 @@ export function Dialog(props: DialogProps) {
     "title",
     "description",
     "titleAlign",
+    "headerFade",
     "icon",
     "children",
     "footer",
@@ -99,6 +105,7 @@ export function Dialog(props: DialogProps) {
         title={props.title}
         description={props.description}
         titleAlign={props.titleAlign}
+        headerFade={props.headerFade}
         icon={props.icon}
         closeButton={props.closeButton ?? true}
         closeLabel={props.closeLabel}
