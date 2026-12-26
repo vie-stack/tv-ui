@@ -109,6 +109,18 @@ export interface ThemeTokens {
    * state thickens a border or draws a second one beside it.
    */
   borderWidth?: number;
+  /**
+   * How tall the frame of a one-line field (Input, Number Input, Select) is at least, its text centered top to
+   * bottom. Optional: without it, and for a text line that needs more, the frame is the line and
+   * `spacing.xs` above and below it. A multi-line Input has the same room above its first line and below its last.
+   */
+  fieldHeight?: number;
+  /**
+   * The room between an Input's frame and its text (or its `prefix` and `suffix`) on the left and on the
+   * right, whatever the Input's `size`, one-line or multi-line. Optional: without it, `spacing.sm`
+   * (`spacing.md` for a `lg` one). A Number Input's buttons stay where they are.
+   */
+  fieldInset?: number;
   radius: { sm: number; md: number; lg: number; full: number };
   spacing: {
     xs: number;

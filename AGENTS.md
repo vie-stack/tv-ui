@@ -1282,6 +1282,11 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `fieldFocusWidth(theme)`: the focus ring without a `borderWidth`, else its own border recolored
   `colors.ring` at that width, so a hairline theme (the desktop themes set 1) never thickens a
   border or draws a second one on focus or hover.
+- The optional `fieldHeight` token gives every one-line field (Input, Number Input, Select) a frame at least that tall, its text
+  centered (`fieldPadding(theme, lineHeight)`, core's `focus-look.ts`); a multi-line Input has the same room above its first line and below its last. The kit's themes
+  leave it out. An app sets it once in its theme (as tall as the buttons beside its
+  fields: `controlHeight`), never a height per screen. The optional `fieldInset` is the same for the room at both sides of an Input's text (one-line and
+  multi-line; without it `spacing.sm`, `lg` `spacing.md`); a Number Input's buttons keep their place. Test "the theme's fieldHeight…" in `packages/component/src/input/Input.test.tsx`.
 - An input method's word in progress (an Android keyboard, Vietnamese typing) is drawn in an Input also when its `value`
   is controlled (`composed` in `packages/base/src/input/createTextField.ts`); the value changes, and `onValueChange`
   hears it, once the word is committed, which leaving the field and Enter (before `onSubmit`) do too (`openTextInput`'s `close`, flushed, so a

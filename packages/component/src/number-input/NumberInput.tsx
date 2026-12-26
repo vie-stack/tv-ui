@@ -1,5 +1,5 @@
 import { createSignal, omit, untrack, type Element } from "solid-js";
-import { withAlpha, focusRing, noRing, borderWidth, fieldFocusWidth } from "@tv-ui/core";
+import { withAlpha, focusRing, noRing, borderWidth, fieldFocusWidth, fieldPadding } from "@tv-ui/core";
 import {
   Box,
   Focusable,
@@ -67,7 +67,7 @@ export function NumberInput(props: NumberInputProps): Element {
   const size = () => props.size ?? "md";
   const type = () => theme.typography[size()];
   const small = () => theme.typography.sm;
-  const padY = () => theme.spacing.xs;
+  const padY = () => fieldPadding(theme, type().lineHeight);
   const padX = () => theme.spacing.xs;
   const button = () => type().lineHeight;
   const width = () => props.width ?? 360;

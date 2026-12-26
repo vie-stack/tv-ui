@@ -124,6 +124,8 @@ Hai theme dùng chung mọi thứ trừ màu sắc.
 | `focus.pressAlpha` | không đặt: control đang bị nhấn giữ nguyên alpha. Đặt nó (giữ cao hơn hẳn mức 0.4 của trạng thái vô hiệu hóa) để cả control mờ đi trong lúc ngón tay nhấn. |
 | `colors.pressed` | không đặt: lần nhấn ngả về phía foreground hoặc background, như hover. Đặt nó để có màu khi nhấn riêng của ứng dụng (chẳng hạn một lớp tối trong theme sáng); control đang có focus giữ nguyên nền focus. |
 | `borderWidth` | không đặt: khung (ô nhập, menu, popover, hộp thoại, sheet, các biến thể viền) dày 2 pixel và ô nhập đang focus vẽ vòng focus. Các theme desktop đặt 1: khung là đường mảnh, và ô nhập đang focus chỉ đổi viền sang `colors.ring`, nên focus và hover không bao giờ làm viền dày lên hay thêm viền thứ hai. |
+| `fieldHeight` | không đặt: khung của ô nhập một dòng (Input, Number Input, Select) cao bằng dòng chữ cộng `spacing.xs` ở trên và dưới. Khi đặt, khung cao ít nhất bằng giá trị này và chữ nằm giữa, nên ứng dụng cho mọi ô nhập cùng một chiều cao (ví dụ bằng nút bên cạnh). Input nhiều dòng chừa cùng khoảng ấy ở trên dòng đầu và dưới dòng cuối. |
+| `fieldInset` | không đặt: chữ trong Input cách khung `spacing.sm` (cỡ `lg` là `spacing.md`), hai bên bằng nhau. Khi đặt, khoảng cách hai bên bằng giá trị này, cho cả Input một dòng và nhiều dòng. Các nút của Number Input giữ nguyên chỗ. |
 | `caret` | không đặt: con trỏ nhấp nháy 500 ms mỗi pha. Đặt `caret: { blink: false }` để con trỏ đứng yên trong mọi [Input](/components/input#nhấp-nháy-con-trỏ). `caret.width` (mặc định 3) và `caret.color` (mặc định `colors.ring`) tạo kiểu cho nó; các theme desktop đặt con trỏ 1 pixel màu `colors.foreground`. |
 
 | Màu | `darkTheme` | `lightTheme` |
