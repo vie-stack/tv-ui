@@ -10,6 +10,7 @@ import { Box, Button, Carousel, CarouselContent, CarouselItem, Focusable, FocusS
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
 import { tabsIndicator } from "@tv-ui/base/tabs/indicator";
+import { tabsIndicator as styledTabsIndicator } from "@tv-ui/component/tabs/indicator";
 import { CardGrid } from "@tv-ui/block/grid";
 import { Card } from "@tv-ui/block/card";
 import { HeroBanner } from "@tv-ui/block/hero";
@@ -44,7 +45,7 @@ import { createRouter } from "@solidjs/router";
 import { RankRail, useRankLayout, type RankLayout } from "@tv-ui/block/rank-rail";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
 import { Link as StyledLink, linkBleed, linkReach } from "@tv-ui/component/link";
-import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as StyledBadge, Dialog as StyledDialog, Menu as StyledMenu, Popover as StyledPopover, Progress as StyledProgress, Select as StyledSelect, Sheet as StyledSheet, Slider as StyledSlider, Spinner as StyledSpinner, Switch as StyledSwitch, ThemeProvider } from "@tv-ui/component";
+import { IMAGE_RING_OVERLAP, darkTheme, lightTheme, desktopDarkTheme, Badge as StyledBadge, Dialog as StyledDialog, Menu as StyledMenu, Popover as StyledPopover, Progress as StyledProgress, Select as StyledSelect, Sheet as StyledSheet, Slider as StyledSlider, Spinner as StyledSpinner, Switch as StyledSwitch, Tabs as StyledTabs, ThemeProvider } from "@tv-ui/component";
 import { dragToClose as styledDragToClose } from "@tv-ui/component/dialog/drag";
 import { ELLIPSIS, PRESS_DELAY, focusRing, noRing, revealReach, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
 import { Select as SelectField } from "@tv-ui/component";
@@ -4536,6 +4537,38 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(a.active(refs[1]!)).toBe(false);
       expect(a.fill(refs[1]!)).toBe("#ffffffff");
       cleanup();
+    });
+
+    spec("press: a tab over a sliding indicator shows the press fill before the finger lifts, and with pressFill off none", async () => {
+      for (const pressFill of [undefined, true, false]) {
+        const inner: HostNode[] = [];
+        const ui = () => (
+          <ThemeProvider theme={darkTheme}>
+            <Box width={1920} height={1080}>
+              <StyledTabs
+                variant="segmented"
+                indicator={styledTabsIndicator()}
+                pressFill={pressFill}
+                items={[{ value: "a", label: "Home" }, { value: "b", label: "My list" }]}
+                defaultValue="a"
+                tab={() => <Box ref={(n) => inner.push(n)} width={200} height={40} />}
+              />
+            </Box>
+          </ThemeProvider>
+        );
+        const a = await mount(ui, ["focusScope", "overlay", "touch"]);
+        await a.layout();
+        const tab = a.host().parentNode!(inner[1]!)!;
+        const rest = a.fill(tab);
+        const b = a.drawn(inner[1]!);
+        await a.touchStart(b.x + 100, b.y + 20);
+        await a.wait(PRESS_DELAY + 16);
+        expect(a.active(tab)).toBe(true);
+        if (pressFill !== false) expect(a.fill(tab)).not.toBe(rest);
+        else expect(a.fill(tab)).toBe(rest);
+        await a.touchEnd(b.x + 100, b.y + 20);
+        cleanup();
+      }
     });
 
     spec("press: a finger's press darkens a card's picture under a black shade, in a dark and a light theme, and the mouse never does", async () => {

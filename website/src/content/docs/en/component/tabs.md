@@ -175,6 +175,7 @@ Every [base Tabs](/base/tabs#props) prop except `tabStyle`, `fontFamily`, `fontS
 | `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the tab to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |
 | `maxTabWidth` | `number` | | A tab's widest; a longer label is cut short with an ellipsis. |
 | `indicator` | `TabsIndicatorFeature` | | `tabsIndicator()` from `@tv-ui/component/tabs/indicator`: the selected look slides from tab to tab instead of jumping (see [Sliding indicator](#sliding-indicator)). Read once. |
+| `pressFill` | `boolean` | `true` | With a sliding indicator, `false` leaves a finger's press to the indicator's slide: the tab shows no press fill. Without an indicator the fill always shows. |
 
 ## States
 

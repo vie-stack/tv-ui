@@ -1849,6 +1849,8 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
 
 ### Tabs indicator
 
+- A finger's press over a sliding indicator shows the press fill, as every control; the styled Tabs' `pressFill={false}`
+  leaves it to the slide.
 - The selected tab's look switches at once by default. `indicator={tabsIndicator()}` (base
   `@tv-ui/base/tabs/indicator`, styled re-export `@tv-ui/component/tabs/indicator`) draws it once,
   behind the tabs, and slides it (`x`, `y`, `width`, `height` transitions on one box) to the new tab
