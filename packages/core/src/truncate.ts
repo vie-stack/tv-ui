@@ -16,13 +16,21 @@ export const ELLIPSIS = "…";
 const TRAILING = /\s+$/;
 
 /**
+ * Where a line may end besides at a space: `breaksIn` of `@tv-ui/core/line-break` once an adapter's opt-in
+ * `lineBreaks` extension set it, for the scripts that write none (Chinese, Japanese, Thai). Offsets from 0 up,
+ * or `null` for a text that breaks at spaces alone.
+ */
+export const lineRules: { breaks: ((text: string) => number[] | null) | null } = { breaks: null };
+
+/**
  * Where the first line of `s` (one paragraph, no `\n`) ends at `width`: after the last whole word
  * that fits, or, when its first word alone is wider, after the characters of it that fit (one at
  * least). Never inside a character: an accent stays on its letter and an emoji whole.
  */
 function lineEnd(s: string, width: number, measure: (text: string) => number): number {
-  let end = 0;
-  for (let at = s.indexOf(" "); at > 0 && measure(s.slice(0, at)) <= width; at = s.indexOf(" ", at + 1)) end = at;
+  const breaks = lineRules.breaks?.(s);
+  let end = breaks ? breaks[fit(s, breaks, (head) => measure(head.replace(TRAILING, "")) <= width)]! : 0;
+  if (!breaks) for (let at = s.indexOf(" "); at > 0 && measure(s.slice(0, at)) <= width; at = s.indexOf(" ", at + 1)) end = at;
   if (end > 0) return end;
   const stops = boundaries(s);
   return stops[
