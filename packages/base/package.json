@@ -38,6 +38,10 @@
       "types": "./dist/context-menu/index.d.ts",
       "import": "./dist/context-menu/index.js"
     },
+    "./swipe-row": {
+      "types": "./dist/swipe-row/index.d.ts",
+      "import": "./dist/swipe-row/index.js"
+    },
     "./ad-slot": {
       "types": "./dist/ad-slot/index.d.ts",
       "import": "./dist/ad-slot/index.js"

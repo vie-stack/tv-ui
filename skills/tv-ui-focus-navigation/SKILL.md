@@ -485,6 +485,11 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   `overscroll` on, the pull takes a page's top first (`pullHooks.take` under adapter-solidtv, an earlier
   pointer layer under adapter-viestack) and overscroll keeps its end. Specs `pull to refresh:` in
   `test/features.tsx`; state machine in `packages/core/src/pull-to-refresh/pull-to-refresh.test.ts`.
+- A swipe row (`SwipeRow`, `@tv-ui/base/swipe-row`, styled `@tv-ui/component/swipe-row`) takes its own press: a mostly
+  sideways drag moves it aside over an action, a mostly vertical one is the list's. The keys do the same: Right opens
+  it with the focus on the action, Left and Back close it and give the row the focus, Delete does the action. One row
+  is open at a time; a press elsewhere, a scroll or the focus leaving closes it. Specs `swipe row:` in
+  `test/features.tsx`.
 - The hover look: under a theme and once `usePointer` runs (it sets the look, so an app without a
   pointer carries none of its code), base `Focusable` adds to a style sheet without its own `$hover` the
   theme's `focus.hover`, else core's `hoverFill`: the background changes alone, the fill (`color`) tinted
