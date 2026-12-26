@@ -200,7 +200,7 @@ Các mục (`MenuEntry`):
 
 Mọi mục còn nhận `icon` (một glyph trước nhãn), `hint`, `description`, `disabled`, `destructive` (vẽ bằng `destructiveColor`) và `id`.
 
-`MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (màu nền), `focusColor` và `focusTextColor` (mục đang focus), `hoverColor` và `destructiveHoverColor` (mục dưới con trỏ: mặc định là dáng hover của theme, không có gì khi không có theme), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, và các dấu `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): một glyph của font, hoặc một hàm `(color) => Element` để vẽ dấu.
+`MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (màu nền), `focusColor` và `focusTextColor` (mục đang focus), `hoverColor` và `destructiveHoverColor` (mục dưới con trỏ: mặc định là dáng hover của theme, không có gì khi không có theme), `disabledAlpha` (độ mờ của mục bị vô hiệu hoá, 1; menu có sẵn dáng dùng 0.4), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, và các dấu `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): một glyph của font, hoặc một hàm `(color) => Element` để vẽ dấu.
 
 ### `createMenuTrigger(options?)`
 
@@ -217,7 +217,7 @@ Mọi mục còn nhận `icon` (một glyph trước nhãn), `hint`, `descriptio
 
 ## Trạng thái
 
-`MenuItemState` của một mục (cho `item`): `focused`, `disabled`, `checked` (mục đang được chọn, hoặc menu con đang mở) và `level` (0 cho menu, 1 cho menu con của nó). Mục đang focus được vẽ bằng `focusColor`; mục bị vô hiệu hoá bị bỏ qua.
+`MenuItemState` của một mục (cho `item`): `focused`, `disabled`, `checked` (mục đang được chọn, hoặc menu con đang mở) và `level` (0 cho menu, 1 cho menu con của nó). Mục đang focus được vẽ bằng `focusColor`; mục bị vô hiệu hoá bị bỏ qua và vẽ theo `disabledAlpha`.
 
 ## Focus và phím remote
 

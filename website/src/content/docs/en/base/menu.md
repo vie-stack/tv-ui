@@ -200,7 +200,7 @@ Entries (`MenuEntry`):
 
 Every item also takes `icon` (a glyph before the label), `hint`, `description`, `disabled`, `destructive` (drawn in `destructiveColor`) and `id`.
 
-`MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (the fill), `focusColor` and `focusTextColor` (the focused item), `hoverColor` and `destructiveHoverColor` (the item under the pointer: by default the theme's hover look, none without a theme), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, and the marks `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): a glyph of the font, or a function `(color) => Element` that draws one.
+`MenuLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedTextColor`, `destructiveColor`, `color` (the fill), `focusColor` and `focusTextColor` (the focused item), `hoverColor` and `destructiveHoverColor` (the item under the pointer: by default the theme's hover look, none without a theme), `disabledAlpha` (a disabled item's opacity, 1; the styled menu's is 0.4), `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `separatorColor`, and the marks `checkMark`, `radioMark`, `submenuMark` (`"✓"`, `"●"`, `"›"`): a glyph of the font, or a function `(color) => Element` that draws one.
 
 ### `createMenuTrigger(options?)`
 
@@ -217,7 +217,7 @@ Every item also takes `icon` (a glyph before the label), `hint`, `description`, 
 
 ## States
 
-An item's `MenuItemState` (for `item`): `focused`, `disabled`, `checked` (a checked item, or a submenu that is open) and `level` (0 for the menu, 1 for its submenu). The focused item is drawn in `focusColor`; a disabled one is skipped and drawn as it is.
+An item's `MenuItemState` (for `item`): `focused`, `disabled`, `checked` (a checked item, or a submenu that is open) and `level` (0 for the menu, 1 for its submenu). The focused item is drawn in `focusColor`; a disabled one is skipped and drawn at `disabledAlpha`.
 
 ## Focus and remote keys
 

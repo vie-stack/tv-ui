@@ -33,7 +33,7 @@ const MARK = 14;
 /**
  * A menu's look in `theme`: a surface card with the theme's border, the focused item in the
  * theme's focus fill; the item under the pointer takes the theme's hover look, a destructive one
- * a faint `destructive`.
+ * a faint `destructive`; a disabled one is dimmed, as a disabled button.
  */
 export function menuLook(theme: ThemeTokens): MenuLook {
   const c = theme.colors;
@@ -50,6 +50,8 @@ export function menuLook(theme: ThemeTokens): MenuLook {
     color: c.surface,
     focusColor: focusFill(theme).fill,
     focusTextColor: focusFill(theme).ink,
+    // As every disabled control of the kit.
+    disabledAlpha: 0.4,
     border: { width: borderWidth(theme), color: c.border },
     radius: theme.radius.lg,
     padding: theme.spacing.xs,

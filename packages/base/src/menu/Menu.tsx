@@ -123,6 +123,8 @@ export interface MenuLook {
   hoverColor?: Color;
   /** The fill of a destructive item under the pointer. Default `hoverColor`. */
   destructiveHoverColor?: Color;
+  /** The opacity of a disabled item, 0 to 1. Default 1. */
+  disabledAlpha?: number;
   border?: { width: number; color: Color };
   /** Default 12. */
   radius?: number;
@@ -510,7 +512,12 @@ function OpenMenu(props: MenuProps): Element {
                               // A style sheet, so the pointer's hover look reaches the item: the look's own fill, else the theme's.
                               const hover = (item().destructive && look().destructiveHoverColor) || look().hoverColor;
                               const color = state().focused ? (look().focusColor ?? "#3b82f6ff") : "#00000000";
-                              return hover ? { color, $hover: { color: hover } } : { color };
+                              const dimmed = look().disabledAlpha;
+                              return {
+                                color,
+                                ...(hover && { $hover: { color: hover } }),
+                                ...(state().disabled && dimmed !== undefined && { $disabled: { alpha: dimmed } }),
+                              };
                             })()}
                             disabled={state().disabled}
                             states={{ $pressed: state().checked }}
