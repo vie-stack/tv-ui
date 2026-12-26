@@ -32,6 +32,7 @@ import { CardPlace, GridSkeleton, HeroSkeleton, RailSkeleton, SearchSkeleton, Ti
 import { TitleDetail, detailLogoSize } from "@tv-ui/block/title-detail";
 import { Dialog } from "@tv-ui/base/dialog";
 import { PullToRefresh, type PullPhase } from "@tv-ui/base/pull-to-refresh";
+import { SwipePad } from "@tv-ui/base/swipe-pad";
 import { SwipeRow } from "@tv-ui/base/swipe-row";
 import { Link } from "@tv-ui/base/link";
 import { linkMenu } from "@tv-ui/base/link/menu";
@@ -10384,6 +10385,50 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         await a.touchEnd(500, 600 - css / 0.4);
         expect(index(), `${css} CSS pixels`).toBe(item);
       }
+      cleanup();
+    });
+
+    spec("swipe pad: a finger's swipe steps by its distance and never scrolls the page, its rest repeats until it lifts, a tap and OK press", async () => {
+      const log: string[] = [];
+      let page: HostNode | undefined;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List ref={(n) => (page = n)} orientation="vertical" width={1920} height={1080} scroll="edge">
+            <SwipePad width={1000} height={600} label="Pad" autofocus onStep={(way, repeat) => log.push(repeat ? `${way}+` : way)} onPress={() => log.push("press")} onPoint={(at) => at || log.push("off")} />
+            {Array.from({ length: 12 }, (_, i) => (
+              <Button width={400} height={150} label={`b${i}`} />
+            ))}
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["overlay", "scroll", "dragScroll", "touch", "focusScope", "focusVisible"]);
+      await a.layout();
+      const offset = () => a.host().listState!(page!)!.offset;
+      await a.touchStart(500, 400);
+      for (const y of [380, 340, 300, 250, 200]) await a.touchMove(505, y, 20);
+      // 200 pixels up: one for the first 24, the others 64 apart.
+      expect(log).toEqual(["up", "up", "up"]);
+      expect(Math.abs(offset())).toBe(0);
+      await a.wait(500);
+      expect(log.slice(3)).toEqual(["up+"]);
+      await a.touchEnd(505, 200);
+      const held = log.length;
+      await a.wait(1500);
+      expect(log.slice(held - 1)).toEqual(["off"]);
+      expect(Math.abs(offset())).toBe(0);
+      log.length = 0;
+      await a.touchStart(500, 300);
+      await a.touchEnd(503, 302);
+      expect(log).toEqual(["press", "off"]);
+      log.length = 0;
+      await a.touchStart(500, 300);
+      await a.touchMove(560, 300, 20);
+      await a.touchCancel(560, 300);
+      await a.wait(1500);
+      expect(log).toEqual(["right", "off"]);
+      log.length = 0;
+      await a.key("Enter");
+      expect(log).toEqual(["press"]);
       cleanup();
     });
 
