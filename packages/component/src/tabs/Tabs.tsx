@@ -60,6 +60,11 @@ export interface TabsProps
    * `tabsIndicator()` from `@tv-ui/component/tabs/indicator`. Read once. Default none.
    */
   indicator?: StyledTabsIndicatorFeature;
+  /**
+   * With a sliding `indicator`, `false` leaves a finger's press to the indicator's slide: the tab shows no press fill.
+   * Default `true`: the fill other controls show. Without an indicator the fill always shows.
+   */
+  pressFill?: boolean;
 }
 
 /**
@@ -127,6 +132,8 @@ export function Tabs(props: TabsProps) {
     alpha: 1,
     border: { width: !slides && variant() === "outline" && s.selected ? borderWidth(theme) : 0, color: variant() === "outline" ? c.border : c.ring },
     $focus: fills() ? { scale: theme.focus.scale } : { scale: theme.focus.scale, border: focusRing(theme) },
+    // `pressFill={false}`: a press answers with the indicator's slide alone.
+    ...(slides && props.pressFill === false ? { $active: {} } : undefined),
     $disabled: { alpha: 0.4 },
   });
   const fullWidth = (item: TabItem) => Math.ceil(measure(item.label, { fontFamily: theme.typography.fontFamily, fontSize: text().fontSize }));
@@ -169,7 +176,7 @@ export function Tabs(props: TabsProps) {
     item.badge === undefined
       ? 0
       : theme.spacing.xs + 2 * theme.spacing.xs + measure(String(item.badge), { fontFamily: theme.typography.fontFamily, fontSize: theme.typography.sm.fontSize });
-  const rest = omit(props, "variant", "size", "maxTabWidth", "tab", "focusStyle", "indicator");
+  const rest = omit(props, "variant", "size", "maxTabWidth", "tab", "focusStyle", "indicator", "pressFill");
   const indicator = untrack(() => props.indicator);
   // The bar's look through getters, in a merge made once: a theme that changes (`liveTheme`) restyles it in place.
   const segmented = () => variant() === "segmented";

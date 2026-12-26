@@ -175,6 +175,7 @@ Nhận mọi prop của [Tabs của base](/base/tabs#props) trừ `tabStyle`, `f
 | `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền tab thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |
 | `maxTabWidth` | `number` | | Chiều rộng tối đa của một tab; nhãn dài hơn bị cắt bằng dấu ba chấm. |
 | `indicator` | `TabsIndicatorFeature` | | `tabsIndicator()` từ `@tv-ui/component/tabs/indicator`: giao diện đang chọn trượt từ tab này sang tab kia thay vì nhảy (xem [Chỉ báo trượt](#chỉ-báo-trượt)). Đọc một lần. |
+| `pressFill` | `boolean` | `true` | Khi có chỉ báo trượt, `false` để chỉ báo trượt trả lời cú ấn của ngón tay: tab không hiện nền ấn. Không có chỉ báo thì nền ấn luôn hiện. |
 
 ## Trạng thái
 
