@@ -188,7 +188,7 @@ Up and Down select; the buttons point up and down, and the dots stand beside the
 
 ### Carousel
 
-Every base [Carousel](/base/carousel#carousel) prop (`count`, `selected`, `defaultSelected`, `onSelectedChange`, `orientation`, `loop`, `autoplay`, `pauseOnFocus`, `label`, `itemLabel`, `onPress`, `autofocus`), plus:
+Every base [Carousel](/base/carousel#carousel) prop (`count`, `selected`, `defaultSelected`, `onSelectedChange`, `orientation`, `loop`, `rubberBand`, `autoplay`, `pauseOnFocus`, `label`, `itemLabel`, `onPress`, `autofocus`), plus:
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -231,7 +231,7 @@ While the pointer is in use under an adapter that hides the focus look (`focusVi
 
 ## Mouse and pointer
 
-Hover a button or a dot to mark it and click it. Drag or swipe the viewport: on release it settles on the nearest item, and a flick, or a drag past a fifth of an item (50 CSS pixels at most), moves at least one. Tap an item to select it, the selected one to press it. The wheel steps through the items.
+Hover a button or a dot to mark it and click it. Drag or swipe the viewport: on release it settles on the nearest item, and a flick, or a drag past a fifth of an item (50 CSS pixels at most), moves at least one. Past the first or the last item (without `loop`) it springs back; with `rubberBand` it gives less and less on the way. Tap an item to select it, the selected one to press it. The wheel steps through the items.
 
 ## Accessibility
 

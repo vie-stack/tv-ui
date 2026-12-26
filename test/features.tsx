@@ -10100,6 +10100,50 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("carousel: dragged past its first or last item the track follows the finger and springs back; with rubberBand it gives less and less", async () => {
+      for (const rubberBand of [true, false]) {
+        const [index, setIndex] = createSignal(0);
+        let first: HostNode | undefined;
+        const ui = () => (
+          <Carousel count={2} selected={index()} onSelectedChange={setIndex} rubberBand={rubberBand} width={1000} height={400} autofocus>
+            <CarouselContent width={1000} height={400} motion={false}>
+              <CarouselItem ref={(n: HostNode) => (first = n)} />
+              <CarouselItem />
+            </CarouselContent>
+          </Carousel>
+        );
+        const a = await mount(ui, ["overlay", "scroll", "dragScroll", "touch"]);
+        await a.layout();
+        const at = () => a.drawn(first!).x || 0;
+        const pull = async (from: number, to: number) => {
+          await a.touchStart(from, 200);
+          await a.touchMove(from + (to - from) / 2, 200, 100);
+          await a.touchMove(to, 200, 100);
+          return at();
+        };
+        const start = await pull(300, 700);
+        if (!rubberBand) expect(start).toBeCloseTo(400);
+        else {
+          expect(start).toBeGreaterThan(100);
+          expect(start).toBeLessThan(250);
+        }
+        await a.wait(200);
+        await a.touchEnd(700, 200);
+        expect([index(), at()]).toEqual([0, 0]);
+        if (rubberBand) {
+          setIndex(1);
+          await a.layout();
+          const end = await pull(700, 300);
+          expect(end).toBeLessThan(-1100);
+          expect(end).toBeGreaterThan(-1250);
+          await a.wait(200);
+          await a.touchEnd(300, 200);
+          expect([index(), at()]).toEqual([1, -1000]);
+        }
+        cleanup();
+      }
+    });
+
     spec("carousel: a finger's tap that jitters up to 10 CSS pixels presses the item, never drags the track; a drag taken back presses nothing; a swipe selects the next", async () => {
       const [index, setIndex] = createSignal(0);
       const log: string[] = [];
