@@ -71,6 +71,9 @@ export const revealReach = (theme: ThemeTokens): number => ringReach(theme) + RE
 /** The theme's frame border width: `borderWidth`, else 2. */
 export const borderWidth = (theme: ThemeTokens): number => theme.borderWidth ?? 2;
 
+/** The room above and below a one-line field's text, `lineHeight` tall: `spacing.xs`, or more to fill the theme's `fieldHeight`. */
+export const fieldPadding = (theme: ThemeTokens, lineHeight: number): number => Math.max(theme.spacing.xs, ((theme.fieldHeight ?? 0) - lineHeight) / 2);
+
 /** A frame's border in the theme: {@link borderWidth} wide in `color` (default `colors.border`). */
 export const frameBorder = (theme: ThemeTokens, color: Color = theme.colors.border): RingBorder => ({ width: borderWidth(theme), color });
 

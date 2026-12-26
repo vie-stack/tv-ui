@@ -76,6 +76,9 @@ import {
   ColorPicker as StyledColorPicker,
   Button as StyledButton,
   Dialog as StyledDialog,
+  Input as StyledInput,
+  NumberInput as StyledNumberInput,
+  Select as StyledSelect,
   Image as StyledImage,
   Tabs as StyledTabs,
   Tag as StyledTag,
@@ -1994,6 +1997,37 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       await keyDown("Backspace");
       expect(code()).toBe("1");
       expect(focused()).toBe("Code, one-time code, 1 of 4 entered, 1");
+    });
+
+    spec("a theme's fieldHeight and fieldInset give every field that room, and a multi-line one's first line the same; without them the fields keep their own", async () => {
+      const walk = (n: ProbeNode): ProbeNode[] => [n, ...n.children().flatMap(walk)];
+      const fields = async (tokens: { fieldHeight?: number; fieldInset?: number }) => {
+        const { root, settle } = await mount(() => (
+          <ThemeProvider theme={{ ...darkTheme, ...tokens }}>
+            <Box width={800} height={600}>
+              <StyledInput width={300} />
+              <StyledNumberInput width={300} />
+              <StyledSelect items={["a", "b"]} width={300} />
+              <StyledInput width={300} multiline rows={2} />
+            </Box>
+          </ThemeProvider>
+        ));
+        await settle();
+        const sizes = (key: "width" | "height") => root.children().map((n) => walk(n).map((c) => c.style(key)).filter((v): v is number => typeof v === "number"));
+        // The frame is the tallest box of a field with no label.
+        return { heights: sizes("height").map((all) => Math.max(...all)), widths: sizes("width") };
+      };
+      const own = await fields({});
+      const set = await fields({ fieldHeight: 90, fieldInset: 40 });
+      const line = darkTheme.typography.md.lineHeight;
+      const room = 2 * darkTheme.spacing.xs;
+      expect(own.heights).toEqual([line + room, line + room, line + room, 2 * line + room]);
+      expect(set.heights).toEqual([90, 90, 90, line + 90]);
+      // An Input's text has what its frame leaves between the insets.
+      for (const i of [0, 3]) {
+        expect(own.widths[i]).toContain(300 - 2 * darkTheme.spacing.sm);
+        expect(set.widths[i]).toContain(300 - 2 * 40);
+      }
     });
 
     spec("a Keyboard: Up and Down go to the key under the center, a layout switch keeps focus in place, keys type into the bound Input", async () => {

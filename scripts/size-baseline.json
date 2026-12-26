@@ -8,16 +8,16 @@
     "gzip": 9172
   },
   "plain-component": {
-    "min": 47730,
-    "gzip": 17480
+    "min": 47834,
+    "gzip": 17523
   },
   "plain-viestack": {
-    "min": 52696,
-    "gzip": 20125
+    "min": 52803,
+    "gzip": 20178
   },
   "app-back-button": {
-    "min": 68537,
-    "gzip": 24417
+    "min": 69168,
+    "gzip": 24656
   },
   "app-fps": {
     "min": 36255,
@@ -36,20 +36,20 @@
     "gzip": 10528
   },
   "app-router": {
-    "min": 66152,
-    "gzip": 23624
+    "min": 66781,
+    "gzip": 23851
   },
   "app-setup": {
     "min": 26291,
     "gzip": 10196
   },
   "app-solidtv": {
-    "min": 72615,
-    "gzip": 26363
+    "min": 72692,
+    "gzip": 26410
   },
   "app-viestack": {
-    "min": 90362,
-    "gzip": 33710
+    "min": 90558,
+    "gzip": 33801
   },
   "app-viewport": {
     "min": 31282,
