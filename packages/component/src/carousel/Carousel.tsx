@@ -155,6 +155,7 @@ function Strip(props: { viewport: [number, number]; dots: boolean; play: boolean
       <Show when={props.play}>
         <Focusable
           label={c.playing() ? "Pause" : "Play"}
+          skipFocus
           width={props.size}
           height={props.size}
           onPress={() => c.setPlaying(!c.playing())}

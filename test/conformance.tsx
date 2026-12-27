@@ -930,7 +930,7 @@ export function runConformance(name: string, probe: Probe, options: { skip?: rea
       const outlines = nodes.filter((n) => n.fill() === "#00000000" && (n.style("border") as { width?: number } | undefined)?.width === 3);
       expect(outlines.length).toBeGreaterThan(0);
       await app.focus(swatches[0]!);
-      expect(swatches[0]!.style("border")).toMatchObject({ width: theme.focus.ringWidth, color: theme.colors.ring.toLowerCase(), offset: theme.focus.ringOffset });
+      expect(swatches[0]!.style("border")).toMatchObject({ width: theme.focus.ringWidth, color: theme.colors.ring.toLowerCase(), offset: theme.focus.ringOffset || -1 });
       await app.focus(swatches[1]!);
       expect(swatches[0]!.style("border")).toMatchObject(frame);
       expect((swatches[0]!.style("border") as { offset?: number }).offset ?? 0).toBe(0);

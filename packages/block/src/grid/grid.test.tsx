@@ -49,12 +49,12 @@ test("a scrollBar feature gets the rows and the viewport under the title", async
 test("a clipping grid leaves room outside its size for the focus ring", async () => {
   const { root } = await mount(() => <CardGrid items={items} columns={3} x={64} y={100} width={1000} height={600} />);
   const clip = root.find((n) => n.kind === "box" && n.props.clip === true)!;
-  // The outer ring's reach (ringOffset 3 + ringWidth 4) + spacing.xs 8 on every side, inside a box of the grid's own place: the cards stay where they were.
+  // The outer ring's reach (ringWidth 4) + spacing.xs 8 on every side, inside a box of the grid's own place: the cards stay where they were.
   expect([clip.parent!.props.x, clip.parent!.props.y, clip.parent!.props.width, clip.parent!.props.height]).toEqual([64, 100, 1000, 600]);
-  expect([clip.props.x, clip.props.y, clip.props.width, clip.props.height]).toEqual([-15, -15, 1030, 630]);
+  expect([clip.props.x, clip.props.y, clip.props.width, clip.props.height]).toEqual([-12, -12, 1024, 624]);
   // The list stays the clip box's child (the renderer stops its scroll there), `room` in, with `room` after its last row.
   const list = clip.children.find((n) => n.kind === "list")!;
-  expect([list.props.x, list.props.y, list.props.padding]).toEqual([15, 15, [0, 0, 15, 0]]);
+  expect([list.props.x, list.props.y, list.props.padding]).toEqual([12, 12, [0, 0, 12, 0]]);
 });
 
 test("flat: the rows join the parent page list, which moves between them", async () => {

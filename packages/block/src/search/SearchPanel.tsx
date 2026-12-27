@@ -1,6 +1,6 @@
 import { sideInset } from "@tv-ui/core";
 import { Show, untrack, type Element } from "solid-js";
-import { Box, FocusScope, List, Text, useActiveNode, useBounds, useTheme, useViewport, type HostKeyEvent, type ScrollBarFeature } from "@tv-ui/component";
+import { Box, FocusScope, List, Text, useActiveNode, useBounds, useHost, useTheme, useViewport, type HostKeyEvent, type ScrollBarFeature } from "@tv-ui/component";
 import type { CardItem, CardVariant, TitleMarquee } from "../card";
 import { CardGrid } from "../grid";
 import { OnScreenKeyboard } from "../keyboard";
@@ -109,9 +109,11 @@ export function SearchPanel<T extends CardItem = CardItem>(props: SearchPanelPro
   // Left past the results' first column (or the first chip) lands on the key at the same height.
   const active = useActiveNode();
   const bounds = useBounds();
+  const host = useHost();
   const enter = custom?.enter;
   const toKeyboard = (e: HostKeyEvent) => {
-    if (e.key !== "ArrowLeft" || !enter) return false;
+    // By what is drawn, the arrows find that key themselves, and the way back from it.
+    if (e.key !== "ArrowLeft" || !enter || host.drawnArrows) return false;
     const node = active();
     const at = node && bounds(node);
     return !!at && enter(at.y + at.height / 2);

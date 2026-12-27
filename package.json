@@ -7,6 +7,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "walks": "FOCUS_WALKS=${FOCUS_WALKS:-400} vitest run website/src/previews/focus- apps/ott/test/focus packages/app/src/focus-test --maxWorkers=3 --silent",
     "test:dom": "TV_RENDERER=dom vitest run --testTimeout=30000 packages/adapter-viestack/test/conformance.test.ts packages/adapter-viestack/test/features.test.ts",
     "size": "node scripts/size-check.mjs",
     "rings": "node scripts/ring-check.mjs",

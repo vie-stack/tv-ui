@@ -1,6 +1,7 @@
 import { For, createMemo, createSignal, omit, onCleanup, untrack, type Element } from "solid-js";
 import {
   caret,
+  createWayBack,
   defaultKeyboardLayouts,
   findLayout,
   firstKey,
@@ -25,7 +26,7 @@ import {
   type ShiftState,
   type TextEditState,
 } from "@tv-ui/core";
-import { Box, Focusable, Text, useAnnounce, useBounds, useFocus, type Border, type BoxProps, type BoxStyle, type HostKeyEvent, type HostNode, type OmitProps, useFocusVisible } from "../host";
+import { Box, Focusable, Text, useAnnounce, useBounds, keyHeld, useFocus, useHost, type Border, type BoxProps, type BoxStyle, type HostKeyEvent, type HostNode, type OmitProps, useFocusVisible } from "../host";
 import type { TextField, TextFieldExtension, TextFieldProps } from "../input/createTextField";
 
 export type { KeyboardAction, KeyboardKey, KeyboardLayout, KeyPosition } from "@tv-ui/core";
@@ -59,7 +60,7 @@ export interface KeyboardTarget {
  */
 export function createKeyboardTarget(): KeyboardTarget {
   const fields: KeyboardField[] = [];
-  const [last, setLast] = createSignal<KeyboardField | undefined>(undefined, { equals: false });
+  const [last, setLast] = createSignal<KeyboardField | undefined>(undefined, { equals: false, ownedWrite: true });
   const [active, setActive] = createSignal(false);
   const current = () => {
     const l = last();
@@ -372,12 +373,19 @@ export function Keyboard(props: KeyboardProps): Element {
     }
   };
 
+  // The opposite arrow goes back to the key it came from.
+  const host = useHost();
+  const step = createWayBack<string>((key) => nodes.has(key));
   const onKeyDown = (rect: KeyRect) => (e: HostKeyEvent) => {
     if (props.onKeyDown?.(e) === true) return true;
     const direction = DIRECTIONS[e.key];
-    if (!direction) return false;
-    const to = keyboardMove(geometry(), rect, direction, { wrap: props.wrap });
-    const node = to && nodes.get(id(to));
+    // By what is drawn, the arrows find the keys themselves; only going round is the keyboard's own.
+    if (!direction || (host.drawnArrows && !props.wrap)) return false;
+    const to = step(direction, id(rect), () => {
+      const next = keyboardMove(geometry(), rect, direction, { wrap: props.wrap && !keyHeld() });
+      return next && id(next);
+    });
+    const node = to && nodes.get(to);
     if (!node) return false;
     focusNode(node);
     return true;

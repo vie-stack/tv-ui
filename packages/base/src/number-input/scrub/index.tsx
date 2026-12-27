@@ -39,6 +39,8 @@ export function numberScrub(options: NumberScrubOptions = {}): NumberScrubFeatur
 
       return (
         <Focusable
+          // The mouse's alone: the field's own arrows step its value.
+          skipFocus
           direction="row"
           align="center"
           cursor={ctx.disabled() || ctx.readOnly() ? undefined : cursor}

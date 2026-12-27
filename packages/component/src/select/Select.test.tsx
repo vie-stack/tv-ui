@@ -23,7 +23,7 @@ test("a framed field with its label and help; the menu is a surface card with th
   expect(root.children[0]!.get("height")).toBe(t.sm.lineHeight + darkTheme.spacing.xs + t.lg.lineHeight + 2 * darkTheme.spacing.xs);
   expect(field.get("height")).toBe(t.lg.lineHeight + 2 * darkTheme.spacing.xs);
   expect(field.get("width")).toBe(480);
-  expect(field.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: 3 });
+  expect(field.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: -1 });
   host.key("enter");
   await settle();
   const card = host.overlays[0]!.children[0]!;

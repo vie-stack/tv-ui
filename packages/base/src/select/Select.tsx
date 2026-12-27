@@ -13,6 +13,7 @@ import {
   type BoxStyleSheet,
   type FocusableProps,
   type FocusOptions,
+  holdFocus,
   type HostKeyEvent,
   type HostPointerEvent,
   type HostNode,
@@ -525,6 +526,15 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
     if (node) k.focus(node, { instant: true });
   });
 
+  // The list keeps the focus while it is open, whatever the page behind it does.
+  let panel: HostNode | undefined;
+  holdFocus(
+    host,
+    () => true,
+    () => panel,
+    () => nodes[untrack(selectedRow)] ?? nodes[untrack(firstEnabled)] ?? searchNode,
+  );
+
   // The options' List, as tall as the menu shows: its keys keep the focused option in view
   // (`scroll="edge"`), and the adapter's `scroll` moves it for the wheel, the bar and a drag.
   const [options, setOptions] = createSignal<HostNode | undefined>(undefined, { ownedWrite: true });
@@ -693,6 +703,7 @@ function Menu<V>(m: MenuProps<V>, k: Metrics): Element {
   return (
     <Overlay x={x()} y={y()} width={width()} height={height()} anchor={anchor} holdScroll onPressOutside={m.pressOutside}>
       <Box
+        ref={(node: HostNode) => (panel = node)}
         width={width()}
         height={height()}
         color={k.look().menuColor ?? "#262626ff"}

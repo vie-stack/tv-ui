@@ -25,7 +25,7 @@ test("cards with a title on spacing.md gaps; the focus ring on focus", async () 
   expect(a.get("color")).toBe(darkTheme.colors.surface);
   expect(a.find((n) => n.kind === "text")!.text).toBe("Weather");
   a.focus();
-  expect(a.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: darkTheme.colors.ring, offset: 3 });
+  expect(a.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: darkTheme.colors.ring, offset: -1 });
 });
 
 test("editing: a grip in each corner, a lifted card and a placeholder while picked up", async () => {
@@ -40,7 +40,7 @@ test("editing: a grip in each corner, a lifted card and a placeholder while pick
   expect(b.children.length).toBe(2);
   b.focus();
   host.key("enter");
-  expect(b.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: darkTheme.colors.primary, offset: 3 });
+  expect(b.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: darkTheme.colors.primary, offset: -1 });
   expect(b.get("scale")).toBe(1.03);
   const placeholder = root.children[0]!;
   expect(placeholder.get("color")).toBe(darkTheme.colors.primary);

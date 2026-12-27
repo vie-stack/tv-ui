@@ -34,10 +34,11 @@ export function FocusScope(props: FocusScopeProps): Element {
         (e as { preventDefault?: () => void }).preventDefault?.();
         return true;
       }
+      if (listHooks.key?.(this, e as object, mapped)) return true;
       return !!props.trap && ARROWS.has(mapped ?? "");
     },
     // Where a part of the screen begins: a held arrow at a list's end inside stops here.
-    { [SCOPE]: true },
+    { [SCOPE]: () => !!props.trap },
   );
   return (
     <Box

@@ -10,20 +10,31 @@ export const appSelected = new WeakSet<ElementNode>();
 export const ownerLists = new WeakSet<ElementNode>();
 
 /**
- * Whether a list around `node` along its axis (`vertical`) is one its owner moves, with no box between
- * the two that clips: a list as long as its rows inside it is then that list's to scroll and never cuts itself.
+ * Whether a list around `node` along its axis (`vertical`) scrolls it, with no box between the two that clips, nor one
+ * `length` runs past (a rail longer than the page it is in, beside a menu): a list as long as its rows inside it (a grid
+ * in a page) is then that list's to scroll and never cuts itself. Without the reveal, which scrolls a list for the focus
+ * deep in it, only one its owner moves does.
  */
-export function ownedAlong(node: ElementNode, vertical: boolean): boolean {
+export function ownedAlong(node: ElementNode, vertical: boolean, length: number): boolean {
+  let past = false;
   for (let p = node.parent; p; p = p.parent) {
-    if (ownerLists.has(p) && (p.flexDirection === "column") === vertical) return true;
+    const along = (p.flexDirection === "column") === vertical;
+    if (along && ownerLists.has(p)) return true;
+    if (along && listHooks.made && (p as { scrollToIndex?: unknown }).scrollToIndex !== undefined) return !past;
     // A list in a clip box of its own scrolls itself there.
     if (p.clipping) return false;
+    if (((vertical ? p.height : p.width) || 0) < length - 0.5) past = true;
   }
   return false;
 }
 
 /** Calls from the host into an extension, set once by the extension that needs them. */
 export const listHooks: {
+  /**
+   * Set by `arrows`: a key the focused `node`'s own handler left (`name`, the focus manager's), before OK presses it or
+   * its lists move. True ends it (./arrows).
+   */
+  key?(node: ElementNode, event: object | undefined, name?: string): boolean;
   /** A list was made: the first call starts what the extension watches. */
   made?(): void;
   /** A list moved its selection; its scrolling runs next. */

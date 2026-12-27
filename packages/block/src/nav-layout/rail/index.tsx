@@ -309,6 +309,7 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
         <Box x={SIDE_NAV_WIDTH} width={pageWidth()} height={slot.height} color={theme.colors.overlay ?? "#000000cc"} alpha={scrim()} transition={{ alpha: motion() }} />
         <Show when={open()}>
           <Focusable
+            skipFocus
             x={SIDE_NAV_WIDTH}
             width={pageWidth()}
             height={slot.height}
@@ -322,7 +323,9 @@ function NavRail(props: { slot: NavRailSlot; options: NavRailOptions }) {
         </Show>
         {/* The frosted rail: its own `surface` where the blur is not drawn. */}
         {Glass && <Glass width={width()} height={slot.height} transition={{ width: motion() }} onActive={(on) => setFrosted(on)} />}
+        {/* Open over the page while it has the focus: the arrows stay in it, and Right closes it. */}
         <FocusScope
+          trap
           width={width()}
           height={slot.height}
           color={glass ? "#00000000" : theme.colors.surface}

@@ -54,7 +54,7 @@ test("its box is its text's, flush with the text around it; hover, press and the
   expect(root.props.style.$hover).toEqual({});
   expect(root.props.style.$active).toEqual({});
   expect(root.props.forwardStates).toBe(true);
-  expect(linkReach(darkTheme)).toBe(linkBleed(darkTheme) + (darkTheme.focus.ringOffset ?? 3) + darkTheme.focus.ringWidth);
+  expect(linkReach(darkTheme)).toBe(linkBleed(darkTheme) + (darkTheme.focus.ringOffset ?? 0) + darkTheme.focus.ringWidth);
 });
 
 test("with the pointer on, the hover look is on the box behind the text, not on the link's own box", async () => {

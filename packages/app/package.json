@@ -83,7 +83,11 @@
       "types": "./dist/old-tv.d.ts",
       "import": "./dist/old-tv.js"
     },
-    "./fonts/*": "./fonts/*"
+    "./fonts/*": "./fonts/*",
+    "./focus-test": {
+      "types": "./dist/focus-test.d.ts",
+      "import": "./dist/focus-test.js"
+    }
   },
   "scripts": {
     "build": "rolldown -c rolldown.config.js && tsc -p tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build-viestack.json --emitDeclarationOnly",

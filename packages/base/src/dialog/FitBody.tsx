@@ -25,6 +25,8 @@ export interface FitBodyProps {
    * height and scrolls. Undefined: it grows with its content.
    */
   room?: number;
+  /** Its height is always `room`, also with content that is shorter. Default false. */
+  fixed?: boolean;
   /**
    * Room beside its right edge (a panel's padding), where the scroll bar goes while it scrolls, so the
    * bar never lies over the content. Default 0: the bar at the content's edge.
@@ -77,7 +79,7 @@ const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
  * Its content is a List the adapter scrolls, so with the adapter's `scroll` the wheel and the trackpad
  * scroll it by pixels and its bar drags, and with `dragScroll` a mouse or a finger drags it and it
  * glides on; without them it moves the List itself and a press drags it. The styled `Panel` puts its
- * body in one when its overlay gives it `room` (a Dialog, an AlertDialog, a Sheet) and no `bodyHeight`.
+ * body in one: as tall as its overlay leaves room for (a Dialog, an AlertDialog, a Sheet), or its `bodyHeight`.
  */
 export function FitBody(props: FitBodyProps): Element {
   const round = useRound();
@@ -170,7 +172,7 @@ export function FitBody(props: FitBodyProps): Element {
   let drag: { from: number; start: number } | null = null;
   const own = !scroll?.drag;
   const inner = () => (over() ? props.width + 2 * reach() : props.width);
-  const slot = () => (over() ? props.room : undefined);
+  const slot = () => (over() || props.fixed ? props.room : undefined);
   const thumb = () => (max() > 0 ? Math.max(40, (props.room! * view()!) / (max() + view()!)) : 0);
   const gutter = () => props.gutter ?? 0;
   return (

@@ -9,6 +9,8 @@ import { focusScope } from "@tv-ui/adapter-viestack/focus-scope";
 import { hover } from "@tv-ui/adapter-viestack/hover";
 import { reveal } from "@tv-ui/adapter-viestack/reveal";
 import { scroll } from "@tv-ui/adapter-viestack/scroll";
+import { arrows } from "@tv-ui/adapter-viestack/arrows";
+import { scrollMargin } from "@tv-ui/adapter-viestack/scroll-margin";
 import { dragScroll } from "@tv-ui/adapter-viestack/drag-scroll";
 import { nearestVisible } from "@tv-ui/adapter-viestack/focus-entry";
 import { createFocusVisible } from "@tv-ui/adapter-viestack/focus-visible";
@@ -28,12 +30,12 @@ export { PHONE_UPLOAD_BYTES, touchRendererOptions } from "./touch-renderer";
 import { globalScope } from "@tv-ui/core";
 
 /** The default extensions, by name, as on @tv-ui/adapter-solidtv (`SolidTVDefault`). */
-export type VieStackDefault = "focusScope" | "reveal" | "hover" | "scroll" | "dragScroll" | "nearestVisible" | "focusVisible" | "touch" | "truncate" | "overlay";
+export type VieStackDefault = "focusScope" | "reveal" | "hover" | "scroll" | "arrows" | "scrollMargin" | "dragScroll" | "nearestVisible" | "focusVisible" | "touch" | "truncate" | "overlay";
 
 /**
  * The adapter's extensions an app gets by default, the same as `solidTVDefaults` and in the same
  * order: `focusScope` (the focused node and the kit's tree, for the focus memory and the frame's
- * Back), `reveal`, `hover`, `scroll`, `dragScroll`, `nearestVisible`, `focusVisible` (hidden until the
+ * Back), `reveal`, `hover`, `scroll`, `arrows` (the arrows by what is drawn), `scrollMargin` (the room a page keeps under a fixed bar), `dragScroll`, `nearestVisible`, `focusVisible` (hidden until the
  * first key where `startsWithPointer()`), `touch` on
  * anything with a touch screen, `truncate`, and `overlay` (dialogs above the app: the exit
  * confirmation). A TV runs none of the pointer's.
@@ -45,6 +47,8 @@ export function vieStackDefaults(off: readonly VieStackDefault[] = [], pointer: 
     ["reveal", reveal],
     ["hover", hover],
     ["scroll", scroll],
+    ["arrows", arrows],
+    ["scrollMargin", scrollMargin],
     ["dragScroll", dragScroll],
     ["nearestVisible", nearestVisible],
     ["focusVisible", createFocusVisible({ pointer })],

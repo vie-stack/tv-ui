@@ -1,6 +1,6 @@
 {
-  // The declarations of src/viestack.ts: see tsconfig.build.json.
+  // The declarations of src/viestack.ts and src/focus-test.ts: see tsconfig.build.json.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
-  "files": ["src/viestack.ts"]
+  "files": ["src/viestack.ts", "src/focus-test.ts"]
 }

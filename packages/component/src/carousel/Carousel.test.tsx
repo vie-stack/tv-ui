@@ -41,9 +41,9 @@ test("the selected item shows the focus ring while the carousel has focus", asyn
   ));
   const viewport = focusables(root)[0]!;
   const ring = (i: number) => viewport.children[0]!.children[i]!.children.at(-1)!.get("border");
-  expect(ring(0)).toEqual({ width: 0, color: darkTheme.colors.ring, offset: 3 });
+  expect(ring(0)).toEqual({ width: 0, color: darkTheme.colors.ring, offset: 0 });
   viewport.focus();
-  expect(ring(0)).toEqual({ width: darkTheme.focus.ringWidth, color: darkTheme.colors.ring, offset: 3 });
+  expect(ring(0)).toEqual({ width: darkTheme.focus.ringWidth, color: darkTheme.colors.ring, offset: -1 });
   host.key("right");
   expect(ring(0)?.width).toBe(0);
   expect(ring(1)?.width).toBe(darkTheme.focus.ringWidth);

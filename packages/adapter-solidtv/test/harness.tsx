@@ -45,6 +45,10 @@ export function layout(node: ElementNode, absX: number, absY: number): void {
     }
     return true;
   };
+  // The renderer's node lies at 0 until it is moved.
+  const at = node.lng as unknown as { x?: number; y?: number };
+  at.x ??= 0;
+  at.y ??= 0;
   Object.assign(node.lng, { absX, absY, stage, animate: () => ({ start() {}, stop() {} }), insertBefore() {}, destroy() {}, measure });
   if (typeof node.text === "string" && !node.width) {
     measure();
@@ -200,7 +204,7 @@ function captureFirst<T extends EventTarget>(target: T): T {
  * `adapter` (the adapter with extensions added), that adapter's pointer and services.
  */
 export function mountWithPointer(app: () => Element, options: Omit<PointerOptions, "root"> = {}, adapter: HostAdapter = solidtv) {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   // The window stands in for the app's canvas too: mouse events carry it as their target, and the
   // pointer sets its cursor.
   const win = Object.assign(captureFirst(new EventTarget()), { tagName: "CANVAS", style: { cursor: "" } as Record<string, string> });

@@ -48,7 +48,7 @@ test("the keys take focus, the first on mount; each says what it types", async (
   expect(focusedLabel(host)).toBe("b");
 });
 
-test("Up and Down go to the key under the focused key's center, with no column remembered", async () => {
+test("Up and Down go to the key under the focused key's center, and the opposite arrow back to where it came from", async () => {
   const { host } = await setup({ layouts: [uneven] });
   // a → g (the shorter row is centered), → Shift, → Space.
   host.key("down");
@@ -59,14 +59,14 @@ test("Up and Down go to the key under the focused key's center, with no column r
   expect(focusedLabel(host)).toBe("j");
   host.key("down");
   expect(focusedLabel(host)).toBe("Delete");
-  // Down from Delete lands on the space bar, under Delete's center; Up from the space bar goes to
-  // the key over its center (k), not back to Delete where focus came down.
+  // Down from Delete lands on the space bar, under Delete's center; Up from there comes back the way
+  // the focus went, to Delete, not to the key over the space bar's center (k).
   host.key("down");
   expect(focusedLabel(host)).toBe("Space");
   host.key("up");
-  expect(focusedLabel(host)).toBe("k");
+  expect(focusedLabel(host)).toBe("Delete");
   host.key("up");
-  expect(focusedLabel(host)).toBe("h");
+  expect(focusedLabel(host)).toBe("j");
 });
 
 test("Left and Right stop at a row's ends and let the key go on; wrap goes round", async () => {

@@ -2,7 +2,7 @@
 // Back key no screen took. Renderer-agnostic: it draws through the adapter's FocusScope (a Box under
 // an adapter without one, which then hears no keys).
 import { omit, untrack, type Element } from "solid-js";
-import { FocusScope, useViewport, type HostKeyEvent, type HostRef, type ScrollBarFeature } from "@tv-ui/base";
+import { FocusScope, useViewport, type HostKeyEvent, type HostNode, type HostRef, type ScrollBarFeature } from "@tv-ui/base";
 import { ThemeProvider, darkTheme, type ThemeTokens } from "@tv-ui/component";
 import { ScrollBarProvider } from "@tv-ui/component/scroll-bar";
 import { defaultScrollBar } from "./scroll-bars";
@@ -60,13 +60,25 @@ export function AppFrame(props: AppFrameProps): Element {
   const viewport = useViewport();
   const bar = props.scrollBar === undefined ? defaultScrollBar() : (props.scrollBar ?? undefined);
   const theme = () => props.theme ?? darkTheme;
-  const rest = omit(props, "theme", "scrollBar", "showScrollBars", "onBack", "seeThrough", "keepFocus", "children");
-  if (untrack(() => props.keepFocus) !== false) keepFocus();
+  const rest = omit(props, "theme", "scrollBar", "showScrollBars", "onBack", "seeThrough", "keepFocus", "ref", "children");
+  let frame: HostNode | undefined;
+  if (untrack(() => props.keepFocus) !== false) keepFocus(() => frame);
   const onKeyDown = (e: HostKeyEvent) => !!props.onBack && isAppBackKey(e) && props.onBack() !== false;
   return (
     <ThemeProvider theme={theme()}>
       <ScrollBarProvider bar={bar} enabled={props.showScrollBars ?? true}>
-        <FocusScope {...rest} width={viewport().width} height={viewport().height} color={props.seeThrough ? undefined : theme().colors.background} onKeyDown={onKeyDown}>
+        <FocusScope
+          {...rest}
+          ref={(node: HostNode) => {
+            frame = node;
+            const ref = untrack(() => props.ref);
+            if (typeof ref === "function") (ref as (n: HostNode) => void)(node);
+          }}
+          width={viewport().width}
+          height={viewport().height}
+          color={props.seeThrough ? undefined : theme().colors.background}
+          onKeyDown={onKeyDown}
+        >
           {props.children}
         </FocusScope>
       </ScrollBarProvider>

@@ -32,7 +32,7 @@ test("Tabs: underline marks the selected tab with primary; focus gets the focus 
   expect(movies.get("border")).toMatchObject({ width: 0 });
   const ring = await mount(() => <Tabs focusStyle="ring" items={[{ value: "a", label: "Home" }]} />);
   ring.root.children[0]!.focus();
-  expect(ring.root.children[0]!.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: 3 });
+  expect(ring.root.children[0]!.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: -1 });
   expect(movies.props.transition.scale.duration).toBe(darkTheme.motion.duration);
 });
 

@@ -1,5 +1,6 @@
 import { createContext, createMemo, createSignal, omit, untrack, useContext, type Element } from "solid-js";
 import {
+  createWayBack,
   gridAreaLabel,
   gridHeight,
   gridNeighbor,
@@ -16,6 +17,7 @@ import {
   Focusable,
   useAnnounce,
   useFocus,
+  useHost,
   type BoxProps,
   type FocusableProps,
   type HostKeyEvent,
@@ -142,6 +144,7 @@ export interface GridLayoutProps extends OmitProps<BoxProps, "height"> {
 export function GridLayout(props: GridLayoutProps) {
   const say = useAnnounce();
   const focus = useFocus();
+  const host = useHost();
   const [own, setOwn] = createSignal<readonly GridArea[]>(untrack(() => props.defaultAreas ?? []));
   const committed = () => props.areas ?? own();
   const metrics = createMemo((): GridMetrics => ({ cols: props.cols ?? 12, width: props.width, rowHeight: props.rowHeight, gap: props.gap ?? 0 }));
@@ -163,6 +166,7 @@ export function GridLayout(props: GridLayoutProps) {
       })
     : null;
   const shown = () => session?.preview() ?? committed();
+  const step = createWayBack<string>((id) => shown().some((a) => a.id === id));
   const context: Internal = {
     areas: shown,
     metrics,
@@ -178,7 +182,8 @@ export function GridLayout(props: GridLayoutProps) {
     dragging: (id) => session?.drag()?.id === id,
     register: (id, node) => nodes.set(id, node),
     neighbor: (id, direction) => {
-      const next = gridNeighbor(shown(), id, direction);
+      if (host.drawnArrows) return false;
+      const next = step(direction, id, () => gridNeighbor(shown(), id, direction));
       const node = next === null ? undefined : nodes.get(next);
       if (!node) return false;
       focus(node);

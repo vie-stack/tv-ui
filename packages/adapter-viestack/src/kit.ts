@@ -4,7 +4,7 @@
 import { createContext, onCleanup, runWithOwner, type Accessor, type Element } from "solid-js";
 import { Node, runLayout, type Renderer } from "@js-stack/renderer";
 import type { Animator, SpringOptions } from "@js-stack/renderer/animation";
-import type { BoxProps, BoxStyle, HostAdapter, HostAdapterExtension, HostPointerEvent, HostPointerType, PointerOptions, TargetFilter } from "@tv-ui/base";
+import type { HostKeyEvent, BoxProps, BoxStyle, HostAdapter, HostAdapterExtension, HostPointerEvent, HostPointerType, PointerOptions, TargetFilter } from "@tv-ui/base";
 import type { Orientation } from "@tv-ui/core";
 import { globalScope, microtask } from "@tv-ui/core";
 
@@ -43,6 +43,8 @@ export type Kind = "box" | "text" | "focusable" | "list" | "scope" | "overlay" |
 /** A virtual list's window: the item its first made child shows, and how many items there are. */
 export interface VirtualWindow {
   start(): number;
+  /** How long the items before the first one made are, which stand as room only. */
+  lead(): number;
   count(): number;
   /** Makes item `index` (and those around it); returns its child once made. */
   show(index: number): Node | undefined;
@@ -98,8 +100,11 @@ export const call = <T>(fn: () => T): T => runWithOwner(null, fn) as T;
 /** The top of each renderer's tree, by the owner its nodes have. The adapter sets it. */
 export const roots = new WeakMap<object, Node>();
 
-/** The renderer whose rows and columns are to be laid out before its next frame. */
-let waiting: Node["owner"];
+/**
+ * The renderers whose rows and columns are to be laid out before their next frame. All of them: with the last one alone
+ * kept, two stages on a page asked for each other's layout again and again, and the page stood still.
+ */
+const waiting = new Set<object>();
 
 /**
  * Lays the tree `node` is in out once the update is in, to the outermost box: each pass of a layout tells one more box
@@ -110,11 +115,11 @@ let waiting: Node["owner"];
 function layOut(node: Node): void {
   const owner = node.owner;
   const root = owner && roots.get(owner);
-  if (!root || waiting === owner) return;
-  waiting = owner;
+  if (!root || waiting.has(owner)) return;
+  waiting.add(owner);
   microtask(() => {
     runLayout(root, 64);
-    waiting = undefined;
+    waiting.delete(owner);
   });
 }
 
@@ -361,6 +366,8 @@ export interface VieStackInternal {
    * moves nothing here (the `reveal` extension scrolls a list that cuts the clicked node).
    */
   focusNode(node: Node, reveal?: Reveal, instant?: boolean): boolean;
+  /** Moves the focus one step along `list`, as its arrow keys do. False when it does not move. */
+  moveIn(list: Node, way: "left" | "right" | "up" | "down"): boolean;
   entry(node: Node): Node | null;
   kitParent(node: Node): Node | null;
   canTakeFocus(node: Node): boolean;
@@ -429,6 +436,8 @@ export interface VieStackInternal {
   frames(callback: (time: number) => void): () => void;
   /** Hooks the extensions fill: the core calls each, when set. */
   hooks: {
+    /** Set by arrows: a key the focused `node`'s own handler left, before OK presses it or its lists move. True ends it (./arrows). */
+    key?(event: HostKeyEvent, node: Node): boolean;
     /** A list moved (a key's scroll, a reveal, the pointer) or was laid out. */
     scrolled?(list?: Node): void;
     /** A list's content took a new size. */

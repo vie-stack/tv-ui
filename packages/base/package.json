@@ -137,6 +137,10 @@
     "./theme/live": {
       "types": "./dist/theme/live/index.d.ts",
       "import": "./dist/theme/live/index.js"
+    },
+    "./focus-test": {
+      "types": "./dist/focus-test/index.d.ts",
+      "import": "./dist/focus-test/index.js"
     }
   },
   "scripts": {

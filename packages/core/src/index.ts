@@ -11,6 +11,7 @@ export * from "./easing";
 export * from "./toggle";
 export * from "./list";
 export * from "./a11y";
+export * from "./arrows";
 export * from "./text";
 export * from "./text-format";
 export * from "./text-layout";

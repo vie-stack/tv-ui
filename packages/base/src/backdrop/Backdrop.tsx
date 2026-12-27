@@ -36,6 +36,6 @@ export function Backdrop(props: BackdropProps) {
         radius={props.radius ?? props.style?.radius}
       />
     );
-  onSettled(() => props.onActive?.(false, "unsupported"));
+  onSettled(() => void props.onActive?.(false, "unsupported"));
   return <Box {...omit(props, "blur", "tint", "enabled", "onActive")} />;
 }

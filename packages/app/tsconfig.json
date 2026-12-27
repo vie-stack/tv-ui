@@ -5,5 +5,5 @@
   // tsconfig.test.json.
   "extends": "../../tsconfig.source.json",
   "include": ["src"],
-  "exclude": ["src/viestack.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
+  "exclude": ["src/viestack.ts", "src/focus-test.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }

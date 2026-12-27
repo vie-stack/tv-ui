@@ -153,5 +153,11 @@ if (p?.e === e) outside(p, e.clientX, e.clientY);
   return (<view ref={(n: ElementNode) => (anchor = n)} width={0} height={0} skipFocus />) as unknown as Element;
 }
 
-/** Adds `Overlay`, `bounds` and `viewport`: what menus, an Input's menus and token previews draw with. */
-export const overlay: HostAdapterExtension = (adapter) => ({ ...adapter, Overlay, bounds, viewport });
+/** The overlay `node` lies in, or null for the app's own. */
+export const layerOf = (node: unknown): ElementNode | null => {
+  for (let n = node as ElementNode | undefined; n; n = n.parent) if (n.parent && !n.parent.parent && (n.zIndex ?? 0) >= OVERLAY_Z) return n;
+  return null;
+};
+
+/** Adds `Overlay`, `bounds`, `layerOf` and `viewport`: what menus, an Input's menus and token previews draw with. */
+export const overlay: HostAdapterExtension = (adapter) => ({ ...adapter, Overlay, bounds, layerOf, viewport });

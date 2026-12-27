@@ -224,6 +224,11 @@ export function createTestHost(): TestHost {
     parentNode: (node) => (node as TestNode).parent,
     childNodes: (node) => (node as TestNode).children,
     isHidden: (node) => !!(node as TestNode).props.hidden,
+    layerOf(node) {
+      let n = node as TestNode | null;
+      while (n && n.kind !== "overlay") n = n.parent;
+      return n;
+    },
     onScroll(callback) {
       scrollListeners.add(callback as (lists?: readonly TestNode[]) => void);
       return () => void scrollListeners.delete(callback as (lists?: readonly TestNode[]) => void);

@@ -23,7 +23,7 @@ const compact: Omit<ThemeTokens, "colors"> = {
     weight: { title: 600, heading: 600 },
   },
   // No scale on focus (owner rule 3); outer ring for content, focus fill for buttons (owner rule 12).
-  focus: { ringWidth: 2, ring: "outer", ringOffset: 2, buttons: "fill", scale: 1 },
+  focus: { ringWidth: 2, ring: "outer", ringOffset: 0, buttons: "fill", scale: 1 },
   motion: { duration: 150, easing: "ease-out", sheet: { enter: slide, exit: slide } },
 };
 

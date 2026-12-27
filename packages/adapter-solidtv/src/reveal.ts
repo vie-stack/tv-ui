@@ -29,8 +29,17 @@ export function restingOffset(list: ElementNode, child: ElementNode, o: Orientat
   const mode = list.scroll;
   if (mode === "none") return null;
   const metrics = restingMetrics(list, o);
-  const start = (child[axisOf(o)] as number) || 0;
-  const length = (child[sizeOf(o)] as number) || 0;
+  const view = metrics.viewport - metrics.trail;
+  const whole = child;
+  let start = (child[axisOf(o)] as number) || 0;
+  let length = (child[sizeOf(o)] as number) || 0;
+  const foot = start + length;
+  // A child longer than the view (a grid with more rows than the stage shows) is shown by the row of it with the focus.
+  child = aimOf(child, o, view);
+  if (child !== whole) {
+    start += placeOf(child, o) - placeOf(whole, o);
+    length = (child[sizeOf(o)] as number) || 0;
+  }
   // The focused node inside the child with its `reach` (its ring) on each side, which must show whole.
   let lo = start;
   let hi = start + length;
@@ -45,22 +54,35 @@ export function restingOffset(list: ElementNode, child: ElementNode, o: Orientat
   }
   // Its end is the view's less the inset the list keeps there (`trail`), as the keys' end: a tab the
   // row scrolls to rests as far in from the edge as the row starts.
-  const view = metrics.viewport - metrics.trail;
   if (lo >= metrics.offset - 0.5 && hi <= metrics.offset + view + 0.5) return null;
   // A ring that would be cut at the list's end still shows whole: the list goes that much further. One
   // that lies in the inset kept there (`trail`) shows already, so the list stops at its end.
   const max = Math.max(0, metrics.content - metrics.viewport, hi - metrics.viewport);
   const clamp = (v: number) => Math.min(max, Math.max(0, v));
-  if (mode === "auto" || mode === "always") return clamp(start);
+  // The child's start as long as the focus shows from there, else the focused row's.
+  const top = (whole[axisOf(o)] as number) || 0;
+  if (mode === "auto" || mode === "always") return clamp(hi <= top + view ? top : start);
   if (mode === "center") return clamp(start + length / 2 - metrics.viewport / 2);
   // As little as it takes, with the list's gap around the child: to its start from before, to its end
   // from after; the last child rests the list at its end.
   const margin = (list.gap as number) || 0;
-  const last = child === list.children[list.children.length - 1];
+  const last = whole === list.children[list.children.length - 1] && start + length >= foot - 0.5;
   const before = Math.min(start - margin, lo);
   const after = Math.max(start + length + margin, hi);
   const next = clamp(lo < metrics.offset || after - before > view ? before : last ? max : after - view);
   return Math.abs(next - metrics.offset) < 0.5 ? null : next;
+}
+
+/** What a list shows for the focus in `child`: the child, or where it is longer than the `view` the row of it that holds the focus. */
+function aimOf(child: ElementNode, o: Orientation, view: number): ElementNode {
+  const focused = activeElement() as ElementNode | undefined;
+  let aim = child;
+  while (((aim[sizeOf(o)] as number) || 0) > view && focused instanceof ElementNode && aim !== focused && inside(aim, focused)) {
+    let next: ElementNode = focused;
+    for (let n: ElementNode = focused; n !== aim; n = n.parent!) if (isList(n.parent!) && orientationOf(n.parent!) === o) next = n;
+    aim = next;
+  }
+  return aim;
 }
 
 /** Whether `node` is `child` or lies inside it. */

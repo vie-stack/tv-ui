@@ -1,8 +1,19 @@
 import type { Color, HoverLook, HoverStyle, ThemeTokens } from "./tokens";
 import { hoverTint, mixColor, withAlpha } from "./color";
 
-/** The gap between an outer focus ring and the control's edge when the theme sets none. */
-export const DEFAULT_RING_OFFSET = 3;
+/** The gap between an outer focus ring and the control's edge when the theme sets none: the ring lies against the control. */
+export const DEFAULT_RING_OFFSET = 0;
+
+/**
+ * How far a ring that lies against its control (or its picture) goes over the edge, in stage pixels. Both
+ * edges are smoothed over a pixel: side by side, each lets some of the page through there, a dark hairline in
+ * the corners of a light control, and all along it while a page glides between pixels. One pixel over, the
+ * ring is solid where the control's edge fades.
+ */
+export const IMAGE_RING_OVERLAP = 1;
+
+/** Where a ring starts from the control's edge: the theme's `focus.ringOffset` away, or with none over the edge's smoothed pixel. */
+const ringAt = (theme: ThemeTokens, width: number): number => theme.focus.ringOffset || DEFAULT_RING_OFFSET || (width ? -IMAGE_RING_OVERLAP : 0);
 
 /**
  * A ring as a host `border`: `width` and `color`, and `offset` when it is drawn outside the box
@@ -16,26 +27,19 @@ export interface RingBorder {
 
 /**
  * The theme's focus ring as a host `border`: `focus.ringWidth` wide in `color` (default
- * `colors.ring`), outside the box `focus.ringOffset` away unless `focus.ring` is `"inner"`.
+ * `colors.ring`), outside the box unless `focus.ring` is `"inner"`: against its edge, with no gap at any
+ * pixel ({@link IMAGE_RING_OVERLAP}), or `focus.ringOffset` away when the theme sets one.
  */
 export function focusRing(theme: ThemeTokens, color: Color = theme.colors.ring, width: number = theme.focus.ringWidth): RingBorder {
-  return theme.focus.ring === "inner" ? { width, color } : { width, color, offset: theme.focus.ringOffset ?? DEFAULT_RING_OFFSET };
+  return theme.focus.ring === "inner" ? { width, color } : { width, color, offset: ringAt(theme, width) };
 }
-
-/**
- * How far a picture's ring lies over the picture's edge, in stage pixels. Both edges are smoothed over a
- * pixel: side by side, each lets some of the page through there, a dark hairline in the corners of a light
- * picture, and all along it while a page glides between pixels. One pixel over, the ring is solid where
- * the picture's edge fades.
- */
-export const IMAGE_RING_OVERLAP = 1;
 
 /**
  * The focus ring of a picture (a card's artwork, a poster, a thumbnail, a profile's avatar, a focus
  * mask over a row of them): the theme's ring around the picture, as wide as any other, its inner edge
  * {@link IMAGE_RING_OVERLAP} over the picture's so that nothing of the page shows between them. It hugs the
  * image and its corners (concentric). Inside the edge when the theme's `focus.ring` is `"inner"`.
- * `ringOffset` is the gap of every other control.
+ * It never takes the theme's `ringOffset`, a gap for every other control.
  */
 export function imageRing(theme: ThemeTokens, color: Color = theme.colors.ring, width: number = theme.focus.ringWidth): RingBorder {
   return theme.focus.ring === "inner" ? { width, color } : { width, color, offset: width ? -IMAGE_RING_OVERLAP : 0 };
@@ -105,13 +109,13 @@ export const hoverWidth = (theme: ThemeTokens): number => Math.max(1, Math.round
 
 /**
  * The pointer's hover look on a control as a host `border`: an outer ring like the focus ring (outside
- * the box `focus.ringOffset` away, corners following its radius, taking no room and moving nothing),
+ * the box, `focus.ringOffset` away, corners following its radius, taking no room and moving nothing),
  * thinner ({@link hoverWidth}) and in {@link hoverColor}. Always outside, whatever `focus.ring` says.
  */
 export const hoverRing = (theme: ThemeTokens, width: number = hoverWidth(theme)): RingBorder => ({
   width,
   color: hoverColor(theme),
-  offset: theme.focus.ringOffset ?? DEFAULT_RING_OFFSET,
+  offset: ringAt(theme, width),
 });
 
 /** How far a finger's press moves a control's fill when the theme sets no `focus.pressTint`: twice the hover's ({@link HOVER_FILL_TINT}), so a press reads stronger than hover. */

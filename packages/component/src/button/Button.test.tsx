@@ -32,7 +32,7 @@ test("focusStyle ring (or the theme's focus.buttons) draws the ring outside inst
   const { root } = await mount(() => <Button focusStyle="ring">Play</Button>);
   root.focus();
   expect(root.get("color")).toBe(c.primary);
-  expect(root.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: 3 });
+  expect(root.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: -1 });
   expect(root.children[0]!.props.color).toBe(c.primaryForeground);
   const inner = { ...darkTheme, focus: { ...darkTheme.focus, buttons: "ring" as const, ring: "inner" as const } };
   const { root: themed } = await mount(() => (
