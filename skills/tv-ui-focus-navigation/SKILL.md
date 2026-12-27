@@ -40,7 +40,8 @@ add an exception with a reason only for a page that means it. An app tests its o
   that returns `true` keeps the key from it: return `false` for what you do not use. Never write arrow handling to
   cross from one part of a screen to another.
 - A list whose `selected` you set (tabs, a menu) is entered at that child, with `enter="place"` by place; any other
-  list by place. `skipFocus` on what only the pointer uses.
+  list by place. `skipFocus` on what only the pointer uses; a focusable with no look for the focus is passed by too.
+  A box that clips is as wide as its widest row and the ring around it: the focus test tells a ring cut at its sides.
 - A component that moves focus by its own geometry checks `host.drawnArrows` and lets the arrows go.
 - An open layer keeps the focus while it is on top (`holdFocus`, `packages/base/src/host/hold-focus.ts`): an app
   never writes a guard for a page that takes the focus behind a dialog.

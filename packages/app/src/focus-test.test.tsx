@@ -47,7 +47,28 @@ describe("finds a planted fault", () => {
     expect(await faults(() => <Box width={100} height={100} />)).toMatch(/nothing on the page takes the focus/);
   });
   test("a focus that shows nothing of it, and one under something else (rule 1)", async () => {
-    expect(await faults(() => <Key label="one" plain x={100} y={100} />)).toMatch(/rule 1: what has the focus shows nothing/);
+    let taken = false;
+    const plain = () => (
+      <Box width={1920} height={1080}>
+        <Key label="name" plain x={100} y={100} />
+        <Key label="field" x={100} y={200} />
+        <Key label="other" x={100} y={300} />
+      </Box>
+    );
+    // For a finger alone, it is no stop; what gives it the focus all the same is told.
+    expect(await faults(plain, { steps: 40 })).toBe("");
+    const given = await faults(plain, {
+      steps: 40,
+      events: {
+        give: (stage) => {
+          if (taken) return;
+          taken = true;
+          const find = (n: HostNode): HostNode | undefined => (stage.read(n).label === "name" ? n : stage.host.childNodes!(n).map(find).find(Boolean));
+          stage.host.focus(find(stage.app())!);
+        },
+      },
+    });
+    expect(given).toMatch(/rule 1: what has the focus shows nothing/);
     const covered = await faults(() => (
       <Box width={1920} height={1080}>
         <Key label="under" x={100} y={100} />
@@ -120,6 +141,17 @@ describe("finds a planted fault", () => {
       </Box>
     ));
     expect(cut).toMatch(/rule 6: it does not show whole/);
+    // A row that reaches past both sides of a list that scrolls the other way is cut there too.
+    const wide = await faults(() => (
+      <Box x={100} y={100} width={300} height={200} clip>
+        <List orientation="vertical" gap={20} width={300}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <Key label={`row ${i}`} x={-20} width={340} />
+          ))}
+        </List>
+      </Box>
+    ));
+    expect(wide).toMatch(/rule 6: it does not show whole: 76,\d+ 348x/);
   });
   test("what the focus was on goes and it lands far away (rule 8)", async () => {
     let drop = () => {};

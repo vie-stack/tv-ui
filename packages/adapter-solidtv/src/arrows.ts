@@ -7,7 +7,7 @@
 import { runWithOwner } from "solid-js";
 import { Config, ElementNode, activeElement } from "@solidtv/solid";
 import { globalScope, type ScrollMargin } from "@tv-ui/core";
-import { arrowKeys, keepInView, watchKeyHold, type ArrowPlatform, type FocusableProps, type HostAdapterExtension, type HostNode } from "@tv-ui/base";
+import { arrowKeys, keepInView, showsFocus, watchKeyHold, type ArrowPlatform, type FocusableProps, type HostAdapterExtension, type HostNode } from "@tv-ui/base";
 import { AXIS, OWN, SCOPE } from "./held-edge";
 import { OVERLAY_Z } from "./layer";
 import { appSelected, listHooks, ownerLists } from "./list-hooks";
@@ -28,15 +28,21 @@ let key: { event: unknown; name: string } | undefined;
 const own = (list: Listed, held = false) => isList(list) && (!list[AXIS] || (!!list.wrap && !held));
 const press = (list: Listed, node: ElementNode) => ((list as unknown as Record<string, Handler | undefined>)["on" + key!.name]?.call(list, key!.event, list, node, key!.name)) === true;
 
+const pointerOnly = (node: HostNode) => !!(pressTarget(node as ElementNode)?.props as { skipFocus?: boolean } | undefined)?.skipFocus;
+
 const platform: ArrowPlatform = {
   parent: (node) => (node as ElementNode).parent,
   children: (node) => (node as ElementNode).children.filter((child) => child instanceof ElementNode) as unknown as HostNode[],
   out: (node) => {
     const n = node as ElementNode;
     // A disabled control, an inert overlay (`skipFocus` on the node), or a control only the pointer presses (the prop).
-    return !!n.skipFocus || !!n.hidden || (n.alpha === 0 && !!(n.width || n.height)) || !!(pressTarget(n)?.props as { skipFocus?: boolean } | undefined)?.skipFocus;
+    return !!n.skipFocus || !!n.hidden || (n.alpha === 0 && !!(n.width || n.height)) || pointerOnly(node);
   },
   focusable: (node) => !!pressTarget(node as ElementNode) || (!!(node as ElementNode).onEnter && !isList(node as ElementNode)),
+  mute: (node) => {
+    const target = pressTarget(node as ElementNode);
+    return !!target && !!((node as ElementNode).width || (node as ElementNode).height) && !showsFocus(target.props as FocusableProps);
+  },
   vertical: (node) => (isList(node as ElementNode) ? orientationOf(node as ElementNode) === "vertical" : undefined),
   own: (node, held) => own(node as Listed, held),
   step: (node) => press(node as Listed, activeElement() as ElementNode),
@@ -149,6 +155,7 @@ export const arrows: HostAdapterExtension = (adapter) => {
   const host = {
     ...base,
     drawnArrows: true,
+    passedBy: (node: HostNode) => pointerOnly(node) || platform.mute(node),
     // A page with no list hears whether a key is held too (a List starts that by itself).
     Focusable: (props: FocusableProps) => {
       watchKeyHold(globalScope.window);

@@ -9,12 +9,12 @@ A person with a remote sees one ring on the screen and four arrows in the hand. 
 
 ## The rules
 
-1. **One thing has the focus.** From the first key on, exactly one thing has it: you see it, it is enabled, nothing covers it, and it shows its focus look.
+1. **One thing has the focus.** From the first key on, exactly one thing has it: you see it, it is enabled, nothing covers it, and it shows its focus look. A control that shows nothing of the focus is no stop for the arrows.
 2. **The layer on top keeps it.** While a dialog, a sheet, a drawer or a menu is open, the focus is inside it, whatever happens behind it: a page loads, a list is made again, a dialog under it closes. When it closes, its opener has the focus again, or, when that is gone, the nearest thing to where it was.
 3. **An arrow goes to what is drawn on that side.** First to what stands in line (the same row for Left and Right, under or over it for Up and Down). When nothing does, to the nearest thing further that way, also in another column or another scroll area. It stays only when nothing at all lies that way.
 4. **The opposite arrow comes back.** Right and then Left ends where it started.
 5. **Everything is within reach.** The arrows alone lead from any control to any other.
-6. **What has the focus shows whole**, with its ring, clear of a fixed header, a fade or the edge of a scroll area. At a page's first and last thing the page stands at its very top and end. Text with nothing to focus is read past in steps, never jumped over.
+6. **What has the focus shows whole**, with its ring, clear of a fixed header, a fade or the edge of a scroll area, at its sides too: a row wider than its list is not cut there. At a page's first and last thing the page stands at its very top and end. Text with nothing to focus is read past in steps, never jumped over.
 7. **A held key stops at the end.** It never runs on from a rail into the menu beside it, or from a page into the bar above it. A new press does.
 8. **What had the focus goes, and the nearest thing gets it.** The same when it is disabled, hidden or moved. Never the top of the page, never nothing.
 9. **A key acts on what has the ring.** OK on something out of view brings it back into view first; an arrow or OK pressed while nothing has the focus only shows where it is.
@@ -45,7 +45,7 @@ render(() => <App />, renderer, { extensions: [focusScope, arrows] });
 - **A list whose `selected` the app sets** (tabs, a menu bar) is entered at that item: Up from a page lands on the tab the page is on. With `enter="place"` it is entered by place too, as a grid's rows are.
 - **A rail is entered by place**: Down from the third card goes to the card under it, not to the one the rail last had.
 - **A row cut by an edge** counts as standing at that edge, and is scrolled into view as it takes the focus.
-- **A control for the pointer alone** takes `skipFocus`: a label that opens its field, a logo that leads home.
+- **A control for the pointer alone** takes `skipFocus`: a label that opens its field, a logo that leads home. One with no look for the focus (no `$focus` style, `forwardStates` or `onFocusChange`) is passed by as well, unless what has the focus shows none either. So a button the arrows never reach may only lack its `$focus` style.
 - **Your own keys come first.** A `Focusable`'s or a `FocusScope`'s `onKeyDown` that returns `true` keeps the key; a `FocusScope` with `trap` keeps every arrow in it.
 
 When the page changes around the focus (rows come above it, a label grows in another language), what has the focus stays whole in view. Nothing moves while the pointer is in use.
@@ -150,8 +150,8 @@ After an event the focus must be where it was, or on the nearest thing left. An 
 
 - **"stays, with … on that side"**: an `onKeyDown` of your own keeps the arrow. Return `false` for what it does not use.
 - **"left the focus … pixels away"**: the page made its rows again. Key them by an id, and take the theme from [`liveTheme`](/docs/languages#the-theme-livetheme) once.
-- **"it does not show whole"**: a box clips with no room for the ring. Leave `ringReach(theme)` around the content, or put a control that is larger than the screen in a list that scrolls.
-- **"shows nothing of it"**: a `Focusable` without a `$focus` style.
+- **"it does not show whole"**: a box clips with no room for the ring. Leave `ringReach(theme)` around the content, or put a control that is larger than the screen in a list that scrolls. For a row wider than its list, make the clipping box as much wider.
+- **"shows nothing of it"**: your code gave the focus to a `Focusable` without a `$focus` style.
 
 ## In an app you already have
 
@@ -163,4 +163,4 @@ After an event the focus must be where it was, or on the nearest thing left. An 
 
 ## Size
 
-The arrows are about 4.8 kB gzip on either adapter, in an app that uses them. The test is in no app.
+The arrows are about 5 kB gzip on either adapter, in an app that uses them. The test is in no app.

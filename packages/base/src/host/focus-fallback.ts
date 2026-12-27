@@ -8,7 +8,7 @@
 // adapter that has them; without `parentNode` and `childNodes` it gives back only the node itself.
 import type { HostAdapter, HostLayout, HostNode } from "./types";
 
-type Tree = Pick<HostAdapter, "parentNode" | "childNodes" | "hasFocusable" | "isHidden" | "listState" | "bounds">;
+type Tree = Pick<HostAdapter, "parentNode" | "childNodes" | "hasFocusable" | "isHidden" | "listState" | "bounds" | "passedBy">;
 
 /**
  * Overlay content that takes no focus by itself (a toaster's stack): focus that lost its place never lands
@@ -53,9 +53,9 @@ export function stillShown(host: Tree, node: HostNode, root: HostNode): boolean 
   }
 }
 
-/** The first focusable that shows inside `node`: a list's remembered child first, hidden and passive parts left out. */
+/** The first focusable that shows inside `node`: a list's remembered child first, hidden and passive parts, and what the arrows pass by, left out. */
 function shownEntry(host: Tree, node: HostNode): HostNode | null {
-  if (passiveNodes.has(node as object) || host.isHidden?.(node) || (host.hasFocusable && !host.hasFocusable(node))) return null;
+  if (host.passedBy?.(node) || passiveNodes.has(node as object) || host.isHidden?.(node) || (host.hasFocusable && !host.hasFocusable(node))) return null;
   const kids = host.childNodes ? host.childNodes(node) : [];
   const selected = host.listState?.(node)?.selected;
   const first = selected !== undefined ? kids[selected] : undefined;
@@ -78,6 +78,7 @@ function nearestDrawn(host: Tree, node: HostNode, box: HostLayout, entry: HostNo
   let best = entry;
   let least = Infinity;
   const measure = (n: HostNode) => {
+    if (host.passedBy?.(n)) return;
     const b = host.bounds!(n);
     const far = b.width && b.height ? gap(b, box) : Infinity;
     if (far < least) { least = far; best = n; }
@@ -114,8 +115,9 @@ function nearestEntry(host: Tree, kids: readonly HostNode[], k: number, box: Hos
 export function focusFallback(host: Tree, path: FocusPath): HostNode | null {
   const { nodes, at } = path;
   const root = nodes[nodes.length - 1];
+  const whole: Tree = { ...host, passedBy: undefined };
   if (stillShown(host, nodes[0], root)) {
-    const self = shownEntry(host, nodes[0]);
+    const self = shownEntry(host.passedBy?.(nodes[0]) ? whole : host, nodes[0]);
     if (self) return self;
   }
   for (let i = 1; i < nodes.length; i++) {
@@ -124,7 +126,8 @@ export function focusFallback(host: Tree, path: FocusPath): HostNode | null {
     const target = host.childNodes ? nearestEntry(host, host.childNodes(node), at[i - 1], path.box) : null;
     if (target) return target;
   }
-  return null;
+  // Only what the arrows pass by is there: better that than nothing.
+  return host.passedBy ? focusFallback(whole, path) : null;
 }
 
 /**

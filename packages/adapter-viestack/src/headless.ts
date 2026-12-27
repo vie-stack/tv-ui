@@ -3,7 +3,7 @@
 // `testFocus` of `@tv-ui/base/focus-test` walks. For development only: `@tv-ui/adapter-viestack/headless`.
 import { flush, type Element } from "solid-js";
 import { DIRTY_CHILD, DIRTY_LAYOUT, Node, layoutText, type NodeOwner } from "@js-stack/renderer";
-import { keyHoldEvent, type HostAdapterExtension, type HostNode } from "@tv-ui/base";
+import { keyHoldEvent, showsFocus, type HostAdapterExtension, type HostNode } from "@tv-ui/base";
 import { globalScope, numberToColor } from "@tv-ui/core";
 import type { FocusNode, FocusStage } from "@tv-ui/base/focus-test";
 import { viestack, type Stage, type VieStackAdapter, type VieStackOptions } from "./adapter";
@@ -106,14 +106,13 @@ function read(adapter: VieStackAdapter, node: Node): FocusNode {
   const kind = m?.kind === "focusable" || m?.kind === "list" || m?.kind === "scope" || m?.kind === "overlay" ? m.kind : "other";
   const ring = n.ring && !n.ring.hidden ? n.ring : null;
   const at = ring && adapter.bounds!(node as HostNode);
-  const border = p.style?.$focus?.border as { width?: number; offset?: number } | undefined;
   return {
     kind,
     label: typeof p.label === "string" ? p.label : "",
     // A row not made yet stands in with no size and no opacity: it takes the focus.
     hidden: node._hidden || (node._alpha === 0 && !!(node._w || node._h)),
     stop: kind === "focusable" && !isDisabled(m!) && !p.skipFocus,
-    look: !!(p.style?.$focus || p.forwardStates || p.onFocusChange || border),
+    look: showsFocus(p),
     holds: (kind === "scope" && !!p.trap) || (kind === "overlay" && !!p.holdScroll),
     leaving: kind === "overlay" && !!p.inert,
     vertical: m?.content ? m.vertical : undefined,

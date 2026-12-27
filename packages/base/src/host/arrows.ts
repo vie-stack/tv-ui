@@ -34,6 +34,13 @@ export interface ArrowView {
   placed: boolean;
 }
 
+/**
+ * Whether a focusable with these props has a look for the focus: a `$focus` style, a part that takes its states, or a
+ * component that hears of it. One with none (the name over a field, which a finger presses) is no stop for the arrows.
+ */
+export const showsFocus = (props: { style?: unknown; forwardStates?: unknown; onFocusChange?: unknown }): boolean =>
+  !!((props.style as { $focus?: unknown } | undefined)?.$focus || props.forwardStates || props.onFocusChange);
+
 /** What {@link arrowKeys} needs of an adapter's tree and its focus. */
 export interface ArrowPlatform {
   parent(node: HostNode): HostNode | null | undefined;
@@ -41,6 +48,8 @@ export interface ArrowPlatform {
   /** Nothing in it is for the arrows: hidden, disabled, inert, `skipFocus`. */
   out(node: HostNode): boolean;
   focusable(node: HostNode): boolean;
+  /** A focusable that would show nothing of the focus ({@link showsFocus}): for a finger or the mouse alone. One of no size (the stand-in of a row not made yet) is none. */
+  mute(node: HostNode): boolean;
   /** A list's axis: whether it is vertical; undefined for any other node. */
   vertical(node: HostNode): boolean | undefined;
   /** A list that moves by itself along its axis (a virtual list, one that wraps, which a held key does not take around): `step` moves it. */
@@ -145,6 +154,8 @@ export function arrowKeys(p: ArrowPlatform): (event: HostKeyEvent, node: HostNod
     around = new Set();
     for (let n: HostNode | null | undefined = node; n; n = parent(n)) around.add(n);
   };
+  /** What has the focus shows nothing of it. */
+  let loose = false;
   /** The key held down has moved the focus: it leaves this part of the screen no more. */
   let ran = false;
 
@@ -165,6 +176,9 @@ export function arrowKeys(p: ArrowPlatform): (event: HostKeyEvent, node: HostNod
     const box = still(step.to);
     return box !== step.to[0] ? around.has(box) : around.has(step.to[1]!) && p.out(box);
   };
+
+  /** What shows no focus is passed by, unless what has it now shows none either: a page with no looks at all still moves. */
+  const silent = (node: HostNode) => !loose && p.mute(node);
 
   /**
    * What the arrows may land on under `under`, less what is in `except`. What a list or a clip box that does not hold
@@ -195,6 +209,7 @@ export function arrowKeys(p: ArrowPlatform): (event: HostKeyEvent, node: HostNod
       }
       // One that holds others (a surface a finger swipes) is theirs.
       if (any || holds || !p.focusable(node)) return any;
+      if (silent(node)) return false;
       const rect = width || height ? { x, y, width, height } : placeOf(node);
       if (!rect.width || !rect.height) return false;
       const seen = shows(rect, cut, way, all);
@@ -364,7 +379,7 @@ export function arrowKeys(p: ArrowPlatform): (event: HostKeyEvent, node: HostNod
     return false;
   };
   /** Whether anything in `under` takes the focus. */
-  const lands = (under: HostNode): boolean => !p.out(under) && (p.focusable(under) || p.children(under).some(lands));
+  const lands = (under: HostNode): boolean => !p.out(under) && ((p.focusable(under) && !silent(under)) || p.children(under).some(lands));
   /** A page with nothing to land on, beside what has the focus: read by steps. */
   const readBeside = (under: HostNode, down: boolean): boolean => {
     if (p.out(under) && !around.has(under)) return false;
@@ -420,6 +435,7 @@ export function arrowKeys(p: ArrowPlatform): (event: HostKeyEvent, node: HostNod
     const vertical = arrowVertical(way);
     const down = way === "down";
     const held = keyHeld();
+    loose = p.mute(node);
     if (!held) ran = false;
     // A layer with nothing to focus holds the keys itself.
     if (p.scope(node) === "trap") return;

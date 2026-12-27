@@ -6,7 +6,7 @@
 // (`@tv-ui/app`'s start turns it on). It applies `reveal`. Without it the arrows move along each list, in order.
 import type { Node } from "@js-stack/renderer";
 import type { ScrollMargin } from "@tv-ui/core";
-import { arrowKeys, keepInView, type ArrowPlatform, type HostAdapterExtension } from "@tv-ui/base";
+import { arrowKeys, keepInView, showsFocus, type ArrowPlatform, type HostAdapterExtension } from "@tv-ui/base";
 import { call, contains, heldBy, internalOf, isDisabled, kitChildren, metas, startOf, type ListGeometry, type Meta, type VieStackInternal } from "./kit";
 import { fixedSlot, reveal } from "./reveal";
 
@@ -34,6 +34,10 @@ export const arrows: HostAdapterExtension = (adapter) => {
       return n._hidden || (n._alpha === 0 && !!(n._w || n._h)) || (!!m && (!!m.props.skipFocus || !!m.props.inert || (m.kind === "focusable" && isDisabled(m))));
     },
     focusable: (node) => metas.get(node as Node)?.kind === "focusable",
+    mute: (node) => {
+      const m = metas.get(node as Node);
+      return m?.kind === "focusable" && !!((node as Node)._w || (node as Node)._h) && !showsFocus(m.props);
+    },
     vertical: (node) => listOf(node)?.vertical,
     own: (node, held) => !!listOf(node)?.virtual || (!!listOf(node)?.props.wrap && !held),
     step: (node, way) => k.moveIn(node as Node, way),
@@ -119,5 +123,5 @@ export const arrows: HostAdapterExtension = (adapter) => {
     note();
     return done;
   };
-  return { ...adapter, drawnArrows: true };
+  return { ...adapter, drawnArrows: true, passedBy: (node) => !!metas.get(node as Node)?.props.skipFocus || platform.mute(node) };
 };

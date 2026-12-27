@@ -50,8 +50,8 @@ export interface FitBodyProps {
   /** Pixels per Up or Down while a body of text holds the focus. Default 80. */
   step?: number;
   /**
-   * Room kept around the focused control as it is scrolled into view, and how far the cut reaches
-   * past the content's sides, so an outer focus ring shows whole. Default 8.
+   * Room kept around the focused control as it is scrolled into view, and the least the cut reaches
+   * past the content's sides (it reaches through the `gutter`), so an outer focus ring shows whole. Default 8.
    */
   reach?: number;
   /** A thumb in the gutter shows where the view is while it scrolls, when no scroll bar is drawn (a TV). */
@@ -95,6 +95,9 @@ export function FitBody(props: FitBodyProps): Element {
   const [list, setList] = createSignal<HostNode | undefined>(undefined, { ownedWrite: true });
   let box: HostNode | undefined;
   const reach = () => props.reach ?? 8;
+  // At its sides it cuts nothing before the panel's own edge: a row wider than the content (a switch's, whose fill runs
+  // into the padding) shows whole there too, with its ring.
+  const side = () => Math.max(reach(), gutter());
   // Taller than `room`, it scrolls. Its view then reaches `bleed` past the room above and below (the
   // content scrolls through the panel's gap and padding there) and its content keeps that much room, at
   // least `reach` (for the rings at its ends), before its first child and after its last.
@@ -171,7 +174,7 @@ export function FitBody(props: FitBodyProps): Element {
   };
   let drag: { from: number; start: number } | null = null;
   const own = !scroll?.drag;
-  const inner = () => (over() ? props.width + 2 * reach() : props.width);
+  const inner = () => (over() ? props.width + 2 * side() : props.width);
   const slot = () => (over() || props.fixed ? props.room : undefined);
   const thumb = () => (max() > 0 ? Math.max(40, (props.room! * view()!) / (max() + view()!)) : 0);
   const gutter = () => props.gutter ?? 0;
@@ -183,9 +186,9 @@ export function FitBody(props: FitBodyProps): Element {
       {/* The List clips (a list inside it with no height is then the List's to scroll, never its own), and so does
           the box around it: the adapter's scroll then ends the List at that box's end, never at the stage's with the
           List's inset from the stage's top kept after its content (the wheel and a fling stopped that far short). */}
-      <Box direction={over() ? undefined : "column"} x={over() ? -reach() : 0} y={-start()} width={inner()} height={view()} clip={over() || astray()}>
+      <Box direction={over() ? undefined : "column"} x={over() ? -side() : 0} y={-start()} width={inner()} height={view()} clip={over() || astray()}>
         <HostList ref={setList} orientation="vertical" scroll="none" width={inner()} height={view()} y={scroll ? 0 : -y()} clip={over() && !!scroll}>
-          <Box direction="column" width={inner()} padding={[padStart(), over() ? reach() : 0, padEnd(), over() ? reach() : 0]}>
+          <Box direction="column" width={inner()} padding={[padStart(), over() ? side() : 0, padEnd(), over() ? side() : 0]}>
             <FocusScope
               ref={(n: HostNode) => (box = n)}
               direction="column"
@@ -205,7 +208,7 @@ export function FitBody(props: FitBodyProps): Element {
       {over() && (
         <Box x={0} y={0} width={props.width + gutter()} height={props.room}>
           {props.veil && (
-            <Box x={-reach()} y={-start()}>
+            <Box x={-side()} y={-start()}>
               {props.veil({ width: inner, height: start, past: y })}
             </Box>
           )}

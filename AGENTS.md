@@ -357,9 +357,11 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   it (not while the pointer is in use). `HostAdapter.drawnArrows` says it is on: a component with arrows of its
   own by geometry (Keyboard, GridLayout: `createWayBack`) then lets them go. A list whose `selected` the app sets is
   entered at that child, else by place; `enter="place"` (`HostListProps.enter`) by place too. What only the pointer uses
-  takes `skipFocus` (`FocusableProps.skipFocus`: a field's label, a logo that leads home). Without the extension
+  takes `skipFocus` (`FocusableProps.skipFocus`: a field's label, a logo that leads home); one that shows nothing of the
+  focus (`showsFocus`: no `$focus` style, `forwardStates` or `onFocusChange`) is passed by too, by the arrows and by focus
+  that lost its place (`HostAdapter.passedBy`, read by `focusFallback`), unless what has the focus shows none either. Without the extension
   the lists' own arrows hold, as in a plain app. Specs `arrows:` in `test/features.tsx`; unit tests
-  `packages/core/src/arrows.test.ts`; size apps `arrows` and `viestack-arrows` (`ARROWS`), about 4.8 kB gzip.
+  `packages/core/src/arrows.test.ts`; size apps `arrows` and `viestack-arrows` (`ARROWS`), about 5 kB gzip.
 - **An open layer holds the focus** as long as it is on top, not only as it opens: `holdFocus(host, active, scope,
   enter)` (`packages/base/src/host/hold-focus.ts`; `Layer` with `trap`, `Menu`, `Select`). What takes the focus
   behind it loses it before the next frame, a part of it that goes, hides or is disabled gives it to the nearest
@@ -744,7 +746,7 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   takes its header's and footer's measured heights off it, and a body taller than that is cut to it and
   scrolls while the header, the × and the footer stay put; its view reaches through the gap to the header and the panel's padding to its edge (or the gap to the footer: FitBody's `bleed`, from Panel's `gutter`), so the content scrolls under them and rests just the padding in at its ends, the wheel, a drag and a fling as the keys (a box around its List clips, so the adapter's scroll ends the List at that box and never keeps the List's inset from the stage's top after it; spec "fit body: the wheel, a finger's fling and the keys…"); docked, the base Dialog adds the corner radius it runs past the stage's bottom edge to its bottom padding and takes it off the room (`sunk`), so that padding shows whole on a phone. Spec "fit body: docked at the bottom…". Its controls keep their focus order: after every
   focus change (`useActiveNode`, read a microtask later) it scrolls the focused node into view by `bounds` (on to the content's end or start when that still shows it, so the last control brings a card's bottom edge with it),
-  `ringReach` around it, and its clip reaches that far past the sides; text alone gets one focus stop over
+  `ringReach` around it, and its clip reaches through the panel's padding at the sides (`gutter`, at least `reach`), so a row wider than the content (a switch's) shows whole with its ring; text alone gets one focus stop over
   the view (`onReader`, given the first focus when the keys have not moved it), keys by `step`, as
   `ScrollBody`; its bar goes in the panel's right padding (`gutter`), a thumb on a TV. A List as long as
   its rows inside a List with `scroll="none"` (this body, `ScrollBody`), with no clip box between, never

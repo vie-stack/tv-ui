@@ -1073,6 +1073,8 @@ export interface HostAdapter {
   layerOf?(node: HostNode): HostNode | null;
   /** The arrows go by what is drawn (the `arrows` extension): a component whose arrows are only that leaves them to it. */
   drawnArrows?: boolean;
+  /** Whether the arrows pass `node` by: a focusable with `skipFocus`, or one that shows nothing of the focus (the `arrows` extension). Focus that lost its place goes to another. */
+  passedBy?(node: HostNode): boolean;
   /**
    * Whether the focus look shows now: `false` while the pointer (a mouse, a finger, a pointer remote)
    * is in use, `true` again at the next key. Reactive. The adapter hides the `$focus` style itself;

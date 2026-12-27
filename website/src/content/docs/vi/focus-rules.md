@@ -9,12 +9,12 @@ Người cầm remote thấy một viền focus trên màn hình và có bốn m
 
 ## Các quy tắc
 
-1. **Đúng một thứ có focus.** Từ phím đầu tiên trở đi, luôn có đúng một thứ giữ focus: bạn thấy nó, nó đang bật, không gì che nó, và nó hiện vẻ ngoài focus.
+1. **Đúng một thứ có focus.** Từ phím đầu tiên trở đi, luôn có đúng một thứ giữ focus: bạn thấy nó, nó đang bật, không gì che nó, và nó hiện vẻ ngoài focus. Control không hiện gì khi có focus thì phím mũi tên không dừng ở đó.
 2. **Lớp trên cùng giữ focus.** Khi một dialog, sheet, drawer hay menu đang mở, focus ở trong nó, dù phía sau có chuyện gì: một trang tải xong, một danh sách được tạo lại, một dialog bên dưới đóng. Khi nó đóng, thứ đã mở nó có lại focus, hoặc nếu thứ đó không còn thì thứ gần chỗ cũ nhất.
 3. **Mũi tên đi tới thứ được vẽ ở phía đó.** Trước hết là thứ thẳng hàng (cùng hàng với Trái và Phải, ở dưới hoặc trên với Lên và Xuống). Khi không có, là thứ gần nhất xa hơn về phía đó, kể cả ở cột khác hay vùng cuộn khác. Focus chỉ đứng yên khi phía đó không có gì cả.
 4. **Mũi tên ngược lại quay về.** Phải rồi Trái kết thúc ở chỗ bắt đầu.
 5. **Mọi thứ đều tới được.** Chỉ bằng mũi tên, đi được từ bất kỳ control nào tới mọi control khác.
-6. **Thứ có focus hiện trọn vẹn**, cùng viền của nó, không bị header cố định, dải mờ hay mép vùng cuộn che. Ở thứ đầu tiên và cuối cùng của trang, trang nằm ở đúng đầu và đúng cuối. Văn bản không có gì để focus được đọc qua từng bước, không bao giờ bị nhảy qua.
+6. **Thứ có focus hiện trọn vẹn**, cùng viền của nó, không bị header cố định, dải mờ hay mép vùng cuộn che, ở hai bên cũng vậy: một hàng rộng hơn danh sách của nó không bị cắt ở đó. Ở thứ đầu tiên và cuối cùng của trang, trang nằm ở đúng đầu và đúng cuối. Văn bản không có gì để focus được đọc qua từng bước, không bao giờ bị nhảy qua.
 7. **Phím giữ dừng ở cuối.** Nó không chạy từ một rail sang menu bên cạnh, hay từ trang lên thanh phía trên. Một lần nhấn mới thì có.
 8. **Thứ có focus biến mất thì thứ gần nhất nhận.** Cũng vậy khi nó bị tắt, bị ẩn hay bị dời. Không bao giờ là đầu trang, không bao giờ là không có gì.
 9. **Phím tác động lên thứ có viền.** OK trên thứ đang ngoài tầm nhìn sẽ đưa nó vào tầm nhìn trước; mũi tên hay OK nhấn khi chưa gì có focus chỉ cho thấy focus ở đâu.
@@ -45,7 +45,7 @@ render(() => <App />, renderer, { extensions: [focusScope, arrows] });
 - **Danh sách mà app đặt `selected`** (tab, thanh menu) được vào ở mục đó: Lên từ trang sẽ tới tab của trang đang mở. Với `enter="place"` nó cũng được vào theo vị trí, như các hàng của grid.
 - **Rail được vào theo vị trí**: Xuống từ thẻ thứ ba tới thẻ nằm dưới nó, không phải thẻ rail có lần trước.
 - **Hàng bị mép cắt** được coi như đứng ở mép đó, và được cuộn vào tầm nhìn khi nhận focus.
-- **Control chỉ dành cho con trỏ** nhận `skipFocus`: nhãn mở trường của nó, logo dẫn về trang chủ.
+- **Control chỉ dành cho con trỏ** nhận `skipFocus`: nhãn mở trường của nó, logo dẫn về trang chủ. Control không có vẻ ngoài nào cho focus (không có style `$focus`, `forwardStates` hay `onFocusChange`) cũng được đi qua, trừ khi chính thứ đang giữ focus cũng không hiện gì. Vì vậy một nút mà phím mũi tên không bao giờ tới có thể chỉ thiếu style `$focus`.
 - **Phím của riêng bạn được ưu tiên.** `onKeyDown` của một `Focusable` hay `FocusScope` trả về `true` thì giữ phím đó; `FocusScope` có `trap` giữ mọi mũi tên bên trong.
 
 Khi trang thay đổi quanh focus (có hàng mới ở trên, một nhãn dài ra ở ngôn ngữ khác), thứ có focus vẫn hiện trọn vẹn. Không gì di chuyển khi con trỏ đang được dùng.
@@ -150,8 +150,8 @@ Sau một sự kiện, focus phải ở chỗ cũ, hoặc ở thứ gần nhất
 
 - **"stays, with … on that side"**: một `onKeyDown` của bạn giữ mũi tên. Trả về `false` cho những phím nó không dùng.
 - **"left the focus … pixels away"**: trang đã tạo lại các hàng. Đặt key theo id, và lấy theme từ [`liveTheme`](/docs/languages#giao-diện-livetheme) một lần.
-- **"it does not show whole"**: một box cắt mà không chừa chỗ cho viền. Chừa `ringReach(theme)` quanh nội dung, hoặc đặt control lớn hơn màn hình vào một danh sách cuộn được.
-- **"shows nothing of it"**: một `Focusable` không có style `$focus`.
+- **"it does not show whole"**: một box cắt mà không chừa chỗ cho viền. Chừa `ringReach(theme)` quanh nội dung, hoặc đặt control lớn hơn màn hình vào một danh sách cuộn được. Với hàng rộng hơn danh sách, hãy nới box cắt rộng thêm chừng ấy.
+- **"shows nothing of it"**: mã của bạn đưa focus vào một `Focusable` không có style `$focus`.
 
 ## Với ứng dụng bạn đã có
 
@@ -163,4 +163,4 @@ Sau một sự kiện, focus phải ở chỗ cũ, hoặc ở thứ gần nhất
 
 ## Kích thước
 
-Mũi tên tốn khoảng 4,8 kB gzip trên mỗi adapter, trong app có dùng. Bài test không nằm trong app nào.
+Mũi tên tốn khoảng 5 kB gzip trên mỗi adapter, trong app có dùng. Bài test không nằm trong app nào.

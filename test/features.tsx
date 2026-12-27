@@ -11661,6 +11661,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
 
     /** What the focus rules need of an adapter: the arrows by what is drawn, layers, and lists that scroll. */
     const DRAWN: readonly FeatureName[] = ["overlay", "focusScope", "reveal", "scroll", "focusVisible", "arrows"];
+    const RINGED = { color: "#333333ff", $focus: { color: "#ffffffff" } } as const;
     type At = [label: string, x: number, y: number, width?: number, height?: number];
     /** Buttons where `keys` puts them. */
     const Keys = (props: { keys: At[]; refs?: Record<string, HostNode> }) => (
@@ -11758,6 +11759,86 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.layout();
       await a.focus(refs["row 1"]!);
       await steps(a, "up top", "down row 1", "down row 2", "down row 3", "right bar", "left row 3");
+      cleanup();
+    });
+
+    spec("arrows: a control that shows nothing of the focus (the name over a field, for a finger alone) is no stop", async () => {
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <List orientation="vertical" x={100} y={100} width={400} gap={20}>
+              <Button ref={(n: HostNode) => (refs.one = n)} label="one" width={400} height={80} style={RINGED} />
+              <Focusable label="name" width={400} height={40} onPress={() => {}} />
+              <Button label="field" width={400} height={80} style={RINGED} />
+            </List>
+            <Focusable label="aside" x={900} y={100} width={400} height={80} style={{ color: "#333333ff" }} onPress={() => {}} />
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.one!);
+      await steps(a, "right one", "down field", "up one");
+      cleanup();
+    });
+
+    spec("arrows: a row wider than a dialog's scrolling body (a switch whose fill runs into the padding) shows whole at its sides, with its ring", async () => {
+      const refs: { row?: HostNode } = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <StyledDialog defaultOpen animated={false} title="Limits" width={800} bodyHeight={300}>
+              <StyledSwitch ref={(n: HostNode) => (refs.row = n)} x={-16} width={732} label="on" />
+              <Box width={700} height={600} />
+            </StyledDialog>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.layout();
+      const host = a.host();
+      const row = host.bounds!(refs.row!)!;
+      let cuts = 0;
+      for (let n = host.parentNode!(refs.row!); n; n = host.parentNode!(n)) {
+        if (!a.clips(n)) continue;
+        cuts++;
+        const box = host.bounds!(n)!;
+        expect(box.x).toBeLessThanOrEqual(row.x - 4);
+        expect(box.x + box.width).toBeGreaterThanOrEqual(row.x + row.width + 4);
+      }
+      expect(cuts).toBeGreaterThan(0);
+      cleanup();
+    });
+
+    spec("nav layout: a menu on the left opens when the focus goes straight to its end, no item before it", async () => {
+      const refs: { end?: HostNode } = {};
+      const [position, setPosition] = createSignal<"top" | "left">("top");
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <NavLayout position={position()} items={[]} active="home" end={<Button ref={(n: HostNode) => (refs.end = n)} label="Settings" width={200} height={60} style={RINGED} />}>
+              <Button autofocus label="play" width={200} height={80} style={RINGED} />
+            </NavLayout>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      setPosition("left");
+      await a.layout();
+      await a.wait(600);
+      const host = a.host();
+      const nav = () => {
+        for (let n = host.parentNode!(refs.end!); n; n = host.parentNode!(n)) if (a.clips(n)) return host.bounds!(n)!.width;
+      };
+      expect(nav()).toBeLessThan(200);
+      await steps(a, "left Settings");
+      await a.wait(600);
+      await a.layout();
+      expect(a.focused()).toBe("Settings");
+      expect(nav()).toBeGreaterThan(300);
       cleanup();
     });
 
@@ -12160,7 +12241,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         () => (
           <Box width={1920} height={1080}>
             <List ref={(n: HostNode) => (refs.grid = n)} orientation="vertical" gap={0} width={1920} scroll="edge">
-              <Button label="top" width={300} height={80} autofocus />
+              <Button label="top" width={300} height={80} autofocus style={RINGED} />
               <CardGrid items={items} columns={5} cardWidth={200} gap={20} />
             </List>
           </Box>

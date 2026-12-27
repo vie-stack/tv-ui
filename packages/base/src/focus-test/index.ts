@@ -152,6 +152,7 @@ const cut = (r: HostLayout, by: HostLayout): HostLayout => {
   const y = Math.max(r.y, by.y);
   return { x, y, width: Math.min(right(r), right(by)) - x, height: Math.min(foot(r), foot(by)) - y };
 };
+const NONE: HostLayout = { x: 0, y: 0, width: 0, height: 0 };
 const some = (r: HostLayout) => r.width > 0.5 && r.height > 0.5;
 const show = (r: HostLayout) => `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`;
 
@@ -230,14 +231,14 @@ function walker(stage: FocusStage, run: Run) {
     for (let n = focused(); n; n = parent(n)) if (stage.read(n).kind === "scope" && stage.read(n).holds) return n;
     return stage.app();
   };
-  /** What the arrows may stop on. One that holds others (a surface a finger swipes) is theirs. */
+  /** What the arrows may stop on: not what shows nothing of the focus (for a finger alone). One that holds others (a surface a finger swipes) is theirs. */
   const stops = (under = place()): HostNode[] => {
     // What keeps the arrows for itself while it has the focus (a menu open over the page) is a page of its own.
     const apart = (node: HostNode) => {
       for (let n = parent(node); n && n !== under; n = parent(n)) if (stage.read(n).kind === "scope" && stage.read(n).holds) return true;
       return false;
     };
-    const found = all(under).filter((n) => stage.read(n).stop && some(rect(n)) && !apart(n));
+    const found = all(under).filter((n) => stage.read(n).stop && (stage.read(n).look || !some(host.bounds!(n) ?? NONE)) && some(rect(n)) && !apart(n));
     const boxes = found.map(rect);
     return found.filter((n, i) => !found.some((o, j) => j !== i && (inside(o, n) || (j > i && !inside(n, o) && covers(boxes[i]!, boxes[j]!)))));
   };
@@ -326,13 +327,15 @@ function walker(stage: FocusStage, run: Run) {
       const y = Math.min(r.y, own.y);
       return { x, y, width: Math.max(right(r), right(own)) - x, height: Math.max(foot(r), foot(own)) - y };
     }, box);
-    const whole = (within: HostLayout, what: string) => {
-      const wide = ring.width <= within.width;
-      const tall = ring.height <= within.height;
+    // Larger than the box, it shows whole only where a list between the two scrolls along it.
+    const whole = (within: HostLayout, what: string, moves: (vertical: boolean) => boolean) => {
+      const wide = ring.width <= within.width || !moves(false);
+      const tall = ring.height <= within.height || !moves(true);
       if ((wide && (ring.x < within.x - 1 || right(ring) > right(within) + 1)) || (tall && (ring.y < within.y - 1 || foot(ring) > foot(within) + 1))) say(6, `it does not show whole: ${show(ring)} in ${what} ${show(within)}`);
     };
-    whole(screen, "the screen");
-    for (let p = parent(node); p; p = parent(p)) if (stage.read(p).clips) whole(rect(p), "the box");
+    const lists = scrollers(node);
+    whole(screen, "the screen", (vertical) => lists.some((l) => l.vertical === vertical));
+    for (let p = parent(node); p; p = parent(p)) if (stage.read(p).clips) whole(rect(p), "the box", (vertical) => lists.some((l) => l.vertical === vertical && inside(l.node, p)));
     if (options.fade)
       for (const s of scrollers(node, true)) {
         const area = cut(rect(s.node), screen);
