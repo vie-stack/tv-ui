@@ -6,8 +6,8 @@
 // (`@tv-ui/app`'s start turns it on). It applies `reveal`. Without it the arrows move along each list, in order.
 import { runWithOwner } from "solid-js";
 import { Config, ElementNode, activeElement } from "@solidtv/solid";
-import type { ScrollMargin } from "@tv-ui/core";
-import { arrowKeys, keepInView, type ArrowPlatform, type HostAdapterExtension, type HostNode } from "@tv-ui/base";
+import { globalScope, type ScrollMargin } from "@tv-ui/core";
+import { arrowKeys, keepInView, watchKeyHold, type ArrowPlatform, type FocusableProps, type HostAdapterExtension, type HostNode } from "@tv-ui/base";
 import { AXIS, OWN, SCOPE } from "./held-edge";
 import { OVERLAY_Z } from "./layer";
 import { appSelected, listHooks, ownerLists } from "./list-hooks";
@@ -145,7 +145,16 @@ const within = (outer: ElementNode, node: ElementNode) => {
 /** Turns on the arrows by what is drawn. It applies `reveal` too. */
 export const arrows: HostAdapterExtension = (adapter) => {
   scrolls = !!adapter.scroll;
-  const host = { ...reveal(adapter), drawnArrows: true };
+  const base = reveal(adapter);
+  const host = {
+    ...base,
+    drawnArrows: true,
+    // A page with no list hears whether a key is held too (a List starts that by itself).
+    Focusable: (props: FocusableProps) => {
+      watchKeyHold(globalScope.window);
+      return base.Focusable(props);
+    },
+  };
   // One whose focus look the pointer took off (`focusVisible`) stays where it shows.
   const note = keepInView(host, platform, () => {
     const node = activeElement() as ElementNode | undefined;

@@ -122,7 +122,7 @@ settings, 1920x1080, seed 7: rule 3: ArrowRight stays, with “Save” on that s
 | `seed` | 1 | The first walk's seed; each next one has one more. |
 | `graph` | `true` | Goes through the whole graph. |
 | `most` | 120 | The most controls of a page the graph starts from (a grid without end). |
-| `exceptions` | none | Faults to leave alone, each with a `reason` (and a `rule`, a `page`, an `at`). One that nothing needs any more is a fault itself. |
+| `exceptions` | none | Faults to leave alone, each with a `reason` (and a `rule`, a `page`, an `at`). One that nothing needs any more is a fault itself, unless it says `sometimes` (only some random walks come to it). |
 | `fade` | 0 | Pixels a fade takes at a scroll area's cut edges: a ring stays clear of them. |
 
 ### Events

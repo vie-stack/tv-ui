@@ -5,7 +5,7 @@
 // keys. A missing extension or one that behaves otherwise fails here, on either adapter. It lives
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
-import { createSignal, onCleanup, Repeat, Show, type Element } from "solid-js";
+import { createSignal, For, onCleanup, Repeat, Show, type Element } from "solid-js";
 import { Box, Button, Carousel, CarouselContent, CarouselItem, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Toaster, Tooltip, createMarqueeTrigger, createToaster, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
@@ -11784,6 +11784,26 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
+    spec("arrows: a held key stops at the end of a column on a page with no list too, and the next press goes on", async () => {
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <Keys refs={refs} keys={[["one", 100, 100], ["two", 100, 200], ["below", 1200, 800]]} />
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.one!);
+      await a.key("ArrowDown");
+      for (let i = 0; i < 5; i++) await a.repeat("ArrowDown");
+      expect(a.focused()).toBe("two");
+      await a.wait(600);
+      await steps(a, "down below");
+      cleanup();
+    });
+
     spec("arrows: text nobody can focus is read by steps on the way, the page rests at its very ends, and the way back shows it again", async () => {
       const refs = { page: undefined as HostNode | undefined, keys: {} as Record<string, HostNode> };
       const text = (height: number) => <Box width={1800} height={height} />;
@@ -11858,7 +11878,37 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       cleanup();
     });
 
-    spec("arrows: a page of text beside what has the focus is read by Up and Down, one with something to focus is not", async () => {
+    spec("arrows: a step to a row that went meanwhile is no way back: Down from an opened row's action goes to the row below", async () => {
+      const refs: Record<string, HostNode> = {};
+      const [rows, setRows] = createSignal(["one", "two", "three"], { ownedWrite: true });
+      const a = await mount(
+        () => (
+          <AppFrame>
+            <List orientation="vertical" gap={12} width={880} height={300}>
+              <For each={rows()}>{(name) => <SwipeRow ref={(n: HostNode) => (refs[name] = n)} width={880} height={80} label={name} actionLabel={`Delete ${name}`} actionWidth={180} onAction={() => setRows((all) => all.filter((one) => one !== name))} />}</For>
+            </List>
+          </AppFrame>
+        ),
+        DRAWN,
+      );
+      const press = async (key: string) => {
+        await a.key(key);
+        await a.wait(700);
+        await a.layout();
+      };
+      await a.layout();
+      await a.focus(refs.two!);
+      // Up to the first row, which is then deleted: the focus is on the second again.
+      for (const key of ["ArrowUp", "ArrowRight", "Enter"]) await press(key);
+      expect(a.focused()).toBe("two");
+      await press("ArrowRight");
+      expect(a.focused()).toBe("Delete two");
+      await press("ArrowDown");
+      expect(a.focused()).toBe("three");
+      cleanup();
+    });
+
+    spec("arrows: a page of text beside what has the focus is read by Up and Down, and one with something to focus is read as far as that, which then has it", async () => {
       for (const still of [true, false]) {
         const refs = { side: undefined as HostNode | undefined, keys: {} as Record<string, HostNode> };
         const a = await mount(
@@ -11879,11 +11929,15 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         await a.layout();
         await a.focus(refs.keys.menu!);
         await a.key("ArrowDown");
+        await a.wait(700);
         await a.layout();
-        const offset = a.host().listState!(refs.side!)!.offset;
-        if (still) expect(offset).toBeGreaterThan(300);
-        else expect(offset).toBe(0);
-        expect(a.focused()).toBe("menu");
+        expect(a.host().listState!(refs.side!)!.offset).toBeGreaterThan(300);
+        for (let i = 0; i < 6 && a.focused() === "menu"; i++) {
+          await a.key("ArrowDown");
+          await a.wait(700);
+          await a.layout();
+        }
+        expect(a.focused()).toBe(still ? "menu" : "inside");
         cleanup();
       }
     });

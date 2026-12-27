@@ -17,13 +17,14 @@ import { Frame } from "./frame";
 import { previews } from "./index";
 
 /** What a rule leaves alone, each with why. One that nothing needs any more fails its preview. */
-const EXCEPTIONS: (FocusException & { page: string; long?: boolean })[] = [
+const EXCEPTIONS: (FocusException & { page: string })[] = [
   { page: "base/keyboard/focus", rule: 3, reason: "the preview shows `wrap`: Left on a row's first key goes to its last" },
   { page: "base/list/usage", rule: 3, reason: "the preview shows `wrap`: Up on the first item goes to the last" },
   { page: "component/list/settings", rule: 3, reason: "the preview shows `wrap`: Up on the first item goes to the last" },
-  // Met only by the long walks.
-  { page: "component/grid-layout/editing", rule: 9, long: true, reason: "a tile made taller than the stage, in a preview that does not scroll" },
-  { page: "component/grid-layout/locked", rule: 6, long: true, reason: "a tile made taller than the stage, in a preview that does not scroll" },
+  // Met only by some of the long walks.
+  { page: "component/grid-layout/editing", rule: 9, sometimes: true, reason: "a tile made taller than the stage, in a preview that does not scroll" },
+  { page: "component/grid-layout/editing", rule: 6, sometimes: true, reason: "a tile moved past the stage's end, in a preview that does not scroll" },
+  { page: "component/grid-layout/locked", rule: 6, sometimes: true, reason: "a tile made taller than the stage, in a preview that does not scroll" },
 ];
 
 /** Previews that only show something: nothing on them takes the focus. One that comes to have a control fails until it leaves this list. */
@@ -127,7 +128,7 @@ export function walkPreviews(which: RegExp): void {
         { [name]: mount },
         {
           settings: themes.map((theme) => ({ width: 1920, height: 1080, theme })),
-          exceptions: still(name) ? [{ rule: 5, reason: "nothing on it takes the focus" }] : EXCEPTIONS.filter((e) => e.page === name && (LONG > 0 || !e.long)),
+          exceptions: still(name) ? [{ rule: 5, reason: "nothing on it takes the focus" }] : EXCEPTIONS.filter((e) => e.page === name),
           events,
           steps: LONG || 30,
           seed: Number(process.env.FOCUS_SEED ?? 1),

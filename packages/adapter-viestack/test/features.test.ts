@@ -4,7 +4,7 @@
 import { vi } from "vitest";
 import { flush } from "solid-js";
 import { Node } from "@js-stack/renderer";
-import { useHost, type HostAdapter } from "@tv-ui/base";
+import { keyHoldEvent, useHost, type HostAdapter } from "@tv-ui/base";
 import { numberToColor } from "@tv-ui/core";
 import { runFeatures, type FeatureName } from "../../../test/features";
 import { metaOf, render, type Stage } from "../src";
@@ -136,6 +136,9 @@ runFeatures("viestack", {
     let running = true;
     // The page's clock is the fake one too (what a key's time is read from).
     vi.spyOn(performance, "now").mockImplementation(() => now);
+    // The clock starts again: the last spec's key is no key held down.
+    keyHoldEvent({ type: "keydown" }, -1e9);
+    keyHoldEvent({ type: "keyup" }, -1e9);
     const loop = () => {
       if (!running) return;
       now += frame + late;

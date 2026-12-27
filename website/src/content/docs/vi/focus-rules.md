@@ -122,7 +122,7 @@ settings, 1920x1080, seed 7: rule 3: ArrowRight stays, with “Save” on that s
 | `seed` | 1 | Seed của lần đi đầu; mỗi lần sau thêm một. |
 | `graph` | `true` | Đi hết đồ thị. |
 | `most` | 120 | Số control nhiều nhất của một trang mà đồ thị bắt đầu từ đó (grid không có điểm cuối). |
-| `exceptions` | không có | Các lỗi được bỏ qua, mỗi lỗi có `reason` (và `rule`, `page`, `at`). Ngoại lệ không còn cần tới cũng là một lỗi. |
+| `exceptions` | không có | Các lỗi được bỏ qua, mỗi lỗi có `reason` (và `rule`, `page`, `at`). Ngoại lệ không còn cần tới cũng là một lỗi, trừ khi nó ghi `sometimes` (chỉ vài lượt đi ngẫu nhiên gặp phải). |
 | `fade` | 0 | Số pixel dải mờ chiếm ở mép bị cắt của vùng cuộn: viền tránh chúng. |
 
 ### Sự kiện

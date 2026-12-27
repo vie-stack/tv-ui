@@ -470,7 +470,8 @@ export function arrowKeys(p: ArrowPlatform): (event: HostKeyEvent, node: HostNod
     if (last && last.way === ARROW_BACK[way] && around.has(last.from[last.from.length - 1]!)) {
       const home = still(last.from);
       const back = around.has(home) ? undefined : inChild(way, from, collect(home, node, way, false));
-      if (back && !(held && leaves(node, back.node, vertical))) {
+      // A step to what went meanwhile is a way back only to what lies that way: all may stand elsewhere now, even right here.
+      if (back && (still(last.to) === last.to[0] || arrowAhead(way, from, back.rect)) && !(held && leaves(node, back.node, vertical))) {
         if (vertical && readFirst(back.node, from, down)) return;
         trail.pop();
         ran = true;

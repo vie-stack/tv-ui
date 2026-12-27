@@ -83,6 +83,8 @@ export interface FocusException {
   page?: string | RegExp;
   /** The label of what had the focus as the fault came. Default any. */
   at?: string | RegExp;
+  /** Only some random walks come to it (a tile dragged far off): one that never does is no fault. */
+  sometimes?: boolean;
 }
 
 export interface FocusFault {
@@ -101,7 +103,7 @@ export interface FocusFault {
 export interface FocusReport {
   faults: FocusFault[];
   /** How often each exception excused a fault. */
-  excused: { reason: string; count: number }[];
+  excused: { reason: string; count: number; sometimes?: boolean }[];
   pages: number;
   /** The dialogs, menus and other layers it found by opening them. */
   layers: number;
@@ -369,7 +371,8 @@ function walker(stage: FocusStage, run: Run) {
     const now = focused();
     steps.push(`${held ? "held " : ""}${key.replace("Arrow", "")} ${label(now).slice(0, 32)}`);
     const moved = now !== before || lists.some((l) => Math.abs((host.listState!(l.node)?.offset ?? l.at) - l.at) > 0.5);
-    if (now !== before || !key.startsWith("Arrow")) reading = false;
+    // OK or Back that moves nothing leaves the page where it is read.
+    if (now !== before || (moved && !key.startsWith("Arrow"))) reading = false;
     else if (moved) reading = true;
     return moved;
   };
@@ -759,7 +762,7 @@ export async function focusWalk(stage: FocusStage, run: Run): Promise<void> {
  * {@link focusFaults} in a test: `expect(focusFaults(await testFocus(pages, options))).toBe("")`.
  */
 export async function testFocus(pages: FocusPages, options: FocusTestOptions = {}): Promise<FocusReport> {
-  const report: FocusReport = { faults: [], excused: (options.exceptions ?? []).map((e) => ({ reason: e.reason, count: 0 })), pages: 0, layers: 0, stops: 0, presses: 0 };
+  const report: FocusReport = { faults: [], excused: (options.exceptions ?? []).map((e) => ({ reason: e.reason, count: 0, sometimes: e.sometimes })), pages: 0, layers: 0, stops: 0, presses: 0 };
   let seed = options.seed ?? 1;
   for (const setting of options.settings ?? [{ width: 1920, height: 1080 }])
     for (const page of Object.keys(pages)) {
@@ -787,6 +790,6 @@ export function focusFaults(report: FocusReport): string {
     const extra = Object.keys(more).length ? ` ${JSON.stringify(more)}` : "";
     return `${f.page}, ${width}x${height}${extra}${f.seed === undefined ? "" : `, seed ${f.seed}`}: rule ${f.rule}: ${f.what} (at “${f.at}”, after ${f.steps})`;
   });
-  for (const e of report.excused) if (!e.count) lines.push(`an exception that nothing needs: ${e.reason}`);
+  for (const e of report.excused) if (!e.count && !e.sometimes) lines.push(`an exception that nothing needs: ${e.reason}`);
   return lines.join("\n");
 }
