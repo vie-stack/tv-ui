@@ -18,9 +18,11 @@ export interface CardGridProps<T extends CardItem = CardItem> extends OmitProps<
   columns?: number;
   variant?: CardVariant;
   /**
-   * Artwork width of each card. With a `width`, the least: the cards grow, keeping their shape, so
-   * the columns fill the width exactly, and the space left of the first column equals the space
-   * right of the last one at any stage size. Default: the variant's (240 or 400).
+   * Artwork width of each card. With a `width`, only the least that chooses how many columns fit: the
+   * cards then take the width the columns leave, keeping their shape, so they fill it exactly, and the
+   * space left of the first column equals the space right of the last one at any stage size. With
+   * `columns` too, the cards are as wide as those columns allow, narrower than this if need be.
+   * Default: the variant's (240 or 400).
    */
   cardWidth?: number;
   /** Shows titles under the cards. Default: the variant's (landscape only). */
