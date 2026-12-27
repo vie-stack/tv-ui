@@ -36,10 +36,14 @@ export const gridTop = (theme: ThemeTokens, title?: string): number => (title ? 
 export const gridColumns = (theme: ThemeTokens, p: GridLayoutProps): number =>
   p.columns ?? (p.width !== undefined ? Math.max(1, Math.floor((p.width + gridGap(theme)) / ((p.cardWidth ?? cardSize(p.variant).width) + gridGap(theme)))) : p.variant === "landscape" ? 4 : 6);
 
-/** The width of a grid's cards: with a width, they fill it (no leftover after the last column). */
+/**
+ * The width of a grid's cards: with a width, the columns fill it exactly, so the space after the last one is
+ * the space before the first. `cardWidth` only chooses how many fit (`gridColumns`): given `columns` that leave
+ * less than it, the cards shrink rather than run past the width.
+ */
 export const gridCardWidth = (theme: ThemeTokens, p: GridLayoutProps): number | undefined => {
   const columns = gridColumns(theme, p);
-  return p.width === undefined ? p.cardWidth : Math.max(p.cardWidth ?? cardSize(p.variant).width, (p.width - (columns - 1) * gridGap(theme)) / columns);
+  return p.width === undefined ? p.cardWidth : Math.max(0, (p.width - (columns - 1) * gridGap(theme)) / columns);
 };
 
 /** The height of a hero when the app gives none. */

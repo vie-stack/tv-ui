@@ -56,7 +56,7 @@ On a screen that is a top bar and a grid (all the movies, all the series), put t
 
 ### Equal margins
 
-Give the grid the width between the screen's insets, and its columns fill it: the cards grow a little, keeping their shape, so the space left of the first column is the space right of the last, at any stage size. `cardWidth` is then the least width, and without `columns` the grid fits as many of those as it can. On a 1920 stage with the 64 inset on each side, `width={1792} cardWidth={220}` gives seven posters about 235 wide, 64 from each edge.
+Give the grid the width between the screen's insets, and its columns fill it: the cards grow a little, keeping their shape, so the space left of the first column is the space right of the last, at any stage size. `cardWidth` is then the least width, and without `columns` the grid fits as many of those as it can. On a 1920 stage with the 64 inset on each side, `width={1792} cardWidth={220}` gives seven posters about 235 wide, 64 from each edge. With `columns` too, that many cards always fill the width: they shrink below `cardWidth` rather than run past it, so choose fewer columns on a narrow screen.
 
 ```tsx
 <CardGrid
@@ -125,7 +125,7 @@ There is no prop to set, and a short grid that fits makes all its rows. It needs
 | `title` | `string` | | Heading above the grid. In the theme's heading weight (`typography.weight.heading`). |
 | `columns` | `number` | as many as fit in `width`; else `6` (poster), `4` (landscape) | Cards per row. With a `width`, as many cards of `cardWidth` as fit with the theme's `spacing.md` between them. |
 | `variant` | `"poster" \| "landscape" \| "square"` | `"poster"` | Card shape. |
-| `cardWidth` | `number` | the variant's | Artwork width. With a `width`, the least: the cards grow, keeping their shape, so the columns fill the width exactly (see [Equal margins](#equal-margins)). |
+| `cardWidth` | `number` | the variant's | Artwork width. With a `width`, the least that chooses how many columns fit; the cards then fill the width exactly, keeping their shape, narrower than this when `columns` asks for more than fit (see [Equal margins](#equal-margins)). |
 | `showText` | `boolean` | the variant's | Titles under the cards. |
 | `artworkColor` | `Color` | `skeletonColor(theme)` | Each card's artwork fill while its image loads (see [Card](/blocks/card#loading)). |
 | `artworkLoading` | `ArtworkLoading` | none | Drawn over each card's artwork while its image loads: `artworkShimmer()` from `@tv-ui/block/card/shimmer`. |

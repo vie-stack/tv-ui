@@ -3,6 +3,7 @@ import { createSignal, flush } from "solid-js";
 import { mount } from "@tv-ui/adapter-test";
 import { Box, Button, darkTheme, List, Text, type ScrollBarFeature, type ScrollBarSlot } from "@tv-ui/component";
 import { CardGrid } from ".";
+import { GridSkeleton } from "../skeleton";
 import { focusMask } from "@tv-ui/component/list/focus-mask";
 
 const items = Array.from({ length: 7 }, (_, i) => ({ id: i, title: `T${i}` }));
@@ -97,6 +98,31 @@ test("with a width, the columns fill it: the space after the last column is the 
     expect(Math.abs(right - left)).toBeLessThan(0.01);
     // Never smaller than asked: the cards only grow.
     expect(Math.min(...widths)).toBeGreaterThanOrEqual(220);
+  }
+});
+
+test("with a width and columns, the cards never run past it: they shrink below the variant's width, the skeleton's too", async () => {
+  const many = Array.from({ length: 30 }, (_, i) => ({ id: i, title: `T${i}` }));
+  for (const [stage, inset, columns, variant] of [
+    // 7 posters of the default 240 would end 32 past the right inset of a 1080p TV.
+    [1920, 64, 7, "poster"],
+    [1808, 64, 6, "poster"],
+    [1640, 40, 7, "poster"],
+    [960, 39, 3, "poster"],
+    [960, 39, 2, "landscape"],
+    [300, 16, 1, "landscape"],
+  ] as const) {
+    const layout = { width: stage - 2 * inset, columns, variant };
+    const grid = await mount(() => <CardGrid flat x={inset} items={many} {...layout} />);
+    await Promise.resolve();
+    const { widths, gap } = firstRow(grid.root);
+    expect(widths.length).toBe(columns);
+    const right = stage - (inset + widths.reduce((a, b) => a + b, 0) + gap * (columns - 1));
+    expect(right, `${columns} columns on ${stage}`).toBeCloseTo(inset);
+    // The skeleton's places are the cards' places: the last one ends at the same edge.
+    const skeleton = await mount(() => <GridSkeleton {...layout} rows={1} />);
+    const ends = [...skeleton.root.walk()].filter((n) => n.kind === "box" && n.props.radius !== undefined).map((n) => (n.props.x ?? 0) + (n.props.width as number));
+    expect(Math.max(...ends)).toBeCloseTo(layout.width);
   }
 });
 

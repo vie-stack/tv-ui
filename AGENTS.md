@@ -876,8 +876,10 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   (fewer items), give the focus to its list (focusing a `List` lands on its selected child), as
   `CardGrid` does; `useActiveNode()` turns null once the focused node is taken off the stage.
 - A `CardGrid` given a `width` fills it: its cards grow, keeping their shape, so the columns end at
-  the width (the space after the last column is the space before the first), `cardWidth` is the
-  least width, and without `columns` it fits as many as it can. Give a grid on a screen the width
+  the width (the space after the last column is the space before the first), and without `columns` it
+  fits as many as it can at `cardWidth`, the least. With `columns` too the cards are as wide as those
+  columns leave, narrower than `cardWidth` if need be, never past the width (`gridCardWidth` in
+  `packages/block/src/shared/layout.ts`, which its skeleton reads too). Give a grid on a screen the width
   between the insets (`stage.width - 2 * inset`). A grid with a `height` that reaches the stage's
   bottom edge (its rows scroll right down to it, as LinkFim's search results do) gives the screen's
   inset as `endPadding`, so scrolled to its end its last row rests that far above the edge. A
