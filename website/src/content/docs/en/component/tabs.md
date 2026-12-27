@@ -172,7 +172,7 @@ Every [base Tabs](/base/tabs#props) prop except `tabStyle`, `fontFamily`, `fontS
 | --- | --- | --- | --- |
 | `variant` | `"underline" \| "pill" \| "segmented" \| "outline" \| "chip" \| "nav"` | `"underline"` | The look of the bar and the selected tab. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | The type scale and padding. |
-| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the tab to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |
+| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the tab to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, against its edge (`focus.ringOffset` away when the theme sets one). |
 | `maxTabWidth` | `number` | | A tab's widest; a longer label is cut short with an ellipsis. |
 | `indicator` | `TabsIndicatorFeature` | | `tabsIndicator()` from `@tv-ui/component/tabs/indicator`: the selected look slides from tab to tab instead of jumping (see [Sliding indicator](#sliding-indicator)). Read once. |
 | `pressFill` | `boolean` | `true` | With a sliding indicator, `false` leaves a finger's press to the indicator's slide: the tab shows no press fill. Without an indicator the fill always shows. |
@@ -183,7 +183,7 @@ Every [base Tabs](/base/tabs#props) prop except `tabStyle`, `fontFamily`, `fontS
 | --- | --- |
 | idle | Text in `colors.mutedForeground`. |
 | selected | `underline`: text in `colors.foreground` and a 4 px `colors.primary` line under it. `pill`: a `colors.primary` fill with `primaryForeground` text. `segmented`: raised on `colors.background` in a `colors.secondary` track. `outline`: a 2 px `colors.border` frame. `chip`: a `colors.primary` fill with `primaryForeground` text, where an idle chip has `colors.secondary` with `secondaryForeground` text; both with `radius.full` corners. `nav`: as a menu bar's item ([TopNav](/blocks/top-nav)): a `colors.secondary` fill with `colors.foreground` text, where an idle tab is clear with `mutedForeground` text; `radius.md` corners and `spacing.xs` between tabs. |
-| `$focus` | `colors.focus` fill, text in `colors.focusForeground`; with `focusStyle="ring"`, a `colors.surface` fill and the `focus.ringWidth` ring in `colors.ring` outside the tab. No scale: the size stays the same, so nothing around it moves. A theme with `focus.scale` above 1 makes it grow ([Theme](/components/theme)). |
+| `$focus` | `colors.focus` fill, text in `colors.focusForeground`; with `focusStyle="ring"`, the `focus.ringWidth` ring in `colors.ring` outside the tab and nothing else, so a focused tab never looks like the selected one. No scale: the size stays the same, so nothing around it moves. A theme with `focus.scale` above 1 makes it grow ([Theme](/components/theme)). |
 | `$disabled` | 40% opacity. |
 
 The fill fades over `motion.duration`. With `indicator`, the selected look slides to the new tab over `motion.duration` instead.

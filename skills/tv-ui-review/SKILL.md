@@ -56,6 +56,8 @@ files, not only the hunks.
       click are never the only way.
 - [ ] `onKeyDown` calls the user's handler first, returns `true` only for keys it consumed, and
       leaves Enter and the arrows to the adapter.
+- [ ] A change to focus, a list, a layer or a block passes the focus walks (`pnpm walks` for a large one), a new
+      exception in `walk.ts` has a reason, and nothing handles arrows to cross between parts of a screen.
 - [ ] Back and Escape both close (`isBackKey` / `isDismissKey`). Overlays trap focus when modal
       and restore it on close.
 - [ ] Disabled items stay visible, get `$disabled`, and are skipped.

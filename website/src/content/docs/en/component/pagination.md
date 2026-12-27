@@ -98,7 +98,7 @@ Every [base Pagination](/base/pagination#props) prop except `buttonStyle`, `butt
 | --- | --- | --- | --- |
 | `variant` | `"pages" \| "compact" \| "dots"` | `"pages"` | Numbered buttons, a status between the controls, or a dot per page. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | The type scale and the buttons' size. |
-| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the button to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |
+| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the button to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, against its edge (`focus.ringOffset` away when the theme sets one). |
 
 ## States
 

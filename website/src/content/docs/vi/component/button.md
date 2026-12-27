@@ -84,7 +84,7 @@ Nhận mọi prop của [Button của base](/base/button) (`onPress`, `disabled`
 | `icon` | `(size: number) => Element` | | Vẽ một biểu tượng hoặc ảnh nhỏ trước chữ, cao bằng `size` (chiều cao dòng của `size`). Không được đọc lên. |
 | `variant` | `"primary" \| "secondary" \| "ghost" \| "danger"` | `"primary"` | Bộ màu, xem ở trên. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Cỡ chữ, chiều cao và padding, xem ở trên. |
-| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền nút thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |
+| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền nút thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, sát mép (cách `focus.ringOffset` khi theme đặt). |
 | `label` | `string` | `children` | Nội dung trình đọc màn hình đọc, khi cần khác với chữ trên nút. |
 | `onPress` | `() => void` | | Được gọi khi bấm Enter và khi click bằng con trỏ. |
 | `disabled` | `boolean` | `false` | Làm mờ nút xuống 40% và loại nó khỏi việc điều hướng; nút bỏ qua Enter, hover và click. |
@@ -95,7 +95,7 @@ Props bạn truyền vào sẽ ghi đè style có sẵn, ví dụ `width={320}` 
 
 | Trạng thái | Giao diện |
 | --- | --- |
-| `$focus` | Nền `colors.focus`, chữ `colors.focusForeground`; với `focusStyle="ring"`, vòng `focus.ringWidth` màu `colors.ring` bên ngoài nút, cách mép `focus.ringOffset`. Không phóng to: kích thước giữ nguyên nên không có gì xung quanh dịch chuyển. Theme có `focus.scale` lớn hơn 1 sẽ làm nó to lên ([Theme](/components/theme)). |
+| `$focus` | Nền `colors.focus`, chữ `colors.focusForeground`; với `focusStyle="ring"`, vòng `focus.ringWidth` màu `colors.ring` bên ngoài nút, sát mép. Không phóng to: kích thước giữ nguyên nên không có gì xung quanh dịch chuyển. Theme có `focus.scale` lớn hơn 1 sẽ làm nó to lên ([Theme](/components/theme)). |
 | `$disabled` | Độ mờ đục 40%. |
 
 ## Focus và phím remote

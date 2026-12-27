@@ -172,7 +172,7 @@ Nhận mọi prop của [Tabs của base](/base/tabs#props) trừ `tabStyle`, `f
 | --- | --- | --- | --- |
 | `variant` | `"underline" \| "pill" \| "segmented" \| "outline" \| "chip" \| "nav"` | `"underline"` | Giao diện của thanh và tab đang chọn. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Cỡ chữ và padding. |
-| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền tab thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |
+| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền tab thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, sát mép (cách `focus.ringOffset` khi theme đặt). |
 | `maxTabWidth` | `number` | | Chiều rộng tối đa của một tab; nhãn dài hơn bị cắt bằng dấu ba chấm. |
 | `indicator` | `TabsIndicatorFeature` | | `tabsIndicator()` từ `@tv-ui/component/tabs/indicator`: giao diện đang chọn trượt từ tab này sang tab kia thay vì nhảy (xem [Chỉ báo trượt](#chỉ-báo-trượt)). Đọc một lần. |
 | `pressFill` | `boolean` | `true` | Khi có chỉ báo trượt, `false` để chỉ báo trượt trả lời cú ấn của ngón tay: tab không hiện nền ấn. Không có chỉ báo thì nền ấn luôn hiện. |
@@ -183,7 +183,7 @@ Nhận mọi prop của [Tabs của base](/base/tabs#props) trừ `tabStyle`, `f
 | --- | --- |
 | bình thường | Chữ màu `colors.mutedForeground`. |
 | đang chọn | `underline`: chữ `colors.foreground` và đường `colors.primary` dày 4 px bên dưới. `pill`: nền `colors.primary` với chữ `primaryForeground`. `segmented`: nổi trên `colors.background` trong rãnh `colors.secondary`. `outline`: khung `colors.border` 2 px. `chip`: nền `colors.primary` với chữ `primaryForeground`, còn chip chưa chọn có nền `colors.secondary` với chữ `secondaryForeground`; cả hai bo góc `radius.full`. `nav`: như một mục của thanh menu ([TopNav](/blocks/top-nav)): nền `colors.secondary` với chữ `colors.foreground`, còn tab chưa chọn trong suốt với chữ `mutedForeground`; bo góc `radius.md` và cách nhau `spacing.xs`. |
-| `$focus` | Nền `colors.focus`, chữ `colors.focusForeground`; với `focusStyle="ring"`, nền `colors.surface` và vòng `focus.ringWidth` màu `colors.ring` bên ngoài tab. Không phóng to: kích thước giữ nguyên nên không có gì xung quanh dịch chuyển. Theme có `focus.scale` lớn hơn 1 sẽ làm nó to lên ([Theme](/components/theme)). |
+| `$focus` | Nền `colors.focus`, chữ `colors.focusForeground`; với `focusStyle="ring"`, vòng `focus.ringWidth` màu `colors.ring` bên ngoài tab và không gì khác, nên tab có focus không bao giờ trông như tab đang chọn. Không phóng to: kích thước giữ nguyên nên không có gì xung quanh dịch chuyển. Theme có `focus.scale` lớn hơn 1 sẽ làm nó to lên ([Theme](/components/theme)). |
 | `$disabled` | Độ mờ 40%. |
 
 Màu nền chuyển dần trong `motion.duration`. Với `indicator`, giao diện đang chọn thay vào đó trượt sang tab mới trong `motion.duration`.

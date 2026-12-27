@@ -131,6 +131,8 @@ Từng mặc định, việc nó làm, và cách tắt. Hai cột adapter cho bi
 | Liên kết | Một [`Link`](/base/link) có đường dẫn của chính ứng dụng đi tới đó như một màn hình trên ngăn xếp (`push`), nên Back quay về. | `nav.Frame` (một `LinkProvider`) | Đặt `LinkProvider` của bạn bên trong khung | có | có |
 | Hiện tiêu điểm | Tiêu điểm rơi xa được cuộn vào tầm nhìn, còn click hay chạm không cuộn gì (mục nó focus đứng yên ở chỗ đang hiện) trừ trong danh sách mà app đặt `selected`, nơi mục được chọn được đưa vào tầm nhìn; danh sách chưa được vẽ thì vào chỗ ngay; lưới dài chỉ tạo các hàng gần tầm nhìn, dãy thẻ dài chỉ tạo các thẻ gần tầm nhìn; `listState` và `restoreList` giúp bộ nhớ tiêu điểm khôi phục vị trí cuộn của mọi danh sách khi nhấn Back. | extension `reveal` | `off: ["reveal"]` | có | có |
 | Hover, cuộn, kéo | Kiểu hover; con lăn và thanh cuộn cuộn danh sách; nhấn kéo hoặc vuốt để kéo mọi danh sách cuộn được, có hay không có thanh cuộn (một hàng chip, một rail). | extension `hover`, `scroll`, `dragScroll` | `off: ["hover", "scroll", "dragScroll"]` | có | có |
+| Mũi tên theo vị trí | Phím mũi tên đi tới thứ đang vẽ ở phía đó, phím ngược lại quay về, trang dừng ở đúng đầu và cuối của nó, văn bản dài được đọc từng bước ([Quy tắc focus](/docs/focus-rules)). | extension `arrows` | `off: ["arrows"]` | có | có |
+| Lề khi cuộn | `scrollMargin` của một danh sách chừa chỗ quanh hàng có focus: dưới thanh menu cố định, hay hé hàng kế tiếp ([List](/base/list)). | extension `scrollMargin` | `off: ["scrollMargin"]` | có | có |
 | Mục hiện gần nhất | Sau khi con trỏ cuộn một danh sách, phím đi vào nó, hay phím mũi tên dọc theo nó, dừng ở mục đang hiện thay vì cuộn về. | extension `nearestVisible` | `off: ["nearestVisible"]` | có | có |
 | Viền tiêu điểm theo chế độ nhập | Viền tiêu điểm ẩn khi đang dùng con trỏ và hiện lại ở phím tiếp theo. Trên máy tính, điện thoại hay máy tính bảng (`startsWithPointer()`) viền ẩn ngay từ khung hình đầu, nên trang mở hoặc tải lại bằng chuột hay ngón tay không bao giờ chớp viền của tiêu điểm lúc khởi động; TV vẫn hiện viền từ đầu. | extension `focusVisible` | `off: ["focusVisible"]` | có | có |
 | Cắt chữ chính xác | Văn bản bị cắt bởi `maxLines` (tiêu đề một thẻ) giữ mọi ký tự còn vừa trước `…`, không chỉ các từ trọn vẹn, được đo một lần mỗi khi thay đổi bằng font của renderer. | extension `truncate` | `off: ["truncate"]` | có | có |
@@ -350,10 +352,10 @@ Theo [kiểm tra kích thước](https://github.com/vie-stack/tv-ui/blob/main/sc
 | Import | Thêm |
 | --- | --- |
 | `@tv-ui/app` (`stage`, `setupBrowser`) | khoảng 0,6 KB |
-| `@tv-ui/app/frame` (`AppFrame`, thanh cuộn) | khoảng 2,4 KB |
-| `@tv-ui/app/router` (`createNavigation`, khung, bộ nhớ tiêu điểm, [Quay lại](/docs/back) trên mọi nền tảng và câu hỏi khi thoát) | khoảng 10,7 KB |
-| `@tv-ui/app/solidtv` (mọi extension mặc định) và khung | khoảng 10,0 KB |
-| `@tv-ui/app/viestack` (mọi extension mặc định) và khung, so với một ứng dụng có một Input có style trên `@tv-ui/adapter-viestack` | khoảng 7,6 KB |
+| `@tv-ui/app/frame` (`AppFrame`, thanh cuộn) | khoảng 2,8 KB |
+| `@tv-ui/app/router` (`createNavigation`, khung, bộ nhớ tiêu điểm, [Quay lại](/docs/back) trên mọi nền tảng và câu hỏi khi thoát) | khoảng 11,3 KB |
+| `@tv-ui/app/solidtv` (mọi extension mặc định) và khung | khoảng 16,6 KB |
+| `@tv-ui/app/viestack` (mọi extension mặc định) và khung, so với một ứng dụng có một Input có style trên `@tv-ui/adapter-viestack` | khoảng 13,5 KB |
 | `@tv-ui/app/viewport` và `liveViewport` của adapter ([đổi kích thước trực tiếp](#đổi-kích-thước-trực-tiếp), tuỳ chọn) | khoảng 2,6 KB |
 | Chỉ `@tv-ui/app/pixel-ratio` ([theo dõi tỉ lệ pixel và phóng to bằng hai ngón](#sắc-nét-khi-phóng-to), tuỳ chọn) | khoảng 0,3 KB |
 | Extension `desktop` của adapter, kèm focus scope | khoảng 1,5 KB trên solidtv, 0,9 KB trên viestack |

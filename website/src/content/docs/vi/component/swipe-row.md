@@ -70,6 +70,7 @@ Mọi prop của [Swipe Row base](/base/swipe-row#props) trừ `actionStyle`, c�
 | `width`, `height` | `number` | | Kích thước của hàng. Bắt buộc cả hai. |
 | `onPress` | `() => void` | | Được gọi khi nhấn OK, bấm chuột hoặc chạm vào hàng; không bao giờ do vuốt, hay do lần chạm đóng hàng. |
 | `actionLabel` | `string` | | Tên của thao tác: chữ hiện trên nó, và lời đọc khi nó nhận focus. Bắt buộc. |
+| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách hàng và thao tác của nó báo focus: nền focus, hay vòng focus (quanh hàng; bên trong thao tác, vì chỗ của hàng cắt nó). |
 | `onAction` | `() => void` | | Việc mà thao tác làm. Hàng đóng lại trước. |
 | `tone` | `Tone` | `"danger"` | Màu của thao tác. |
 | `actionWidth` | `number` | chiều rộng nhãn cộng `spacing.lg` ở hai bên | Hàng trượt bao xa. |

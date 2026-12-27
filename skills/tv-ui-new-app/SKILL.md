@@ -172,6 +172,11 @@ code; `extensions: [...]` lists exactly what is bundled.
 
 ## Check it
 
+- The focus rules (docs `focus-rules.md`) hold with nothing to set up. Give the app a test that walks its pages:
+  `testFocus` from `@tv-ui/app/focus-test`, one file per window size, short in the usual run and long
+  before a release (`apps/ott/test` is an example). Write no arrow handling between the parts of a screen, no
+  focus guard for dialogs and no ring offset of your own.
+
 ```bash
 pnpm --filter @tv-ui/app typecheck
 pnpm vitest run packages/app

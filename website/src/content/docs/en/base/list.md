@@ -54,6 +54,7 @@ A virtual list over a large catalogue:
 | --- | --- | --- | --- |
 | `orientation` | `"horizontal" \| "vertical"` | `"horizontal"` | `horizontal`: Left and Right move focus; `vertical`: Up and Down. Read once when the list is created. |
 | `selected` | `number` | `0` | Index of the child that is selected first. |
+| `enter` | `"chosen" \| "place"` | `"chosen"` | Where an arrow lands that enters a list whose `selected` you set: on the selected child (a tab bar, a menu), or on the one by place. A list with no `selected` of yours is always entered by place. Read under the [`arrows`](/docs/focus-rules) extension. |
 | `scroll` | `"auto" \| "edge" \| "always" \| "none"` | `"auto"` | When the list shifts its items to keep the selection on screen. |
 | `wrap` | `boolean` | | Moving past the last item returns to the first. |
 | `scrollMargin` | `number \| { start?: number; end?: number; align?: "margin" \| "center" }` | | The room the list keeps between the focused item and the ends of the part of it that shows, as the remote moves the focus: a number for both ends, or `start` (top, or left) and `end` (bottom, or right) apart; `align: "center"` puts the focused row at the middle of the view instead. See [Scroll margins](#scroll-margins). Ignored with `fixedFocus`. |
@@ -148,7 +149,7 @@ const { render } = createRendererWith([scrollMargin]);
 </List>;
 ```
 
-It is its own opt-in extension, `scrollMargin`, from `@tv-ui/adapter-solidtv/scroll-margin` and `@tv-ui/adapter-viestack/scroll-margin` (it applies `reveal` too). An app that does not import it carries none of it. Without it, `scrollMargin` is ignored and the list scrolls as its `scroll` says. A page built with a block takes it as a prop: [NavLayout](/blocks/nav-layout) and [TitleDetail](/blocks/title-detail) pass `scrollMargin` to their page, and a [CardGrid](/blocks/grid) with a `height` to its rows.
+It is its own extension, `scrollMargin`, on by default in [`startSolidTV` and `startVieStack`](/docs/new-app#the-defaults), and otherwise from `@tv-ui/adapter-solidtv/scroll-margin` and `@tv-ui/adapter-viestack/scroll-margin` (it applies `reveal` too). An app that does not import it carries none of it. Without it, `scrollMargin` is ignored and the list scrolls as its `scroll` says. A page built with a block takes it as a prop: [NavLayout](/blocks/nav-layout) and [TitleDetail](/blocks/title-detail) pass `scrollMargin` to their page, and a [CardGrid](/blocks/grid) with a `height` to its rows.
 
 ### Fixed focus
 

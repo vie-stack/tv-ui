@@ -84,7 +84,7 @@ Every [base Button](/base/button) prop (`onPress`, `disabled`, `label` and every
 | `icon` | `(size: number) => Element` | | Draws an icon or a small picture before the text, `size` high (the line height of its `size`). Not announced. |
 | `variant` | `"primary" \| "secondary" \| "ghost" \| "danger"` | `"primary"` | Color scheme, see above. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Text size, height and padding, see above. |
-| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the button to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |
+| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the button to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, against its edge (`focus.ringOffset` away when the theme sets one). |
 | `label` | `string` | `children` | What the announcer reads, when it should differ from the text. |
 | `onPress` | `() => void` | | Called on Enter and on a pointer click. |
 | `disabled` | `boolean` | `false` | Dims the button to 40% and removes it from navigation; it ignores Enter, hover and click. |
@@ -95,7 +95,7 @@ Props you pass override the built-in style, for example `width={320}` for a fixe
 
 | State | Look |
 | --- | --- |
-| `$focus` | `colors.focus` fill, text in `colors.focusForeground`; with `focusStyle="ring"`, the `focus.ringWidth` ring in `colors.ring` outside the button, `focus.ringOffset` from its edge. No scale: the size stays the same, so nothing around it moves. A theme with `focus.scale` above 1 makes it grow ([Theme](/components/theme)). |
+| `$focus` | `colors.focus` fill, text in `colors.focusForeground`; with `focusStyle="ring"`, the `focus.ringWidth` ring in `colors.ring` outside the button, against its edge. No scale: the size stays the same, so nothing around it moves. A theme with `focus.scale` above 1 makes it grow ([Theme](/components/theme)). |
 | `$disabled` | 40% opacity. |
 
 ## Focus and remote keys

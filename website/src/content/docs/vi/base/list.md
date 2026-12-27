@@ -54,6 +54,7 @@ Một danh sách ảo trên một kho nội dung lớn:
 | --- | --- | --- | --- |
 | `orientation` | `"horizontal" \| "vertical"` | `"horizontal"` | `horizontal`: Left và Right di chuyển focus; `vertical`: Up và Down. Chỉ được đọc một lần khi tạo danh sách. |
 | `selected` | `number` | `0` | Chỉ số của phần tử con được chọn đầu tiên. |
+| `enter` | `"chosen" \| "place"` | `"chosen"` | Phím mũi tên đi vào một danh sách có `selected` do bạn đặt thì dừng ở đâu: ở phần tử con được chọn (thanh tab, menu), hay ở phần tử theo vị trí. Danh sách không có `selected` của bạn luôn được đi vào theo vị trí. Có tác dụng với extension [`arrows`](/docs/focus-rules). |
 | `scroll` | `"auto" \| "edge" \| "always" \| "none"` | `"auto"` | Khi nào danh sách dịch các mục để giữ mục đang chọn trên màn hình. |
 | `wrap` | `boolean` | | Đi quá mục cuối sẽ quay về mục đầu. |
 | `scrollMargin` | `number \| { start?: number; end?: number; align?: "margin" \| "center" }` | | Khoảng trống danh sách chừa giữa mục có focus và hai đầu phần đang hiện của nó, khi remote dời focus: một số cho cả hai đầu, hoặc `start` (trên, hay trái) và `end` (dưới, hay phải) riêng; `align: "center"` thay vào đó đặt hàng có focus ở giữa vùng nhìn. Xem [Khoảng chừa khi cuộn](#khoảng-chừa-khi-cuộn). Bị bỏ qua khi có `fixedFocus`. |
@@ -148,7 +149,7 @@ const { render } = createRendererWith([scrollMargin]);
 </List>;
 ```
 
-Đây là một tiện ích tự chọn riêng, `scrollMargin`, từ `@tv-ui/adapter-solidtv/scroll-margin` và `@tv-ui/adapter-viestack/scroll-margin` (nó áp dụng cả `reveal`). Ứng dụng không import nó thì không mang theo chút mã nào của nó. Không có nó, `scrollMargin` bị bỏ qua và danh sách cuộn theo `scroll`. Một trang dựng bằng block nhận nó qua prop: [NavLayout](/blocks/nav-layout) và [TitleDetail](/blocks/title-detail) chuyển `scrollMargin` cho trang của chúng, và một [CardGrid](/blocks/grid) có `height` chuyển cho các hàng của nó.
+Đây là một tiện ích riêng, `scrollMargin`, bật sẵn trong [`startSolidTV` và `startVieStack`](/docs/new-app), còn lại thì lấy từ `@tv-ui/adapter-solidtv/scroll-margin` và `@tv-ui/adapter-viestack/scroll-margin` (nó áp dụng cả `reveal`). Ứng dụng không import nó thì không mang theo chút mã nào của nó. Không có nó, `scrollMargin` bị bỏ qua và danh sách cuộn theo `scroll`. Một trang dựng bằng block nhận nó qua prop: [NavLayout](/blocks/nav-layout) và [TitleDetail](/blocks/title-detail) chuyển `scrollMargin` cho trang của chúng, và một [CardGrid](/blocks/grid) có `height` chuyển cho các hàng của nó.
 
 ### Focus cố định
 

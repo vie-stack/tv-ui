@@ -131,6 +131,8 @@ Each default, what it does, and how to turn it off. The adapters columns say whe
 | Links | A [`Link`](/base/link) with a path of the app's own goes there as a screen on the stack (`push`), so Back comes back. | `nav.Frame` (a `LinkProvider`) | Put your own `LinkProvider` inside the frame | yes | yes |
 | Focus reveal | Focus that lands far away is scrolled into view, while a click or a tap scrolls nothing (the item it focuses stays where it shows) except in a list whose `selected` the app sets, where the chosen item comes into view; a list not drawn yet lands at once; a long grid makes only the rows near the view, a long rail only the cards; `listState` and `restoreList` let focus memory restore every list's scroll on Back. | `reveal` extension | `off: ["reveal"]` | yes | yes |
 | Hover, scroll, drag | Hover looks; the wheel and the bars scroll lists; a press or a swipe drags any list that scrolls, with a bar or without one (a row of chips, a rail). | `hover`, `scroll`, `dragScroll` extensions | `off: ["hover", "scroll", "dragScroll"]` | yes | yes |
+| Arrows by place | An arrow goes to what is drawn on its side, the opposite one comes back, a page stands at its very top and end, long text is read in steps ([Focus rules](/docs/focus-rules)). | `arrows` extension | `off: ["arrows"]` | yes | yes |
+| Scroll margins | A list's `scrollMargin` keeps room around the focused row: under a fixed menu bar, or a peek of the next row ([Scroll margins](/base/list#scroll-margins)). | `scrollMargin` extension | `off: ["scrollMargin"]` | yes | yes |
 | Nearest visible | After the pointer scrolled a list, a key into it, or an arrow along it, lands on what shows instead of scrolling back. | `nearestVisible` extension | `off: ["nearestVisible"]` | yes | yes |
 | Focus visible | The focus ring hides while the pointer is in use and comes back at the next key. On a desktop, a phone or a tablet (`startsWithPointer()`) it is hidden from the first frame, so a page opened or reloaded with a mouse or a finger never flashes the ring of the focus it gives at start; a TV shows it from the start. | `focusVisible` extension | `off: ["focusVisible"]` | yes | yes |
 | Precise text cut | Text cut by `maxLines` (a card's title) keeps every character that fits before `…`, not only whole words, measured once per change with the renderer's font. | `truncate` extension | `off: ["truncate"]` | yes | yes |
@@ -350,10 +352,10 @@ From the [size check](https://github.com/vie-stack/tv-ui/blob/main/scripts/size-
 | Import | Adds |
 | --- | --- |
 | `@tv-ui/app` (`stage`, `setupBrowser`) | about 0.6 KB |
-| `@tv-ui/app/frame` (`AppFrame`, the scroll bars) | about 2.4 KB |
-| `@tv-ui/app/router` (`createNavigation`, the frame, the focus memory, [Back](/docs/back) on every platform and its exit question) | about 10.7 KB |
-| `@tv-ui/app/solidtv` (every default extension) and the frame | about 10.0 KB |
-| `@tv-ui/app/viestack` (every default extension) and the frame, over an app with one styled Input on `@tv-ui/adapter-viestack` | about 7.6 KB |
+| `@tv-ui/app/frame` (`AppFrame`, the scroll bars) | about 2.8 KB |
+| `@tv-ui/app/router` (`createNavigation`, the frame, the focus memory, [Back](/docs/back) on every platform and its exit question) | about 11.3 KB |
+| `@tv-ui/app/solidtv` (every default extension) and the frame | about 16.6 KB |
+| `@tv-ui/app/viestack` (every default extension) and the frame, over an app with one styled Input on `@tv-ui/adapter-viestack` | about 13.5 KB |
 | `@tv-ui/app/viewport` and the adapter's `liveViewport` (the opt-in [live resize](#live-resize)) | about 2.6 KB |
 | `@tv-ui/app/pixel-ratio` alone (the opt-in [pixel ratio and pinch tracking](#sharp-when-zoomed)) | about 0.3 KB |
 | The adapter's `desktop` extension, with the focus scope | about 1.5 KB on solidtv, 0.9 KB on viestack |
