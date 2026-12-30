@@ -84,8 +84,8 @@ interface Around {
   shows(): boolean;
   /** Whether the page's first frame was drawn: what is made now is made ahead. */
   opened(): boolean;
-  /** Whether the items of the list around keep their contents: there are few of them. */
-  keeps(): boolean;
+  /** How many views of cards a row may have and still be made whole: 0 where the items of the list around are given others' contents. */
+  keeps(): number;
   /** Whether the focus moves in the list around. Reactive. */
   moving(): boolean;
   /** How soon the keys may come to the item: the least is the first. */
@@ -125,6 +125,8 @@ function withHost<R>(adapter: HostAdapter, use: () => R): R {
 const SPARE = 2;
 /** How many items of a vertical list (a page's rows) keep their contents: more than a home screen has, and few of a long list. */
 const KEPT = 48;
+/** How many rows of a page the first frame makes: a key held from it on finds those it comes to first there, and draws. */
+const START = 12;
 /** How many cards of a row are made once the focus rests in it: a key held along it then only scrolls, as in a List. */
 const ALONG = 32;
 /** How long lists make contents in one go, in ms: no other is begun after it. About a frame, since a key may come soon. */
@@ -238,7 +240,7 @@ interface Window<T> {
   opened(): boolean;
   moving(): boolean;
   turn(content: Content<T>): number;
-  keeps(): boolean;
+  keeps(): number;
   widest(): number;
   widen(count: number): void;
 }
@@ -280,7 +282,7 @@ function makeContent<T>(props: MarginListProps<T>, shared: Shared<T>, first: T, 
         const context: Around = {
           shows: () => (shows ??= runWithOwner(owner, () => createMemo(() => of()?.shows(self) ?? true)))(),
           opened: () => of()?.opened() ?? true,
-          keeps: () => of()?.keeps() ?? true,
+          keeps: () => of()?.keeps() ?? 3,
           moving: () => of()?.moving() ?? false,
           turn: () => of()?.turn(self) ?? 0,
           widest: () => of()?.widest() ?? 0,
@@ -337,7 +339,9 @@ function MarginList<T>(props: MarginListProps<T>): Element {
   const [windowed, setWindowed] = createSignal<Window<T> | undefined>(undefined, { ownedWrite: true });
   const shared: Shared<T> = { owner, vertical, once: untrack(() => props.reuse) === false, window: () => windowed() ?? shared.made };
   // A page's rows cost more to make ahead than a row's cards.
-  const small = untrack(() => (!around || (!vertical && around.keeps()) ? props.displaySize + (vertical ? (props.bufferSize ?? 2) : props.displaySize) : 0));
+  const small = untrack(() =>
+    around ? (vertical ? 0 : around.keeps() * props.displaySize) : vertical ? Math.max(START, props.displaySize + (props.bufferSize ?? 2)) : 2 * props.displaySize,
+  );
   // A page that goes ends its pause, and lets the next one make its own.
   if (!around)
     onCleanup(() => {
@@ -610,8 +614,10 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
         if (place) free.delete((list[i] = place));
       }
     }
-    const last = untrack(held);
-    const focused = last?.box && contains(last.box, untrack(active)) ? last : undefined;
+    // In the change that gives a small list its window, `held` and the boxes are not set yet.
+    const last = untrack(held) ?? was[options.first ?? 0];
+    const holder = last?.box ?? last?.content?.node;
+    const focused = holder && contains(holder, untrack(active)) ? last : undefined;
     for (const i of open) if (!list[i] && free.delete(was[i]!)) list[i] = was[i]!;
     // The focused item's place never goes to an item elsewhere: the focus would jump there with it.
     const others = [...free].filter((place) => place !== focused).concat(spare);
@@ -644,7 +650,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     opened: () => untrack(opened),
     moving,
     turn: (content) => turnOf(content.at),
-    keeps: () => !untrack(shares),
+    keeps: () => (untrack(shares) ? 0 : 2),
     widest: () => (shares() ? widest() : 0),
     widen: (count) => void (count > untrack(widest) && setWidest(count)),
   };
@@ -677,7 +683,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
   const contents = createMemo<ReadonlyMap<Place<T>, Content<T>>>((was = new Map(made.map((content) => [content.place!, content]))) => {
     const list = places();
     // Every item has its content (a page of few rows): no key changes that, so none is listened to.
-    whole = !shared.once && (!around || around.keeps()) && list.every((place) => was.get(place)?.item === place.item);
+    whole = !shared.once && (!around || around.keeps() > 0) && list.every((place) => was.get(place)?.item === place.item);
     if (whole) {
       waits = false;
       return was;
@@ -734,10 +740,15 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
         next.set(place, next.get(from)!);
         next.delete(from);
       } else if (rank(place) > 1) make(place, false);
-      else if (!around || near.wants(place.at) || inView() || few-- > 0) make(place, true);
+      else if (!around || near.wants(place.at) || !ready || inView() || few-- > 0) make(place, true);
       else waits = gives = true;
     }
     most = Math.max(most, wanted.length);
+    // Rows for a key held at once, made in the start, which no key waits for: under the key they would take its frames.
+    if (!ready && !around && vertical && !shared.once) {
+      reserved = Math.min(START, list.length);
+      for (let i = Math.max(0, lo); list[i] && next.size < reserved; i++) if (!next.has(list[i]!)) make(list[i]!, true);
+    }
     if (ahead && next.get(ahead)?.item !== ahead.item && (next.has(ahead) || free.length || !full())) {
       if (allowed > 0) {
         allowed--;
@@ -753,7 +764,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     const gets = () => [...next].some(([place, content]) => content.item !== place.item && isNear.has(place));
     let left = around && gets() && !inView() && moving() ? allowed * GIVES : Infinity;
     // The items next to those, the way the focus goes first, while no key needs the frames.
-    const rested = !vertical && !!focus && (!around || around.keeps());
+    const rested = !vertical && !!focus && (!around || around.keeps() > 0);
     if (rested && !shared.once && !moving() && contains(shared.list!, active())) reserved = Math.min(ALONG, list.length);
     if (!shared.once && (vertical || rested) && ready && !moving()) {
       const fill = (i: number, by: number) => {

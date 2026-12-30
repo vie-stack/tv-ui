@@ -875,11 +875,14 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
   // --- layout callbacks ---
 
   const layoutListeners = new Set<{ node: Node; props: BoxProps; last: string }>();
+  // Asked for by each node made with an `onLayout`, and run once for all of them.
+  let laying = false;
   function flushLayout(): void {
+    laying = false;
     runLayout(stage.root);
     for (const l of [...layoutListeners]) {
       const layout: HostLayout = { x: startOf(l.node, false), y: startOf(l.node, true), width: l.node._w, height: l.node._h };
-      const key = `${layout.x},${layout.y},${layout.width},${layout.height}`;
+      const key = JSON.stringify(layout);
       if (key === l.last) continue;
       l.last = key;
       call(() => l.props.onLayout?.(layout));
@@ -916,7 +919,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
         const listener = { node, props: props as BoxProps, last: "" };
         layoutListeners.add(listener);
         onCleanup(() => layoutListeners.delete(listener));
-        microtask(flushLayout);
+        if (!laying) microtask(flushLayout);
+        laying = true;
       }
     });
     onCleanup(() =>

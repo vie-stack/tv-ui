@@ -71,6 +71,11 @@ short steps after a frame within a time budget, and others that wait until the r
   300 ms. A slice is about a frame of work (3 cards, then look at the clock), begins inside the next frame, and
   waits for *any* key: a key held along a row must stop the page's making too, or 50 cards are made under it.
   Count the cards made in one task of the browser, not between two frames, to check it (`pnpm held-keys`).
+- **What a key held at once needs is made in the start.** The rows its first presses come to cost more to make than
+  the frames of a slow TV leave free: made in slices under the key they took it from 40 frames a second to 7, in one go
+  after the first frame they froze it. The first frame of a page has 12 rows, each with the cards that show.
+- **Ask for one layout, not one per node.** Under `@tv-ui/adapter-viestack` each node made with an `onLayout` asked for
+  a flush of its own that read every other node: 157 cards cost 190 ms of a slowed start.
 - **A short list needs no window.** On a cold start a slow browser first reads and compiles the window's code: a
   page of two rows took a third longer than in a `List` until it made them all at once.
 - **Nothing else while keys keep coming**: no trimming or taking down of a hidden page, no next page added

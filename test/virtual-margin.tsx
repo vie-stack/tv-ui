@@ -230,7 +230,7 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
 
   spec("virtualScrollMargin: the focused row rests `start` from the view's start going up and `end` before its end going down, and so does each card in its row", async () => {
     const P = 60;
-    const h = home("virtual", rowsOf(12), { margin: P, scroll: "edge" });
+    const h = home("virtual", rowsOf(16), { margin: P, scroll: "edge" });
     const a = await mount(h.ui, EXTENSIONS);
     await settle(a);
     const go = async (k: string, n: number) => {
@@ -255,7 +255,7 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     const P = 64;
     const margin = (size: number, view: number) => ({ start: P, end: view - P - size });
     for (const kind of ["list", "virtual"] as const) {
-      const h = home(kind, rowsOf(12), { margin: margin(ROW, 1080), cardMargin: margin(CARD, 1920) });
+      const h = home(kind, rowsOf(16), { margin: margin(ROW, 1080), cardMargin: margin(CARD, 1920) });
       const a = await mount(h.ui, EXTENSIONS);
       await settle(a);
       const go = async (k: string, n: number) => {
@@ -312,46 +312,43 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     expect(virtual.count).toBeLessThan(10 * (12 + 3 + 7) + 9 * 16 + 30);
   });
 
-  spec("virtualScrollMargin: a held key makes no card, also from a page's first: a short row given a longer one has the cards for it, and each row is back where it was", async () => {
-    // Five lengths in turn: a row is given the items of a shorter or a longer one. More rows than keep their own.
-    const rows = Array.from({ length: 64 }, (_, r) => row(r, [12, 3, 30, 7, 9][r % 5]!));
-    const h = home("virtual", rows, { margin: 60 });
-    const a = await mount(h.ui, EXTENSIONS);
-    await settle(a);
-    // A far card in the first row, remembered while its row holds others.
-    for (let i = 0; i < 9; i++) await a.key("ArrowRight");
-    await settle(a);
-    const first = snapshot(a, h);
-    expect(first.focused).toBe("0.9");
-    await a.wait(4000);
-    h.made.mockClear();
-    /** `gap`: from one key to the next; a slow repeat leaves room for all that is made in between. */
-    const held = async (k: string, n: number, gap = 100) => {
-      await a.key(k);
-      for (let i = 1; i < n; i++) {
-        for (let at = 0; at < gap - 50; at += 50) {
-          await a.wait(50);
+  // `gap`: from one key to the next; a slow repeat (5 keys a second, as some remotes do) leaves room for all that is made in between.
+  for (const gap of [100, 200])
+    spec(`virtualScrollMargin: a key held at ${1000 / gap} a second makes no card, also from a page's first: a short row given a longer one has the cards for it, and each row is back where it was`, async () => {
+      // Five lengths in turn: a row is given the items of a shorter or a longer one. More rows than keep their own.
+      const rows = Array.from({ length: 53 }, (_, r) => row(r, [12, 3, 30, 7, 9][r % 5]!));
+      const last = rows.length - 1;
+      const h = home("virtual", rows, { margin: 60 });
+      const a = await mount(h.ui, EXTENSIONS);
+      await settle(a);
+      // A far card in the first row, remembered while its row holds others.
+      for (let i = 0; i < 9; i++) await a.key("ArrowRight");
+      await settle(a);
+      const first = snapshot(a, h);
+      expect(first.focused).toBe("0.9");
+      await a.wait(4000);
+      h.made.mockClear();
+      const held = async (k: string) => {
+        await a.key(k);
+        for (let i = 1; i < last; i++) {
+          for (let at = 0; at < gap - 50; at += 50) {
+            await a.wait(50);
+            expectShown(a, h, rows);
+          }
+          await a.repeat(k, 50);
+          await a.layout();
+          expect(a.focused(), `${k} ${i}`).toBeDefined();
           expectShown(a, h, rows);
         }
-        await a.repeat(k, 50);
-        await a.layout();
-        expect(a.focused(), `${k} ${i}`).toBeDefined();
-        expectShown(a, h, rows);
-      }
-      await a.wait(4000);
-    };
-    await held("ArrowDown", 63);
-    expect(a.focused()).toBe("63.0");
-    await held("ArrowUp", 63);
-    expect(snapshot(a, h)).toEqual(first);
-    expect(h.made).not.toHaveBeenCalled();
-    // 5 keys a second, as some remotes repeat.
-    await held("ArrowDown", 63, 200);
-    await held("ArrowUp", 63, 200);
-    expect(h.made).not.toHaveBeenCalled();
-    expect(snapshot(a, h)).toEqual(first);
-    cleanup();
- }, 60_000);
+        await a.wait(1500);
+      };
+      await held("ArrowDown");
+      expect(a.focused()).toBe(`${last}.0`);
+      await held("ArrowUp");
+      expect(snapshot(a, h)).toEqual(first);
+      expect(h.made).not.toHaveBeenCalled();
+      cleanup();
+    });
 
   spec("virtualScrollMargin: a held key finds the next row ready: its cards are given their items a few a frame before the key that shows it", async () => {
     const rows = Array.from({ length: 64 }, (_, r) => row(r, 12));
@@ -371,14 +368,15 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     cleanup();
   });
 
-  spec("virtualScrollMargin: the first frame makes what shows, and a key held at once never shows a row with a card missing, and makes no row before the keys need it", async () => {
+  spec("virtualScrollMargin: the first frame makes no card out of view, and a key held at once never shows a row with a card missing, and makes no row before the keys need it", async () => {
     for (const once of [false, true])
       for (const gap of [32, 200]) {
         // Ten cards of a row show: a short row first, whose cards are too few for the next.
         const rows = Array.from({ length: 40 }, (_, r) => row(r, [3, 12, 7, 30, 9][r % 5]!));
         const h = home("virtual", rows, { margin: 60, once });
         const a = await mount(h.ui, EXTENSIONS);
-        expect(h.made.mock.calls.length).toBeLessThan(60);
+        // Of 12 rows at most, for the first keys.
+        expect(h.made.mock.calls.length).toBeLessThan(once ? 60 : 100);
         // Cards slow to make: what is made ahead takes many goes.
         await slowCards(h, async () => {
           const start = h.made.mock.calls.length;
@@ -529,28 +527,31 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
   });
 
   spec("virtualScrollMargin: rows fetched again as new objects keep the focused card, and a row that goes gives up the focus as in a List", async () => {
-    const rows = rowsOf(12);
-    const h = home("virtual", rows, { margin: 60 });
-    const a = await mount(h.ui, EXTENSIONS);
-    await settle(a);
-    for (const k of "DDRRRR") await a.key(KEYS[k]!);
-    await settle(a);
-    const before = snapshot(a, h);
-    expect(before.focused).toBe("2.4");
-    const node = a.host().activeNode!();
-    h.setRows(rowsOf(12));
-    await settle(a);
-    expect(snapshot(a, h)).toEqual(before);
-    expect(a.host().activeNode!()).toBe(node);
-    // The focused row goes as a new one comes at the end: its focus is not handed to that one.
-    h.setRows((all) => [...all.filter((r) => r.id !== "r2"), rowsOf(13)[12]!]);
-    await settle(a);
-    expect(a.focused() ?? "").not.toMatch(/^12\./);
-    cleanup();
+    // A page made whole, which takes its window as its items change, and one with a window.
+    for (const count of [12, 16]) {
+      const rows = rowsOf(count);
+      const h = home("virtual", rows, { margin: 60 });
+      const a = await mount(h.ui, EXTENSIONS);
+      await settle(a);
+      for (const k of "DDRRRR") await a.key(KEYS[k]!);
+      await settle(a);
+      const before = snapshot(a, h);
+      expect(before.focused).toBe("2.4");
+      const node = a.host().activeNode!();
+      h.setRows(rowsOf(count));
+      await settle(a);
+      expect(snapshot(a, h)).toEqual(before);
+      expect(a.host().activeNode!()).toBe(node);
+      // The focused row goes as a new one comes at the end: its focus is not handed to that one.
+      h.setRows((all) => [...all.filter((r) => r.id !== "r2"), rowsOf(count + 1)[count]!]);
+      await settle(a);
+      expect(a.focused() ?? "").not.toMatch(new RegExp(`^${count}\\.`));
+      cleanup();
+    }
   });
 
   spec("virtualScrollMargin: a key makes the next items only: none for a key that scrolls nothing", async () => {
-    const h = home("virtual", rowsOf(12), { margin: 60, scroll: "edge" });
+    const h = home("virtual", rowsOf(16), { margin: 60, scroll: "edge" });
     const a = await mount(h.ui, EXTENSIONS);
     await settle(a);
     // The rows and cards for the next keys are made at rest, one a frame.
@@ -565,7 +566,7 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
   spec("virtualScrollMargin: listState and restoreList count every item, as a List's do", async () => {
     const states: unknown[] = [];
     for (const kind of ["list", "virtual"] as const) {
-      const h = home(kind, rowsOf(12), { margin: 60, padding: 30 });
+      const h = home(kind, rowsOf(16), { margin: 60, padding: 30 });
       const a = await mount(h.ui, EXTENSIONS);
       await settle(a);
       const host = a.host();
@@ -654,7 +655,7 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
   });
 
   spec("virtualScrollMargin: a header above the list that collapses while a key is held keeps the focus and the places of a List", async () => {
-    await compare(rowsOf(12), { margin: 60 }, async (a, h, note) => {
+    await compare(rowsOf(16), { margin: 60 }, async (a, h, note) => {
       h.setHeader(400);
       await note("header");
       for (let i = 0; i < 3; i++) {
@@ -738,11 +739,11 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
   });
 
   spec("virtualScrollMargin: the wheel scrolls every item by, and the arrow after it goes on as in a List", async () => {
-    await compare(rowsOf(12), { margin: 60 }, async (a, h, note) => {
+    await compare(rowsOf(16), { margin: 60 }, async (a, h, note) => {
       await a.mouseMove(900, 500);
       await a.wheel(900, 500, 0, 1500);
       await settle(a);
-      expectShown(a, h, rowsOf(12));
+      expectShown(a, h, rowsOf(16));
       await note("wheel down");
       await press(a, "DDU", note);
       await a.wheel(900, 500, 0, -700);
@@ -789,7 +790,7 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
   });
 
   spec("virtualScrollMargin: a row that scrolls out of the made ones and back keeps its card and its scroll", async () => {
-    await compare(rowsOf(12), { margin: 60 }, async (a, _h, note) => {
+    await compare(rowsOf(16), { margin: 60 }, async (a, _h, note) => {
       await press(a, times("R", 11) + times("D", 10) + times("U", 10), note);
     });
   });

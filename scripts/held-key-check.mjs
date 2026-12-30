@@ -5,14 +5,15 @@
 //
 //   node scripts/held-key-check.mjs           what a machine with no GPU can tell (CI runs it): a key held
 //                                             right after a cold start (a new browser's first page) never
-//                                             shows a row with a card missing nor loses the focus, and has no
-//                                             more cards made than it needs (at 12 and at 40 rows), one held
+//                                             shows a row with a card missing nor loses the focus, and finds
+//                                             the rows it comes to first there, so few cards are made under it
+//                                             (12 and 40 rows, on a CPU 20 times slower); one held
 //                                             later makes no card, both end where List's do, the wheel ends
 //                                             where List's does, and the page starts no slower (one of 2 rows
-//                                             too); right after a cold start, Down pressed every half second
+//                                             too; one of 12 at most a quarter); right after a cold start, Down pressed every half second
 //                                             (40 rows) never waits for more than a few rows' cards made in
 //                                             one go, and Right held (12 rows) has none made but its own
-//                                             row's: these two on a CPU 20 times slower
+//                                             row's: these two on that CPU too
 //   node scripts/held-key-check.mjs --gpu     the frame rate too, on this machine's GPU, with nothing else
 //                                             running (it waits for that): one page at a time, about 7
 //                                             minutes for each page
@@ -21,8 +22,8 @@
 //
 // Options: `--slow 40` (how many times slower the CPU is: 6, or 40 with --gpu, where a page of 40 rows in a
 // List takes 3 s to start on a 2022 laptop), `--rows 12,40`, `--adapter viestack`, 
-// `--only cold,steps,along,start,down30` (some measures alone), `--after 500` (how long after the first frame of a cold start the key goes down,
-// 1000 ms by default), `--runs 3` (how many times each page is measured: the middle one counts), `--table` (prints the numbers, checks nothing), `--anew`
+// `--only cold,steps,along,start,down30` (some measures alone), `--after 500` (how long after the first frame of a cold start the key goes
+// down: at once, and with --gpu 1000 ms after it too), `--runs 3` (how many times each page is measured: the middle one counts), `--table` (prints the numbers, checks nothing), `--anew`
 // (`reuse={false}`).
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -47,7 +48,7 @@ const FIRST = !GPU || process.argv.includes("--first");
 const ONLY = option("only", "") ? option("only", "").split(",") : undefined;
 const wants = (name) => !ONLY || ONLY.includes(name);
 const RUNS = Number(option("runs", GPU ? "3" : "1"));
-const AFTER = option("after", GPU ? "1000" : "0").split(",").map(Number);
+const AFTER = option("after", GPU ? "0,1000" : "0").split(",").map(Number);
 // Looking for missing cards in every frame takes time of its own: not where the frame rate is measured.
 const LOOK = !GPU || process.argv.includes("--cards");
 const TABLE = process.argv.includes("--table");
@@ -277,13 +278,15 @@ async function check(adapter, rows) {
     for (const after of AFTER) {
       const runs = [];
       for (let i = 0; i < RUNS; i++) {
-        const [a, b] = await both((page) => coldStart(page, held(rows), after, LOOK), true);
+        const [a, b] = await both((page) => coldStart(page, held(rows), after, LOOK), true, after ? SLOW : SLOWER);
         runs.push([a, b]);
-        starts.push([a.start, b.start]);
-        line("cold start", startOf(a), startOf(b));
+        if (after || SLOWER === SLOW) starts.push([a.start, b.start]);
+        line(after ? "cold start" : `cold start, CPU ${SLOWER}x slower`, startOf(a), startOf(b));
         line(`  held ${after} ms later`, show(a), show(b));
         same("held after a cold start", a, b);
-        if (b.made > MADE) fail(`held ${after} ms after a cold start: ${b.made} cards made while it is held, more than the ${MADE} the keys need`);
+        const most = after ? MADE.later : MADE.once;
+        if (b.made > most) fail(`held ${after} ms after a cold start: ${b.made} cards made while it is held, more than ${most}`);
+        if (b.start.made < THERE) fail(`the first frame of a cold start has ${b.start.made} cards, fewer than the ${THERE} a key held at once comes to first`);
         if (b.holes) fail(`held after a cold start: a card of a row on the screen is missing for ${b.hole.toFixed(0)} ms (${b.most} at most)`);
       }
       const [a, b] = [0, 1].map((k) => middle(runs.map((r) => r[k].fps)));
@@ -339,7 +342,7 @@ async function check(adapter, rows) {
       if (b.fps < a.fps * SHARE[name === "first" ? "first" : "later"]) fail(`${title}: ${b.fps.toFixed(0)} fps, List ${a.fps.toFixed(0)}`);
     }
   }
-  if (starts.length) {
+  if (starts.length && rows > 12) {
     const [a, b] = [0, 1].map((k) => Math.min(...starts.map((s) => s[k].ms)));
     if (b > a * NOISE) fail(`the start takes ${b.toFixed(0)} ms, List's ${a.toFixed(0)}`);
   }
@@ -351,8 +354,8 @@ async function check(adapter, rows) {
   console.log(lines.join("\n"));
 }
 
-/** The cold start alone, of a page too short for a window: it must cost what a List does. */
-async function checkStart(adapter, rows) {
+/** The cold start alone, of a page too short for a window: it must cost about what a List does, `limit` times it at most. */
+async function checkStart(adapter, rows, limit) {
   if (!wants("start")) return;
   const html = `<!doctype html><body style="margin:0"><script>${(await bundle(adapter)).replaceAll("</script", "<\\/script")}</script>`;
   const times = { list: [], virtual: [] };
@@ -371,7 +374,7 @@ async function checkStart(adapter, rows) {
       );
   const [a, b] = [times.list, times.virtual].map((all) => (GPU ? middle(all) : Math.min(...all)));
   console.log(`${adapter}, ${rows} rows, CPU ${SLOW}x slower: a cold start takes ${a.toFixed(0)} ms in a List, ${b.toFixed(0)} in a VirtualList`);
-  if (b > a * NOISE) errors.push(`${adapter}, ${rows} rows: the start takes ${b.toFixed(0)} ms, List's ${a.toFixed(0)}`);
+  if (b > a * limit) errors.push(`${adapter}, ${rows} rows: the start takes ${b.toFixed(0)} ms, List's ${a.toFixed(0)}`);
 }
 
 const middle = (all) => all.sort((a, b) => a - b)[all.length >> 1];
@@ -381,10 +384,13 @@ const middle = (all) => all.sort((a, b) => a - b)[all.length >> 1];
  */
 const SHARE = { cold: 0.65, first: 0.7, later: 0.8 };
 /**
- * The most cards made under a key held right after a cold start, whatever the page's length: those the first keys come to
- * before the rows left behind can be used again. The rows made ahead would be a dozen cards each: they wait.
+ * The most cards made under a key held right after a cold start, whatever the page's length. Held at once it finds the
+ * rows it comes to first there, then uses those left behind again. Later, the making may have come anywhere. The rows
+ * made ahead would be a dozen cards each: they wait.
  */
-const MADE = 40;
+const MADE = { once: 25, later: 40 };
+/** The least cards a page's first frame has, for a key held at once: what 12 rows show of theirs. */
+const THERE = 100;
 /** The most cards made in one go once the first frame is there: no frame comes, and no key is heard, until they are. */
 const BATCH = 45;
 /** The most cards made under a key held along a row right after a cold start: the row's own. */
@@ -395,8 +401,11 @@ const STARTS = GPU ? 7 : 4;
 const CUT = 1.5;
 /** How much longer a start may measure than List's and still be as fast: the fastest of each, since what else runs only adds. */
 const NOISE = 1.15;
+/** The same of a page of 12 rows, all made in the first frame: each row and card has a box of its own on top (a tenth more). */
+const BOXES = 1.25;
 const all = async (adapter) => {
-  await checkStart(adapter, 2);
+  await checkStart(adapter, 2, NOISE);
+  if (ROWS.includes(12)) await checkStart(adapter, 12, BOXES);
   for (const rows of ROWS) await check(adapter, rows);
 };
 for (const signal of ["SIGINT", "SIGTERM", "SIGPIPE"]) process.once(signal, () => process.exit(1));
