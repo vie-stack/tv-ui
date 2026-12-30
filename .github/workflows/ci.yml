@@ -39,3 +39,5 @@ jobs:
       - run: pnpm old-tv
       # Shipped code calls no built-in, and writes no CSS, newer than an old TV's browser (Chromium 53).
       - run: pnpm legacy
+      # A held key in a VirtualList with scrollMargin makes no card and keeps the focus, on a slowed CPU.
+      - run: pnpm held-keys

@@ -53,6 +53,9 @@ short steps after a frame within a time budget, and others that wait until the r
 - **Reuse, never remount.** `ContentRail` and `CardGrid` move a card or a row that left the view to the
   place coming in (`useRecycler`), and make a few spare ones while the focus rests (`reserve`). So a card
   reads its item through `slot()`, never once. `renderItem` turns the reuse off in a `CardGrid`.
+  A `VirtualList` with `scrollMargin` reuses rows and their cards the same way, while its `children` reads
+  `item()` where it is drawn; read once, each row is made anew. **TV**, held Down through 40 rows made anew
+  whole: 9 to 14 frames a second, 43 to 44 in a `List`.
 - **Where making a card is slow**, `CardGrid` shows the places of a row a key needs and makes only the card
   the focus lands on, the others between the keys. **C53**, Genres right after a switch: 27 to 31 of 40
   without it, 31 to 33 with it (at 5 times slower).
@@ -202,6 +205,10 @@ A reused row: about 59 ms to update, and 35 ms of frame.
 - **A desktop browser of today cannot show** the old engine's compiling: slowed down 40 or 80 times it
   showed no difference between builds the old one told apart. It does show long blocks, lost focus, moved
   pixels and wrong order. Neither shows the TV's GPU, image decoding or frame rate.
+- **Frames of a whole page**: `node scripts/held-key-check.mjs --gpu` holds the arrows in a slowed Chrome of
+  today, 30 times (at 6 both pages drew 60 frames a second). It showed the gap between a List and a
+  VirtualList that the TV showed. Set `--slow` so that List's own rate is the TV's: too slow hides the gain of
+  work spread over the frames. Without the GPU the drawing is the slow part, and frame rates say nothing.
 - **Find the cause by parts**: build the commits apart, and change one thing at a time. A trace of the
   engine's compiling (`--trace-opt --trace-deopt`) and a CPU profile tell where the time goes.
 - **Heap**: after a garbage collection, once every row is made and after a few rounds through the pages. A

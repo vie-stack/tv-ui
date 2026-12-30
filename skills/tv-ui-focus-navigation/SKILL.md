@@ -384,7 +384,9 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   (`@tv-ui/adapter-<name>/virtual-scroll-margin`; it applies `scrollMargin`): it is then the adapter's own
   `List` over one box per item, filled near the view and the focus (`useRowWindow`), so every item rests
   where a List rests it. `scroll="auto"` (the default) rests each item at `start`; `scroll="edge"` keeps
-  `start` going up and `end` going down. Focus given to an item not made makes it and lands on it. Without
+  `start` going up and `end` going down. Focus given to an item not made makes it and lands on it. An
+  item that left the window is given the next one (`reuse`), so `children` reads `item()` and `index()` where
+  it draws them, and a handler reads them when it runs. Without
   the prop a VirtualList is the adapter's own. Specs in `test/virtual-margin.tsx`: a change to a list's
   keys, reveal or margins must keep the focus sequences of a List and a VirtualList the same there.
 - One key is one eased step. A focus change gives each list around the focus one target, its

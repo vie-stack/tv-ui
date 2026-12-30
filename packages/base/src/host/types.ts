@@ -516,6 +516,14 @@ export interface VirtualListProps<T> extends OmitProps<ListProps, "children" | "
   displaySize: number;
   /** How many extra items are kept mounted on each side. */
   bufferSize?: number;
+  /**
+   * With `scrollMargin`: whether what `children` made for an item that left the window is given the next
+   * item that comes into it, instead of being made anew, which keeps a held key smooth on a slow TV:
+   * `item()` and `index()` change, so read them where they are drawn, and reset any state of its own when
+   * `item()` changes. Default: yes, unless `children` reads one of them once, as it is made. `true` says
+   * such a read is fine to keep; `false` makes every item anew. Read once.
+   */
+  reuse?: boolean;
   /** With `scroll="auto"`: the slot the selection stays in while the list scrolls. */
   scrollIndex?: number;
   /** Called when the selection comes within `onEndReachedThreshold` items of the end. */

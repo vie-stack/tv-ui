@@ -11,6 +11,7 @@
     "size": "node scripts/size-check.mjs",
     "rings": "node scripts/ring-check.mjs",
     "old-tv": "node scripts/old-tv-check.mjs",
+    "held-keys": "node scripts/held-key-check.mjs",
     "legacy": "node scripts/legacy-check.mjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix"

@@ -20,16 +20,22 @@ export function followPath(tree: HostTree, root: HostNode, path: readonly number
  * Takes down where every list under `root` is (its scroll position and remembered item), for a part
  * of a screen an app drops while it is out of view and makes again later (a page's far rows). Returns
  * a function that puts the lists of the part made again, `root`'s new node, back there at once; it is
- * `undefined` when every list is at its start or the adapter has no `listState`.
+ * `undefined` when every list is at its start or the adapter has no `listState`. `plain`: lists known to
+ * hold no other list, which are not looked into; the walk adds those it finds.
  */
-export function keepLists(host: HostAdapter, root: HostNode): ((root: HostNode) => void) | undefined {
+export function keepLists(host: HostAdapter, root: HostNode, plain?: WeakSet<HostNode>): ((root: HostNode) => void) | undefined {
   const { parentNode, childNodes, listState, restoreList } = host;
   if (!parentNode || !childNodes || !listState || !restoreList) return undefined;
   const saved: { path: number[]; offset: number; selected: number }[] = [];
-  const walk = (node: HostNode, path: number[]) => {
+  /** Whether there is a list at `node` or under it. */
+  const walk = (node: HostNode, path: number[]): boolean => {
     const state = listState(node);
     if (state && (state.offset >= 0.5 || state.selected !== 0)) saved.push({ path, offset: state.offset, selected: state.selected });
-    childNodes(node).forEach((child, i) => walk(child, [...path, i]));
+    // A text's string is a node with nothing under it, under @tv-ui/adapter-solidtv.
+    let lists = false;
+    if (!plain?.has(node)) childNodes(node)?.forEach((child, i) => (lists = walk(child, [...path, i]) || lists));
+    if (state && !lists) plain?.add(node);
+    return !!state || lists;
   };
   walk(root, []);
   if (!saved.length) return undefined;

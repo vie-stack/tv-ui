@@ -73,6 +73,7 @@ A virtual list over a large catalogue:
 | `each` | `readonly T[]` | required | The items. |
 | `displaySize` | `number` | required | How many items are on screen at once. |
 | `bufferSize` | `number` | | Extra items kept mounted on each side. |
+| `reuse` | `boolean` | see below | With `scrollMargin`: whether an item that left the window is given the next one instead of being made anew: see [On a VirtualList](#on-a-virtuallist). Read once. |
 | `scrollIndex` | `number` | | With `scroll="auto"`, the slot the selection stays in while the list scrolls. |
 | `scrollMargin` | `number \| { start, end, align? }` | | Room kept around the focused item, as a `List`'s, with an extension of its own: see [On a VirtualList](#on-a-virtuallist). |
 | `onEndReached` | `() => void` | | Called when the selection comes near the end, to load more. |
@@ -195,7 +196,9 @@ render(app, renderer, {
 - **One place for the focus**: with `start` at P and `end` at the view's length less P and the item's length, as above, each focused row and card rests at P, in both directions. At the list's own ends the ends win, as on a `List`: the first item rests where the list starts, so a `padding` of P puts it at P too, and the last items move toward the end.
 - **`scroll` works as on a `List`**: with the default, `auto`, each key rests the focused item `start` after the view's start. For a list that moves only when the focus comes near an end (`start` kept on the way up, `end` on the way down), set `scroll="edge"`.
 - **Every item counts**: the list keeps one empty box per item, as long as the item, so its scroll range, `listState` and `restoreList` cover the whole list, as a `List`'s do. Items may have different lengths, and rows different numbers of cards. An item that was never made counts as long as the first one made, until it is.
-- **What is made**: the items that show, `bufferSize` more on each side (2 by default), and the focused one with its neighbours. `displaySize` is only a guess for the first frame.
+- **What is made**: the items that show, `bufferSize` more on each side (2 by default), and the focused one with its neighbours. The first frame makes only the items that show; the others follow while the remote rests, one a frame, with a few rows more, so a held key finds them made. `displaySize` is only a guess for the first frame.
+- **Items are used again**: making a row of cards takes a slow TV longer than a held key leaves. So a row that left the window is given the row that comes into it, and its cards that row's cards: `item()` and `index()` change, and nothing is made. Read them where they are drawn (`<Text>{shelf().title}</Text>`, `label={card()}`), never into a `const` first, and reset any state of an item's own when `item()` changes.
+- **Items read once are made anew**: when `children` reads `item()` or `index()` as it is made (`const s = shelf()`), nothing could change with the next item, so the list makes every item anew, by itself. It works the same but is slower: on a slow TV a held key then makes the focused card first, and the others that show one after another. `reuse={false}` asks for this, for items with state you cannot reset; `reuse` says that such a read may stay.
 - **Focus given to an item that is not made** (Back to a card in a far row) makes it and lands on it. A row that left the view keeps its place and its remembered card, and gets them back when it is made again. An empty or a disabled row is passed over.
 - **`scrollIndex` is not used** with it, and a `VirtualList` has no `fixedFocus`.
 - **Long lists**: an empty box costs little, but not nothing. For thousands of items, load them in pages with `onEndReached`.

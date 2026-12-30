@@ -73,6 +73,7 @@ Một danh sách ảo trên một kho nội dung lớn:
 | `each` | `readonly T[]` | bắt buộc | Các mục. |
 | `displaySize` | `number` | bắt buộc | Số mục hiển thị cùng lúc trên màn hình. |
 | `bufferSize` | `number` | | Số mục được giữ mount thêm ở mỗi bên. |
+| `reuse` | `boolean` | xem bên dưới | Với `scrollMargin`: mục đã rời cửa sổ có được trao mục kế tiếp thay vì tạo mới hay không: xem [Trên VirtualList](#trên-virtuallist). Đọc một lần. |
 | `scrollIndex` | `number` | | Với `scroll="auto"`, vị trí mà mục đang chọn được giữ ở đó khi danh sách cuộn. |
 | `scrollMargin` | `number \| { start, end, align? }` | | Khoảng chừa quanh mục có focus, như của `List`, với một tiện ích riêng: xem [Trên VirtualList](#trên-virtuallist). |
 | `onEndReached` | `() => void` | | Được gọi khi mục đang chọn tới gần cuối, để tải thêm. |
@@ -195,7 +196,9 @@ render(app, renderer, {
 - **Một chỗ cho focus**: với `start` bằng P và `end` bằng chiều dài vùng nhìn trừ P và trừ chiều dài mục, như ở trên, mỗi hàng và mỗi thẻ có focus đều nằm ở P, theo cả hai chiều. Ở hai đầu danh sách, chính hai đầu thắng, như trên `List`: mục đầu nằm ở chỗ danh sách bắt đầu, nên `padding` bằng P sẽ đặt nó ở P luôn, còn các mục cuối dời dần về phía cuối.
 - **`scroll` hoạt động như trên `List`**: với mặc định `auto`, mỗi phím đặt mục có focus cách đầu vùng nhìn một khoảng `start`. Muốn danh sách chỉ dời khi focus tới gần một đầu (giữ `start` khi đi lên, `end` khi đi xuống), đặt `scroll="edge"`.
 - **Mục nào cũng được tính**: danh sách giữ một khung trống cho mỗi mục, dài bằng mục đó, nên phạm vi cuộn, `listState` và `restoreList` tính cả danh sách, như của `List`. Các mục có thể dài khác nhau, các hàng có thể có số thẻ khác nhau. Mục chưa từng được tạo được tính dài bằng mục đầu tiên đã tạo, cho tới khi nó được tạo.
-- **Những gì được tạo**: các mục đang hiện, thêm `bufferSize` mục ở mỗi bên (mặc định 2), và mục có focus cùng hai mục kế bên. `displaySize` chỉ là phỏng đoán cho khung hình đầu tiên.
+- **Những gì được tạo**: các mục đang hiện, thêm `bufferSize` mục ở mỗi bên (mặc định 2), và mục có focus cùng hai mục kế bên. Khung hình đầu tiên chỉ tạo các mục đang hiện; các mục còn lại được tạo khi remote nghỉ, mỗi khung hình một mục, kèm thêm vài hàng nữa, nên khi giữ phím chúng đã có sẵn. `displaySize` chỉ là phỏng đoán cho khung hình đầu tiên.
+- **Các mục được dùng lại**: trên TV chậm, tạo một hàng thẻ mất nhiều thời gian hơn khoảng nghỉ giữa hai lần lặp của một phím đang giữ. Vì vậy hàng đã rời cửa sổ được trao hàng vừa đi vào, và các thẻ của nó nhận thẻ của hàng đó: `item()` và `index()` thay đổi, và không có gì được tạo mới. Hãy đọc chúng ngay tại chỗ vẽ (`<Text>{shelf().title}</Text>`, `label={card()}`), đừng đọc trước vào một `const`, và đặt lại trạng thái riêng của mục khi `item()` thay đổi.
+- **Mục đọc một lần thì được tạo mới**: khi `children` đọc `item()` hoặc `index()` ngay lúc tạo (`const s = shelf()`), không có gì thay đổi được theo mục kế tiếp, nên danh sách tự tạo mới từng mục. Kết quả vẫn như nhau nhưng chậm hơn: trên TV chậm, khi giữ phím, thẻ có focus được tạo trước, rồi lần lượt đến các thẻ khác đang hiện. `reuse={false}` yêu cầu cách này, cho các mục có trạng thái không đặt lại được; `reuse` cho biết cách đọc như vậy là chấp nhận được.
 - **Focus trao cho một mục chưa được tạo** (Back về một thẻ ở hàng xa) sẽ tạo mục đó rồi vào đúng nó. Một hàng đã rời vùng nhìn giữ chỗ cuộn và thẻ nó nhớ, và lấy lại khi được tạo lần nữa. Hàng trống hoặc bị vô hiệu được bỏ qua.
 - **`scrollIndex` không được dùng** cùng với nó, và `VirtualList` không có `fixedFocus`.
 - **Danh sách dài**: một khung trống tốn ít, nhưng không phải là không tốn gì. Với hàng nghìn mục, hãy tải theo trang bằng `onEndReached`.
