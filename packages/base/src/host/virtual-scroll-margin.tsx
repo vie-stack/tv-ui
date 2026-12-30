@@ -6,8 +6,9 @@
 // hands the focus on.
 //
 // On a slow TV making a row of cards takes longer than a held key leaves. So the first frame makes what
-// shows, and right after it a page makes the rows next to those, a little in each frame, until it holds
-// `KEPT` of them, which stay: a held key among them makes nothing, as in a List. Past those, contents are
+// shows, and right after it a page makes the rows next to those, a few in a go, until it holds `KEPT` of
+// them, which stay: a held key among them makes nothing, as in a List. A held key goes first: until it
+// rests only what the next one needs is made. Past those kept, contents are
 // used again: one that leaves the window is given the item that comes into it (`item()` and `index()`
 // change) and moves to its box. A list in it (a row's cards) then has other items: its boxes and cards are
 // given those the same way, and go back to where that row was last. What shows is never left for later:
@@ -109,18 +110,17 @@ function withHost<R>(adapter: HostAdapter, use: () => R): R {
 /** Contents kept on top of the most a list needed at once, for focus given to far items. */
 const SPARE = 2;
 /** How many items of a vertical list (a page's rows) keep their contents: more than a home screen has, and few of a long list. */
-const KEPT = 24;
-/** How many rows a page makes with its first frame past those that show, for the first keys: a dozen rows still start no later than a List's. */
-const FIRST_KEYS = 2;
+const KEPT = 48;
+/** How long lists make contents in one go while nothing moves, in ms: no other is begun after it. */
+const WORK = 30;
 /**
  * How many rows a page makes in one go while nothing moves: right after its first frame as many as a key held for a
  * second goes to (a List makes them before it shows anything), then a few. A go for each would lay out and draw as often.
  */
-const FIRST_GO = 7;
-const GO = 3;
-/** What is made ahead in one go, in ms, and the least time between two: with the frames of a moving focus between them, or with nothing to draw. */
-const MOVING = { work: 0, gap: 16 };
-const STILL = { work: 100, gap: 4 };
+const FIRST_GO = 9;
+const GO = 2;
+/** How long after a key the making goes on, in ms: longer than a slow remote's time between two repeats. */
+const PAUSE = 350;
 /** How many cards of a row that comes next are given their items at a time: a held key leaves some room in each frame. */
 const GIVES = 3;
 /** A turn after every row's. */
@@ -131,14 +131,24 @@ interface Waiter {
   /** How soon the keys may come to it: the least goes first. */
   turn(): number;
   moving(): boolean;
+  /** Whether it waits for what the next key needs. */
+  now(): boolean;
   make(): void;
 }
 const waiters = new Set<Waiter>();
 let timer: ReturnType<typeof setTimeout> | undefined;
-/** Has the lists that wait make a content each in turn, those the keys may come to first before the others. `took`: how long the last go was. */
+/** The lists whose turn may come: while the focus moves, only those that wait for what the next key needs. */
+const due = (): Waiter[] => {
+  const all = [...waiters];
+  return untrack(() => all.some((waiter) => waiter.moving())) ? all.filter((waiter) => waiter.now()) : all;
+};
+/**
+ * Has the lists that wait make a content each in turn, those the keys may come to first before the others. A held key
+ * goes first: the rest waits until it rests. `took`: how long the last go was.
+ */
 function next(took = 0): void {
-  if (timer !== undefined || !waiters.size) return;
-  const pace = untrack(() => [...waiters].some((w) => w.moving())) ? MOVING : STILL;
+  if (timer !== undefined || !due().length) return;
+  const moving = () => untrack(() => [...waiters].some((waiter) => waiter.moving()));
   timer = setTimeout(
     () => {
       timer = undefined;
@@ -147,7 +157,7 @@ function next(took = 0): void {
       do {
         let first: Waiter | undefined;
         let least = Infinity;
-        for (const waiter of waiters) {
+        for (const waiter of due()) {
           const turn = untrack(waiter.turn);
           if (!first || turn < least) [first, least] = [waiter, turn];
         }
@@ -156,11 +166,11 @@ function next(took = 0): void {
         first.make();
         flush();
         spent = performance.now() - from;
-      } while (spent < pace.work);
+      } while (spent < WORK && !moving());
       next(spent);
     },
     // As long as the last go took, while the focus moves: the frames get their half.
-    pace === MOVING ? Math.max(pace.gap, took) : pace.gap,
+    moving() ? Math.max(16, took) : 4,
   );
 }
 
@@ -205,10 +215,25 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
       return !once;
     },
   };
-  // Up and Down scroll the page around every row, which moves no card along its row: a row hears its own scrolls alone.
-  const near = around && !vertical && host.onScroll ? withHost({ ...host, onScroll: (heard) => host.onScroll!((lists) => lists?.every((list) => columns.has(list)) || heard(lists)) }, () => useRowWindow(options)) : useRowWindow(options);
+  // Whether every item has its content (a page of few rows, once made): where they show changes nothing then, and is not read.
+  let whole = false;
+  let unread: (() => void) | undefined;
+  const listen: HostAdapter["onScroll"] = (heard) =>
+    host.onScroll!((scrolled) => {
+      // Up and Down scroll the page around every row, which moves no card along its row: a row hears of its own list alone.
+      const lists = around && !vertical ? scrolled?.filter((list) => !columns.has(list)) : scrolled;
+      if (lists && !lists.length) return;
+      if (whole) unread = () => heard(lists);
+      else heard(lists);
+    });
+  const near = host.onScroll ? withHost({ ...host, onScroll: listen }, () => useRowWindow(options)) : useRowWindow(options);
+  // The focus moved in the last moments, also in a page just shown, where the window does not count it.
+  const [pressed, setPressed] = createSignal(false, { ownedWrite: true });
+  let released: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(released));
   // Memos: a key moves the page's window, and every row in it asks; few hear another answer.
-  const moving = createMemo(() => near.moving() || !!around?.moving());
+  const moving = createMemo(() => near.moving() || pressed() || !!around?.moving());
+  const paused = () => !!around?.moving();
   // Nothing is made ahead before the first frame is drawn.
   const [opened, setOpened] = createSignal(false, { ownedWrite: true });
   let opening: ReturnType<typeof setTimeout> | undefined;
@@ -237,7 +262,12 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   const hold = (place: Place<T> | undefined) => {
     if (!place) return;
     const from = untrack(held);
-    if (from && from !== place) step = place.at < from.at ? -1 : 1;
+    if (from && from !== place) {
+      step = place.at < from.at ? -1 : 1;
+      setPressed(true);
+      clearTimeout(released);
+      released = setTimeout(() => setPressed(false), PAUSE);
+    }
     setHeld(place);
     near.focus(place.at);
   };
@@ -446,18 +476,21 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   const contents = createMemo<ReadonlyMap<Place<T>, Content<T>>>((was) => {
     const list = places();
     // Every item has its content (a page of few rows): no key changes that, so none is listened to.
-    if (was && !once && !around && list.every((place) => was.get(place)?.item === place.item)) {
+    whole = !!was && !once && !around && list.every((place) => was.get(place)?.item === place.item);
+    if (whole) {
       waits = false;
-      return was;
+      return was!;
     }
     const focus = held();
     const next = new Map<Place<T>, Content<T>>();
     const wanted: Place<T>[] = [];
     let [lo, hi] = [Infinity, -Infinity];
+    // Whether something waits for the page around to rest: only such a row hears that it does, or a held key's first press would have every row look again.
+    let later = false;
     list.forEach((place, i) => {
       if (place !== focus && !near.near(i)) return;
       // While the page around moves, a row makes none ahead: its cards out of view wait for the rest.
-      if (place !== focus && around?.moving() && !near.moving() && !near.shows(i)) return;
+      if (place !== focus && untrack(paused) && !near.moving() && !near.shows(i)) return void (later ||= was?.get(place)?.item !== place.item);
       wanted.push(place);
       lo = Math.min(lo, i);
       hi = Math.max(hi, i);
@@ -490,7 +523,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     // What a held key goes through, those it leaves behind and the next one; at rest, all the list keeps.
     const least = !once && vertical && ready ? near.showing() + 2 * SCROLL_LAG + 1 : 0;
     if (least) reserved = Math.max(reserved, least, moving() ? 0 : KEPT);
-    const full = () => next.size >= Math.min(moving() ? least : reserved, list.length);
+    const full = () => next.size >= Math.min(vertical && moving() ? least : reserved, list.length);
     for (const place of missing) {
       // Nothing is used again while the list has not made what it needs.
       const from = once || !full() ? undefined : free.shift();
@@ -514,8 +547,6 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     // The cards of such a row, a few at a time; all that are left once it shows.
     const gets = () => [...next].some(([place, content]) => content.item !== place.item && isNear.has(place));
     let left = around && gets() && !inView() && moving() ? allowed * GIVES : Infinity;
-    // A page's first frame has the rows of the first keys too: they come before anything else could be made.
-    if (!was && !once && vertical && !around) for (let i = hi + 1; i <= hi + FIRST_KEYS && list[i]; i++) make(list[i]!, true);
     // The items next to those, the way the focus goes first, while no key needs the frames.
     if (!once && vertical && ready && !moving()) {
       const fill = (i: number, by: number) => {
@@ -542,7 +573,8 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     if (around && !once && list.length) {
       around.widen(wanted.length);
       reserved = around.widest();
-      while (next.size < reserved && !waits) {
+      if (next.size < reserved && untrack(moving)) later = true;
+      while (next.size < reserved && !waits && !later) {
         if (allowed <= 0) waits = true;
         else {
           allowed--;
@@ -553,6 +585,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
         }
       }
     }
+    if (later) moving();
     // What was allowed and not used is no more.
     taken = turns();
     while (free.length && next.size > Math.max(most + SPARE, reserved)) {
@@ -581,8 +614,9 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     // What waits in a row while nothing moves are its cards out of view: the other rows go first.
     turn: () => (around ? around.turn() + (moving() ? 0 : LAST) : gives ? 0 : turnOf(all.length)),
     moving,
+    now: () => gives,
     make() {
-      const more = around || moving() ? 1 : go;
+      const more = around || untrack(moving) ? 1 : go;
       if (!around) go = GO;
       setTurns((n) => n + more);
     },
@@ -628,7 +662,9 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     for (let n = node; n; n = host.parentNode?.(n) ?? null) if (boxes.has(n)) return hold(boxes.get(n));
   });
   // Items put in front of the focused one, or taken out: the window goes along with it.
+  if (!around) createEffect(moving, (on) => void (on || next()));
   createEffect(places, () => {
+    if (!whole) unread = void unread?.();
     const now = untrack(held);
     if (now && all[now.at] === now) near.focus(now.at);
     else if (now) setHeld(undefined);

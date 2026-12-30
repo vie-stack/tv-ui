@@ -175,7 +175,19 @@ export function expose(render: (app: () => Element) => void) {
   };
   let look = false;
   let keys = 0;
-  addEventListener("keydown", () => keys++, true);
+  let armed = false;
+  addEventListener(
+    "keydown",
+    () => {
+      keys++;
+      if (!armed) return;
+      armed = false;
+      frames = [];
+      made = 0;
+      requestAnimationFrame(tick);
+    },
+    true,
+  );
   Object.assign(window, {
     /** Shows a page, and tells how long it took to make and to draw, and the cards made. */
     async start(kind: string, rows: number, differ = false) {
@@ -191,13 +203,12 @@ export function expose(render: (app: () => Element) => void) {
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
       return { ms: performance.now() - from, made };
     },
-    /** Follows every frame from now on; `missing`: and looks for cards that are missing, which takes time of its own. */
+    /** Follows every frame from the next key on; `missing`: and looks for cards that are missing, which takes time of its own. */
     watch(missing = false) {
       look = missing;
-      frames = [];
-      made = 0;
+      frames = undefined;
       keys = 0;
-      requestAnimationFrame(tick);
+      armed = true;
     },
     report() {
       const seen = frames!;

@@ -297,8 +297,8 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
   });
 
   spec("virtualScrollMargin: a held key makes no card, also from a page's first: a short row given a longer one has the cards for it, and each row is back where it was", async () => {
-    // Five lengths in turn: a row is given the items of a shorter or a longer one.
-    const rows = Array.from({ length: 40 }, (_, r) => row(r, [12, 3, 30, 7, 9][r % 5]!));
+    // Five lengths in turn: a row is given the items of a shorter or a longer one. More rows than keep their own.
+    const rows = Array.from({ length: 64 }, (_, r) => row(r, [12, 3, 30, 7, 9][r % 5]!));
     const h = home("virtual", rows, { margin: 60 });
     const a = await mount(h.ui, EXTENSIONS);
     await settle(a);
@@ -309,30 +309,36 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     expect(first.focused).toBe("0.9");
     await a.wait(4000);
     h.made.mockClear();
-    const held = async (k: string, n: number) => {
+    /** `gap`: from one key to the next; a slow repeat leaves room for all that is made in between. */
+    const held = async (k: string, n: number, gap = 100) => {
       await a.key(k);
       for (let i = 1; i < n; i++) {
-        await a.repeat(k, 100);
+        for (let at = 0; at < gap - 50; at += 50) {
+          await a.wait(50);
+          expectShown(a, h, rows);
+        }
+        await a.repeat(k, 50);
         await a.layout();
         expect(a.focused(), `${k} ${i}`).toBeDefined();
         expectShown(a, h, rows);
       }
       await a.wait(4000);
     };
-    await held("ArrowDown", 39);
-    expect(a.focused()).toBe("39.0");
-    await held("ArrowUp", 39);
+    await held("ArrowDown", 63);
+    expect(a.focused()).toBe("63.0");
+    await held("ArrowUp", 63);
     expect(snapshot(a, h)).toEqual(first);
     expect(h.made).not.toHaveBeenCalled();
-    await held("ArrowDown", 39);
-    await held("ArrowUp", 39);
+    // 5 keys a second, as some remotes repeat.
+    await held("ArrowDown", 63, 200);
+    await held("ArrowUp", 63, 200);
     expect(h.made).not.toHaveBeenCalled();
     expect(snapshot(a, h)).toEqual(first);
     cleanup();
   });
 
   spec("virtualScrollMargin: a held key finds the next row ready: its cards are given their items a few a frame before the key that shows it", async () => {
-    const rows = Array.from({ length: 40 }, (_, r) => row(r, 12));
+    const rows = Array.from({ length: 64 }, (_, r) => row(r, 12));
     const h = home("virtual", rows, { margin: 60, scroll: "edge" });
     const a = await mount(h.ui, EXTENSIONS);
     await settle(a);
@@ -340,7 +346,7 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     for (const k of ["ArrowDown", "ArrowUp"]) {
       h.drawn.length = 0;
       await a.key(k);
-      for (let i = 1; i < 30; i++) await a.repeat(k, 100);
+      for (let i = 1; i < 63; i++) await a.repeat(k, 100);
       // The rows made while the page rested first, then those given others' items.
       expect(h.drawn.length, k).toBeGreaterThan(10);
       expect(Math.max(...h.drawn.map((cards) => cards.size)), k).toBeLessThanOrEqual(3);
@@ -349,25 +355,40 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     cleanup();
   });
 
-  spec("virtualScrollMargin: the first frame makes what shows, and a key held at once never shows a row with a card missing", async () => {
-    for (const once of [false, true]) {
-      // Ten cards of a row show: a short row first, whose cards are too few for the next.
-      const rows = Array.from({ length: 40 }, (_, r) => row(r, [3, 12, 7, 30, 9][r % 5]!));
-      const h = home("virtual", rows, { margin: 60, once });
-      const a = await mount(h.ui, EXTENSIONS);
-      expect(h.made.mock.calls.length).toBeLessThan(60);
-      await a.layout();
-      expectShown(a, h, rows);
-      await a.key("ArrowDown");
-      for (let r = 2; r < 40; r++) {
-        await a.repeat("ArrowDown", 32);
-        expect(a.focused(), `row ${r}`).toBe(`${r}.0`);
-        await a.layout();
-        expectShown(a, h, rows);
+  spec("virtualScrollMargin: the first frame makes what shows, and a key held at once never shows a row with a card missing, and makes no row before the keys need it", async () => {
+    for (const once of [false, true])
+      for (const gap of [32, 200]) {
+        // Ten cards of a row show: a short row first, whose cards are too few for the next.
+        const rows = Array.from({ length: 40 }, (_, r) => row(r, [3, 12, 7, 30, 9][r % 5]!));
+        const h = home("virtual", rows, { margin: 60, once });
+        // A card takes 5 ms to make, as on a slow TV: what is made ahead takes many goes.
+        const now = performance.now;
+        let spent = 0;
+        h.made.mockImplementation(() => void (spent += 5));
+        performance.now = () => now.call(performance) + spent;
+        try {
+          const a = await mount(h.ui, EXTENSIONS);
+          expect(h.made.mock.calls.length).toBeLessThan(60);
+          const start = h.made.mock.calls.length;
+          for (let r = 1; r < 40; r++) {
+            await a.repeat("ArrowDown", gap);
+            expect(a.focused(), `row ${r}`).toBe(`${r}.0`);
+            await a.layout();
+            expectShown(a, h, rows);
+          }
+          const held = h.made.mock.calls.length;
+          if (!once) {
+            // The rows left behind are used again; once the keys rest, the page makes the others.
+            expect(held - start).toBeLessThan(100);
+            await a.wait(20_000);
+            expect(h.made.mock.calls.length).toBeGreaterThan(held + 100);
+          }
+        } finally {
+          performance.now = now;
+        }
+        cleanup();
       }
-      cleanup();
-    }
-  });
+  }, 60_000);
 
   spec("virtualScrollMargin: an item read once as it is made, or `reuse={false}`, is made anew; read where it is drawn, or with `reuse`, it is given the next item", async () => {
     const items = Array.from({ length: 60 }, (_, i) => `I ${i}`);

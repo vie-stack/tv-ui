@@ -55,14 +55,17 @@ short steps after a frame within a time budget, and others that wait until the r
   reads its item through `slot()`, never once. `renderItem` turns the reuse off in a `CardGrid`.
   A `VirtualList` with `scrollMargin` reuses rows and their cards the same way, while its `children` reads
   `item()` where it is drawn; read once, each row is made anew. **TV**, held Down through 40 rows made anew
-  whole: 9 to 14 frames a second, 43 to 44 in a `List`. It keeps 24 rows, so a page of that many is only
-  scrolled by a held key.
+  whole: 9 to 14 frames a second, 43 to 44 in a `List`. It keeps 48 rows, so a page of that many is only
+  scrolled by a held key once they are made.
 - **What shows is never left for later.** Only what is off the screen is made in steps. A row given to a
   longer one needs that row's cards before it shows: made one by one then, the last ones were missing for
   0.4 to 0.6 s on a slowed desktop (`VirtualList` with `scrollMargin`; `pnpm held-keys` looks for it).
 - **Where making a card is slow**, `CardGrid` shows the places of a row a key needs and makes only the card
   the focus lands on, the others between the keys. **C53**, Genres right after a switch: 27 to 31 of 40
   without it, 31 to 33 with it (at 5 times slower).
+- **Who hears a key?** Each key's scroll and each change of "the focus moves" reach every row that reads them: 40 rows
+  that each looked where their cards show took a held key at 30 a second from 60 to 33 frames. A row listens to its own
+  list alone, and to the page only while something in it waits.
 - **Nothing else while keys keep coming**: no trimming or taking down of a hidden page, no next page added
   to a grid (it is laid out again). Ask for the data early, keep it aside, add it
   once the remote rests. A trim of a hidden Home cost 312 ms in the middle of a hold (**TV**). When it does
