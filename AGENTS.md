@@ -39,7 +39,7 @@ Other folders:
 - `.github/workflows/ci.yml` runs lint, build, typecheck, tests and the size check on every pull request. `.github/workflows/pages.yml` deploys the site, built with `BASE_PATH=/tv-ui`, to this repository's own Pages on every push to `main`: https://vie-stack.github.io/tv-ui/. The org's homepage (https://vie-stack.github.io/) and its apps gallery (`/apps`) live in the `vie-stack/vie-stack.github.io` repository, which this repository does not write to. See the `tv-ui-deploy` skill.
 - `scripts/ring-check.mjs` (`pnpm rings`) and `scripts/ring/`: the pixel check of a picture's focus ring, on both renderers in headless Chrome, with no browser driver (the page posts its result). CI runs it after the build.
 - `scripts/old-tv-check.mjs` (`pnpm old-tv`) and `scripts/old-tv/`: a page bundled, minified and lowered by `oldTv()` draws a picture through @js-stack/renderer's image worker in headless Chrome. CI runs it after the build.
-- `scripts/held-key-check.mjs` (`pnpm held-keys`) and `scripts/held-key/`: a page of card rows as a VirtualList of VirtualLists with `scrollMargin` against the same page in Lists, both renderers, arrows held by the clock in headless Chrome with its CPU slowed down. With no GPU (CI, after the build; 6 times slower) it fails on a card made while a key is held, a lost or another focus, or a slower start; its frame rates then say nothing. `--gpu` (30 times slower, one page at a time, about 5 minutes, on a quiet machine) also holds the frame rate (at least 0.8 of List's, 0.7 in the first hold of a page just opened; both measured above 0.9) and the time the focused card is cut.
+- `scripts/held-key-check.mjs` (`pnpm held-keys`) and `scripts/held-key/`: a page of card rows as a VirtualList of VirtualLists with `scrollMargin` against the same page in Lists, both renderers, arrows held by the clock in headless Chrome with its CPU slowed down, from a true cold start (a new browser, slowed before it opens the page). With no GPU (CI, after the build; 6 times slower) it fails on a card missing from a row that shows, a card made while a key is held, a lost or another focus, a wheel that ends elsewhere than List's (rows of different heights), or a slower start; its frame rates then say nothing. `--gpu` (40 times slower, one page at a time, about 2 minutes a page, on a quiet machine) also holds the frame rate (0.8 of List's; 0.65 for a key held a second after a cold start, there on 12 rows only: 40 rows are still being made then, and its rate is printed, not checked) and the time the focused card is cut.
 - `scripts/legacy-check.mjs` (`pnpm legacy`): the built packages' code a browser gets calls no built-in newer than Chromium 53 (`oldTv()`'s target: LG webOS 4.5; Samsung Tizen 5.5 has 69), comments left out, and their CSS text has no `inset` and no `dvh`/`svh`/`lvh` without a `vh` before it (the Vite preset's page CSS). A text scan with an `ALLOWED` list (file and API, each with its reason). It also runs `oldTv()`'s `OLD_TV_POLYFILLS` where none of `OLD_TV_BUILT_INS` exists and fails on one it does not define, or on one of its `POLYFILLED` list (what apps' own checks count on, `AbortController` among them) the list no longer names. CI runs it after the build.
 - `scripts/fonts/build-font.py`: builds a face of the kit's font, Geist 400 (the docs site's font, SIL OFL, `Geist-LICENSE.txt` beside it), from the font's official release `Geist-Regular.ttf` (and the same way the opt-in `Geist-Medium.ttf` and `Geist-SemiBold.ttf`, into files of their own names; the release's `OFL.txt` beside the TTF): one woff (20 KB) with every Latin letter the font has (Latin-1, Latin Extended, every Vietnamese letter with every tone), its punctuation, U+25CC and the five tone marks and three MSDF atlases, `Geist-Regular` (ASCII, the punctuation, the tone keys' circle and marks), `Geist-Regular-latin` (and Latin-1) and `Geist-Regular-vi` (and the Vietnamese letters: the Vietnamese pack), each mark placed over the circle by the font's anchors, into `packages/app/fonts` and (`=vi`, the woff and the pack only) `website/public/fonts` (`website/src/previews/FONTS.md`). Python with fontTools, Pillow and zopfli, and npx.
 - `scripts/size-check.mjs`, `scripts/size/*.tsx` and `scripts/size-baseline.json`: the bundle-size check. `plain-viestack` is the plain Input on `@tv-ui/adapter-viestack`, budgeted like the other plain apps and holding none of its extensions; each `viestack-<extension>` app measures one extension against it. The `app-*` apps measure `@tv-ui/app` (its start, frame, router, and every default on each adapter: `app-solidtv`, `app-viestack`; `app-fps` the opt-in FPS counter, which no other app may hold, `FPS`; `app-viewport` the opt-in live resize, `APP_VIEWPORT`; `app-i18n` the opt-in languages, `APP_I18N`; `app-pixel-ratio` the opt-in pixel ratio tracking, which only it and `app-viewport` may hold, `PIXEL_RATIO`) and are held to the baseline; no other app may hold its code.
@@ -164,7 +164,7 @@ pnpm rings
 # Shipped code calls no built-in, and writes no CSS, newer than Chromium 53 (after `pnpm build`)
 pnpm legacy
 
-# A held key in a VirtualList with scrollMargin makes no card and keeps the focus, on a slowed CPU (after `pnpm build`; needs Chrome)
+# A held key in a VirtualList with scrollMargin makes no card, misses none and keeps the focus, on a slowed CPU (after `pnpm build`; needs Chrome)
 pnpm held-keys
 
 # Its frame rates against List's too, on this machine's GPU (nothing else running; --table prints without checking)
@@ -1068,19 +1068,22 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   `restoreList` are a List's by construction: never give it margin or scroll math of its own. A box not
   filled holds a 0x0 stand-in `Focusable` that takes focus given to it, makes the item and hands the focus
   on (past an item that takes none); a dropped item's lists keep their places (`keepLists`,
-  `packages/base/src/host/keep-lists.ts`). An item never made is as long as the first one made. A held key
-  makes nothing on a slow TV: what `children` made for an item that left the window (a `Content`) is given the
+  `packages/base/src/host/keep-lists.ts`). An item never made is as long as the first one made;
+  once two differ (`varied`), the farthest content is lent to each unmeasured item in turn at rest, so the wheel ends where
+  List's does (not with `once`). What shows is made at once, always: only what is off the screen waits (`waiters`, the least `turn` first).
+  The first frame makes what shows and `FIRST_KEYS` rows more; right after it (`opened`) a page makes the rows next to
+  those, several in a go, up to `KEPT` (24), which keep their contents, so a held key among them makes and gives nothing,
+  as in a List. Past those, what `children` made for an item that left the window (a `Content`) is given the
   item that comes in (`item()` and `index()` change) and moves to its box, never off the stage; a list in it
   gives its boxes and cards the new row's the same way (an item keeps its box, extra boxes wait `parked` in a
-  disabled box) and goes back to where that row was. The first frame makes what shows; `bufferSize` and the
-  rows a held key needs (those that show `+ 2 * SCROLL_LAG + 1`) are made at rest, one a frame across all
-  lists (`waiters`), and where a card is slow (`SLOW`, 33 ms for what a key brings) a key makes the focused one
-  alone, the others in between. While a key is held the row after the next is given its item ahead (`ahead`), its
-  cards `GIVES` a frame, so no key does a whole row's work in one frame. A `children` that reads its item once, as it is made, cannot be given another:
+  disabled box; a short row holds as many cards as any row needed, `widest`, or a longer row given its cards
+  would show without its last ones) and goes back to where that row was. While a key is held the row after the next is
+  given its item ahead (`ahead`), its cards `GIVES` a frame. A row does not hear the page's scroll (`withHost`): only its
+  own moves its window. A `children` that reads its item once, as it is made, cannot be given another:
   its items are made anew (`once`; `reuse` forces either). `pnpm held-keys` guards it. Specs
   `virtualScrollMargin:` in `test/virtual-margin.tsx` (run by `test/features.tsx` on both adapters), which
   give a List and a VirtualList the same key script and compare the focused node and each list's offset
-  after every key (held keys, turns on the way, short and empty rows, Back, a header that collapses, items
+  after every key (held keys, turns on the way, short and empty rows, rows of different heights, Back, a header that collapses, items
   that change, the pointer). Size apps `virtual-scroll-margin` (vs `scroll-margin`) and
   `viestack-virtual-scroll-margin`, the only ones that may hold it (`VIRTUAL_SCROLL_MARGIN`); no start
   turns it on.

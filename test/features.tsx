@@ -252,7 +252,7 @@ export interface FeatureProbe {
 
 /** Registers the suite under `describe("features: <name>")`. `skip` names specs the adapter cannot pass yet. */
 export function runFeatures(name: string, probe: FeatureProbe, options: { skip?: readonly string[] } = {}): void {
-  const spec = (title: string, fn: () => Promise<void>) => (options.skip?.includes(title) ? test.skip : test)(title, fn);
+  const spec = (title: string, fn: () => Promise<void>, timeout?: number) => (options.skip?.includes(title) ? test.skip : test)(title, fn, timeout);
   describe(`features: ${name}`, () => {
     let app: FeatureApp | undefined;
     // What a spec started that outlives it (a scroll watch): stopped with the app, even when the spec fails.

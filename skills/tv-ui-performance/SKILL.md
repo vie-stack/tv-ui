@@ -55,7 +55,11 @@ short steps after a frame within a time budget, and others that wait until the r
   reads its item through `slot()`, never once. `renderItem` turns the reuse off in a `CardGrid`.
   A `VirtualList` with `scrollMargin` reuses rows and their cards the same way, while its `children` reads
   `item()` where it is drawn; read once, each row is made anew. **TV**, held Down through 40 rows made anew
-  whole: 9 to 14 frames a second, 43 to 44 in a `List`.
+  whole: 9 to 14 frames a second, 43 to 44 in a `List`. It keeps 24 rows, so a page of that many is only
+  scrolled by a held key.
+- **What shows is never left for later.** Only what is off the screen is made in steps. A row given to a
+  longer one needs that row's cards before it shows: made one by one then, the last ones were missing for
+  0.4 to 0.6 s on a slowed desktop (`VirtualList` with `scrollMargin`; `pnpm held-keys` looks for it).
 - **Where making a card is slow**, `CardGrid` shows the places of a row a key needs and makes only the card
   the focus lands on, the others between the keys. **C53**, Genres right after a switch: 27 to 31 of 40
   without it, 31 to 33 with it (at 5 times slower).
@@ -206,7 +210,8 @@ A reused row: about 59 ms to update, and 35 ms of frame.
   showed no difference between builds the old one told apart. It does show long blocks, lost focus, moved
   pixels and wrong order. Neither shows the TV's GPU, image decoding or frame rate.
 - **Frames of a whole page**: `node scripts/held-key-check.mjs --gpu` holds the arrows in a slowed Chrome of
-  today, 30 times (at 6 both pages drew 60 frames a second). It showed the gap between a List and a
+  today, 40 times (at 6 both pages drew 60 frames a second), each page from a cold start in a new browser: a page
+  opened again in a warm one hides what its first keys cost. It showed the gap between a List and a
   VirtualList that the TV showed. Set `--slow` so that List's own rate is the TV's: too slow hides the gain of
   work spread over the frames. Without the GPU the drawing is the slow part, and frame rates say nothing.
 - **Find the cause by parts**: build the commits apart, and change one thing at a time. A trace of the

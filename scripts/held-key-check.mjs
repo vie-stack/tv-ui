@@ -3,15 +3,21 @@
 // own speed hides what a TV shows: 60 frames a second for both. Run `pnpm build` first (CHROME_PATH if
 // Chrome is not in a usual place).
 //
-//   node scripts/held-key-check.mjs           what a machine with no GPU can tell (CI runs it): a held key
-//                                             makes no card, never loses the focus and ends where List's
-//                                             does, and the page starts no slower than List's
+//   node scripts/held-key-check.mjs           what a machine with no GPU can tell (CI runs it): a key held
+//                                             right after a cold start (a new browser's first page) never
+//                                             shows a row with a card missing nor loses the focus, one held
+//                                             later makes no card, both end where List's do, the wheel ends
+//                                             where List's does, and the page starts no slower
 //   node scripts/held-key-check.mjs --gpu     the frame rate too, on this machine's GPU, with nothing else
-//                                             running: about 5 minutes, one page at a time
+//                                             running: one page at a time, about 2 minutes for each page
+//                                             (`--rows 12 --adapter viestack` for one); `--cards` looks for
+//                                             missing cards too, which slows both
 //
-// Options: `--slow 40` (how many times slower the CPU is: 6, or 30 with --gpu, where List's own rate on
-// a 2022 laptop comes near a 2018 TV's), `--rows 12,40`, `--adapter viestack`, `--table` (prints the numbers, checks nothing),
-// `--first` (the start and the first held key only), `--anew` (`reuse={false}`).
+// Options: `--slow 40` (how many times slower the CPU is: 6, or 40 with --gpu, where a page of 40 rows in a
+// List takes 3 s to start on a 2022 laptop), `--rows 12,40`, `--adapter viestack`, `--only cold,down30`
+// (some measures alone), `--after 500` (how long after the first frame of a cold start the key goes down,
+// 1000 ms by default), `--runs 3` (how many cold starts), `--table` (prints the numbers, checks nothing), `--anew`
+// (`reuse={false}`).
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -27,9 +33,15 @@ const option = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[
 const ROWS = option("rows", "12,40").split(",").map(Number);
 const ADAPTERS = option("adapter", "viestack,solidtv").split(",");
 const GPU = process.argv.includes("--gpu");
-const SLOW = Number(option("slow", GPU ? "30" : "6"));
+const SLOW = Number(option("slow", GPU ? "40" : "6"));
 // With no GPU the drawing is what is slow, whatever the page does: the first held key tells all there is.
 const FIRST = !GPU || process.argv.includes("--first");
+const ONLY = option("only", "") ? option("only", "").split(",") : undefined;
+const wants = (name) => !ONLY || ONLY.includes(name);
+const RUNS = Number(option("runs", GPU ? "3" : "1"));
+const AFTER = option("after", GPU ? "1000" : "0").split(",").map(Number);
+// Looking for missing cards in every frame takes time of its own: not where the frame rate is measured.
+const LOOK = !GPU || process.argv.includes("--cards");
 const TABLE = process.argv.includes("--table");
 
 // The solidtv renderer takes numeric colors: "#rrggbbaa" becomes 0xrrggbbaa, as @tv-ui/app's preset does.
@@ -45,7 +57,7 @@ async function bundle(name) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Opens `html` in a headless Chrome of its own, driven over the DevTools protocol. */
-async function open(html) {
+async function open(html, cold) {
   const server = createServer((_req, res) => res.writeHead(200, { "content-type": "text/html" }).end(html)).listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", r));
   const profile = mkdtempSync(join(tmpdir(), "held-key-"));
@@ -88,12 +100,14 @@ async function open(html) {
     await send("Runtime.enable");
     await send("Performance.enable");
     await send("Emulation.setFocusEmulationEnabled", { enabled: true });
-    await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/` });
-    for (let i = 0; !(await evaluate("typeof window.start === 'function'")); i++) {
-      if (i > 100) throw new Error("The page did not start.");
-      await sleep(100);
-    }
     await send("Page.bringToFront");
+    // A cold start: the slow CPU loads, reads and runs the page's code for the first time as it shows its rows.
+    if (cold) await send("Emulation.setCPUThrottlingRate", { rate: SLOW });
+    await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/${cold ? `#${cold}` : ""}` });
+    for (let i = 0; !(await evaluate(cold ? "!!window.cold" : "typeof window.start === 'function'")); i++) {
+      if (i > 1200) throw new Error("The page did not start.");
+      await sleep(cold ? 20 : 100);
+    }
     return { send, evaluate, close };
   } catch (error) {
     await close();
@@ -114,98 +128,149 @@ async function hold({ send }, name, count, gap) {
   await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
 }
 
-/** One page, start to end: every measure of the check. */
+/** Runs `keys` and tells what the page showed meanwhile. */
+async function watched({ send, evaluate }, keys, missing = false) {
+  const task = async () => (await send("Performance.getMetrics")).metrics.find((m) => m.name === "TaskDuration").value;
+  await evaluate(`watch(${missing})`);
+  const from = [await task(), Date.now()];
+  await keys();
+  const busy = ((await task()) - from[0]) / ((Date.now() - from[1]) / 1000);
+  return { ...(await evaluate("report()")), busy: 100 * busy };
+}
+
+/** Until the page has made all it makes ahead: how long that takes is this machine's. */
+async function settled({ evaluate }) {
+  await sleep(1200);
+  for (let made = -1, i = 0; i < 40 && made !== (made = await evaluate("made()")); i++) await sleep(600);
+}
+
+/** One page, start to end: every measure of the check but the cold start's. */
 async function measure(page, kind, rows) {
   const { send, evaluate } = page;
-  const watched = async (keys) => {
-    const task = async () => (await send("Performance.getMetrics")).metrics.find((m) => m.name === "TaskDuration").value;
-    await evaluate("watch()");
-    const from = [await task(), Date.now()];
-    await keys();
-    const busy = ((await task()) - from[0]) / ((Date.now() - from[1]) / 1000);
-    const r = { ...(await evaluate("report()")), busy: 100 * busy };
-    return r;
-  };
-  const rest = 1200;
   const out = {};
-  // Until the page has made all it makes ahead: how long that takes is this machine's. `early` holds before.
-  const settled = async () => {
-    await sleep(rest);
-    for (let made = -1, i = 0; i < 40 && made !== (made = await evaluate("made()")); i++) await sleep(600);
+  const far = Math.min(rows - 1, 25);
+  const run = async (name, key, count, gap) => {
+    if (!wants(name)) return hold(page, key, count, gap);
+    out[name] = await watched(page, () => hold(page, key, count, gap));
+    await sleep(1200);
   };
   await send("Emulation.setCPUThrottlingRate", { rate: SLOW });
   out.start = await evaluate(`start(${JSON.stringify(kind)}, ${rows})`);
-  await settled();
-  out.step = await watched(async () => {
-    await hold(page, "Down", 1, 500);
-    await sleep(500);
-  });
-  await hold(page, "Up", 1, 100);
-  await settled();
-  const down = Math.min(rows - 1, 25);
+  await settled(page);
   // The first hold of a page just opened, its code still cold, then the same once more.
-  out.first = await watched(() => hold(page, "Down", down, 100));
+  await run("first", "Down", far, 100);
   if (FIRST) return out;
-  await sleep(rest);
-  out.up10 = await watched(() => hold(page, "Up", down, 100));
-  await sleep(rest);
-  out.down10 = await watched(() => hold(page, "Down", down, 100));
-  await sleep(rest);
-  await hold(page, "Up", down, 60);
-  await sleep(rest);
-  const some = Math.min(down, 12);
-  out.down5 = await watched(() => hold(page, "Down", some, 200));
-  await sleep(rest);
-  out.right10 = await watched(() => hold(page, "Right", 7, 100));
-  // The page opened again, and the key held at once: nothing was made ahead yet.
-  await evaluate(`start(${JSON.stringify(kind)}, ${rows})`);
-  out.early = await watched(() => hold(page, "Down", some, 100));
-  await send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await run("up10", "Up", far, 100);
+  await run("down10", "Down", far, 100);
+  await run("up30", "Up", far, 33);
+  await run("down30", "Down", far, 33);
+  await run("right10", "Right", 7, 100);
   return out;
 }
 
-const HELD = ["first", "down10", "up10", "down5"];
-const NAMES = { step: "one step down", first: "first held Down, 10/s", up10: "held Up, 10 keys/s", down10: "held Down, 10 keys/s", down5: "held Down, 5 keys/s", right10: "held Right", early: "held Down as it opens" };
+/** The mouse's wheel turned over a page just settled, a notch at a time, to its end: where the page is then. */
+async function wheel(page, kind, rows) {
+  const { send, evaluate } = page;
+  await evaluate(`start(${JSON.stringify(kind)}, ${rows}, true)`);
+  await settled(page);
+  for (let i = 0; i < 6 * rows; i++) {
+    await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 400, y: 300, deltaX: 0, deltaY: 100 });
+    await sleep(8);
+  }
+  await sleep(1000);
+  return Math.round((await evaluate("scrolled()")).offset);
+}
+
+/** A page of its own, opened on a slow CPU, the key held `after` ms once its first frame is there. */
+async function coldStart(page, rows, after, missing) {
+  await sleep(after);
+  const out = await watched(page, () => hold(page, "Down", Math.min(rows - 1, 25), 100), missing);
+  return { ...out, start: await page.evaluate("window.cold") };
+}
+
+const NAMES = { first: "first held Down, 10/s", up10: "held Up, 10 keys/s", down10: "held Down, 10 keys/s", up30: "held Up, 30 keys/s", down30: "held Down, 30 keys/s", right10: "held Right, 10 keys/s" };
 const errors = [];
 
 async function check(adapter, rows) {
   const code = (await bundle(adapter)).replaceAll("</script", "<\\/script");
-  // A page of its own for each, so neither runs on code the other warmed up.
-  const alone = async (kind) => {
-    const page = await open(`<!doctype html><body style="margin:0"><script>${code}</script>`);
-    try {
-      return await measure(page, kind, rows);
-    } finally {
-      await page.close();
+  const html = `<!doctype html><body style="margin:0"><script>${code}</script>`;
+  // A browser of its own for each, so neither runs on code the other warmed up. `run(page, kind)`.
+  const both = async (run, cold) => {
+    const out = [];
+    for (const kind of ["list", process.argv.includes("--anew") ? "anew" : "virtual"]) {
+      const page = await open(html, cold ? `${kind},${rows}` : undefined);
+      try {
+        out.push(await run(page, kind));
+      } finally {
+        await page.close();
+      }
     }
+    return out;
   };
-  const [list, virtual] = [await alone("list"), await alone(process.argv.includes("--anew") ? "anew" : "virtual")];
-  const show = (r) => `${r.fps.toFixed(0)} fps, worst ${r.worst.toFixed(0)} ms, busy ${r.busy.toFixed(0)}%, cut ${r.off.toFixed(0)} ms, ${r.made} made${r.lost ? `, ${r.lost} frames with no focus` : ""}`;
-  const start = ({ ms, made }) => `${ms.toFixed(0)} ms, ${made} cards`;
-  const line = (title, of) => `  ${title.padEnd(23)} ${of(list).padEnd(48)} | ${of(virtual)}`;
-  console.log([`${adapter}, ${rows} rows, CPU ${SLOW}x slower (List | VirtualList)`, line("start", (r) => start(r.start)), ...Object.entries(NAMES).filter(([name]) => virtual[name]).map(([name, title]) => line(title, (r) => show(r[name])))].join("\n"));
+  const show = (r) => `${r.fps.toFixed(0)} fps, worst ${r.worst.toFixed(0)} ms, busy ${r.busy.toFixed(0)}%, cut ${r.off.toFixed(0)} ms, ${r.made} made${r.holes ? `, a card missing for ${r.hole.toFixed(0)} ms` : ""}${r.lost ? `, ${r.lost} frames with no focus` : ""}`;
+  const startOf = ({ start }) => `${start.ms.toFixed(0)} ms, ${start.made} cards`;
+  const lines = [`${adapter}, ${rows} rows, CPU ${SLOW}x slower (List | VirtualList)`];
+  const line = (title, a, b) => lines.push(`  ${title.padEnd(26)} ${a.padEnd(52)} | ${b}`);
   const fail = (what) => errors.push(`${adapter}, ${rows} rows: ${what}`);
-  if (virtual.start.ms > list.start.ms * NOISE) fail("the start is slower than List's");
-  for (const name of HELD.filter((name) => virtual[name])) {
-    const [a, b] = [list[name], virtual[name]];
-    if (b.focused !== a.focused) fail(`${NAMES[name]}: the focus ends on ${b.focused}, List's on ${a.focused}`);
-    if (b.lost) fail(`${NAMES[name]}: ${b.lost} frames without a focus`);
-    if (b.made) fail(`${NAMES[name]}: ${b.made} cards made while it is held`);
-    if (!GPU) continue;
-    if (b.off > a.off * CUT + 200) fail(`${NAMES[name]}: the focused card is cut for ${b.off.toFixed(0)} ms, List's for ${a.off.toFixed(0)}`);
-    if (b.fps < a.fps * SHARE[name === "first" ? "first" : "later"]) fail(`${NAMES[name]}: ${b.fps.toFixed(0)} fps, List ${a.fps.toFixed(0)}`);
+  const same = (title, a, b) => {
+    if (b.focused !== a.focused) fail(`${title}: the focus ends on ${b.focused}, List's on ${a.focused}`);
+    if (b.lost) fail(`${title}: ${b.lost} frames without a focus`);
+  };
+  const starts = [];
+  if (wants("cold")) {
+    for (const after of AFTER) {
+      const runs = [];
+      for (let i = 0; i < RUNS; i++) {
+        const [a, b] = await both((page) => coldStart(page, rows, after, LOOK), true);
+        runs.push([a, b]);
+        starts.push([a.start, b.start]);
+        line("cold start", startOf(a), startOf(b));
+        line(`  held ${after} ms later`, show(a), show(b));
+        same("held after a cold start", a, b);
+        if (b.holes) fail(`held after a cold start: a card of a row on the screen is missing for ${b.hole.toFixed(0)} ms (${b.most} at most)`);
+      }
+      const [a, b] = [0, 1].map((k) => middle(runs.map((r) => r[k].fps)));
+      // A page of more rows is still making them then: its numbers are printed, not held to List's, which made them all first.
+      if (GPU && rows <= 12 && b < a * SHARE.cold) fail(`held ${after} ms after a cold start: ${b.toFixed(0)} fps, List ${a.toFixed(0)}`);
+    }
   }
+  if (Object.keys(NAMES).some(wants)) {
+    const [list, virtual] = await both((page, kind) => measure(page, kind, rows));
+    line("start", startOf(list), startOf(virtual));
+    starts.push([list.start, virtual.start]);
+    for (const [name, title] of Object.entries(NAMES)) {
+      const [a, b] = [list[name], virtual[name]];
+      if (!b) continue;
+      line(title, show(a), show(b));
+      if (name === "right10") continue;
+      same(title, a, b);
+      if (b.made) fail(`${title}: ${b.made} cards made while it is held`);
+      if (!GPU) continue;
+      if (b.off > a.off * CUT + 200) fail(`${title}: the focused card is cut for ${b.off.toFixed(0)} ms, List's for ${a.off.toFixed(0)}`);
+      if (b.fps < a.fps * SHARE[name === "first" ? "first" : "later"]) fail(`${title}: ${b.fps.toFixed(0)} fps, List ${a.fps.toFixed(0)}`);
+    }
+  }
+  if (starts.length) {
+    const [a, b] = [0, 1].map((k) => Math.min(...starts.map((s) => s[k].ms)));
+    if (b > a * NOISE) fail(`the start takes ${b.toFixed(0)} ms, List's ${a.toFixed(0)}`);
+  }
+  if (wants("wheel")) {
+    const [a, b] = await both((page, kind) => wheel(page, kind, rows));
+    line("the wheel's end", `${a}`, `${b}`);
+    if (a !== b) fail(`the wheel ends at ${b}, List's at ${a}`);
+  }
+  console.log(lines.join("\n"));
 }
 
+const middle = (all) => all.sort((a, b) => a - b)[all.length >> 1];
 /**
- * The least share of List's frame rate a held key keeps: the first of a page just opened, its code still
- * cold, and later ones. Measured, both keep 0.95 and more; a busy machine takes some of it. Rows made anew
- * whole kept 0.35 to 0.5.
+ * The least share of List's frame rate a held key keeps: a second after a cold start, the first of a page that
+ * settled, its code still cold, and later ones.
  */
-const SHARE = { first: 0.7, later: 0.8 };
+const SHARE = { cold: 0.65, first: 0.7, later: 0.8 };
 /** How much longer than List's the focused card may be cut by the screen's edge, plus 200 ms. */
 const CUT = 1.5;
-/** How much longer a start may measure than List's and still be as fast. */
+/** How much longer a start may measure than List's and still be as fast: the fastest of each, since what else runs only adds. */
 const NOISE = 1.15;
 const all = async (adapter) => {
   for (const rows of ROWS) await check(adapter, rows);
@@ -217,5 +282,5 @@ if (errors.length && !TABLE) {
   console.error(`\nA VirtualList with scrollMargin falls behind a List:\n  ${errors.join("\n  ")}`);
   process.exit(1);
 }
-if (!TABLE) console.log(GPU ? "\nHeld keys stay close to a List's frame rate, make no card and keep the focus." : "\nHeld keys make no card and keep the focus, and the pages start as fast as a List's.");
+if (!TABLE) console.log(GPU ? "\nHeld keys stay close to a List's frame rate, make no card and keep the focus." : "\nHeld keys show every card, make none once the page is made and keep the focus, the wheel ends where a List's does, and the pages start as fast.");
 process.exit(0);
