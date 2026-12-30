@@ -1,9 +1,9 @@
 import { For, Repeat, Show, createMemo, createRenderEffect, createSignal, flush, omit, onCleanup, untrack, type Accessor, type Element } from "solid-js";
 import { Box, Focusable, List, Text, ringReach, skeletonColor, useActiveNode, useFocus, useTheme, type Color, type FocusMaskFeature, type FocusMaskSlot, type HostNode, type ListProps, type OmitProps, type ScrollBarFeature, useScrollBar } from "@tv-ui/component";
+import { useRowWindow } from "@tv-ui/base";
 import { SCROLL_LAG, microtask } from "@tv-ui/core";
 import { Card, cardHeight, cardRadius, cardSize, type ArtworkLoading, type TitleMarquee, type CardItem, type CardVariant } from "../card";
 import { useRecycler, type RecycleSlot } from "../shared/recycle";
-import { useRowWindow } from "../shared/row-window";
 import { textOf } from "../shared/style";
 import { gridCardWidth, gridColumns, gridGap, gridTop } from "../shared/layout";
 

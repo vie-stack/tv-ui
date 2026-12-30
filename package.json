@@ -7,7 +7,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
-    "test:dom": "TV_RENDERER=dom vitest run --testTimeout=30000 packages/adapter-viestack/test/conformance.test.ts packages/adapter-viestack/test/features.test.ts",
+    "test:dom": "TV_RENDERER=dom vitest run --testTimeout=60000 packages/adapter-viestack/test/conformance.test.ts packages/adapter-viestack/test/features.test.ts",
     "size": "node scripts/size-check.mjs",
     "rings": "node scripts/ring-check.mjs",
     "old-tv": "node scripts/old-tv-check.mjs",

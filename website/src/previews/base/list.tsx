@@ -67,3 +67,27 @@ export const scrollMargin = () => (
     <Column title="scrollMargin={136}" margin={136} />
   </List>
 );
+
+const shelves = Array.from({ length: 30 }, (_, i) => ({ title: `Row ${i + 1}`, cards: Array.from({ length: i % 4 === 2 ? 3 : 24 }, (_c, j) => `${i + 1}.${j + 1}`) }));
+
+// Thirty rows of up to 24 cards, only those near the view made: the focused row rests 64 below the
+// frame's top and the focused card where its row starts, until a list reaches its end.
+export const virtualScrollMargin = () => {
+  const p = usePalette();
+  return (
+    <Box width={1760} height={900} clip>
+      <VirtualList orientation="vertical" each={shelves} displaySize={3} gap={32} scrollMargin={{ start: 64, end: 900 - 64 - 260 }} autofocus>
+        {(shelf) => (
+          <Box direction="column" gap={12} height={260} width={1760}>
+            <Text fontSize={28} lineHeight={36} color={p.text}>
+              {shelf().title}
+            </Text>
+            <VirtualList each={shelf().cards} displaySize={7} gap={24} height={212} scrollMargin={{ start: 0, end: 1760 - 240 }}>
+              {(card) => <Item label={card()} width={240} height={212} />}
+            </VirtualList>
+          </Box>
+        )}
+      </VirtualList>
+    </Box>
+  );
+};

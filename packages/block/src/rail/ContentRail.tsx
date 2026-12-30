@@ -1,7 +1,7 @@
 import { For, Show, createSignal, omit, untrack, type Accessor, type Element } from "solid-js";
 import { Box, Focusable, List, Text, useTheme, type Color, type FocusMaskFeature, type FocusMaskSlot, type HostNode, type ListProps, type OmitProps, type ScrollBarFeature, useScrollBar } from "@tv-ui/component";
+import { useRowWindow } from "@tv-ui/base";
 import { Card, cardRadius, cardSize, type ArtworkLoading, type TitleMarquee, type CardItem, type CardVariant } from "../card";
-import { useRowWindow } from "../shared/row-window";
 import { useRecycler } from "../shared/recycle";
 import { textOf } from "../shared/style";
 import { railRowHeight, railTop } from "../shared/layout";

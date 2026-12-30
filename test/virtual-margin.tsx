@@ -1,0 +1,556 @@
+// The specs of the `virtualScrollMargin` extension, part of the shared feature suite (./features.tsx):
+// a VirtualList with `scrollMargin` against the same List. Each script of keys runs on both, and after
+// every key the focused node, where it shows and how far each list scrolled must be the same.
+import { expect, vi } from "vitest";
+import { For, Show, createSignal, type Element } from "solid-js";
+import { Box, Button, List, VirtualList, type HostNode } from "@tv-ui/base";
+import type { ScrollMargin } from "@tv-ui/core";
+import { forgetFocus, useFocusMemory } from "@tv-ui/app/focus-memory";
+import type { FeatureApp, FeatureName } from "./features";
+
+interface Suite {
+  spec(title: string, fn: () => Promise<void>): void;
+  mount(ui: () => Element, extensions?: readonly FeatureName[]): Promise<FeatureApp>;
+  cleanup(): void;
+}
+
+const EXTENSIONS: readonly FeatureName[] = ["overlay", "focusScope", "scroll", "nearestVisible", "virtualScrollMargin"];
+const CARD = 200;
+const ROW = 300;
+const GAP = 20;
+
+/** A padding of `block` above and below and `inline` at the sides. */
+const side = (block = 0, inline = 0): [number, number, number, number] => [block, inline, block, inline];
+
+interface RowData {
+  id: string;
+  cards: readonly string[];
+}
+const row = (r: number, n: number): RowData => ({ id: `r${r}`, cards: Array.from({ length: n }, (_, c) => `${r}.${c}`) });
+/** Rows of 12, 3, 30 and 7 cards, in turn: a far card, then a short row. */
+const rowsOf = (count: number) => Array.from({ length: count }, (_, r) => row(r, [12, 3, 30, 7][r % 4]!));
+
+interface HomeOptions {
+  margin?: number | ScrollMargin;
+  /** The rows' own margin. */
+  cardMargin?: number | ScrollMargin;
+  padding?: number;
+  scroll?: "auto" | "edge";
+}
+
+/** A screen of rows of cards, each a List or a VirtualList, under a header that takes `header()` of the stage. */
+function home(kind: "list" | "virtual", initial: readonly RowData[], options: HomeOptions = {}) {
+  const [rows, setRows] = createSignal(initial);
+  const [header, setHeader] = createSignal(0);
+  const refs = { page: undefined as HostNode | undefined, rows: {} as Record<string, HostNode>, cards: {} as Record<string, HostNode> };
+  const made = vi.fn();
+  const margin = () => options.margin ?? 60;
+  const card = (id: string) => {
+    made(id);
+    return <Button ref={(n: HostNode) => (refs.cards[id] = n)} label={id} width={CARD} height={ROW - 40} />;
+  };
+  const line = (data: RowData) => {
+    const common = { ref: (n: HostNode) => (refs.rows[data.id] = n), height: ROW, gap: GAP, padding: side(0, options.padding), scroll: options.scroll, scrollMargin: options.cardMargin ?? margin() } as const;
+    return kind === "list" ? (
+      <List {...common}>
+        <For each={data.cards}>{(id) => card(id)}</For>
+      </List>
+    ) : (
+      <VirtualList {...common} each={data.cards} displaySize={8}>
+        {(id) => card(id())}
+      </VirtualList>
+    );
+  };
+  const page = () => {
+    const common = { ref: (n: HostNode) => (refs.page = n), orientation: "vertical", gap: GAP, padding: side(options.padding, 0), scroll: options.scroll, scrollMargin: margin(), autofocus: true } as const;
+    return (
+      <Box y={header()} width={1920} height={1080 - header()} clip>
+        {kind === "list" ? (
+          <List {...common}>
+            <For each={rows()}>{(data) => line(data)}</For>
+          </List>
+        ) : (
+          <VirtualList {...common} each={rows()} displaySize={4}>
+            {(data) => line(data())}
+          </VirtualList>
+        )}
+      </Box>
+    );
+  };
+  return { refs, made, setRows, setHeader, ui: () => <Box width={1920} height={1080}>{page()}</Box> };
+}
+type Home = ReturnType<typeof home>;
+
+/** Lets every layout and what it starts settle, before the next frame. */
+const settle = async (a: FeatureApp) => {
+  for (let i = 0; i < 4; i++) {
+    await a.layout();
+    await a.wait(0);
+  }
+};
+
+/** Where the focused node shows, from the start of what cuts it, once every scroll got where it is going. */
+const placeOf = (a: FeatureApp) => {
+  const host = a.host();
+  const node = host.activeNode!();
+  return node ? { x: Math.round(-host.view!(node, "horizontal").start), y: Math.round(-host.view!(node, "vertical").start) } : null;
+};
+
+/** What shows: the focused card, where it shows on the stage, and where the page and its row are scrolled to. */
+const snapshot = (a: FeatureApp, h: Home) => {
+  const host = a.host();
+  const label = a.focused();
+  const r = label?.split(".")[0];
+  const state = (list: HostNode | undefined) => {
+    const s = list && host.listState!(list);
+    return s ? { offset: Math.round(s.offset), max: Math.round(s.max), selected: s.selected } : null;
+  };
+  return { focused: label, at: placeOf(a), page: state(h.refs.page), row: r === undefined ? null : state(h.refs.rows[`r${r}`]) };
+};
+
+/** Every card that shows, wholly or in part, in the rows that show is made. */
+const expectShown = (a: FeatureApp, h: Home, rows: readonly RowData[]) => {
+  const labels = new Set(a.labels());
+  const host = a.host();
+  const page = host.listState!(h.refs.page!)!.offset;
+  rows.forEach((data, r) => {
+    const top = r * (ROW + GAP) - page;
+    if (top + ROW <= 0 || top >= 1080) return;
+    const list = h.refs.rows[data.id];
+    expect(list, `row ${data.id} at ${top}`).toBeDefined();
+    const at = host.listState!(list!)!.offset;
+    data.cards.forEach((id, c) => {
+      const x = c * (CARD + GAP) - at;
+      if (x + CARD > 0 && x < 1920) expect(labels.has(id), `card ${id} at ${x},${top}`).toBe(true);
+    });
+  });
+};
+
+const KEYS: Record<string, string> = { D: "ArrowDown", U: "ArrowUp", L: "ArrowLeft", R: "ArrowRight" };
+
+/** The specs. `spec` skips what the adapter cannot do; `mount` mounts with the pointer on. */
+export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
+  /** Runs `script` on the List and on the VirtualList: after each key they must show the same. */
+  const compare = async (rows: readonly RowData[], options: HomeOptions, script: (a: FeatureApp, h: Home, note: (step: string) => Promise<void>) => Promise<void>, extensions = EXTENSIONS) => {
+    const runs: { step: string; at: ReturnType<typeof snapshot> }[][] = [];
+    for (const kind of ["list", "virtual"] as const) {
+      const h = home(kind, rows, options);
+      const a = await mount(h.ui, extensions);
+      await settle(a);
+      const log: (typeof runs)[number] = [];
+      const note = async (step: string) => {
+        // The focus is never lost, not even before the next layout.
+        expect(a.focused(), `${kind}: ${step}`).toBeDefined();
+        await settle(a);
+        log.push({ step, at: snapshot(a, h) });
+      };
+      await note("start");
+      await script(a, h, note);
+      runs.push(log);
+      cleanup();
+    }
+    expect(runs[1]).toEqual(runs[0]);
+    return runs[0]!;
+  };
+  /** Presses each key of `keys` (D, U, L, R), noting what shows after each. */
+  const press = async (a: FeatureApp, keys: string, note: (step: string) => Promise<void>, check?: () => void) => {
+    let i = 0;
+    for (const k of keys) {
+      await a.key(KEYS[k]!);
+      await note(`${i++} ${k}`);
+      check?.();
+    }
+  };
+  const times = (k: string, n: number) => k.repeat(n);
+
+  for (const count of [12, 40]) {
+    for (const [name, options] of [
+      ["a number", { margin: 60 }],
+      ["start and end", { margin: { start: 120, end: 200 }, cardMargin: { start: 90, end: 260 } }],
+      ["scroll edge with padding", { margin: { start: 80, end: 40 }, scroll: "edge", padding: 48 }],
+      ['align "center"', { margin: { align: "center", start: 60, end: 60 }, padding: 32 }],
+    ] as const) {
+      spec(`virtualScrollMargin: ${count} rows, ${name}: every key focuses the same card at the same place as in a List, both ways, ends included`, async () => {
+        const rows = rowsOf(count);
+        const log = await compare(rows, options, async (a, _h, note) => {
+          // Along a long row and back, into short rows from a far card, down the page and up again.
+          await press(a, times("R", 13) + times("L", 4) + "D" + times("R", 4) + "D" + times("R", 31), note);
+          await press(a, times("D", count) + times("U", count) + "DD" + times("L", 12), note);
+        });
+        expect(log.some((s) => s.at.focused === `${count - 1}.0`)).toBe(true);
+      });
+    }
+  }
+
+  spec("virtualScrollMargin: the focused row rests `start` from the view's start going up and `end` before its end going down, and so does each card in its row", async () => {
+    const P = 60;
+    const h = home("virtual", rowsOf(12), { margin: P, scroll: "edge" });
+    const a = await mount(h.ui, EXTENSIONS);
+    await settle(a);
+    const go = async (k: string, n: number) => {
+      for (let i = 0; i < n; i++) {
+        await a.key(KEYS[k]!);
+        await settle(a);
+      }
+      return placeOf(a)!;
+    };
+    // Rows of 300 in a view of 1080, cards of 200 in a view of 1920.
+    expect((await go("D", 6)).y).toBeCloseTo(1080 - P - ROW, 0);
+    expect((await go("R", 12)).x).toBeCloseTo(1920 - P - CARD, 0);
+    expect((await go("L", 10)).x).toBeCloseTo(P, 0);
+    expect((await go("U", 4)).y).toBeCloseTo(P, 0);
+    // The list's ends win: the first row at the view's top.
+    expect((await go("U", 2)).y).toBeCloseTo(0, 0);
+    cleanup();
+  });
+
+  spec("virtualScrollMargin: with the default scroll every key rests the focused row and card at `start`, both ways, in a List and in a VirtualList", async () => {
+    // Read as places, not only against each other: a list that never scrolls would match one that does not either.
+    const P = 64;
+    const margin = (size: number, view: number) => ({ start: P, end: view - P - size });
+    for (const kind of ["list", "virtual"] as const) {
+      const h = home(kind, rowsOf(12), { margin: margin(ROW, 1080), cardMargin: margin(CARD, 1920) });
+      const a = await mount(h.ui, EXTENSIONS);
+      await settle(a);
+      const go = async (k: string, n: number) => {
+        for (let i = 0; i < n; i++) {
+          await a.key(KEYS[k]!);
+          await settle(a);
+          const at = placeOf(a)!;
+          expect(k === "D" || k === "U" ? at.y : at.x, `${kind}: ${k} ${i}`).toBeCloseTo(P, 0);
+        }
+      };
+      await go("D", 6);
+      await go("R", 10);
+      await go("L", 8);
+      await go("U", 4);
+      cleanup();
+    }
+  });
+
+  spec("virtualScrollMargin: a held key, turned round while the list moves, focuses the same cards as a List, with every card that shows made", async () => {
+    const rows = rowsOf(40);
+    const run = async (kind: "list" | "virtual") => {
+      const h = home(kind, rows, { margin: 60 });
+      const a = await mount(h.ui, EXTENSIONS);
+      await settle(a);
+      a.ease?.();
+      const seen: (string | undefined)[] = [];
+      const held = async (k: string, n: number) => {
+        await a.key(KEYS[k]!);
+        seen.push(a.focused());
+        for (let i = 0; i < n; i++) {
+          await a.repeat(KEYS[k]!, 32);
+          seen.push(a.focused());
+          expect(a.focused(), `${kind} ${k} ${i}`).toBeDefined();
+          await a.layout();
+          expectShown(a, h, rows);
+        }
+        await a.wait(300);
+      };
+      for (const [k, n] of [["D", 1], ["R", 1], ["D", 25], ["U", 9], ["D", 5], ["R", 20], ["L", 6], ["R", 12], ["U", 30], ["D", 60], ["U", 60]] as const) await held(k, n);
+      await a.wait(600);
+      await settle(a);
+      const end = snapshot(a, h);
+      // Far fewer than all are made at once.
+      const count = a.labels().length;
+      cleanup();
+      return { seen, end, count };
+    };
+    const list = await run("list");
+    const virtual = await run("virtual");
+    expect(virtual.seen).toEqual(list.seen);
+    expect(virtual.end).toEqual(list.end);
+    expect(list.count).toBe(rows.reduce((sum, r) => sum + r.cards.length, 0));
+    expect(virtual.count).toBeLessThan(120);
+  });
+
+  spec("virtualScrollMargin: a key makes the next items only: none for a key that scrolls nothing", async () => {
+    const h = home("virtual", rowsOf(12), { margin: 60, scroll: "edge" });
+    const a = await mount(h.ui, EXTENSIONS);
+    await settle(a);
+    await a.wait(1000);
+    h.made.mockClear();
+    for (let i = 0; i < 4; i++) await a.key("ArrowRight");
+    await a.wait(1000);
+    expect(h.made).not.toHaveBeenCalled();
+    cleanup();
+  });
+
+  spec("virtualScrollMargin: listState and restoreList count every item, as a List's do", async () => {
+    const states: unknown[] = [];
+    for (const kind of ["list", "virtual"] as const) {
+      const h = home(kind, rowsOf(12), { margin: 60, padding: 30 });
+      const a = await mount(h.ui, EXTENSIONS);
+      await settle(a);
+      const host = a.host();
+      const out: unknown[] = [host.listState!(h.refs.page!)];
+      for (const state of [{ offset: 1700, selected: 7 }, { offset: 99999, selected: 11 }, { offset: 0, selected: 0 }]) {
+        out.push(host.restoreList!(h.refs.page!, state));
+        await settle(a);
+        out.push(host.listState!(h.refs.page!));
+        // The list hands the focus to the item it remembers, also one that was never made.
+        host.focus(h.refs.page!, { instant: true });
+        await settle(a);
+        out.push(a.focused(), host.listState!(h.refs.page!));
+      }
+      states.push(out);
+      cleanup();
+    }
+    expect(states[1]).toEqual(states[0]);
+  });
+
+  spec("virtualScrollMargin: Back gives the focus to the same card of a lower row, no longer made, with both lists where they were", async () => {
+    const results: unknown[] = [];
+    for (const kind of ["list", "virtual"] as const) {
+      const [entry, setEntry] = createSignal("home");
+      forgetFocus("home");
+      forgetFocus("player");
+      const rows = rowsOf(40);
+      let h!: Home;
+      let frame: HostNode | undefined;
+      const ui = () => {
+        useFocusMemory(() => frame, entry);
+        return (
+          <Box ref={(n: HostNode) => (frame = n)} width={1920} height={1080}>
+            <Show when={entry()} keyed>
+              {(screen) => (screen === "home" ? (h = home(kind, rows, { margin: 60 })).ui() : <Button autofocus label="Player" width={200} height={80} />)}
+            </Show>
+          </Box>
+        );
+      };
+      const a = await mount(ui, EXTENSIONS);
+      await settle(a);
+      for (const k of times("D", 22) + times("R", 17) + "LL") {
+        await a.key(KEYS[k]!);
+        await settle(a);
+      }
+      const before = snapshot(a, h);
+      expect(before.focused).toBe("22.15");
+      setEntry("player");
+      await settle(a);
+      expect(a.focused()).toBe("Player");
+      setEntry("home");
+      await settle(a);
+      expect(snapshot(a, h)).toEqual(before);
+      expectShown(a, h, rows);
+      // The keys go on from there.
+      await a.key("ArrowRight");
+      await settle(a);
+      results.push(before, snapshot(a, h));
+      cleanup();
+    }
+    expect(results.slice(2)).toEqual(results.slice(0, 2));
+    forgetFocus("home");
+    forgetFocus("player");
+  });
+
+  spec("virtualScrollMargin: focus given to a card in a row that is not made, by its lists, lands on it at once", async () => {
+    const runs: unknown[] = [];
+    for (const kind of ["list", "virtual"] as const) {
+      const h = home(kind, rowsOf(40), { margin: 60 });
+      const a = await mount(h.ui, EXTENSIONS);
+      await settle(a);
+      const host = a.host();
+      if (kind === "virtual") expect(h.refs.rows.r30).toBeUndefined();
+      host.restoreList!(h.refs.page!, { selected: 30 });
+      host.focus(h.refs.page!, { instant: true });
+      await settle(a);
+      expect(a.focused()).toBe("30.0");
+      const first = snapshot(a, h);
+      host.restoreList!(h.refs.rows.r30!, { selected: 25 });
+      host.focus(h.refs.rows.r30!, { instant: true });
+      await settle(a);
+      expect(a.focused()).toBe("30.25");
+      runs.push([first, snapshot(a, h)]);
+      cleanup();
+    }
+    expect(runs[1]).toEqual(runs[0]);
+  });
+
+  spec("virtualScrollMargin: a header above the list that collapses while a key is held keeps the focus and the places of a List", async () => {
+    await compare(rowsOf(12), { margin: 60 }, async (a, h, note) => {
+      h.setHeader(400);
+      await note("header");
+      for (let i = 0; i < 3; i++) {
+        await a.repeat("ArrowDown");
+        await note(`down ${i}`);
+      }
+      const host = a.host();
+      const { offset } = host.listState!(h.refs.page!)!;
+      h.setHeader(0);
+      host.restoreList!(h.refs.page!, { offset: Math.max(0, offset - 400) });
+      await note("collapsed");
+      for (let i = 0; i < 6; i++) {
+        await a.repeat("ArrowDown");
+        await note(`down again ${i}`);
+      }
+      h.setHeader(400);
+      await a.repeat("ArrowUp");
+      await note("back");
+      await press(a, "UUUUUUUUU", note);
+    });
+  });
+
+  spec("virtualScrollMargin: empty rows are passed, as in a List, and rows that come, go or change keep the focus", async () => {
+    const rows = rowsOf(14).map((r, i) => (i === 2 || i === 3 || i === 9 ? { ...r, cards: [] } : r));
+    const h = home("virtual", rows, { margin: 60 });
+    const a = await mount(h.ui, EXTENSIONS);
+    await settle(a);
+    const seen: (string | undefined)[] = [];
+    const go = async (keys: string) => {
+      for (const k of keys) {
+        await a.key(KEYS[k]!);
+        await settle(a);
+        seen.push(a.focused());
+      }
+    };
+    await go("DDDDDDD");
+    expect(seen).toEqual(["1.0", "4.0", "5.0", "6.0", "7.0", "8.0", "10.0"]);
+    await go("UU");
+    expect(a.focused()).toBe("7.0");
+    // Rows in front of the focused one, then a page more at the end, then rows taken out.
+    const node = a.host().activeNode!();
+    const extra = Array.from({ length: 12 }, (_, i) => row(100 + i, 5));
+    h.setRows((r) => [...extra, ...r]);
+    await settle(a);
+    expect(a.focused()).toBe("7.0");
+    h.setRows((r) => [...r, row(200, 4), row(201, 4)]);
+    await settle(a);
+    h.setRows((r) => r.filter((d) => !extra.includes(d)));
+    await settle(a);
+    expect(a.focused()).toBe("7.0");
+    expect(a.host().activeNode!()).toBe(node);
+    cleanup();
+  });
+
+  spec("virtualScrollMargin: disabled items are passed, one after another, past the items that are made", async () => {
+    const runs: unknown[] = [];
+    for (const kind of ["list", "virtual"] as const) {
+      const items = Array.from({ length: 30 }, (_, i) => i);
+      const button = (i: number) => <Button label={`I ${i}`} width={1000} height={200} disabled={(i > 3 && i < 12) || i === 29} />;
+      const common = { orientation: "vertical", gap: 10, scrollMargin: 40, autofocus: true } as const;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          {kind === "list" ? <List {...common}>{items.map(button)}</List> : <VirtualList {...common} each={items} displaySize={5}>{(i) => button(i())}</VirtualList>}
+        </Box>
+      );
+      const a = await mount(ui, EXTENSIONS);
+      await settle(a);
+      const log: unknown[] = [];
+      for (const k of times("D", 5) + times("U", 3) + times("D", 25)) {
+        await a.key(KEYS[k]!);
+        await settle(a);
+        log.push(a.focused());
+        const { y } = placeOf(a)!;
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y + 200).toBeLessThanOrEqual(1080);
+      }
+      runs.push(log);
+      cleanup();
+    }
+    expect(runs[1]).toEqual(runs[0]);
+  });
+
+  spec("virtualScrollMargin: the wheel scrolls every item by, and the arrow after it goes on as in a List", async () => {
+    await compare(rowsOf(12), { margin: 60 }, async (a, h, note) => {
+      await a.mouseMove(900, 500);
+      await a.wheel(900, 500, 0, 1500);
+      await settle(a);
+      expectShown(a, h, rowsOf(12));
+      await note("wheel down");
+      await press(a, "DDU", note);
+      await a.wheel(900, 500, 0, -700);
+      await note("wheel up");
+      await press(a, "URR", note);
+      await a.click(900, 500);
+      await note("click");
+      await press(a, "RDLU", note);
+    });
+  });
+
+  spec("virtualScrollMargin: a row that scrolls out of the made ones and back keeps its card and its scroll", async () => {
+    await compare(rowsOf(12), { margin: 60 }, async (a, _h, note) => {
+      await press(a, times("R", 11) + times("D", 10) + times("U", 10), note);
+    });
+  });
+
+  spec("virtualScrollMargin: a list that starts at a far item shows it at once, and items of different lengths rest as in a List", async () => {
+    const runs: unknown[] = [];
+    for (const kind of ["list", "virtual"] as const) {
+      let list: HostNode | undefined;
+      const items = Array.from({ length: 24 }, (_, i) => i);
+      const button = (i: number) => <Button label={`I ${i}`} width={1000} height={i % 3 ? 200 : 340} />;
+      const common = { ref: (n: HostNode) => (list = n), orientation: "vertical", gap: 10, scrollMargin: { start: 70, end: 90 }, autofocus: true } as const;
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          {kind === "list" ? <List {...common}>{items.map(button)}</List> : <VirtualList {...common} each={items} displaySize={4}>{(i) => button(i())}</VirtualList>}
+        </Box>
+      );
+      const a = await mount(ui, EXTENSIONS);
+      await settle(a);
+      const log: unknown[] = [];
+      for (const k of times("D", 24) + times("U", 24)) {
+        await a.key(KEYS[k]!);
+        await settle(a);
+        log.push([a.focused(), Math.round(a.host().listState!(list!)!.offset)]);
+      }
+      runs.push(log);
+      cleanup();
+    }
+    expect(runs[1]).toEqual(runs[0]);
+    const seen: (string | undefined)[] = [];
+    const made = vi.fn();
+    const items = Array.from({ length: 200 }, (_, i) => i);
+    const a = await mount(
+      () => (
+        <Box width={1920} height={1080}>
+          <VirtualList orientation="vertical" gap={10} selected={150} scrollMargin={40} autofocus each={items} displaySize={5}>
+            {(i) => {
+              made();
+              return <Button label={`I ${i()}`} width={1000} height={200} />;
+            }}
+          </VirtualList>
+        </Box>
+      ),
+      EXTENSIONS,
+    );
+    await settle(a);
+    seen.push(a.focused());
+    expect(seen).toEqual(["I 150"]);
+    expect(made.mock.calls.length).toBeLessThan(30);
+    cleanup();
+  });
+
+  spec("virtualScrollMargin: a VirtualList without scrollMargin is the adapter's own, with the same places and items made", async () => {
+    const runs: unknown[] = [];
+    for (const extensions of [["overlay", "focusScope", "scroll"], ["overlay", "focusScope", "scroll", "virtualScrollMargin"]] as const) {
+      const made = vi.fn();
+      let list: HostNode | undefined;
+      const items = Array.from({ length: 30 }, (_, i) => i);
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <VirtualList ref={(n: HostNode) => (list = n)} gap={10} autofocus each={items} displaySize={8}>
+              {(i) => {
+                made(i());
+                return <Button label={`I ${i()}`} width={200} height={200} />;
+              }}
+            </VirtualList>
+          </Box>
+        ),
+        extensions,
+      );
+      await settle(a);
+      const log: unknown[] = [];
+      for (const k of times("R", 15) + times("L", 6)) {
+        await a.key(KEYS[k]!);
+        await settle(a);
+        log.push([a.focused(), a.host().bounds!(a.host().activeNode!()!), a.host().bounds!(list!), a.labels()]);
+      }
+      runs.push([log, made.mock.calls]);
+      cleanup();
+    }
+    expect(runs[1]).toEqual(runs[0]);
+  });
+}

@@ -66,7 +66,7 @@ A virtual list over a large catalogue:
 | `onSelectedChange` | `(index: number) => void` | | Called with the index of the child that gets focus. It runs outside any reactive owner, so it can set signals. |
 | `gap` | `number` | the adapter's | Space between items. @solidtv/solid's default is 30. |
 
-`VirtualList` takes the same props except `fixedFocus`, `scrollPastEnd`, `onFocusPlace` and `scrollMargin` (its `scrollIndex` keeps the selection at a slot), plus:
+`VirtualList` takes the same props except `fixedFocus`, `scrollPastEnd` and `onFocusPlace` (its `scrollIndex` keeps the selection at a slot), plus:
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -74,6 +74,7 @@ A virtual list over a large catalogue:
 | `displaySize` | `number` | required | How many items are on screen at once. |
 | `bufferSize` | `number` | | Extra items kept mounted on each side. |
 | `scrollIndex` | `number` | | With `scroll="auto"`, the slot the selection stays in while the list scrolls. |
+| `scrollMargin` | `number \| { start, end, align? }` | | Room kept around the focused item, as a `List`'s, with an extension of its own: see [On a VirtualList](#on-a-virtuallist). |
 | `onEndReached` | `() => void` | | Called when the selection comes near the end, to load more. |
 | `onEndReachedThreshold` | `number` | | How near, in items. |
 | `children` | `(item: () => T, index: () => number) => Element` | required | Renders one item. |
@@ -149,6 +150,57 @@ const { render } = createRendererWith([scrollMargin]);
 ```
 
 It is its own opt-in extension, `scrollMargin`, from `@tv-ui/adapter-solidtv/scroll-margin` and `@tv-ui/adapter-viestack/scroll-margin` (it applies `reveal` too). An app that does not import it carries none of it. Without it, `scrollMargin` is ignored and the list scrolls as its `scroll` says. A page built with a block takes it as a prop: [NavLayout](/blocks/nav-layout) and [TitleDetail](/blocks/title-detail) pass `scrollMargin` to their page, and a [CardGrid](/blocks/grid) with a `height` to its rows.
+
+#### On a VirtualList
+
+A `VirtualList` takes `scrollMargin` too, as an option: a number, `{ start, end }`, or with `align: "center"`. Every item rests where the same `List` would rest it, the first and the last ones too, and only the items near the view are made. Lists can be nested: a vertical list of rows, each row a horizontal list of cards.
+
+<tv-preview name="base/list/virtualScrollMargin"></tv-preview>
+
+```tsx
+import { focusScope } from "@tv-ui/adapter-viestack/focus-scope";
+import { scroll } from "@tv-ui/adapter-viestack/scroll";
+import { virtualScrollMargin } from "@tv-ui/adapter-viestack/virtual-scroll-margin";
+
+render(app, renderer, {
+  extensions: [focusScope, scroll, virtualScrollMargin],
+});
+
+<Box width={1760} height={900} clip>
+  <VirtualList
+    orientation="vertical"
+    each={shelves()}
+    displaySize={3}
+    gap={32}
+    scrollMargin={{ start: 64, end: 900 - 64 - 260 }}
+  >
+    {(shelf) => (
+      <Box direction="column" gap={12} height={260} width={1760}>
+        <Text>{shelf().title}</Text>
+        <VirtualList
+          each={shelf().cards}
+          displaySize={7}
+          gap={24}
+          height={212}
+          scrollMargin={{ start: 0, end: 1760 - 240 }}
+        >
+          {(card) => <Item label={card()} width={240} height={212} />}
+        </VirtualList>
+      </Box>
+    )}
+  </VirtualList>
+</Box>;
+```
+
+- **One place for the focus**: with `start` at P and `end` at the view's length less P and the item's length, as above, each focused row and card rests at P, in both directions. At the list's own ends the ends win, as on a `List`: the first item rests where the list starts, so a `padding` of P puts it at P too, and the last items move toward the end.
+- **`scroll` works as on a `List`**: with the default, `auto`, each key rests the focused item `start` after the view's start. For a list that moves only when the focus comes near an end (`start` kept on the way up, `end` on the way down), set `scroll="edge"`.
+- **Every item counts**: the list keeps one empty box per item, as long as the item, so its scroll range, `listState` and `restoreList` cover the whole list, as a `List`'s do. Items may have different lengths, and rows different numbers of cards. An item that was never made counts as long as the first one made, until it is.
+- **What is made**: the items that show, `bufferSize` more on each side (2 by default), and the focused one with its neighbours. `displaySize` is only a guess for the first frame.
+- **Focus given to an item that is not made** (Back to a card in a far row) makes it and lands on it. A row that left the view keeps its place and its remembered card, and gets them back when it is made again. An empty or a disabled row is passed over.
+- **`scrollIndex` is not used** with it, and a `VirtualList` has no `fixedFocus`.
+- **Long lists**: an empty box costs little, but not nothing. For thousands of items, load them in pages with `onEndReached`.
+
+It is its own opt-in extension, `virtualScrollMargin`, from `@tv-ui/adapter-solidtv/virtual-scroll-margin` and `@tv-ui/adapter-viestack/virtual-scroll-margin`. It applies `scrollMargin` too, so an app lists one of them. Focus given to an item that is not made also needs `focusScope`. An app that does not import it carries none of it, and a `VirtualList` without `scrollMargin` works as before, with the extension or without it. Whether the prop is set is read once, when the list is made; its value may change.
 
 ### Fixed focus
 

@@ -9,8 +9,10 @@
 // `hasFocusable`, `focus`, `listState`, `restoreList`, `onScroll`), so it works under every adapter
 // that has them.
 import { createEffect, onCleanup, untrack } from "solid-js";
-import { useHost, type HostAdapter, type HostNode } from "@tv-ui/base";
+import { followPath, useHost, type HostNode, type HostTree as Tree } from "@tv-ui/base";
 import { microtask } from "@tv-ui/core";
+
+export { keepLists } from "@tv-ui/base";
 
 interface SavedList {
   path: number[];
@@ -31,8 +33,6 @@ export function forgetFocus(entry: string): void {
   kept.delete(entry);
 }
 
-type Tree = Required<Pick<HostAdapter, "parentNode" | "childNodes">>;
-
 function pathTo(tree: Tree, node: HostNode, root: HostNode): number[] | undefined {
   const path: number[] = [];
   for (let n: HostNode | null = node; n !== root; ) {
@@ -50,17 +50,6 @@ function within(tree: Tree, node: HostNode | null, around: HostNode): boolean {
   return false;
 }
 
-/** The node at the end of the way, and the last node of the way that exists. */
-function follow(tree: Tree, root: HostNode, path: readonly number[]): { node: HostNode | undefined; near: HostNode } {
-  let near = root;
-  for (const i of path) {
-    const next = tree.childNodes(near)[i];
-    if (!next) return { node: undefined, near };
-    near = next;
-  }
-  return { node: near, near };
-}
-
 // User input (remote keys, wheel, mouse press, touch) while restoring: the user moved on.
 const USER_EVENTS = ["keydown", "wheel", "pointerdown", "mousedown", "touchstart"] as const;
 const listenUser = (stop: () => void) => {
@@ -73,32 +62,6 @@ const listenUser = (stop: () => void) => {
     for (const target of targets) for (const type of USER_EVENTS) target.removeEventListener(type, stop, true);
   };
 };
-
-/**
- * Takes down where every list under `root` is (its scroll position and remembered item), for a part
- * of a screen an app drops while it is out of view and makes again later (a page's far rows). Returns
- * a function that puts the lists of the part made again, `root`'s new node, back there at once; it is
- * `undefined` when every list is at its start or the adapter has no `listState`.
- */
-export function keepLists(host: HostAdapter, root: HostNode): ((root: HostNode) => void) | undefined {
-  const { parentNode, childNodes, listState, restoreList } = host;
-  if (!parentNode || !childNodes || !listState || !restoreList) return undefined;
-  const tree: Tree = { parentNode, childNodes };
-  const saved: SavedList[] = [];
-  const walk = (node: HostNode, path: number[]) => {
-    const state = listState(node);
-    if (state && (state.offset >= 0.5 || state.selected !== 0)) saved.push({ path, offset: state.offset, selected: state.selected });
-    childNodes(node).forEach((child, i) => walk(child, [...path, i]));
-  };
-  walk(root, []);
-  if (!saved.length) return undefined;
-  return (again) => {
-    for (const item of saved) {
-      const { node } = follow(tree, again, item.path);
-      if (node) restoreList(node, { offset: item.offset, selected: item.selected });
-    }
-  };
-}
 
 /** How long a screen whose content comes later (a grid after its loading state, or paged rails) may take to restore. */
 export const FOCUS_MEMORY_WAIT = 2000;
@@ -314,7 +277,7 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
       try {
         if (restoreList && allLists.length > 0) {
           for (const [id, item] of allLists) {
-            const { node } = follow(tree, r, item.path);
+            const { node } = followPath(tree, r, item.path);
             if (!node) continue;
             const before = listState?.(node)?.offset ?? 0;
             const done = restoreList(node, { offset: item.offset, selected: item.selected });
@@ -325,7 +288,7 @@ export function useFocusMemory(root: () => HostNode | undefined, entry: () => st
           }
         }
         if (focusPath) {
-          const { node, near } = follow(tree, r, focusPath);
+          const { node, near } = followPath(tree, r, focusPath);
           // When a list just scrolled and the target is not mounted yet or is a 0-child stand-in,
           // let the `onScroll` microtask build the windowed cards before focusing so focus lands
           // directly on the real card with `{ instant: true }`.

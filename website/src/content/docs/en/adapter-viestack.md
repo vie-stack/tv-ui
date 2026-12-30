@@ -149,6 +149,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | `textSkeleton` (bars in the place of text not drawn yet: [Text skeleton](/docs/text-skeleton)) | `@tv-ui/adapter-solidtv/text-skeleton`: while a font loads | `@tv-ui/adapter-viestack/text-skeleton`: while lines wait to be drawn |
 | `scrollPastEnd` (fixed focus to the last item) | `@tv-ui/adapter-solidtv/scroll-past-end` | `@tv-ui/adapter-viestack/scroll-past-end` |
 | `scrollMargin` (room around the focused row) | `@tv-ui/adapter-solidtv/scroll-margin` | `@tv-ui/adapter-viestack/scroll-margin` |
+| `virtualScrollMargin`: `scrollMargin` on a `VirtualList` ([as on a List](/base/list#on-a-virtuallist)) | `@tv-ui/adapter-solidtv/virtual-scroll-margin` | `@tv-ui/adapter-viestack/virtual-scroll-margin` |
 | `springScroll` (a held key glides on a spring) | `@tv-ui/adapter-solidtv/spring-scroll` | `@tv-ui/adapter-viestack/spring-scroll` |
 | `overscroll` (a list pulled past its ends springs back) | `@tv-ui/adapter-solidtv/overscroll` | `@tv-ui/adapter-viestack/overscroll` |
 | `pullToRefresh` (a page pulled down from its top refreshes) | `@tv-ui/adapter-solidtv/pull-to-refresh` | `@tv-ui/adapter-viestack/pull-to-refresh` |

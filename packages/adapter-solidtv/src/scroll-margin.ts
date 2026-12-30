@@ -17,15 +17,19 @@ import { createEffect, createRoot, runWithOwner } from "solid-js";
 import { ElementNode, activeElement } from "@solidtv/solid";
 import { centerInMargin, keepInMargin, scrollMarginOf, type ScrollMargin } from "@tv-ui/core";
 import type { HostAdapterExtension } from "@tv-ui/base";
+import { AXIS } from "./held-edge";
 import { listHooks } from "./list-hooks";
 import { withoutAnimation } from "./instant";
 import { restList, reveal } from "./reveal";
 import { axisOf, fixedSlot, heldBy, isList, orientationOf, placeOf, restingMetrics, sizeOf, zones } from "./view";
 
-/** A list's margins, or `null` when it has none (or keeps its focus at a fixed place instead). */
+/**
+ * A list's margins, or `null` when it has none (or keeps its focus at a fixed place instead). Only a kit
+ * List (`AXIS`) has them: a VirtualList's need ./virtual-scroll-margin, which draws it as one.
+ */
 function marginOf(list: ElementNode): { start: number; end: number; center: boolean } | null {
   const margin = (list as { scrollMargin?: number | ScrollMargin }).scrollMargin;
-  return margin === undefined || !isList(list) || fixedSlot(list) !== null ? null : scrollMarginOf(margin);
+  return margin === undefined || !(AXIS in list) || fixedSlot(list) !== null ? null : scrollMarginOf(margin);
 }
 
 // How each list with margins scrolls (its `scroll`, as the host last set it: `none` while it fits),
@@ -38,7 +42,8 @@ const placed = new WeakMap<ElementNode, number>();
 /** Keeps the list's own scrolling off, remembering how it would have scrolled. */
 function own(list: ElementNode): void {
   if (list.scroll !== "none") {
-    modes.set(list, list.scroll as string);
+    // No `scroll` at all is @solidtv/solid's default, `auto`.
+    modes.set(list, (list.scroll as string | undefined) ?? "auto");
     list.scroll = "none";
   }
 }

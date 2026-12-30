@@ -499,6 +499,18 @@ export interface FocusPlace extends HostLayout {
 
 /** A list that renders only the items near the selection. */
 export interface VirtualListProps<T> extends OmitProps<ListProps, "children" | "fixedFocus" | "scrollPastEnd" | "onFocusPlace" | "scrollMargin"> {
+  /**
+   * The room the list keeps between its focused item and the ends of the part of it that shows, as a
+   * List's `scrollMargin`: a number for both ends, `{ start, end }`, or `align: "center"`. Every item
+   * rests where the same List would rest it, the first and the last too. The list then keeps one empty
+   * box per item, as long as the item, and makes the items that show, `bufferSize` more on each side,
+   * and the focused one with its neighbours; its scroll range, `listState` and `restoreList` cover every
+   * item, and focus given to an item that is not made makes it. Until an item was made once, its box is
+   * as long as the first item made. `scrollIndex` is not used. Needs the adapter's `virtualScrollMargin`
+   * extension (`@tv-ui/adapter-<name>/virtual-scroll-margin`); without it the prop is ignored. Whether
+   * it is set is read once. Default none: the list scrolls as `scroll` and `scrollIndex` say.
+   */
+  scrollMargin?: number | ScrollMargin;
   each: readonly T[] | undefined | null | false;
   /** How many items are on screen at once. */
   displaySize: number;

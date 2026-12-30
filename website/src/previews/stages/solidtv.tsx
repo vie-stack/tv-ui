@@ -19,7 +19,7 @@ import { links } from "@tv-ui/adapter-solidtv/links";
 import { scroll } from "@tv-ui/adapter-solidtv/scroll";
 import { fixedFocus } from "@tv-ui/adapter-solidtv/fixed-focus";
 import { scrollPastEnd } from "@tv-ui/adapter-solidtv/scroll-past-end";
-import { scrollMargin } from "@tv-ui/adapter-solidtv/scroll-margin";
+import { virtualScrollMargin } from "@tv-ui/adapter-solidtv/virtual-scroll-margin";
 import { liveTexture } from "@tv-ui/adapter-solidtv/live-texture";
 import { backdrop } from "@tv-ui/adapter-solidtv/backdrop";
 import { desktop } from "@tv-ui/adapter-solidtv/desktop";
@@ -53,7 +53,7 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
   Config.fontSettings.color = theme.colors.foreground;
 
   // The Input pages show the opt-in menus and file paste, the overlay pages dialogs, popovers and
-  // notifications, the Link pages links (new tabs, OK held for the menu, the link chip), the media pages images and icons, the Scroll Bar pages scrolling, the List and rail pages a fixed focus and scrolling past the end, the Live Texture pages a canvas, the Tooltip and Split Pane pages the desktop extension, the Picture Viewer page the gestures: the extensions they need from the adapter.
+  // notifications, the Link pages links (new tabs, OK held for the menu, the link chip), the media pages images and icons, the Scroll Bar pages scrolling, the List and rail pages a fixed focus, scrolling past the end and margins (on a VirtualList too), the Live Texture pages a canvas, the Tooltip and Split Pane pages the desktop extension, the Picture Viewer page the gestures: the extensions they need from the adapter.
   // The Overscroll page's previews alone drag their lists (the mouse and a finger) and bounce them past
   // their ends, loaded for them only, so every other preview scrolls as before.
   // The Pull to Refresh pages' previews alone drag their lists and pull them to refresh, the same way.
@@ -73,7 +73,7 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
         : lateText
           ? await import("@tv-ui/adapter-solidtv/text-skeleton").then((m) => [m.textSkeleton(theme)])
           : [];
-  const { render, renderer } = createRendererWith([overlay, focusScope, rightClick, links, hover, clipboard, pasteFiles, image, scroll, fixedFocus, scrollPastEnd, scrollMargin, liveTexture, backdrop, desktop, liveViewport, gestures, ...bounce], undefined, target);
+  const { render, renderer } = createRendererWith([overlay, focusScope, rightClick, links, hover, clipboard, pasteFiles, image, scroll, fixedFocus, scrollPastEnd, virtualScrollMargin, liveTexture, backdrop, desktop, liveViewport, gestures, ...bounce], undefined, target);
   // borderRadius, border and shadow draw through these shader types, as an app registers them at startup.
   registerDefaultShaders(renderer as Parameters<typeof registerDefaultShaders>[0]);
 

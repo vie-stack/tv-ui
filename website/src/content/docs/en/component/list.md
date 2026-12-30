@@ -105,7 +105,7 @@ When the List clips its items in a box of its own, let `focusMask()` draw both, 
 
 ## Props
 
-The same props as the [base List](/base/list) (`orientation`, `selected`, `scroll`, `fixedFocus`, `scrollPastEnd`, `onFocusPlace`, `scrollMargin`, `wrap`, `onSelectedChange` and every Box prop); `VirtualList` takes the base VirtualList's (`each`, `displaySize` and so on). The only difference:
+The same props as the [base List](/base/list) (`orientation`, `selected`, `scroll`, `fixedFocus`, `scrollPastEnd`, `onFocusPlace`, `scrollMargin`, `wrap`, `onSelectedChange` and every Box prop); `VirtualList` takes the base VirtualList's (`each`, `displaySize` and so on), with `scrollMargin` as [an option with an extension of its own](/base/list#on-a-virtuallist). The only difference:
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |

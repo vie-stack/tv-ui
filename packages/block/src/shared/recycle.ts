@@ -6,7 +6,7 @@
 // them. Its nodes never leave the stage tree (a renderer may free a node taken out of it), and the
 // rail holds no more cards than the most its window ever needed.
 import { createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, runWithOwner, untrack, type Accessor, type Element } from "solid-js";
-import type { RowWindow } from "./row-window";
+import type { RowWindow } from "@tv-ui/base";
 
 /** A place of the window: one box of the row, with the item it holds. */
 export interface RecycleSlot {

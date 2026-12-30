@@ -47,9 +47,9 @@ const write = process.argv.includes("--write");
 // app that does not use one must not ship any of them. So do the navigation components (a folder in
 // base and component, a file in core), and @tv-ui/app (the app setup), which only the app-* apps import.
 const FEATURE =
-  /\/(input\/(context-menu|touch-menu|edit-menu|tokens)|select\/search|number-input\/scrub|number-scrub|scroll-bar|keyboard\/layouts|keyboard-layouts|edit-commands|text-tokens|image|icon|icons|avatar|badge|tag|label|highlight|carousel|grid-layout|grid-edit|progress|spinner|skeleton|shimmer|motion|alert|empty|overlay|dialog|alert-dialog|sheet|popover|tooltip|notification|toast|focus-mask|marquee|link|split-pane|collapsible|color-picker|tree-view|live-texture|overscroll|ad-slot)\/|\/dist\/(icon|avatar|badge|highlight|highlight-mark|image|carousel|grid)\.js$|\/(progress|loop|motion|marquee|feedback|scroll|drag-scroll|gesture-debug|touch|focus-entry|focus-visible|fixed-focus|mask-slide|scroll-past-end|scroll-margin|spring-scroll|overscroll|truncate|text-skeleton|live-viewport|live-texture|desktop|pointer-target|gestures|page-place|zoom-pan)\.js$|\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/adapter-viestack\/dist\/(overlay|focus-scope|clipboard|paste-files|hover|right-click|reveal)\.js$|\/adapter-(solidtv|viestack)\/dist\/links\.js$|\/dist\/(tabs|pagination|stepper|menu|sidebar|navigation)\/|\/core\/dist\/(tabs|pagination|stepper|menu|popup|tree|focus-group|split-pane|collapsible|color-picker)\.js|\/(packages|@tv-ui)\/app\/dist\//;
+  /\/(input\/(context-menu|touch-menu|edit-menu|tokens)|select\/search|number-input\/scrub|number-scrub|scroll-bar|keyboard\/layouts|keyboard-layouts|edit-commands|text-tokens|image|icon|icons|avatar|badge|tag|label|highlight|carousel|grid-layout|grid-edit|progress|spinner|skeleton|shimmer|motion|alert|empty|overlay|dialog|alert-dialog|sheet|popover|tooltip|notification|toast|focus-mask|marquee|link|split-pane|collapsible|color-picker|tree-view|live-texture|overscroll|ad-slot)\/|\/dist\/(icon|avatar|badge|highlight|highlight-mark|image|carousel|grid)\.js$|\/(progress|loop|motion|marquee|feedback|scroll|drag-scroll|gesture-debug|touch|focus-entry|focus-visible|fixed-focus|mask-slide|scroll-past-end|scroll-margin|virtual-scroll-margin|spring-scroll|overscroll|truncate|text-skeleton|live-viewport|live-texture|desktop|pointer-target|gestures|page-place|zoom-pan)\.js$|\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/adapter-viestack\/dist\/(overlay|focus-scope|clipboard|paste-files|hover|right-click|reveal)\.js$|\/adapter-(solidtv|viestack)\/dist\/links\.js$|\/dist\/(tabs|pagination|stepper|menu|sidebar|navigation)\/|\/core\/dist\/(tabs|pagination|stepper|menu|popup|tree|focus-group|split-pane|collapsible|color-picker)\.js|\/(packages|@tv-ui)\/app\/dist\//;
 // Paths of components a plain app does not use: their modules must be shaken out.
-const UNUSED = /\/(radio|slider|rating|select|number-input|otp-input|keyboard)\/|\/core\/dist\/(range|slider|choice|select|number|otp|keyboard)\.js$|\/component\/dist\/theme\/desktop\.js$/;
+const UNUSED = /\/base\/dist\/host\/row-window\.js$|\/(radio|slider|rating|select|number-input|otp-input|keyboard)\/|\/core\/dist\/(range|slider|choice|select|number|otp|keyboard)\.js$|\/component\/dist\/theme\/desktop\.js$/;
 // The opt-in keyboard layouts: only an app named keyboard-<something> may hold them (keyboard.tsx,
 // with the default layouts only, must not).
 const KEYBOARD_LAYOUTS = /\/(keyboard\/layouts|keyboard-layouts)\//;
@@ -73,10 +73,13 @@ const FIXED_FOCUS = /\/adapter-(solidtv|viestack)\/dist\/(fixed-focus|mask-slide
 // viestack-scroll-past-end) may hold it; an app with fixed focus alone must not.
 const SCROLL_PAST_END = /\/adapter-(solidtv|viestack)\/dist\/scroll-past-end\.js$/;
 // Scroll margins (a List's `scrollMargin`), with their math in core: only the apps named for them
-// (scroll-margin, viestack-scroll-margin) may hold them; the app-* defaults must not. The spring scroll
+// (scroll-margin, viestack-scroll-margin, and virtual-scroll-margin on top of them) may hold them; the app-* defaults must not. The spring scroll
 // apps may hold the core's math alone (`keepInMargin`: a grid's row kept in the page's margins), never
 // the adapter's extension.
 const SCROLL_MARGIN = /\/adapter-(solidtv|viestack)\/dist\/scroll-margin\.js$|\/core\/dist\/scroll-margin\.js$/;
+// Scroll margins on a VirtualList (each adapter's extension, and the list both share in base): only
+// virtual-scroll-margin and viestack-virtual-scroll-margin; an app with a List's margins must not.
+const VIRTUAL_SCROLL_MARGIN = /\/adapter-(solidtv|viestack)\/dist\/virtual-scroll-margin\.js$|\/base\/dist\/host\/virtual-scroll-margin\.js$/;
 const SCROLL_MARGIN_MATH = /\/core\/dist\/scroll-margin\.js$/;
 // The adapter's spring scroll and its math: only the apps named for it (spring-scroll, viestack-spring-scroll) may hold them.
 const SPRING_SCROLL = /\/adapter-(solidtv|viestack)\/dist\/spring-scroll\.js$|\/core\/dist\/spring-scroll\.js$/;
@@ -334,6 +337,10 @@ for (const file of apps) {
   if (!name.endsWith("scroll-margin")) {
     const held = r.modules.filter((m) => SCROLL_MARGIN.test(m.replaceAll("\\", "/")) && !(name.endsWith("spring-scroll") && SCROLL_MARGIN_MATH.test(m.replaceAll("\\", "/"))));
     if (held.length) errors.push(`${name} contains scroll margins it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (!name.endsWith("virtual-scroll-margin")) {
+    const held = r.modules.filter((m) => VIRTUAL_SCROLL_MARGIN.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains a virtual list's scroll margins it does not import:\n    ${held.join("\n    ")}`);
   }
   if (!name.endsWith("spring-scroll")) {
     const held = r.modules.filter((m) => SPRING_SCROLL.test(m.replaceAll("\\", "/")));

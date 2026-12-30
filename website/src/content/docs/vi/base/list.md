@@ -66,7 +66,7 @@ Một danh sách ảo trên một kho nội dung lớn:
 | `onSelectedChange` | `(index: number) => void` | | Được gọi với chỉ số của phần tử con nhận focus. Hàm chạy bên ngoài mọi reactive owner, nên có thể set signal. |
 | `gap` | `number` | theo adapter | Khoảng cách giữa các mục. Mặc định của @solidtv/solid là 30. |
 
-`VirtualList` nhận cùng các props đó trừ `fixedFocus`, `scrollPastEnd`, `onFocusPlace` và `scrollMargin` (`scrollIndex` của nó giữ mục được chọn ở một chỗ), cùng với:
+`VirtualList` nhận cùng các props đó trừ `fixedFocus`, `scrollPastEnd` và `onFocusPlace` (`scrollIndex` của nó giữ mục được chọn ở một chỗ), cùng với:
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
@@ -74,6 +74,7 @@ Một danh sách ảo trên một kho nội dung lớn:
 | `displaySize` | `number` | bắt buộc | Số mục hiển thị cùng lúc trên màn hình. |
 | `bufferSize` | `number` | | Số mục được giữ mount thêm ở mỗi bên. |
 | `scrollIndex` | `number` | | Với `scroll="auto"`, vị trí mà mục đang chọn được giữ ở đó khi danh sách cuộn. |
+| `scrollMargin` | `number \| { start, end, align? }` | | Khoảng chừa quanh mục có focus, như của `List`, với một tiện ích riêng: xem [Trên VirtualList](#trên-virtuallist). |
 | `onEndReached` | `() => void` | | Được gọi khi mục đang chọn tới gần cuối, để tải thêm. |
 | `onEndReachedThreshold` | `number` | | Gần đến mức nào, tính bằng số mục. |
 | `children` | `(item: () => T, index: () => number) => Element` | bắt buộc | Render một mục. |
@@ -149,6 +150,57 @@ const { render } = createRendererWith([scrollMargin]);
 ```
 
 Đây là một tiện ích tự chọn riêng, `scrollMargin`, từ `@tv-ui/adapter-solidtv/scroll-margin` và `@tv-ui/adapter-viestack/scroll-margin` (nó áp dụng cả `reveal`). Ứng dụng không import nó thì không mang theo chút mã nào của nó. Không có nó, `scrollMargin` bị bỏ qua và danh sách cuộn theo `scroll`. Một trang dựng bằng block nhận nó qua prop: [NavLayout](/blocks/nav-layout) và [TitleDetail](/blocks/title-detail) chuyển `scrollMargin` cho trang của chúng, và một [CardGrid](/blocks/grid) có `height` chuyển cho các hàng của nó.
+
+#### Trên VirtualList
+
+`VirtualList` cũng nhận `scrollMargin`, như một tuỳ chọn: một số, `{ start, end }`, hoặc kèm `align: "center"`. Mỗi mục nằm yên đúng chỗ mà một `List` tương tự sẽ đặt nó, kể cả mục đầu và mục cuối, và chỉ các mục gần vùng nhìn được tạo. Có thể lồng các danh sách: một danh sách dọc gồm các hàng, mỗi hàng là một danh sách ngang gồm các thẻ.
+
+<tv-preview name="base/list/virtualScrollMargin"></tv-preview>
+
+```tsx
+import { focusScope } from "@tv-ui/adapter-viestack/focus-scope";
+import { scroll } from "@tv-ui/adapter-viestack/scroll";
+import { virtualScrollMargin } from "@tv-ui/adapter-viestack/virtual-scroll-margin";
+
+render(app, renderer, {
+  extensions: [focusScope, scroll, virtualScrollMargin],
+});
+
+<Box width={1760} height={900} clip>
+  <VirtualList
+    orientation="vertical"
+    each={shelves()}
+    displaySize={3}
+    gap={32}
+    scrollMargin={{ start: 64, end: 900 - 64 - 260 }}
+  >
+    {(shelf) => (
+      <Box direction="column" gap={12} height={260} width={1760}>
+        <Text>{shelf().title}</Text>
+        <VirtualList
+          each={shelf().cards}
+          displaySize={7}
+          gap={24}
+          height={212}
+          scrollMargin={{ start: 0, end: 1760 - 240 }}
+        >
+          {(card) => <Item label={card()} width={240} height={212} />}
+        </VirtualList>
+      </Box>
+    )}
+  </VirtualList>
+</Box>;
+```
+
+- **Một chỗ cho focus**: với `start` bằng P và `end` bằng chiều dài vùng nhìn trừ P và trừ chiều dài mục, như ở trên, mỗi hàng và mỗi thẻ có focus đều nằm ở P, theo cả hai chiều. Ở hai đầu danh sách, chính hai đầu thắng, như trên `List`: mục đầu nằm ở chỗ danh sách bắt đầu, nên `padding` bằng P sẽ đặt nó ở P luôn, còn các mục cuối dời dần về phía cuối.
+- **`scroll` hoạt động như trên `List`**: với mặc định `auto`, mỗi phím đặt mục có focus cách đầu vùng nhìn một khoảng `start`. Muốn danh sách chỉ dời khi focus tới gần một đầu (giữ `start` khi đi lên, `end` khi đi xuống), đặt `scroll="edge"`.
+- **Mục nào cũng được tính**: danh sách giữ một khung trống cho mỗi mục, dài bằng mục đó, nên phạm vi cuộn, `listState` và `restoreList` tính cả danh sách, như của `List`. Các mục có thể dài khác nhau, các hàng có thể có số thẻ khác nhau. Mục chưa từng được tạo được tính dài bằng mục đầu tiên đã tạo, cho tới khi nó được tạo.
+- **Những gì được tạo**: các mục đang hiện, thêm `bufferSize` mục ở mỗi bên (mặc định 2), và mục có focus cùng hai mục kế bên. `displaySize` chỉ là phỏng đoán cho khung hình đầu tiên.
+- **Focus trao cho một mục chưa được tạo** (Back về một thẻ ở hàng xa) sẽ tạo mục đó rồi vào đúng nó. Một hàng đã rời vùng nhìn giữ chỗ cuộn và thẻ nó nhớ, và lấy lại khi được tạo lần nữa. Hàng trống hoặc bị vô hiệu được bỏ qua.
+- **`scrollIndex` không được dùng** cùng với nó, và `VirtualList` không có `fixedFocus`.
+- **Danh sách dài**: một khung trống tốn ít, nhưng không phải là không tốn gì. Với hàng nghìn mục, hãy tải theo trang bằng `onEndReached`.
+
+Đây là một tiện ích tự chọn riêng, `virtualScrollMargin`, từ `@tv-ui/adapter-solidtv/virtual-scroll-margin` và `@tv-ui/adapter-viestack/virtual-scroll-margin`. Nó áp dụng cả `scrollMargin`, nên ứng dụng chỉ cần khai báo một trong hai. Focus trao cho một mục chưa được tạo còn cần `focusScope`. Ứng dụng không import nó thì không mang theo chút mã nào của nó, và một `VirtualList` không có `scrollMargin` hoạt động như trước, dù có tiện ích hay không. Danh sách có `scrollMargin` hay không được đọc một lần, lúc tạo danh sách; giá trị của nó thì có thể thay đổi.
 
 ### Focus cố định
 

@@ -48,7 +48,7 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   (`holdWhileFits` in `packages/adapter-solidtv/src/host.tsx`).
 - Long or endless content uses `VirtualList` (`displaySize`, `bufferSize`, `onEndReached`). A long
   grid of rows (a `CardGrid`) keeps every row as a box of its fixed height and makes only the rows
-  near the view and the focus (`useRowWindow` in `packages/block/src/shared/row-window.ts`, from the
+  near the view and the focus (`useRowWindow` in `packages/base/src/host/row-window.ts`, from the
   adapter's `view` and `onScroll`, which the `reveal` extension adds); a row not made holds a 0x0 stand-in `Focusable` that, given focus,
   makes the row and hands focus to it. The rows next to the focused one are always made, so an arrow
   never lands on an empty row. A long `ContentRail` does the same along its row
@@ -380,6 +380,13 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   may have moved the page to show a whole grid). Specs `scrollMargin: align "center"…` (with and
   without springScroll, `centreMoves`, a grid that lays out after the key) and `springScroll: with
   align "center"…` (300 ms keys, 100 ms frames held).
+- A `VirtualList` takes `scrollMargin` with the adapter's `virtualScrollMargin` extension
+  (`@tv-ui/adapter-<name>/virtual-scroll-margin`; it applies `scrollMargin`): it is then the adapter's own
+  `List` over one box per item, filled near the view and the focus (`useRowWindow`), so every item rests
+  where a List rests it. `scroll="auto"` (the default) rests each item at `start`; `scroll="edge"` keeps
+  `start` going up and `end` going down. Focus given to an item not made makes it and lands on it. Without
+  the prop a VirtualList is the adapter's own. Specs in `test/virtual-margin.tsx`: a change to a list's
+  keys, reveal or margins must keep the focus sequences of a List and a VirtualList the same there.
 - One key is one eased step. A focus change gives each list around the focus one target, its
   scroll margin included, and the list eases there from where it draws (250 ms ease-out on
   adapter-viestack). The held-key catch-up (`catchUp`, at most `SCROLL_LAG` steps behind) measures the
