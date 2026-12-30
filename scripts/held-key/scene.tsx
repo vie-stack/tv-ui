@@ -66,8 +66,19 @@ export function expose(render: (app: () => Element) => void) {
     all.set(node, of);
     onCleanup(() => all.delete(node));
   };
+  // The most cards made in one go (one task of the browser: no frame comes meanwhile) since the page's first frame.
+  let most = 0;
+  let go = 0;
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => (go = 0);
   const card = (film: () => Film) => {
     made++;
+    if (!go++) {
+      port2.postMessage(0);
+      // A busy page may hold the message back for frames.
+      requestAnimationFrame(() => (go = 0));
+    }
+    most = Math.max(most, go);
     let node: HostNode;
     const drawn = <Card ref={(n: HostNode) => (node = n)} item={film()} width={WIDTH} showText onFocusChange={(on) => void (on && (focused = film().id))} />;
     on(cards, node!, film);
@@ -201,6 +212,7 @@ export function expose(render: (app: () => Element) => void) {
       setScene(data);
       flush();
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+      most = 0;
       return { ms: performance.now() - from, made };
     },
     /** Follows every frame from the next key on; `missing`: and looks for cards that are missing, which takes time of its own. */
@@ -232,6 +244,7 @@ export function expose(render: (app: () => Element) => void) {
         off: cut,
         lost: seen.filter((f) => f.lost).length,
         made,
+        batch: most,
         keys,
         focused,
       };

@@ -130,6 +130,7 @@ export function useRowWindow(options: {
     const count = options.count();
     if (!count) return;
     if (stale || nodes.length !== count || slots.get(nodes[0]!)?.() !== 0 || slots.get(nodes[count - 1]!)?.() !== count - 1) {
+      stale = true;
       nodes = Array.from({ length: count });
       for (const [node, at] of slots) {
         const r = at();

@@ -66,6 +66,13 @@ short steps after a frame within a time budget, and others that wait until the r
 - **Who hears a key?** Each key's scroll and each change of "the focus moves" reach every row that reads them: 40 rows
   that each looked where their cards show took a held key at 30 a second from 60 to 33 frames. A row listens to its own
   list alone, and to the page only while something in it waits.
+- **Making ahead in slices.** `VirtualList` with `scrollMargin` once made nine rows in one go right after the
+  first frame: on a CPU 40 times slower no key was heard for over a second, and single presses had frames of
+  300 ms. A slice is about a frame of work (3 cards, then look at the clock), begins inside the next frame, and
+  waits for *any* key: a key held along a row must stop the page's making too, or 50 cards are made under it.
+  Count the cards made in one task of the browser, not between two frames, to check it (`pnpm held-keys`).
+- **A short list needs no window.** On a cold start a slow browser first reads and compiles the window's code: a
+  page of two rows took a third longer than in a `List` until it made them all at once.
 - **Nothing else while keys keep coming**: no trimming or taking down of a hidden page, no next page added
   to a grid (it is laid out again). Ask for the data early, keep it aside, add it
   once the remote rests. A trim of a hidden Home cost 312 ms in the middle of a hold (**TV**). When it does
@@ -215,7 +222,8 @@ A reused row: about 59 ms to update, and 35 ms of frame.
 - **Frames of a whole page**: `node scripts/held-key-check.mjs --gpu` holds the arrows in a slowed Chrome of
   today, 40 times (at 6 both pages drew 60 frames a second), each page from a cold start in a new browser: a page
   opened again in a warm one hides what its first keys cost. It showed the gap between a List and a
-  VirtualList that the TV showed. Set `--slow` so that List's own rate is the TV's: too slow hides the gain of
+  VirtualList that the TV showed. Look at how long the first key waits too: a page frozen before it hears a key
+  has a fine frame rate once it moves. Set `--slow` so that List's own rate is the TV's: too slow hides the gain of
   work spread over the frames. Without the GPU the drawing is the slow part, and frame rates say nothing.
 - **Find the cause by parts**: build the commits apart, and change one thing at a time. A trace of the
   engine's compiling (`--trace-opt --trace-deopt`) and a CPU profile tell where the time goes.

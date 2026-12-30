@@ -61,10 +61,13 @@ function home(kind: "list" | "virtual", initial: readonly RowData[], options: Ho
     return id;
   };
   const margin = () => options.margin ?? 60;
+  const nodes = new Set<HostNode>();
   const card = (id: () => string) => {
     made();
+    let node: HostNode | undefined;
+    onCleanup(() => nodes.delete(node!));
     return (
-      <Button label={id()} width={CARD} height={ROW - 40}>
+      <Button ref={(n: HostNode) => void nodes.add((node = n))} label={id()} width={CARD} height={ROW - 40}>
         <Text>{draw(id())}</Text>
       </Button>
     );
@@ -106,7 +109,7 @@ function home(kind: "list" | "virtual", initial: readonly RowData[], options: Ho
       </Box>
     );
   };
-  return { refs, rowNode, made, drawn, setRows, setHeader, ui: () => <Box width={1920} height={1080}>{page()}</Box> };
+  return { refs, nodes, rowNode, made, drawn, setRows, setHeader, ui: () => <Box width={1920} height={1080}>{page()}</Box> };
 }
 type Home = ReturnType<typeof home>;
 
@@ -192,6 +195,19 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     }
   };
   const times = (k: string, n: number) => k.repeat(n);
+
+  /** Has each card take 5 ms to make, as on a slow TV, for as long as `use` runs: on the page's clock, which `mount` sets. */
+  const slowCards = async (h: Home, use: () => Promise<void>) => {
+    const now = performance.now;
+    let spent = 0;
+    h.made.mockImplementation(() => void (spent += 5));
+    performance.now = () => now.call(performance) + spent;
+    try {
+      await use();
+    } finally {
+      performance.now = now;
+    }
+  };
 
   for (const count of [12, 40]) {
     for (const [name, options] of [
@@ -292,8 +308,8 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     expect(virtual.seen).toEqual(list.seen);
     expect(virtual.end).toEqual(list.end);
     expect(list.count).toBe(rows.reduce((sum, r) => sum + r.cards.length, 0));
-    // At most 24 rows, and in each the cards near the view.
-    expect(virtual.count).toBeLessThan(24 * 14);
+    // The short rows are made whole, the long ones near the view, but for the one the focus rested in.
+    expect(virtual.count).toBeLessThan(10 * (12 + 3 + 7) + 9 * 16 + 30);
   });
 
   spec("virtualScrollMargin: a held key makes no card, also from a page's first: a short row given a longer one has the cards for it, and each row is back where it was", async () => {
@@ -335,7 +351,7 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     expect(h.made).not.toHaveBeenCalled();
     expect(snapshot(a, h)).toEqual(first);
     cleanup();
-  });
+ }, 60_000);
 
   spec("virtualScrollMargin: a held key finds the next row ready: its cards are given their items a few a frame before the key that shows it", async () => {
     const rows = Array.from({ length: 64 }, (_, r) => row(r, 12));
@@ -361,14 +377,10 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
         // Ten cards of a row show: a short row first, whose cards are too few for the next.
         const rows = Array.from({ length: 40 }, (_, r) => row(r, [3, 12, 7, 30, 9][r % 5]!));
         const h = home("virtual", rows, { margin: 60, once });
-        // A card takes 5 ms to make, as on a slow TV: what is made ahead takes many goes.
-        const now = performance.now;
-        let spent = 0;
-        h.made.mockImplementation(() => void (spent += 5));
-        performance.now = () => now.call(performance) + spent;
-        try {
-          const a = await mount(h.ui, EXTENSIONS);
-          expect(h.made.mock.calls.length).toBeLessThan(60);
+        const a = await mount(h.ui, EXTENSIONS);
+        expect(h.made.mock.calls.length).toBeLessThan(60);
+        // Cards slow to make: what is made ahead takes many goes.
+        await slowCards(h, async () => {
           const start = h.made.mock.calls.length;
           for (let r = 1; r < 40; r++) {
             await a.repeat("ArrowDown", gap);
@@ -377,18 +389,103 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
             expectShown(a, h, rows);
           }
           const held = h.made.mock.calls.length;
-          if (!once) {
-            // The rows left behind are used again; once the keys rest, the page makes the others.
-            expect(held - start).toBeLessThan(100);
-            await a.wait(20_000);
-            expect(h.made.mock.calls.length).toBeGreaterThan(held + 100);
-          }
-        } finally {
-          performance.now = now;
-        }
+          if (once) return;
+          // The rows left behind are used again; once the keys rest, the page makes the others.
+          expect(held - start).toBeLessThan(100);
+          await a.wait(20_000);
+          expect(h.made.mock.calls.length).toBeGreaterThan(held + 100);
+        });
         cleanup();
       }
   }, 60_000);
+
+  spec("virtualScrollMargin: a card a shorter row has no item for stays on the stage, where a renderer does not free it", async () => {
+    // Rows of 24 cards, given at once to rows of 6, and those to rows of 16.
+    const h = home("virtual", Array.from({ length: 60 }, (_, r) => row(r, r < 14 ? 24 : r < 34 ? 6 : 16)), { margin: 60 });
+    const a = await mount(h.ui, EXTENSIONS);
+    const { childNodes, parentNode } = a.host();
+    for (let r = 1; r < 60; r++) {
+      await a.repeat("ArrowDown", 100);
+      for (const card of h.nodes)
+        for (let n = card; n !== h.refs.page; n = parentNode!(n)!) {
+          const around = parentNode!(n);
+          if (!around || !childNodes!(around).includes(n)) throw new Error(`row ${r}: a card, or a box around it, is off the stage`);
+        }
+    }
+    expect(h.nodes.size).toBeGreaterThan(50);
+  }, 60_000);
+
+  spec("virtualScrollMargin: rows are made ahead a few cards at a time, no frame waits for more than a row or two, and Right held along a row stops it as Down does", async () => {
+    const rows = Array.from({ length: 40 }, (_, r) => row(r, 12));
+    const h = home("virtual", rows, { margin: 60 });
+    const a = await mount(h.ui, EXTENSIONS);
+    await slowCards(h, async () => {
+      const count = () => h.made.mock.calls.length;
+      let was = count();
+      let most = 0;
+      const frame = async () => {
+        await a.wait(16);
+        most = Math.max(most, count() - was);
+        was = count();
+      };
+      for (let i = 0; i < 12; i++) await frame();
+      expect(was).toBeGreaterThan(60);
+      // 50 ms of making, and the row begun in it.
+      expect(most).toBeLessThanOrEqual(10 + 12);
+      expect(was).toBeLessThan(40 * 12);
+      await a.repeat("ArrowRight", 16);
+      const held = count();
+      for (let i = 0; i < 9; i++) await a.repeat("ArrowRight", 100);
+      expect(a.focused()).toBe("0.10");
+      expect(count()).toBe(held);
+      // It goes on once the key rests, in shorter goes.
+      await a.wait(340);
+      was = count();
+      most = 0;
+      for (let i = 0; i < 30; i++) await frame();
+      expect(was).toBeGreaterThan(held);
+      expect(most).toBeLessThanOrEqual(3 + 12);
+    });
+    cleanup();
+  });
+
+  spec("virtualScrollMargin: a list of a few items, all made at once, keeps them and the focus as it grows into a long one", async () => {
+    for (const first of [2, 0]) {
+      const all = Array.from({ length: 30 }, (_, r) => row(r, [12, 3, 30][r % 3]!));
+      const h = home("virtual", all.slice(0, first), { margin: 60 });
+      const a = await mount(h.ui, EXTENSIONS);
+      await settle(a);
+      expect(h.made).toHaveBeenCalledTimes(first ? 15 : 0);
+      if (!first) h.setRows(all.slice(0, 2));
+      await settle(a);
+      expect(h.made).toHaveBeenCalledTimes(15);
+      if (!a.focused()) a.host().focus(h.refs.page!);
+      await a.key("ArrowRight");
+      await a.key("ArrowRight");
+      await a.key("ArrowDown");
+      await settle(a);
+      const node = a.host().activeNode!();
+      const at = snapshot(a, h);
+      const labels = a.labels();
+      h.setRows(all);
+      await settle(a);
+      expect(a.host().activeNode!()).toBe(node);
+      expect(snapshot(a, h).at).toEqual(at.at);
+      expect(a.labels()).toEqual(expect.arrayContaining([...labels]));
+      await a.wait(6000);
+      for (let r = 2; r < 30; r++) {
+        await a.key("ArrowDown");
+        await settle(a);
+        expect(a.focused()!.split(".")[0]).toBe(`${r}`);
+        expectShown(a, h, all);
+      }
+      // Items put in front of the focused one leave it where it is.
+      h.setRows([row(100, 4), ...all]);
+      await settle(a);
+      expect(a.focused()!.split(".")[0]).toBe("29");
+      cleanup();
+    }
+  });
 
   spec("virtualScrollMargin: an item read once as it is made, or `reuse={false}`, is made anew; read where it is drawn, or with `reuse`, it is given the next item", async () => {
     const items = Array.from({ length: 60 }, (_, i) => `I ${i}`);

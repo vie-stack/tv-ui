@@ -5,16 +5,19 @@
 // Focus given to a box without it (Back to a far row) lands on a stand-in, which has the content made and
 // hands the focus on.
 //
+// A list of a few items (a page of two rows, a short row) makes them all at once and has no window until it
+// grows: on a slow TV reading the window's code costs more than it saves there.
+//
 // On a slow TV making a row of cards takes longer than a held key leaves. So the first frame makes what
-// shows, and right after it a page makes the rows next to those, a few in a go, until it holds `KEPT` of
-// them, which stay: a held key among them makes nothing, as in a List. A held key goes first: until it
-// rests only what the next one needs is made. Past those kept, contents are
-// used again: one that leaves the window is given the item that comes into it (`item()` and `index()`
+// shows, and after it a page makes the rows next to those, a few cards at a time so no frame waits long,
+// until it holds `KEPT` of them, which stay: a held key among them makes nothing, as in a List. A key goes
+// first, along a row too: until it rests only what the next one needs is made. Past those kept, contents
+// are used again: one that leaves the window is given the item that comes into it (`item()` and `index()`
 // change) and moves to its box. A list in it (a row's cards) then has other items: its boxes and cards are
 // given those the same way, and go back to where that row was last. What shows is never left for later:
 // only what is off the screen is made little by little. An item whose function reads `item()` once, as it
 // is made, cannot be given another: its contents are made anew.
-import { Show, createContext, createEffect, createMemo, createRoot, createSignal, flush, getObserver, getOwner, omit, onCleanup, runWithOwner, untrack, useContext, type Accessor, type Element } from "solid-js";
+import { createContext, createEffect, createMemo, createRoot, createSignal, flush, getObserver, getOwner, omit, onCleanup, runWithOwner, untrack, useContext, type Accessor, type Element } from "solid-js";
 import { SCROLL_LAG, microtask } from "@tv-ui/core";
 import { Box, Focusable, HostList, useActiveNode, useViewport } from "./components";
 import { HostProvider, useHost } from "./context";
@@ -60,13 +63,18 @@ interface Content<T> {
   item: T;
   at: number;
   give(item: T, index: number): void;
-  place: Place<T>;
+  /** Reactive. */
+  index(): number;
+  /** Its place in the window; none in a small list. */
+  place?: Place<T>;
   node?: HostNode;
   /** Its length as last laid out. */
   size: number;
   element: Element;
   /** The virtual lists in it: each reads where it rests again. */
   lists: Set<() => void>;
+  /** The most cards a list in it has: the row to give a row that may be longer. */
+  cards: number;
   dispose(): void;
 }
 
@@ -74,6 +82,10 @@ interface Content<T> {
 interface Around {
   /** Whether the item shows, or the next key may reach it. Reactive. */
   shows(): boolean;
+  /** Whether the page's first frame was drawn: what is made now is made ahead. */
+  opened(): boolean;
+  /** Whether the items of the list around keep their contents: there are few of them. */
+  keeps(): boolean;
   /** Whether the focus moves in the list around. Reactive. */
   moving(): boolean;
   /** How soon the keys may come to the item: the least is the first. */
@@ -82,6 +94,8 @@ interface Around {
   widest(): number;
   widen(count: number): void;
   lists: Set<() => void>;
+  /** Told by such a list how many cards it has. */
+  holds(count: number): void;
   /** Keeps boxes the list has no item for now, out of sight in the content. */
   park(boxes: () => readonly Element[]): void;
 }
@@ -111,18 +125,19 @@ function withHost<R>(adapter: HostAdapter, use: () => R): R {
 const SPARE = 2;
 /** How many items of a vertical list (a page's rows) keep their contents: more than a home screen has, and few of a long list. */
 const KEPT = 48;
-/** How long lists make contents in one go while nothing moves, in ms: no other is begun after it. */
-const WORK = 30;
-/**
- * How many rows a page makes in one go while nothing moves: right after its first frame as many as a key held for a
- * second goes to (a List makes them before it shows anything), then a few. A go for each would lay out and draw as often.
- */
-const FIRST_GO = 9;
-const GO = 2;
+/** How many cards of a row are made once the focus rests in it: a key held along it then only scrolls, as in a List. */
+const ALONG = 32;
+/** How long lists make contents in one go, in ms: no other is begun after it. About a frame, since a key may come soon. */
+const WORK = 16;
+/** The same while no key came for `LONG` ms, or none yet: a page just shown is whole sooner. */
+const FIRST = 50;
+const LONG = 3000;
 /** How long after a key the making goes on, in ms: longer than a slow remote's time between two repeats. */
 const PAUSE = 350;
-/** How many cards of a row that comes next are given their items at a time: a held key leaves some room in each frame. */
+/** How many cards of a row that does not show yet are made, or given their items, at a time. */
 const GIVES = 3;
+/** No boxes. */
+const NONE: readonly Element[] = [];
 /** A turn after every row's. */
 const LAST = 1e6;
 
@@ -134,64 +149,266 @@ interface Waiter {
   /** Whether it waits for what the next key needs. */
   now(): boolean;
   make(): void;
+  frames: NonNullable<HostAdapter["frames"]>;
 }
 const waiters = new Set<Waiter>();
-let timer: ReturnType<typeof setTimeout> | undefined;
-/** The lists whose turn may come: while the focus moves, only those that wait for what the next key needs. */
-const due = (): Waiter[] => {
-  const all = [...waiters];
-  return untrack(() => all.some((waiter) => waiter.moving())) ? all.filter((waiter) => waiter.now()) : all;
+let cancel: (() => void) | undefined;
+/** Whether the focus moved in the last moments, in any of these lists: Right held along a row stops the page's making too. */
+let busy: ReturnType<typeof setTimeout> | undefined;
+/** When it last did. */
+let touched = -Infinity;
+const touch = () => {
+  touched = performance.now();
+  clearTimeout(busy);
+  busy = setTimeout(() => {
+    busy = undefined;
+    next();
+  }, PAUSE);
 };
+const stirs = () => busy !== undefined || untrack(() => [...waiters].some((waiter) => waiter.moving()));
+/** The lists whose turn may come: while the focus moves, only those that wait for what the next key needs. */
+const due = (): Waiter[] => (stirs() ? [...waiters].filter((waiter) => waiter.now()) : [...waiters]);
 /**
  * Has the lists that wait make a content each in turn, those the keys may come to first before the others. A held key
  * goes first: the rest waits until it rests. `took`: how long the last go was.
  */
 function next(took = 0): void {
-  if (timer !== undefined || !due().length) return;
-  const moving = () => untrack(() => [...waiters].some((waiter) => waiter.moving()));
-  timer = setTimeout(
-    () => {
-      timer = undefined;
-      const from = performance.now();
-      let spent = 0;
-      do {
-        let first: Waiter | undefined;
-        let least = Infinity;
-        for (const waiter of due()) {
-          const turn = untrack(waiter.turn);
-          if (!first || turn < least) [first, least] = [waiter, turn];
-        }
-        if (!first) return;
-        waiters.delete(first);
-        first.make();
-        flush();
-        spent = performance.now() - from;
-      } while (spent < WORK && !moving());
-      next(spent);
-    },
-    // As long as the last go took, while the focus moves: the frames get their half.
-    moving() ? Math.max(16, took) : 4,
-  );
+  if (cancel || !due().length) return;
+  const go = () => {
+    cancel = undefined;
+    const from = performance.now();
+    let spent = 0;
+    do {
+      let first: Waiter | undefined;
+      let least = Infinity;
+      for (const waiter of due()) {
+        const turn = untrack(waiter.turn);
+        if (!first || turn < least) [first, least] = [waiter, turn];
+      }
+      if (!first) return;
+      waiters.delete(first);
+      first.make();
+      flush();
+      spent = performance.now() - from;
+    } while (spent < (from - touched > LONG ? FIRST : WORK) && !stirs());
+    next(spent);
+  };
+  // At rest in the next frame, before it is drawn: a timer would lose the rest of the frame it comes in.
+  if (!stirs()) {
+    const [waiter] = waiters;
+    const stop = waiter!.frames(() => {
+      stop();
+      go();
+    });
+    return void (cancel = stop);
+  }
+  // As long as the last go took, while the focus moves: the frames get their half.
+  const timer = setTimeout(go, Math.max(16, took));
+  cancel = () => clearTimeout(timer);
 }
 
 /** Takes a list out of those that wait, and ends the wait with the last one. */
 function leave(waiter: Waiter): void {
   waiters.delete(waiter);
   if (waiters.size) return;
-  clearTimeout(timer);
-  timer = undefined;
+  cancel?.();
+  cancel = undefined;
 }
 
-function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMarginPlatform }): Element {
+type MarginListProps<T> = VirtualListProps<T> & { platform: VirtualScrollMarginPlatform };
+
+/** What a list and its contents share. */
+interface Shared<T> {
+  owner: ReturnType<typeof getOwner>;
+  vertical: boolean;
+  /** Whether contents are made anew for each item: `reuse={false}`, or `children` read an item once. */
+  once: boolean;
+  list?: HostNode;
+  made?: Window<T>;
+  /** The window over the items (`made`); none while the list is small. Reactive. */
+  window(): Window<T> | undefined;
+}
+
+/** The window over a list's items, as its contents and its list ask it. */
+interface Window<T> {
+  elements(): Element;
+  hold(index: number): void;
+  shows(content: Content<T>): boolean;
+  sized(content: Content<T>): void;
+  opened(): boolean;
+  moving(): boolean;
+  turn(content: Content<T>): number;
+  keeps(): boolean;
+  widest(): number;
+  widen(count: number): void;
+}
+
+const lengthIn = (vertical: boolean, box: Partial<HostLayout>) => (vertical ? box.height : box.width) ?? 0;
+const itemsOf = <T,>(props: VirtualListProps<T>) => (props.each || []) as readonly T[];
+
+/** Has `children` make an item's content, in a box of its own. */
+function makeContent<T>(props: MarginListProps<T>, shared: Shared<T>, first: T, at: number, place?: Place<T>): Content<T> {
+  return runWithOwner(shared.owner, () =>
+    createRoot((dispose) =>
+      untrack(() => {
+        const owner = getOwner();
+        const { vertical } = shared;
+        const [item, setItem] = createSignal<{ item: T }>({ item: first }, { ownedWrite: true });
+        const [index, setIndex] = createSignal(at, { ownedWrite: true });
+        const self: Content<T> = {
+          item: first,
+          at,
+          give(it, i) {
+            if (it !== self.item) setItem({ item: (self.item = it) });
+            if (i !== self.at) setIndex((self.at = i));
+          },
+          index,
+          place,
+          size: 0,
+          element: undefined,
+          lists: new Set(),
+          cards: 0,
+          dispose,
+        };
+        // Read as something is made, with nothing to run again when it changes: these contents cannot be given another item.
+        const read = () => {
+          if (!shared.once && getOwner() && !getObserver() && untrack(() => props.reuse) === undefined) shared.once = true;
+        };
+        // Each key's scroll asks it of every row that waits; few hear another answer.
+        let shows: (() => boolean) | undefined;
+        const of = shared.window;
+        const context: Around = {
+          shows: () => (shows ??= runWithOwner(owner, () => createMemo(() => of()?.shows(self) ?? true)))(),
+          opened: () => of()?.opened() ?? true,
+          keeps: () => of()?.keeps() ?? true,
+          moving: () => of()?.moving() ?? false,
+          turn: () => of()?.turn(self) ?? 0,
+          widest: () => of()?.widest() ?? 0,
+          widen: (count) => of()?.widen(count),
+          lists: self.lists,
+          holds: (count) => void (self.cards = Math.max(self.cards, count)),
+          park: (boxes) => void setParks((other) => [...other, boxes]),
+        };
+        const [parks, setParks] = createSignal<readonly (() => readonly Element[])[]>([], { ownedWrite: true });
+        // Disabled, so no focus, key or pointer finds what it holds. There as soon as a list may need it: boxes that
+        // left their list before it was made would be off the stage meanwhile, where a renderer frees them.
+        const holding = createMemo(() => parks().length > 0);
+        self.element = (
+          <Box
+            ref={(node: HostNode) => (self.node = node)}
+            direction={vertical ? "column" : "row"}
+            onLayout={(box) => {
+              const size = lengthIn(vertical, box);
+              if (size <= 0) return;
+              self.size = size;
+              untrack(of)?.sized(self);
+            }}
+          >
+            <AroundContext value={context}>
+              {untrack(() =>
+                props.children(
+                  () => (read(), item().item),
+                  () => (read(), index()),
+                ),
+              )}
+            </AroundContext>
+            {holding() && (
+              <Focusable disabled width={0} height={0} alpha={0} clip>
+                {parks().map((boxes) => boxes())}
+              </Focusable>
+            )}
+          </Box>
+        );
+        return self;
+      }),
+    ),
+  );
+}
+
+/**
+ * A small list makes all its items at once, as a List: the window, whose code a slow TV first has to read, would cost
+ * more than the few items it leaves out. When its items change it takes the window, which goes on with the
+ * contents made, on the stage where they are. A list in one that has a window has one too.
+ */
+function MarginList<T>(props: MarginListProps<T>): Element {
+  const around = useContext(AroundContext);
+  const owner = getOwner();
+  const vertical = untrack(() => props.orientation === "vertical");
+  const [windowed, setWindowed] = createSignal<Window<T> | undefined>(undefined, { ownedWrite: true });
+  const shared: Shared<T> = { owner, vertical, once: untrack(() => props.reuse) === false, window: () => windowed() ?? shared.made };
+  // A page's rows cost more to make ahead than a row's cards.
+  const small = untrack(() => (!around || (!vertical && around.keeps()) ? props.displaySize + (vertical ? (props.bufferSize ?? 2) : props.displaySize) : 0));
+  // A page that goes ends its pause, and lets the next one make its own.
+  if (!around)
+    onCleanup(() => {
+      clearTimeout(busy);
+      busy = undefined;
+      microtask(() => next());
+    });
+  // The contents made, those past the list's end for when it is given a longer row's items: out of sight.
+  let made: Content<T>[] = [];
+  let count = 0;
+  let at: number | undefined;
+  let parked: Accessor<readonly Element[]> = () => NONE;
+  const parks = small > 0 && !!around;
+  if (parks) around.park(() => parked());
+  const elements = createMemo<Element>(() => {
+    if (!shared.made) {
+      const items = itemsOf(props);
+      const shown = made.slice(0, count);
+      const same = items.length === count && shown.every((content, i) => content.item === items[i]);
+      // Other items altogether (a row given another row's) go to the contents there are, by place.
+      if (same || (items.length <= small && !(count && shared.once) && !shown.some((content) => items.includes(content.item)))) {
+        if (!same)
+          untrack(() => {
+            count = items.length;
+            if (!parks) for (const content of made.splice(count)) content.dispose();
+            items.forEach((item, i) => (made[i] ? made[i].give(item, i) : made.push(makeContent(props, shared, item, i))));
+            around?.holds(made.length);
+          });
+        return made.slice(0, count).map((content) => content.element);
+      }
+      for (const content of made.splice(count)) content.dispose();
+      const window = runWithOwner(owner, () => untrack(() => windowOf(props, shared, made)));
+      // What a small list made asks it from now on.
+      if (made.length) setWindowed(() => window);
+    }
+    return shared.made!.elements();
+  });
+  // Out of the same change as the list's own: a box that left the list and came here an update later would be freed.
+  if (parks) parked = createMemo(() => (elements(), made.length > count ? made.slice(count).map((content) => content.element) : NONE));
+  const rest = omit(props, "each", "children", "displaySize", "bufferSize", "scrollIndex", "reuse", "onEndReached", "onEndReachedThreshold", "onSelectedChange", "platform", "ref") as ListProps;
+  return (
+    <HostList
+      {...rest}
+      ref={(node: HostNode) => {
+        shared.list = node;
+        if (vertical) columns.add(node);
+        if (typeof props.ref === "function") (props.ref as (node: HostNode) => void)(node);
+      }}
+      onSelectedChange={(index) => {
+        if (shared.made) shared.made.hold(index);
+        else if (at !== undefined && at !== index) touch();
+        at = index;
+        props.onSelectedChange?.(index);
+        if (untrack(() => itemsOf(props)).length - 1 - index <= (props.onEndReachedThreshold ?? 0)) props.onEndReached?.();
+      }}
+    >
+      {elements()}
+    </HostList>
+  );
+}
+
+/** The window over a list's items: it goes on with the contents `made` by a small list that grew. */
+function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonly Content<T>[]): Window<T> {
   const host = useHost();
   const viewport = useViewport();
   const active = useActiveNode();
-  const owner = getOwner();
+  const { owner, vertical } = shared;
   const around = useContext(AroundContext);
-  const vertical = untrack(() => props.orientation === "vertical");
   const direction = vertical ? "column" : "row";
-  const lengthOf = (box: Partial<HostLayout>) => (vertical ? box.height : box.width) ?? 0;
-  const items = () => (props.each || []) as readonly T[];
+  const lengthOf = (box: Partial<HostLayout>) => lengthIn(vertical, box);
+  const items = () => itemsOf(props);
   // An item not made yet is as long as the first one made; before that, its share of the view.
   const [common, setCommon] = createSignal(0, { ownedWrite: true });
   // Once two differ, a list measures them all, so its end is where a List's is, for the wheel too.
@@ -202,17 +419,15 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   let all: Place<T>[] = [];
   // The item that holds the focus, or held it last: made whatever shows, also when items come before it.
   const [held, setHeld] = createSignal<Place<T> | undefined>(undefined, { ownedWrite: true });
-  // Whether contents are made anew for each item: `reuse={false}`, or `children` read an item once.
-  let once = untrack(() => props.reuse) === false;
   const options: Parameters<typeof useRowWindow>[0] = {
     count: () => items().length,
     sizeOf: (i) => untrack(() => all[i]?.length()) ?? guess(),
     // None before the first items are laid out: the first frame waits for no item that does not show.
     buffer: () => (props.bufferSize ?? 2) * common(),
     orientation: vertical ? "vertical" : "horizontal",
-    first: untrack(() => props.selected),
+    first: untrack(() => (shared.list && host.listState?.(shared.list)?.selected) ?? props.selected),
     get reused() {
-      return !once;
+      return !shared.once;
     },
   };
   // Whether every item has its content (a page of few rows, once made): where they show changes nothing then, and is not read.
@@ -223,7 +438,8 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
       // Up and Down scroll the page around every row, which moves no card along its row: a row hears of its own list alone.
       const lists = around && !vertical ? scrolled?.filter((list) => !columns.has(list)) : scrolled;
       if (lists && !lists.length) return;
-      if (whole) unread = () => heard(lists);
+      // A row still being made is told when it comes to show.
+      if (whole && !waiters.size) unread = () => heard(lists);
       else heard(lists);
     });
   const near = host.onScroll ? withHost({ ...host, onScroll: listen }, () => useRowWindow(options)) : useRowWindow(options);
@@ -235,7 +451,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   const moving = createMemo(() => near.moving() || pressed() || !!around?.moving());
   const paused = () => !!around?.moving();
   // Nothing is made ahead before the first frame is drawn.
-  const [opened, setOpened] = createSignal(false, { ownedWrite: true });
+  const [opened, setOpened] = createSignal(!!around?.opened(), { ownedWrite: true });
   let opening: ReturnType<typeof setTimeout> | undefined;
   const waitFrames = (count: number, then: () => void) => {
     const stop = (host.frames ?? animationFrames)(() => {
@@ -245,7 +461,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     });
     return stop;
   };
-  onCleanup(waitFrames(0, () => (opening = setTimeout(() => setOpened(true)))));
+  if (!untrack(opened)) onCleanup(waitFrames(1, () => (opening = setTimeout(() => setOpened(true)))));
   onCleanup(() => clearTimeout(opening));
   // How far an item is from the focus, those the focus moves away from after all others.
   const turnOf = (i: number) => {
@@ -254,7 +470,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   };
   // Items are given others' contents only where there are more of them than keep their own.
   const [widest, setWidest] = createSignal(0, { ownedWrite: true });
-  const shares = createMemo(() => !once && items().length > KEPT);
+  const shares = createMemo(() => !shared.once && items().length > KEPT);
   const inView = () => !around || around.shows();
   const takesFocus = (node: HostNode) => (props.platform.takesFocus ?? host.hasFocusable ?? (() => true))(node);
   // Which way the focus last moved: it goes on that way past an item that turns out to take none.
@@ -263,6 +479,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     if (!place) return;
     const from = untrack(held);
     if (from && from !== place) {
+      touch();
       step = place.at < from.at ? -1 : 1;
       setPressed(true);
       clearTimeout(released);
@@ -273,23 +490,28 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   };
   const root = <R,>(make: (dispose: () => void) => R): R => runWithOwner(owner, () => createRoot((dispose) => untrack(() => make(dispose))));
 
-  const makePlace = (item: T, i: number): Place<T> =>
+  const makePlace = (item: T, i: number, had?: Content<T>): Place<T> =>
     root((dispose) => {
       const [at, setAt] = createSignal(i, { ownedWrite: true });
-      const [own, setOwn] = createSignal(0, { ownedWrite: true });
-      const [content, setContent] = createSignal<Content<T> | undefined>(undefined, { ownedWrite: true });
-      const [ready, setReady] = createSignal(false, { ownedWrite: true });
+      const [own, setOwn] = createSignal(had?.size ?? 0, { ownedWrite: true });
+      const [content, setContent] = createSignal<Content<T> | undefined>(had, { ownedWrite: true });
+      const [ready, setReady] = createSignal(!!had, { ownedWrite: true });
       const length = () => own() || guess();
-      const self: Place<T> = { item, at: i, setAt, length, setLength: setOwn, hasLength: () => untrack(own) > 0, show: (c) => setContent(() => c), ready: false, setReady, element: undefined, dispose };
-      const windowed = near.place(at);
-      self.element = (
+      const self: Place<T> = { item, at: i, setAt, length, setLength: setOwn, hasLength: () => untrack(own) > 0, content: had, show: (c) => setContent(() => c), ready: !!had, setReady, element: undefined, dispose };
+      /** The ref of the place's box. */
+      const boxed = () => {
+        const windowed = near.place(at);
+        let box: HostNode | undefined;
+        onCleanup(() => box && boxes.get(box) === self && boxes.delete(box));
+        return (node: HostNode) => {
+          boxes.set((self.box = box = node), self);
+          windowed(node);
+          props.platform.box?.(node);
+        };
+      };
+      const wrapped = (enter = boxed()) => (
         <Box
-          ref={(node: HostNode) => {
-            self.box = node;
-            boxes.set(node, self);
-            windowed(node);
-            props.platform.box?.(node);
-          }}
+          ref={(node: HostNode) => enter(node)}
           direction={direction}
           width={vertical ? undefined : length()}
           height={vertical ? length() : undefined}
@@ -311,76 +533,36 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
           {content()?.element}
         </Box>
       );
-      onCleanup(() => self.box && boxes.delete(self.box));
+      // An item made with its place is its own box, one node more than in a List, until its contents go to another
+      // item: then the place gets a box that stays, with a stand-in.
+      const mine = getOwner();
+      let first: Content<T> | undefined;
+      let box: Element | undefined;
+      self.element = createMemo(
+        () => {
+          if (box) return box;
+          content();
+          // The signal has what was shown a flush ago.
+          const now = self.content;
+          if (!now?.node || (first && first !== now)) return (box = runWithOwner(mine, () => untrack(() => wrapped())));
+          if (!first) boxed()((first = now).node!);
+          return now.element;
+        },
+        { lazy: true },
+      ) as unknown as Element;
       return self;
     });
 
-  const makeContent = (place: Place<T>): Content<T> => {
-    return root((dispose) => {
-      const [item, setItem] = createSignal<{ item: T }>({ item: place.item }, { ownedWrite: true });
-      const [index, setIndex] = createSignal(place.at, { ownedWrite: true });
-      const self: Content<T> = {
-        item: place.item,
-        at: place.at,
-        give(it, i) {
-          if (it !== self.item) setItem({ item: (self.item = it) });
-          if (i !== self.at) setIndex((self.at = i));
-        },
-        place,
-        size: 0,
-        element: undefined,
-        lists: new Set(),
-        dispose,
-      };
-      // Read as something is made, with nothing to run again when it changes: these contents cannot be given another item.
-      const read = () => {
-        if (!once && getOwner() && !getObserver() && untrack(() => props.reuse) === undefined) once = true;
-      };
-      const [parks, setParks] = createSignal<readonly (() => readonly Element[])[]>([], { ownedWrite: true });
-      const parking = createMemo<boolean>((was) => was || parks().some((boxes) => boxes().length > 0));
-      const context: Around = {
-        shows: () => inView() && near.shows(index()),
-        moving,
-        turn: () => turnOf(self.at),
-        widest: () => (shares() ? widest() : 0),
-        widen: (count) => void (count > untrack(widest) && setWidest(count)),
-        lists: self.lists,
-        park: (boxes) => setParks((other) => [...other, boxes]),
-      };
-      self.element = (
-        <Box
-          ref={(node: HostNode) => (self.node = node)}
-          direction={direction}
-          onLayout={(box) => {
-            const size = lengthOf(box);
-            if (size <= 0) return;
-            self.size = size;
-            if (!untrack(common)) setCommon(size);
-            else if (Math.abs(size - untrack(common)) > 0.5) setVaried(true);
-            self.place.setLength(size);
-            // The lists in it have their length now.
-            if (self.place.kept?.item === self.item) back(self);
-            self.place.kept = undefined;
-          }}
-        >
-          <AroundContext value={context}>
-            {untrack(() =>
-              props.children(
-                () => (read(), item().item),
-                () => (read(), index()),
-              ),
-            )}
-          </AroundContext>
-          {/* Disabled, so no focus, key or pointer finds what it holds. */}
-          <Show when={parking()}>
-            <Focusable disabled width={0} height={0} alpha={0} clip>
-              {parks().map((boxes) => boxes())}
-            </Focusable>
-          </Show>
-        </Box>
-      );
-      return self;
-    });
+  const contentFor = (place: Place<T>): Content<T> => makeContent(props, shared, place.item, place.at, place);
+  const sized = (content: Content<T>) => {
+    const { size } = content;
+    if (!untrack(common)) setCommon(size);
+    else if (Math.abs(size - untrack(common)) > 0.5) setVaried(true);
+    const place = content.place!;
+    place.setLength(size);
+    // The lists in it have their length now.
+    if (place.kept?.item === content.item) back(content);
+    place.kept = undefined;
   };
 
   const contains = (outer: HostNode, node: HostNode | null) => {
@@ -389,7 +571,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   };
   /** Puts the lists in a content where its item's were, unless the focus is there already. */
   const back = (content: Content<T>) => {
-    if (content.node && !contains(content.node, untrack(active))) content.place.kept?.restore?.(content.node);
+    if (content.node && !contains(content.node, untrack(active))) content.place!.kept?.restore?.(content.node);
   };
   /** Hands the focus a stand-in holds on to its item. */
   const land = (place: Place<T>) => {
@@ -400,9 +582,14 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     for (let i = place.at + step; all[i]; i += step) if (all[i]!.box && takesFocus(all[i]!.box!)) return host.focus(all[i]!.box!, { instant: true });
   };
 
+  all = made.map((content, i) => (content.place = makePlace(content.item, i, content)));
+  for (const content of made) if (content.size) sized(content);
+  if (made.length) setHeld(all[options.first ?? 0]);
   // The boxes the list has no item for now, kept for when it has more again (in a content that is reused).
   let spare: Place<T>[] = [];
-  const [parked, setParked] = createSignal<readonly Element[]>([], { ownedWrite: true });
+  let parked: Accessor<readonly Element[]> = () => NONE;
+  const [spares, setSpares] = createSignal(0, { ownedWrite: true });
+  around?.park(() => parked());
   // The items' places. An item keeps its place, wherever it moves; a new item takes the place of one that
   // went, at its index when it can: a row given another row's cards keeps its boxes.
   const places = createMemo<readonly Place<T>[]>(() => {
@@ -429,7 +616,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     // The focused item's place never goes to an item elsewhere: the focus would jump there with it.
     const others = [...free].filter((place) => place !== focused).concat(spare);
     for (const i of open) list[i] ??= others.shift() ?? makePlace(now[i]!, i);
-    const keep = around && !once ? others : [];
+    const keep = around && !shared.once ? others : [];
     const gone = focused && free.has(focused) ? [focused] : [];
     if (!keep.length) gone.push(...others);
     for (const place of gone) {
@@ -441,17 +628,32 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
       place.item = now[i]!;
       if (place.at !== i) place.setAt((place.at = i));
     });
-    if (spare.length || keep.length) setParked(keep.map((place) => place.element));
     spare = keep;
     return (all = list);
   });
-  around?.park(parked);
+  // Out of the same change as the list's own boxes: one that left the list and came here an update later would be off
+  // the stage meanwhile, where a renderer frees it.
+  if (around) parked = createMemo(() => (places(), spares(), spare.length ? spare.map((place) => place.element) : NONE));
+
+  // Told before the first contents are made: the lists in them ask it.
+  shared.made = {
+    elements: () => places().map((place) => place.element) as unknown as Element,
+    hold: (index) => hold(all[index]),
+    shows: (content) => inView() && near.shows(content.index()),
+    sized,
+    opened: () => untrack(opened),
+    moving,
+    turn: (content) => turnOf(content.at),
+    keeps: () => !untrack(shares),
+    widest: () => (shares() ? widest() : 0),
+    widen: (count) => void (count > untrack(widest) && setWidest(count)),
+  };
 
   // Contents given another item since the last effect: their lists still are where the last one's were.
   const given = new Set<Content<T>>();
   const give = (content: Content<T>, place: Place<T>) => {
     if (content.item !== place.item && content.node && !given.has(content)) {
-      if (content.place !== place) content.place.kept = { item: content.item, restore: keepLists(host, content.node, plain) };
+      if (content.place !== place) content.place!.kept = { item: content.item, restore: keepLists(host, content.node, plain) };
       given.add(content);
     }
     content.place = place;
@@ -464,22 +666,21 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   const [turns, setTurns] = createSignal(0, { ownedWrite: true });
   let taken = 0;
   let waits = false;
-  let go = FIRST_GO;
   // The items given a content for their length alone, once each (an empty one tells none).
   const measured = new WeakSet<Place<T>>();
   let measuring: (() => void) | undefined;
   onCleanup(() => measuring?.());
-  // Whether what waits only takes another item, in a row that does not show yet.
+  // Whether what waits is a row that does not show yet, but may at the next key.
   let gives = false;
   // Which place has which content. Those near the view and the focus have their own item's; the others
   // keep what they had until a place needs one, the farthest first.
-  const contents = createMemo<ReadonlyMap<Place<T>, Content<T>>>((was) => {
+  const contents = createMemo<ReadonlyMap<Place<T>, Content<T>>>((was = new Map(made.map((content) => [content.place!, content]))) => {
     const list = places();
     // Every item has its content (a page of few rows): no key changes that, so none is listened to.
-    whole = !!was && !once && !around && list.every((place) => was.get(place)?.item === place.item);
+    whole = !shared.once && (!around || around.keeps()) && list.every((place) => was.get(place)?.item === place.item);
     if (whole) {
       waits = false;
-      return was!;
+      return was;
     }
     const focus = held();
     const next = new Map<Place<T>, Content<T>>();
@@ -490,24 +691,24 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     list.forEach((place, i) => {
       if (place !== focus && !near.near(i)) return;
       // While the page around moves, a row makes none ahead: its cards out of view wait for the rest.
-      if (place !== focus && untrack(paused) && !near.moving() && !near.shows(i)) return void (later ||= was?.get(place)?.item !== place.item);
+      if (place !== focus && untrack(paused) && !near.moving() && !near.shows(i)) return void (later ||= was.get(place)?.item !== place.item);
       wanted.push(place);
       lo = Math.min(lo, i);
       hi = Math.max(hi, i);
     });
     const isNear = new Set(wanted);
-    for (const [place, content] of was ?? []) {
+    for (const [place, content] of was) {
       // Its box went, and the content with it; or it is one item's alone, and that is not near or is another now.
       if (all[place.at] !== place && !spare.includes(place)) continue;
-      if (once && (!isNear.has(place) || content.item !== place.item)) {
+      if (shared.once && (!isNear.has(place) || content.item !== place.item)) {
         if (content.item === place.item && content.node) place.kept = { item: place.item, restore: keepLists(host, content.node) };
         content.dispose();
       } else next.set(place, content);
     }
     // While a key is held, the row after those is given its item in the frames before the key that shows it.
-    const ahead = !once && vertical && moving() ? list[step > 0 ? hi + 1 : lo - 1] : undefined;
+    const ahead = !shared.once && vertical && moving() ? list[step > 0 ? hi + 1 : lo - 1] : undefined;
     const away = (place: Place<T>) => (place.at < 0 ? Infinity : place.at < lo ? lo - place.at : place.at - hi);
-    const free = [...next.keys()].filter((place) => !isNear.has(place) && place !== ahead).sort((a, b) => away(b) - away(a) || 0);
+    const free = [...next.keys()].filter((place) => !isNear.has(place) && place !== ahead).sort((a, b) => (vertical ? next.get(b)!.cards - next.get(a)!.cards : 0) || away(b) - away(a) || 0);
     let missing = wanted.filter((place) => !next.has(place));
     // The focused item first, then those that show.
     const rank = (place: Place<T>) => (place === focus || near.wants(place.at) ? 0 : near.shows(place.at) ? 1 : 2);
@@ -516,29 +717,33 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     const make = (place: Place<T>, now: boolean) => {
       if (!now && allowed <= 0) return void (waits = true);
       if (!now) allowed--;
-      next.set(place, makeContent(place));
+      next.set(place, contentFor(place));
     };
+    // The cards of a row out of view, a few at a time.
+    let few = allowed * GIVES;
     waits = gives = false;
     const ready = opened();
     // What a held key goes through, those it leaves behind and the next one; at rest, all the list keeps.
-    const least = !once && vertical && ready ? near.showing() + 2 * SCROLL_LAG + 1 : 0;
+    const least = !shared.once && vertical && ready ? near.showing() + 2 * SCROLL_LAG + 1 : 0;
     if (least) reserved = Math.max(reserved, least, moving() ? 0 : KEPT);
     const full = () => next.size >= Math.min(vertical && moving() ? least : reserved, list.length);
     for (const place of missing) {
       // Nothing is used again while the list has not made what it needs.
-      const from = once || !full() ? undefined : free.shift();
+      const from = shared.once || !(full() || (vertical && moving())) ? undefined : free.shift();
       if (from) {
         next.set(place, next.get(from)!);
         next.delete(from);
-      } else make(place, rank(place) < 2);
+      } else if (rank(place) > 1) make(place, false);
+      else if (!around || near.wants(place.at) || inView() || few-- > 0) make(place, true);
+      else waits = gives = true;
     }
     most = Math.max(most, wanted.length);
     if (ahead && next.get(ahead)?.item !== ahead.item && (next.has(ahead) || free.length || !full())) {
       if (allowed > 0) {
         allowed--;
         if (!next.has(ahead)) {
-          const from = full() ? free.shift() : undefined;
-          next.set(ahead, from ? next.get(from)! : makeContent(ahead));
+          const from = full() || moving() ? free.shift() : undefined;
+          next.set(ahead, from ? next.get(from)! : contentFor(ahead));
           if (from) next.delete(from);
         }
         isNear.add(ahead);
@@ -548,7 +753,9 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     const gets = () => [...next].some(([place, content]) => content.item !== place.item && isNear.has(place));
     let left = around && gets() && !inView() && moving() ? allowed * GIVES : Infinity;
     // The items next to those, the way the focus goes first, while no key needs the frames.
-    if (!once && vertical && ready && !moving()) {
+    const rested = !vertical && !!focus && (!around || around.keeps());
+    if (rested && !shared.once && !moving() && contains(shared.list!, active())) reserved = Math.min(ALONG, list.length);
+    if (!shared.once && (vertical || rested) && ready && !moving()) {
       const fill = (i: number, by: number) => {
         for (; list[i] && !full() && !waits; i += by) if (!next.has(list[i]!)) make(list[i]!, false);
       };
@@ -557,7 +764,7 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
       fill(hi + 1, 1);
     }
     // Then the farthest content goes through the items never made, two frames each, for their lengths.
-    if (!once && vertical && ready && varied() && !moving() && !waits) {
+    if (!shared.once && vertical && ready && varied() && !moving() && !waits) {
       const blank = list.find((place) => !place.hasLength() && !next.has(place) && !measured.has(place));
       const from = blank && free.shift();
       if (from) {
@@ -570,18 +777,19 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
       }
     }
     // A short row may be given a longer one: it has as many cards as any row shows, those it has no item for parked.
-    if (around && !once && list.length) {
+    if (around && !shared.once && list.length) {
       around.widen(wanted.length);
-      reserved = around.widest();
+      around.holds(next.size);
+      reserved = Math.max(around.widest(), rested ? reserved : 0);
       if (next.size < reserved && untrack(moving)) later = true;
       while (next.size < reserved && !waits && !later) {
         if (allowed <= 0) waits = true;
         else {
           allowed--;
           const place = makePlace(list[0]!.item, -1);
-          next.set(place, makeContent(place));
+          next.set(place, contentFor(place));
           spare = [...spare, place];
-          setParked(spare.map((p) => p.element));
+          setSpares((n) => n + 1);
         }
       }
     }
@@ -611,25 +819,22 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   });
 
   const waiter: Waiter = {
-    // What waits in a row while nothing moves are its cards out of view: the other rows go first.
-    turn: () => (around ? around.turn() + (moving() ? 0 : LAST) : gives ? 0 : turnOf(all.length)),
+    // A row is made whole before the next; the cards out of view along it wait for every row.
+    turn: () => (around ? around.turn() + (gives ? 0 : LAST) : gives ? 0 : turnOf(all.length)),
     moving,
     now: () => gives,
+    frames: host.frames ?? animationFrames,
     make() {
-      const more = around || untrack(moving) ? 1 : go;
-      if (!around) go = GO;
-      setTurns((n) => n + more);
+      setTurns((n) => n + 1);
     },
   };
-  onCleanup(() => {
-    leave(waiter);
-  });
+  onCleanup(() => leave(waiter));
   createEffect(
     contents,
     () => {
       for (const content of given) {
         const { node, place } = content;
-        if (!node) continue;
+        if (!node || !place) continue;
         if (!place.hasLength() && content.size) place.setLength(content.size);
         // The lists in it start over, or go back to where they were with this item.
         if (!contains(node, untrack(active))) {
@@ -661,8 +866,8 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
   createEffect(active, (node) => {
     for (let n = node; n; n = host.parentNode?.(n) ?? null) if (boxes.has(n)) return hold(boxes.get(n));
   });
-  // Items put in front of the focused one, or taken out: the window goes along with it.
   if (!around) createEffect(moving, (on) => void (on || next()));
+  // Items put in front of the focused one, or taken out: the window goes along with it.
   createEffect(places, () => {
     if (!whole) unread = void unread?.();
     const now = untrack(held);
@@ -670,35 +875,17 @@ function MarginList<T>(props: VirtualListProps<T> & { platform: VirtualScrollMar
     else if (now) setHeld(undefined);
   });
 
-  let list: HostNode | undefined;
   if (around) {
     // The content around was given another item, and this list its items and its place.
     const read = () => {
-      const selected = (list && host.listState?.(list)?.selected) ?? 0;
+      const selected = (shared.list && host.listState?.(shared.list)?.selected) ?? 0;
       setHeld(all[selected]);
       near.focus(selected);
     };
     around.lists.add(read);
     onCleanup(() => around.lists.delete(read));
   }
-  const rest = omit(props, "each", "children", "displaySize", "bufferSize", "scrollIndex", "reuse", "onEndReached", "onEndReachedThreshold", "onSelectedChange", "platform", "ref") as ListProps;
-  return (
-    <HostList
-      {...rest}
-      ref={(node: HostNode) => {
-        list = node;
-        if (vertical) columns.add(node);
-        if (typeof props.ref === "function") (props.ref as (node: HostNode) => void)(node);
-      }}
-      onSelectedChange={(index) => {
-        hold(all[index]);
-        props.onSelectedChange?.(index);
-        if (untrack(items).length - 1 - index <= (props.onEndReachedThreshold ?? 0)) props.onEndReached?.();
-      }}
-    >
-      {places().map((p) => p.element)}
-    </HostList>
-  );
+  return shared.made!;
 }
 
 /**
