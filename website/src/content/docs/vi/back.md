@@ -28,6 +28,8 @@ Không cần nối gì: `nav.Frame` làm việc này. Không có gì chạy mỗ
 
 Nút Back của chính trình duyệt (nút bấm, cử chỉ trên điện thoại, phím tắt của nó) dời lịch sử trước khi ứng dụng nghe thấy. Khi đó frame gửi Back xuống cùng đường: nếu một lớp hay một màn hình nhận nó, router tiến lên lại, nên màn hình và URL giữ nguyên, chỉ lớp đóng lại; nếu nó tới `nav.back()`, router hiện mục mà trình duyệt đã lùi tới. Nút lùi của chuột và các phím tắt trên máy tính được nhận trước khi trình duyệt xử lý, và nếu trình duyệt vẫn lùi thì bước đó bị giữ lại trong 500 ms, nên một lần bấm là một bước.
 
+Trình duyệt lùi lịch sử chậm hơn lời gọi một chút. Back bấm lại đúng lúc đó (trên TV chậm, hay remote bị dội phím) được nhận và không làm gì: bấm nhanh hơn lịch sử thì chỉ lùi một màn hình, không bao giờ hai, và không bao giờ rời ứng dụng. Khi đang mở hộp thoại, lần bấm đầu đóng nó và lần sau mới lùi. Khi bước lùi đã tới, Back lại hoạt động như trước, nên ở màn hình đầu nó hỏi hoặc thoát. Bước nào không bao giờ tới thì sau 2 giây được bỏ qua. Ứng dụng gọi `nav.back()`, không bao giờ gọi `history.back()`, vì hàm đó không có những điều này.
+
 ### LG webOS: `disableBackHistoryAPI`
 
 Đặt `"disableBackHistoryAPI": true` trong `appinfo.json` của ứng dụng (gói webOS của CLI `tvs` đặt sẵn, trừ khi `webos.disableBackHistoryAPI` là `false`). Không có nó, webOS tự lùi lịch sử của trang khi bấm Back, cùng lúc với Back của ứng dụng: một lần bấm lùi hai bước, và ở màn hình đầu webOS không chuyển phím cho ứng dụng.
