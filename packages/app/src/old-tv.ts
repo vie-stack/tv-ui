@@ -21,14 +21,16 @@
 //   in it), loaded with `<script defer>`; an entry's top-level await (an IIFE has none) runs in an async
 //   function after its imports. An `import()` of an address known only when it runs (a library's, for a
 //   platform the TV is not) cannot be inlined, and that browser refuses the whole script for the word
-//   alone: it becomes a rejected promise.
+//   alone: it becomes a rejected promise;
+// - the app's CSS as that browser reads it (`build.cssTarget`): the minifier would write `rgba(0, 0, 0, .5)`
+//   as `#00000080` and four zero sides as `inset: 0`, which it drops.
 // The kit's own code needs none of these (`pnpm legacy`): they are for the app's libraries.
 import { transformAsync, type template as Template, type NodePath, type PluginObject, type types as t } from "@babel/core";
 import presetEnv from "@babel/preset-env";
 import type { Plugin } from "vite";
 
 export interface OldTvOptions {
-  /** The browser built for: Vite's `build.target` and Babel's. Default `"chrome53"`. */
+  /** The browser built for: Vite's `build.target`, its `build.cssTarget` unless the app sets one, and Babel's. Default `"chrome53"`. */
   target?: `chrome${number}`;
   /** One classic script instead of modules (see above). Default: for a target below Chrome 61. */
   classic?: boolean;
@@ -270,15 +272,21 @@ export function classicPage(html: string): string {
 export function oldTv(options: OldTvOptions = {}): Plugin {
   const target = options.target ?? "chrome53";
   const classic = options.classic ?? Number(target.slice("chrome".length)) < 61;
+  let ownCssTarget = false;
   return {
     name: "tv-ui:old-tv",
     apply: "build",
     enforce: "post",
-    // One script, no chunks to load as modules.
-    config: () => (classic ? { build: { modulePreload: false, rolldownOptions: { output: { format: "iife", codeSplitting: false } } } } : undefined),
-    // After the preset's own target.
+    config(config) {
+      ownCssTarget = config.build?.cssTarget != null;
+      // One script, no chunks to load as modules.
+      return classic ? { build: { modulePreload: false, rolldownOptions: { output: { format: "iife", codeSplitting: false } } } } : undefined;
+    },
+    // After the preset's own target, which Vite has given to an unset `cssTarget` by now.
     configResolved(config) {
-      (config.build as { target: unknown }).target = target;
+      const build = config.build as { target: unknown; cssTarget: unknown };
+      build.target = target;
+      if (!ownCssTarget) build.cssTarget = target;
     },
     // Compiled to JavaScript by now (a post plugin): the page's inline scripts too.
     async transform(code, id) {
