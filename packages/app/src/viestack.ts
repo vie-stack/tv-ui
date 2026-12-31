@@ -22,6 +22,7 @@ import { appRoot, setupBrowser, type BrowserOptions } from "./browser";
 import { hasTouch, startsWithPointer, stage as defaultStage, type Stage } from "./stage";
 import { touchRendererOptions } from "./touch-renderer";
 import { fontFile, type AppWeight } from "./font";
+import { ownFamily } from "./family";
 
 export { PHONE_UPLOAD_BYTES, touchRendererOptions } from "./touch-renderer";
 import { globalScope } from "@tv-ui/core";
@@ -55,7 +56,10 @@ export function vieStackDefaults(off: readonly VieStackDefault[] = [], pointer: 
 }
 
 export interface VieStackStartOptions {
-  /** The app's theme: its font family is the adapter's default. Default `darkTheme`. */
+  /**
+   * The app's theme: its font family is the adapter's default. Default `darkTheme`. The family may name
+   * what draws the letters the font lacks: `"Geist, sans-serif"`; the web font loads under the first name.
+   */
   theme?: { typography: { fontFamily: string }; colors: { background: string } };
   /** The stage to draw. Default this window's (`stage` from `@tv-ui/app`). */
   stage?: Stage;
@@ -121,17 +125,18 @@ export async function startVieStack(options: VieStackStartOptions = {}) {
   const stage = options.stage ?? defaultStage;
   const theme = options.theme ?? darkTheme;
   const family = theme.typography.fontFamily;
+  const own = ownFamily(family);
   const root = options.root ?? appRoot();
   const weights = options.weights ?? [];
-  // The regular face and each weight asked for, all at once, under the family's name: the browser
+  // The regular face and each weight asked for, all at once, under the family's own name: the browser
   // picks a face by the weight Canvas2D asks for (`fontFace`, so only a loaded one).
   const faces = [400, ...weights].map((weight) =>
-    new FontFace(family, `url(${weight === 400 ? (options.fontUrl ?? `${root}fonts/${fontFile()}.woff`) : `${root}fonts/${fontFile(weight as AppWeight)}.woff`})`, {
+    new FontFace(own, `url(${weight === 400 ? (options.fontUrl ?? `${root}fonts/${fontFile()}.woff`) : `${root}fonts/${fontFile(weight as AppWeight)}.woff`})`, {
       weight: String(weight),
     }).load(),
   );
   for (const face of await Promise.all(faces)) document.fonts.add(face);
-  for (const weight of weights) addFontFace(family, weight);
+  for (const weight of weights) for (const name of [family, own]) addFontFace(name, weight);
 
   const target = typeof options.target === "string" ? document.getElementById(options.target) : (options.target ?? document.getElementById("app"));
   const renderer: Renderer = (options.createRenderer ?? createRenderer)({

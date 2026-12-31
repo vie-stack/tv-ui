@@ -98,7 +98,7 @@ function App() {
 }
 ```
 
-Every component keeps the same theme object, and each token it reads reads the current theme: `setName("light")` recolors every node in place. Nothing is made again, so the focus, every list's scroll, an open dialog and its focus stay where they are, with no blank frame. Its parts are live too (`const c = theme.colors` still follows a switch). A token copied out of the theme at setup (`const muted = theme.colors.mutedForeground`) keeps the value it had: read tokens where you draw them, or through a function.
+Every component keeps the same theme object, and each token it reads reads the current theme: `setName("light")` recolors every node in place. Nothing is made again, so the focus, every list's scroll, an open dialog and its focus stay where they are, with no blank frame. All colors change in the same frame, also those with a transition of their own. Its parts are live too (`const c = theme.colors` still follows a switch). A token copied out of the theme at setup (`const muted = theme.colors.mutedForeground`) keeps the value it had: read tokens where you draw them, or through a function.
 
 Never switch a theme by drawing the app again (a `<Show keyed>` or a remount around it): that loses the focus, the scroll and every open dialog. The language is switched in place the same way: see [Languages and themes at runtime](/docs/languages).
 
@@ -124,6 +124,8 @@ Both themes share everything except colors.
 | `focus.pressAlpha` | not set: a pressed control keeps its alpha. Set it (keep it well above the disabled 0.4) to fade the whole control too while a finger presses it. |
 | `colors.pressed` | not set: the press tints toward the foreground or the background, as the hover does. Set it for a press color of the app's own (a dark overlay in a light theme, for one); a focused control keeps its focus fill. |
 | `borderWidth` | not set: frames (fields, menus, popovers, dialogs, sheets, outlines) are 2 pixels and a focused field draws the focus ring. The desktop themes set 1: frames are hairlines, and a focused field only turns its border `colors.ring`, so focus and hover never thicken a border or add a second one. |
+| `fieldHeight` | not set: a one-line field's frame (Input, Number Input, Select) is its text line with `spacing.xs` above and below. Set, the frame is at least this tall, its text in the middle, so an app gives all its fields one height (the height of the buttons beside them, say). A multi-line Input has the same room above its first line and below its last. |
+| `fieldInset` | not set: an Input's text starts `spacing.sm` in from its frame (`spacing.md` for a `lg` one) and ends as far before the other side. Set, it is this far on both sides, for one-line and multi-line Inputs alike. A Number Input's buttons stay where they are. |
 | `caret` | not set: a caret blinks 500 ms per phase. Set `caret: { blink: false }` for a steady caret in every [Input](/components/input#caret-blink). `caret.width` (default 3) and `caret.color` (default `colors.ring`) style it; the desktop themes set a 1-pixel caret in `colors.foreground`. |
 
 | Color | `darkTheme` | `lightTheme` |

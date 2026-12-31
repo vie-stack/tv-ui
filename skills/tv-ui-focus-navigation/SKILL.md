@@ -189,7 +189,8 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
     `passiveNodes`. Spec "overlay: a layer whose
     opener is gone or hidden as it closes…" in `test/features.tsx`.
 - The focus is never lost (`keepFocus`, `packages/app/src/focus-keeper.ts`, on in `AppFrame` and
-  `nav.Frame`, `keepFocus={false}` turns it off): it keeps the path of the focused node; when
+  `nav.Frame`, `keepFocus={false}` turns it off): it keeps the path of the focused node (read as the
+  focus changes, before a screen opened by the same press takes the button off the stage); when
   `activeNode()` turns null and stays so for `FOCUS_GRACE` (250 ms), or a key comes while nothing has
   the focus (a window capture listener, before the adapter's: under adapter-solidtv a node taken off the
   stage reads as null only when asked), the focus goes to `focusFallback` of that path. That key does
@@ -486,6 +487,11 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   `overscroll` on, the pull takes a page's top first (`pullHooks.take` under adapter-solidtv, an earlier
   pointer layer under adapter-viestack) and overscroll keeps its end. Specs `pull to refresh:` in
   `test/features.tsx`; state machine in `packages/core/src/pull-to-refresh/pull-to-refresh.test.ts`.
+- A swipe row (`SwipeRow`, `@tv-ui/base/swipe-row`, styled `@tv-ui/component/swipe-row`) takes its own press: a mostly
+  sideways drag moves it aside over an action, a mostly vertical one is the list's. The keys do the same: Right opens
+  it with the focus on the action, Left and Back close it and give the row the focus, Delete does the action. One row
+  is open at a time; a press elsewhere, a scroll or the focus leaving closes it. Specs `swipe row:` in
+  `test/features.tsx`.
 - The hover look: under a theme and once `usePointer` runs (it sets the look, so an app without a
   pointer carries none of its code), base `Focusable` adds to a style sheet without its own `$hover` the
   theme's `focus.hover`, else core's `hoverFill`: the background changes alone, the fill (`color`) tinted
@@ -622,7 +628,9 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   every list whose items reach past where it shows, with a bar or without one (a row of chips, a
   tab row): a list with no bar moves through `scroll.scrollTo` (`ownArea` in each adapter's
   `drag-scroll.ts`), and a bar with `drag` (`scrollBar({ drag: true })`, `{ snap: true }` to settle on
-  an item) routes its list's drag through the bar instead. A press that
+  an item) routes its list's drag through the bar instead. A list whole in its own box, inside another
+  along its axis with no clip box between (a card's rows in a page), is the outer's to scroll for the
+  pointer, whatever its `scroll` (`carried` in each adapter's `scroll.ts`). A press that
   moves more than 6 stage pixels (`DRAG_THRESHOLD`) is a drag: it stops the mouse moves and the
   click from reaching hover and press, so it presses nothing and moves no focus; a smaller move still
   clicks. Every drag move, the glide after it (`inertia` in `packages/core/src/scroll-bar/drag.ts`:

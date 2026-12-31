@@ -12,7 +12,7 @@ import { heldAt, inTopLayer } from "./layer";
 import { listHooks } from "./list-hooks";
 import { animationFrames, prefersReducedMotion } from "./motion";
 import { reveal, restingOffset, settleFocus } from "./reveal";
-import { absOf, axisOf, contentOf, listView, orientationOf, restOf, scrolled, type ListNode } from "./view";
+import { absOf, axisOf, contentOf, isList, listView, orientationOf, restOf, scrolled, sizeOf, type ListNode } from "./view";
 import { pressHooks } from "./press-hooks";
 
 /** Wheel events this close together (in milliseconds) are one gesture. */
@@ -20,6 +20,17 @@ const GESTURE = 150;
 
 export const ratio = () => Config.rendererOptions?.deviceLogicalPixelRatio || 1;
 export { listView };
+
+/**
+ * Whether a list whose own box holds all its rows lies in another along its axis, with no box between the two that clips:
+ * what cuts it is the outer list's end, so the pointer scrolls that one, never the inner under it.
+ */
+function carried(list: ElementNode, o: Orientation): boolean {
+  const own = (list[sizeOf(o)] as number) || 0;
+  if (list.children.some((c) => c instanceof ElementNode && ((c[axisOf(o)] as number) || 0) + ((c[sizeOf(o)] as number) || 0) > own + 0.5)) return false;
+  for (let p = list.parent; p && !p.clipping; p = p.parent) if (isList(p) && orientationOf(p) === o) return true;
+  return false;
+}
 
 /**
  * A list's metrics now: the animated position, against where it rests. The viewport is the part
@@ -41,6 +52,7 @@ export function scrollMetrics(node: ElementNode, o: Orientation): HostScrollMetr
   let content = contentOf(list, o) - past;
   if (content > viewport) content = row ? Math.max(content + row.trail, row.reach) : content + view.trail;
   const offset = restOf(list, o) - position;
+  if (content > viewport && Math.abs(offset) < 0.5 && carried(list, o)) return { content: viewport, viewport, offset };
   // Never where the overscroll's rubber band holds it: each pull would move its end out.
   if (past > 0 && !listHooks.overscrolled?.(list)) content = Math.max(content, viewport + offset);
   return { content, viewport, offset };

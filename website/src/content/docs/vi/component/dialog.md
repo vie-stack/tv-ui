@@ -295,6 +295,26 @@ Dialog mờ dần vào và lớn dần từ 96% tới kích thước của nó t
 
 Khi người dùng muốn giảm chuyển động (cài đặt của nền tảng, hoặc theme có `motion.reduced`), mọi kiểu xuất hiện chỉ còn mờ dần: không gì di chuyển hay lớn dần. Trên TV chậm, hãy truyền một theme có `motion.duration` bằng `0` để dialog hiện ngay.
 
+### Khoảng trống dưới tiêu đề
+
+Phần nội dung cao hơn chỗ của nó cuộn lên đến sát mép tiêu đề. Truyền `headerFade={headerFade()}`, từ `@tv-ui/component/dialog/header-fade`, thì nội dung mờ dần ở ngay dưới tiêu đề, nên không gì đến sát tiêu đề khi cuộn. Phần mờ hiện dần theo những pixel cuộn đầu tiên: ở đầu trang nội dung đứng đúng chỗ cũ, không có khoảng trống thứ hai, không gì bị nhạt đi, và nội dung vừa chỗ thì không vẽ thêm gì. Nút mà phím di chuyển đến dừng ở ngoài phần mờ. `height` là chiều dài phần mờ (mặc định `spacing.lg + spacing.sm` của theme, 28 pixel CSS trên điện thoại), `gap` là phần nó lấy của khoảng cách dưới phần đầu (mặc định `spacing.sm`, nhiều nhất bằng khoảng cách đó), `color` là màu của bảng khi nó không phải `colors.surface`. `AlertDialog` và `Sheet` cũng nhận prop này. Đây là một module riêng: dialog không dùng nó thì không mang theo nó:
+
+<tv-preview name="component/dialog/headerGap"></tv-preview>
+
+```tsx
+import { headerFade } from "@tv-ui/component/dialog/header-fade";
+
+<Dialog
+  title="Settings"
+  headerFade={headerFade()}
+  trigger={(d) => <Button onPress={d.open}>Settings</Button>}
+>
+  <SettingsRows />
+</Dialog>;
+```
+
+`Fade`, từ cùng module, là phần mờ đó cho một trang của bạn cuộn dưới một thanh: đặt nó lên cạnh của trang (`edge="bottom"` cho cạnh dưới), `color` là màu nền của trang và `past` là trang đã cuộn quá cạnh đó bao xa.
+
 ### Đổi chiều cao
 
 Truyền `resize={dialogResize()}`, từ `@tv-ui/component/dialog/resize`, và khi nội dung lớn lên hay nhỏ đi lúc đang mở (một công tắc hiện thêm, một tab có các ô khác, một thông báo xuất hiện hay biến mất), bảng đổi dần sang chiều cao mới theo `motion` của theme (200 ms, ease-out) thay vì nhảy: dialog ở giữa lớn và nhỏ từ tâm của nó, dialog neo ở đáy nhờ kéo để đóng thì từ cạnh dưới của stage. Bảng cắt nội dung trong lúc đổi, nên không gì hiện ra ngoài nó, và mỗi khung hình chỉ bảng được dàn lại, không bao giờ là ứng dụng phía sau. Khi giảm chuyển động, với `animated={false}` hoặc một `height` cố định, nó nhận chiều cao mới ngay. Đây là một module riêng: dialog không dùng nó thì không mang theo nó (`dialogResize({ motion })` dùng một chuyển động khác):
@@ -351,6 +371,8 @@ import { dragToClose } from "@tv-ui/component/dialog/drag";
 | `color` | `Color` | `colors.border` | Màu của pill. |
 | `focusColor` | `Color` | màu nền focus | Màu của pill khi dải của nó có focus. |
 | `pill` | `{ width?: number; height?: number; radius?: number }` | `9 × spacing.xs` × `spacing.xs` (`36×4` desktop, `72×8` TV/điện thoại); `radius` bằng nửa chiều cao, tối đa `radius.full` của theme | Kích thước và bán kính góc của pill theo pixel stage: theme có góc vuông (`radius.full` bằng 0) cho pill vuông. |
+| `elastic` | `boolean` | `false` | Lớp phủ mờ dần theo tấm khi kéo xuống và đậm lại theo nó, và tấm gắn ở đáy nhích lên được một chút, như các tấm của điện thoại. Không có nó, lớp phủ giữ nguyên tới khi hộp thoại đóng. |
+| `onScrim` | `(left: number, motion: Motion) => void` | | Khi có `elastic`: cho biết lớp phủ còn bao nhiêu (1 đến 0) khi việc kéo làm nó đổi, để app tự làm tối phần của mình. |
 
 Khi có chuột mà không có màn hình cảm ứng (ở đây là `touch: false, pointer: true`, để nó hiện trên mọi màn hình):
 
@@ -370,7 +392,7 @@ Phần kéo là một module riêng: ứng dụng không import `@tv-ui/componen
 
 ### Tiêu đề căn giữa
 
-`titleAlign="center"` căn giữa tiêu đề và mô tả theo toàn bộ chiều rộng phần đầu, từng dòng một, nên mô tả dài xuống thành các dòng căn giữa (khi có `closeButton` mà không có `icon`, một khoảng đệm tương ứng ở bên trái cân bằng với nút ×). Nó đi cùng `drag={dragToClose()}` rất gọn gàng:
+`titleAlign="center"` căn giữa tiêu đề và mô tả theo toàn bộ chiều rộng phần đầu, từng dòng một, nên mô tả dài xuống thành các dòng căn giữa (khi có `closeButton` mà không có `icon`, một khoảng đệm tương ứng ở bên trái tiêu đề cân bằng với nút ×; mô tả nằm dưới cả hai). Nó đi cùng `drag={dragToClose()}` rất gọn gàng:
 
 <tv-preview name="component/dialog/centeredTitle"></tv-preview>
 
@@ -412,8 +434,9 @@ Mọi prop của [Dialog base](/base/dialog#props) đều được nhận (`open
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `title` | `string` | | Tiêu đề, theo cỡ chữ `lg` và độ đậm tiêu đề của theme (`typography.weight.title`, 600 trong các theme của bộ kit, khi ứng dụng đã tải mặt chữ đó); cũng được đọc lên. Tiêu đề dài xuống dòng trong phần chỗ biểu tượng và nút × chừa lại, không bao giờ nằm dưới nút ×. |
-| `description` | `string` | | Văn bản dưới tiêu đề, màu nhạt; cũng được đọc lên. |
+| `description` | `string` | | Văn bản dưới tiêu đề, màu nhạt, rộng hết phần trong của khung (chỉ tiêu đề chừa chỗ cho nút ×); cũng được đọc lên. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Vị trí của tiêu đề và mô tả ở phần đầu; `"center"` căn giữa chúng theo toàn bộ chiều rộng phần đầu. |
+| `headerFade` | `HeaderFade` | | Làm mờ dần nội dung cuộn ở ngay dưới phần đầu: `headerFade()` từ `@tv-ui/component/dialog/header-fade` (xem [Khoảng trống dưới tiêu đề](#khoảng-trống-dưới-tiêu-đề)). Chỉ đọc một lần. |
 | `icon` | `Element` | | Trước tiêu đề. |
 | `children` | `Element` | | Phần thân. |
 | `footer` | `Element` | | Các nút ở dưới cùng, trong một hàng mà phím mũi tên đi qua được. |

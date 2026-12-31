@@ -28,6 +28,7 @@ const GESTURE = 150;
 export function scrollMetrics(k: VieStackInternal, list: Node): HostScrollMetrics {
   const g = (k.ownGeometry ?? k.geometry)(list);
   const offset = k.position(list);
+  if (carried(list, g.length) && Math.abs(offset) < 0.5) return { content: g.length, viewport: g.length, offset };
   const viewport = g.cut ? g.end - g.origin : g.view;
   let content = g.cut ? g.length + g.trail : Math.max(g.length, g.view);
   if (g.length > viewport) content = Math.max(content, rowReach(list, g));
@@ -36,6 +37,20 @@ export function scrollMetrics(k: VieStackInternal, list: Node): HostScrollMetric
   // rubber band holds it: that is no place the keys took it, and each pull would move its end out.
   if (k.ownGeometry && offset > g.max && !k.overscrolled?.(list) && k.geometry(list).max > g.max) content = Math.max(content, viewport + offset);
   return { content, viewport, offset };
+}
+
+/**
+ * Whether a list whose own box holds all its rows lies in another along its axis, with no box between the two that clips:
+ * what cuts it is the outer list's end, so the pointer scrolls that one, never the inner under it.
+ */
+function carried(list: Node, length: number): boolean {
+  const v = metas.get(list)?.vertical;
+  if (length > (v ? list._h : list._w) + 0.5) return false;
+  for (let p = list.parent; p && !p._clip; p = p.parent) {
+    const m = metas.get(p);
+    if (m?.content && m.vertical === v) return true;
+  }
+  return false;
 }
 
 /**

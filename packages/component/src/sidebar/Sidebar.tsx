@@ -1,9 +1,8 @@
-import { focusFill, focusFills, focusRing, noRing } from "@tv-ui/core";
+import { focusFill, focusFills, focusRing, noRing, withAlpha } from "@tv-ui/core";
 import { omit } from "solid-js";
 import { chevronDown, chevronRight } from "@tv-ui/core/icons";
 import { Icon } from "../icon";
 import { Sidebar as BaseSidebar, type BoxStyleSheet, type OmitProps, type SidebarItemState, type SidebarProps as BaseSidebarProps } from "@tv-ui/base";
-import type { Color } from "@tv-ui/core";
 import { useTheme } from "../theme";
 
 export type { SidebarGroup, SidebarItem, SidebarItemState, SidebarSlotContext, TreeWords } from "@tv-ui/base";
@@ -21,8 +20,6 @@ export interface SidebarProps
   focusStyle?: "fill" | "ring";
 }
 
-const CLEAR: Color = "#00000000";
-
 /**
  * A styled side navigation on a `surface` panel: the current page marked with a `primary` bar and
  * bold text color, the focused item in the theme's focus fill (or on a `muted` fill with the theme's
@@ -36,7 +33,7 @@ export function Sidebar(props: SidebarProps) {
   const fills = () => focusFills(theme, props.focusStyle);
   const itemStyle = (s: SidebarItemState): BoxStyleSheet => ({
     width: (s.collapsed ? (props.collapsedWidth ?? 96) : (props.width ?? 360)) - 2 * theme.spacing.xs,
-    color: s.active ? c.secondary : CLEAR,
+    color: s.active ? c.secondary : withAlpha(c.secondary, 0),
     radius: theme.radius.md,
     alpha: 1,
     border: noRing(theme),

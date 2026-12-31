@@ -147,7 +147,7 @@ Every [Focusable](/base/host#focusable) prop except `children`, `onPress`, `onKe
 | `match` | `(option, query) => boolean` | | Whether an option matches a search. Default: its label or description contains the query, case and accents ignored. |
 | `emptyText` | `string` | `"No results"` | Shown when a search finds nothing. |
 | `menuWidth` | `number` | the field's | The menu's width. |
-| `maxVisible` | `number` | `6` | Options shown at once; the rest scroll (keys, wheel, scroll bar, drag, swipe: see below). |
+| `maxVisible` | `number` | `6` | Options shown at once; the rest scroll (keys, wheel, scroll bar, drag, swipe: see below). `6.5` shows half of the next one too, a sign that there are more where the scroll bar shows only while it scrolls (a phone). |
 | `scrollBar` | `ScrollBarFeature` | the app's | The scroll bar beside the options while there are more than `maxVisible`: `scrollBar()` from `@tv-ui/component/scroll-bar`. Default the `bar` of the nearest `ScrollBarProvider` (none on a TV). It is drawn in the menu's padding at its right edge, inside the border, never over an option. |
 | `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Where the menu opens: `auto` opens below, or above when there is no room below. With too little room on both sides it takes the larger one and is made shorter; its options scroll. |
 | `stageHeight` | `number` | the stage's | The height the menu has to fit in. |
@@ -160,7 +160,7 @@ Every [Focusable](/base/host#focusable) prop except `children`, `onPress`, `onKe
 | `width`, `height` | `number` | `400`, `itemHeight` | The field's size. |
 | `labelPress` | `(handlers: SelectLabelPress) => void` | | Gets `onPointerDown` and `onPress`: spread them on a `Focusable` of your own (the field's label) and a click or a tap on it opens or closes the menu as one on the field does. Read once. |
 
-`SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, headings, descriptions), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, between the field and the menu).
+`SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, headings, descriptions), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, between the field and the menu). The field takes the same inset, so its text starts where the options' text does and its chevron ends as far from the edge as the text starts, over the end of the chosen option's mark.
 
 A value or an option too long for its box keeps to one line, cut with an ellipsis (`maxLines={1}`): the field's value before the chevron, an option's label and description before the selected mark. The field and the option still announce the whole label. A `renderValue` or `renderItem` of your own sizes its text itself.
 

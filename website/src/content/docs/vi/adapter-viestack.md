@@ -145,6 +145,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | `focusVisible` | `@tv-ui/adapter-solidtv/focus-visible` | `@tv-ui/adapter-viestack/focus-visible` |
 | `fixedFocus`, `onFocusPlace`, `slideMask` (một focus mask) | `@tv-ui/adapter-solidtv/fixed-focus` | `@tv-ui/adapter-viestack/fixed-focus` |
 | `truncate` (cắt chữ sau mọi ký tự còn vừa) | `@tv-ui/adapter-solidtv/truncate` | `@tv-ui/adapter-viestack/truncate` |
+| `lineBreaks` (tiếng Trung, Nhật và Thái xuống dòng dù không có dấu cách) | `@tv-ui/adapter-solidtv/line-breaks` | `@tv-ui/adapter-viestack/line-breaks` |
 | `textSkeleton` (các thanh ở chỗ của chữ chưa được vẽ: [Khung chờ cho chữ](/docs/text-skeleton)) | `@tv-ui/adapter-solidtv/text-skeleton`: khi phông đang tải | `@tv-ui/adapter-viestack/text-skeleton`: khi các dòng chờ được vẽ |
 | `scrollPastEnd` (focus cố định đến mục cuối) | `@tv-ui/adapter-solidtv/scroll-past-end` | `@tv-ui/adapter-viestack/scroll-past-end` |
 | `scrollMargin` (khoảng chừa quanh hàng có focus) | `@tv-ui/adapter-solidtv/scroll-margin` | `@tv-ui/adapter-viestack/scroll-margin` |

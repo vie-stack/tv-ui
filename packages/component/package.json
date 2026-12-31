@@ -34,6 +34,14 @@
       "types": "./dist/context-menu/index.d.ts",
       "import": "./dist/context-menu/index.js"
     },
+    "./swipe-pad": {
+      "types": "./dist/swipe-pad/index.d.ts",
+      "import": "./dist/swipe-pad/index.js"
+    },
+    "./swipe-row": {
+      "types": "./dist/swipe-row/index.d.ts",
+      "import": "./dist/swipe-row/index.js"
+    },
     "./ad-slot": {
       "types": "./dist/ad-slot/index.d.ts",
       "import": "./dist/ad-slot/index.js"
@@ -41,6 +49,10 @@
     "./dialog/drag": {
       "types": "./dist/dialog/drag/index.d.ts",
       "import": "./dist/dialog/drag/index.js"
+    },
+    "./dialog/header-fade": {
+      "types": "./dist/dialog/header-fade/index.d.ts",
+      "import": "./dist/dialog/header-fade/index.js"
     },
     "./dialog/resize": {
       "types": "./dist/dialog/resize/index.d.ts",

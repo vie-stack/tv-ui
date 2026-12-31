@@ -65,10 +65,12 @@ function relayoutOnResize(props: BoxProps): (node: ElementNode) => void {
   }
   createRenderEffect(
     () => `${props.width ?? props.style?.width},${props.height ?? props.style?.height}`,
-    (_, previous) => {
+    (size, previous) => {
       if (previous === undefined) return;
       // After the node has taken its new size (the props effects run in this same flush).
       microtask(() => {
+        // A size that goes back to none is the children's again.
+        if (size.includes("u") && node?.rendered && node.requiresLayout()) node.updateLayout();
         const parent = node?.parent;
         if (parent && parent.rendered && parent.requiresLayout()) parent.updateLayout();
       });

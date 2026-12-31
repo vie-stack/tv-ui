@@ -57,6 +57,20 @@ const choose = (lang: "en" | "vi") => i18n.setLang(lang);
 
 Read `t()` where the text is drawn. A string copied into a `const` at setup (`const label = t("play")`) keeps the language it had; write `() => t("play")` or put the call in the JSX.
 
+## Chinese, Japanese and Thai: `lineBreaks`
+
+These languages write no space between words, and a renderer breaks a line only at a space, so a whole sentence stays on one line and is cut. The opt-in `lineBreaks` extension wraps it: Chinese and Japanese between characters (never with a closing mark or a small kana at the start of a line), Thai, Lao, Khmer and Burmese between words, which the browser's own dictionary finds (`Intl.Segmenter`; without it, between characters). It works out the lines when the text, the font or the width changes, never per frame, and leaves every other text as it was.
+
+```tsx
+import { lineBreaks } from "@tv-ui/adapter-viestack/line-breaks";
+
+const { render } = await startVieStack({ theme, add: [lineBreaks] });
+```
+
+Under `@tv-ui/adapter-solidtv` it is `@tv-ui/adapter-solidtv/line-breaks`, in `startSolidTV`'s `add`. In both, put it after `truncate` when you list the extensions yourself.
+
+The default font has none of these letters. @js-stack/renderer draws them in a font of the device; under `@tv-ui/adapter-solidtv` load a font that holds them.
+
 ## The theme: `liveTheme`
 
 `liveTheme` from `@tv-ui/component/theme/live` (opt-in) is the theme half: give the `ThemeProvider`, or `AppFrame`'s `theme`, one live theme, and a switch recolors every node in place. See [Theme](/components/theme#switching-the-theme-while-the-app-runs).

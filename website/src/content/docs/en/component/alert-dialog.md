@@ -164,6 +164,7 @@ Every [Dialog](/components/dialog#props) prop is accepted except `footer` (the b
 | `title` | `string` | | Required: the question. In the theme's title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face). |
 | `description` | `string` | | What happens, in a sentence or two. |
 | `titleAlign` | `"start" \| "center"` | `"center"` | Where the header's title and description sit; `"center"` centers each of their lines across the full header width. |
+| `headerFade` | `HeaderFade` | | Fades a body that scrolls out a little below the header: `headerFade()` from `@tv-ui/component/dialog/header-fade` (see [A gap under the title](/components/dialog#a-gap-under-the-title)). Read once. |
 | `icon` | `Element` | | Before the title. |
 | `children` | `Element` | | More content under the description. |
 | `confirmLabel` | `string` | `"OK"` | The main action's text. |

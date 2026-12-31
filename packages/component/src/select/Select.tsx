@@ -1,4 +1,4 @@
-import { focusFill, fieldFocus, borderWidth } from "@tv-ui/core";
+import { focusFill, fieldFocus, fieldPadding, borderWidth } from "@tv-ui/core";
 import { omit, type Element } from "solid-js";
 import type { ThemeTokens } from "@tv-ui/core";
 import { Box, Focusable, Select as BaseSelect, Text, useMeasureText, type Color, type OmitProps, type SelectLabelPress, type SelectLook, type SelectProps as BaseSelectProps } from "@tv-ui/base";
@@ -68,7 +68,7 @@ export function Select<V = string>(props: SelectProps<V>): Element {
   // field's width, so it is cut only where the field ends: a measure a little under what the screen
   // draws (a phone's browser may draw the same font a touch wider) never cuts a label that fits.
   const labelWidth = () => Math.min(width(), Math.ceil(measure(props.label ?? "", { fontFamily: theme.typography.fontFamily, fontSize: small().fontSize })));
-  const height = () => type().lineHeight + 2 * theme.spacing.xs;
+  const height = () => type().lineHeight + 2 * fieldPadding(theme, type().lineHeight);
   // The label's line above the field, and the space between them.
   const above = () => small().lineHeight + theme.spacing.xs;
   let pressLabel: SelectLabelPress | undefined;

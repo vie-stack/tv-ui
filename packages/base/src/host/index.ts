@@ -8,3 +8,4 @@ export * from "./focus-fallback";
 export * from "./follow";
 export * from "./key-hold";
 export * from "./font-face";
+export * from "./theme-switch";

@@ -122,6 +122,10 @@
       "types": "./dist/truncate.d.ts",
       "import": "./dist/truncate.js"
     },
+    "./line-breaks": {
+      "types": "./dist/line-breaks.d.ts",
+      "import": "./dist/line-breaks.js"
+    },
     "./live-texture": {
       "types": "./dist/live-texture.d.ts",
       "import": "./dist/live-texture.js"

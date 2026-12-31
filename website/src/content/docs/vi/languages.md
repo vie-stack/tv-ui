@@ -57,6 +57,20 @@ const choose = (lang: "en" | "vi") => i18n.setLang(lang);
 
 Hãy đọc `t()` ở chỗ chữ được vẽ. Một chuỗi chép vào một `const` lúc khởi tạo (`const label = t("play")`) giữ ngôn ngữ cũ của nó; hãy viết `() => t("play")` hoặc đặt lời gọi trong JSX.
 
+## Tiếng Trung, Nhật và Thái: `lineBreaks`
+
+Các ngôn ngữ này không viết dấu cách giữa các từ, còn renderer chỉ xuống dòng ở dấu cách, nên cả câu nằm trên một dòng và bị cắt. Extension `lineBreaks` (tự chọn dùng) xuống dòng cho chúng: tiếng Trung và Nhật giữa các ký tự (không bao giờ để dấu đóng hay kana nhỏ ở đầu dòng), tiếng Thái, Lào, Khmer và Miến Điện giữa các từ, do từ điển có sẵn của trình duyệt tìm ra (`Intl.Segmenter`; không có thì giữa các ký tự). Các dòng được tính khi chữ, font hoặc bề rộng thay đổi, không tính ở mỗi khung hình, và mọi văn bản khác giữ nguyên.
+
+```tsx
+import { lineBreaks } from "@tv-ui/adapter-viestack/line-breaks";
+
+const { render } = await startVieStack({ theme, add: [lineBreaks] });
+```
+
+Với `@tv-ui/adapter-solidtv` thì dùng `@tv-ui/adapter-solidtv/line-breaks`, trong `add` của `startSolidTV`. Ở cả hai, đặt nó sau `truncate` nếu bạn tự liệt kê các extension.
+
+Font mặc định không có các chữ này. @js-stack/renderer vẽ chúng bằng một font của thiết bị; với `@tv-ui/adapter-solidtv` hãy nạp một font có đủ chữ.
+
 ## Giao diện: `liveTheme`
 
 `liveTheme` từ `@tv-ui/component/theme/live` (tùy chọn) là nửa giao diện: đưa cho `ThemeProvider`, hay `theme` của `AppFrame`, một giao diện sống, và việc chuyển sẽ tô lại mọi node tại chỗ. Xem [Theme](/components/theme).

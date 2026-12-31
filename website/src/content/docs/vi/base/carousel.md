@@ -194,6 +194,7 @@ Mọi prop của [Box](/base/host#box), cộng thêm:
 | `onSelectedChange` | `(index: number) => void` | | Được gọi với mục người dùng, hoặc autoplay, chọn. |
 | `orientation` | `"horizontal" \| "vertical"` | `"horizontal"` | Trái/Phải, hoặc Lên/Xuống. |
 | `loop` | `boolean` | `false` | Đi tiếp qua hai đầu. |
+| `rubberBand` | `boolean` | `false` | Kéo quá mục đầu hoặc mục cuối (khi không có `loop`), dải mục đi chậm dần, như các trang của điện thoại. |
 | `autoplay` | `number` | | Chuyển mục sau mỗi số mili giây này. |
 | `pauseOnFocus` | `boolean` | `true` | Dừng autoplay khi carousel có focus. |
 | `label` | `string` | | Tên carousel: `"Featured"`. |
@@ -269,7 +270,7 @@ Mọi prop của [Box](/base/host#box) trừ `children`, cộng thêm:
 
 ## Chuột và con trỏ
 
-- **Kéo hoặc vuốt** viewport để trượt dải mục. Khi thả, nó dừng ở mục gần nhất; một cú hất, hoặc kéo quá một phần năm mục (nhiều nhất 50 pixel CSS, dù mục lớn đến đâu), đi ít nhất một mục; kéo ngắn hơn thì bật về, và một cú hất ngược về chỗ bắt đầu thì trả lại mục cũ. Ngón tay di chuyển tới 10 pixel CSS vẫn là chạm. Con trỏ đứng yên trước khi thả thì không tính là hất.
+- **Kéo hoặc vuốt** viewport để trượt dải mục. Khi thả, nó dừng ở mục gần nhất; một cú hất, hoặc kéo quá một phần năm mục (nhiều nhất 50 pixel CSS, dù mục lớn đến đâu), đi ít nhất một mục; kéo ngắn hơn thì bật về, và một cú hất ngược về chỗ bắt đầu thì trả lại mục cũ. Quá mục đầu hoặc mục cuối (khi không có `loop`), dải mục đi theo rồi bật về; với `rubberBand` nó đi chậm dần như dây chun. Ngón tay di chuyển tới 10 pixel CSS vẫn là chạm. Con trỏ đứng yên trước khi thả thì không tính là hất.
 - **Chạm** một mục để chọn nó; chạm mục đang chọn để bấm nó.
 - Một cử động chủ yếu vuông góc với carousel được để lại cho trang, nên chạm vẫn cuộn được trang.
 - **Nút trước, sau và các chấm** được bấm bằng một cú click.

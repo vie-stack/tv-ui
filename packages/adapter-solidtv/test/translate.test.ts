@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { createRoot, createSignal, flush } from "solid-js";
+import { themeSwitch } from "@tv-ui/base";
 import { toNodeProps, toNodeStyle, toNodeTransition } from "../src/translate";
 
 test("kit style names become @solidtv/solid's, states included", () => {
@@ -33,6 +34,15 @@ test("transitions keep their keys; easings become CSS timing functions", () => {
     x: { duration: 100, easing: "cubic-bezier(0.2, 0, 0, 1)" },
     alpha: { duration: 50 },
   });
+});
+
+test("a color has no transition while a live theme's switch reaches the nodes: it lands at once", () => {
+  const out = toNodeTransition({ color: { duration: 200 }, x: { duration: 100 } }) as Record<string, unknown>;
+  expect(out).toEqual({ color: { duration: 200 }, x: { duration: 100 } });
+  themeSwitch.on = true;
+  expect([out.color, out.x]).toEqual([undefined, { duration: 100 }]);
+  themeSwitch.on = false;
+  expect(out.color).toEqual({ duration: 200 });
 });
 
 test("props translate reactively and pass the rest through", () => {

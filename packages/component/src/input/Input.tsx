@@ -1,5 +1,5 @@
 import { createSignal, omit, onCleanup, untrack, type Element } from "solid-js";
-import { roundRadius, textLength, withAlpha, focusRing, noRing, borderWidth, fieldFocusWidth } from "@tv-ui/core";
+import { roundRadius, textLength, withAlpha, focusRing, noRing, borderWidth, fieldFocusWidth, fieldPadding } from "@tv-ui/core";
 import {
   Box,
   Button,
@@ -95,8 +95,8 @@ export function Input(props: InputProps) {
   const size = () => props.size ?? "md";
   const type = () => theme.typography[size()];
   const label = () => theme.typography.sm;
-  const padY = () => (props.appearance === false ? 0 : theme.spacing.xs);
-  const padX = () => (props.appearance === false ? 0 : size() === "lg" ? theme.spacing.md : theme.spacing.sm);
+  const padY = () => (props.appearance === false ? 0 : fieldPadding(theme, type().lineHeight));
+  const padX = () => (props.appearance === false ? 0 : theme.fieldInset !== undefined ? theme.fieldInset : size() === "lg" ? theme.spacing.md : theme.spacing.sm);
   const button = () => type().lineHeight;
 
   // The value lives here too, so the clear button and the counter follow it.

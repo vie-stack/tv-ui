@@ -36,8 +36,8 @@ test("the question, centered, with Cancel and Exit side by side under it and the
   // The app's text where given, the English default for the rest.
   expect(texts(panel)).toEqual(["Thoát", EXIT_CONFIRM_TEXT.description, "Hủy", EXIT_CONFIRM_TEXT.exit]);
   // The header is centered; Cancel and Exit share the panel's width, Cancel gray, Exit the primary fill.
-  const header = panel.find((n) => n.props.direction === "column" && n.props.align === "center" && texts(n).includes("Thoát"));
-  expect(texts(header!)).toEqual(["Thoát", EXIT_CONFIRM_TEXT.description]);
+  for (const words of ["Thoát", EXIT_CONFIRM_TEXT.description])
+    expect(panel.find((n) => n.props.align === "center" && texts(n).join() === words)).toBeTruthy();
   const cancel = panel.find((n) => n.props.label === "Hủy")!;
   const exit = panel.find((n) => n.props.label === EXIT_CONFIRM_TEXT.exit)!;
   expect(cancel.props.width).toBe(exit.props.width);

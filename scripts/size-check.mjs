@@ -87,6 +87,12 @@ const OVERSCROLL_MATH = /\/core\/dist\/overscroll\/index\.js$/;
 // (pull-to-refresh, viestack-pull-to-refresh) may hold it; they may hold overscroll's math in core (its
 // rubber band and spring), never the overscroll extension.
 const PULL_TO_REFRESH = /\/adapter-(solidtv|viestack)\/dist\/pull-to-refresh\.js$|\/(core|base|component)\/dist\/pull-to-refresh\//;
+// The swipe pad (a touch pad whose swipes are steps): only the app named for it (swipe-pad) may hold it.
+const SWIPE_PAD = /\/(core|base|component)\/dist\/swipe-pad\//;
+// The swipe row (a row dragged aside to show an action): only the app named for it (swipe-row) may hold it.
+const SWIPE_ROW = /\/(core|base|component)\/dist\/swipe-row\//;
+// Line breaks in scripts without spaces (core's rules, each adapter's extension): only line-breaks and viestack-line-breaks.
+const LINE_BREAKS = /\/(core\/dist\/line-break\/|adapter-(solidtv|viestack)\/dist\/line-breaks\.js$)/;
 // The adapter's truncate extension (text cut after every character that fits before the ellipsis):
 // only the apps named for it (truncate, viestack-truncate) and the app-* defaults may hold it.
 const TRUNCATE = /\/adapter-(solidtv|viestack)\/dist\/truncate\.js$/;
@@ -143,6 +149,8 @@ const DIALOG_DRAG = /\/dialog\/drag\//;
 // A dialog's eased height: only the app named for it (dialog-resize) may hold it; a Dialog without
 // `resize` must not.
 const DIALOG_RESIZE = /\/dialog\/resize\//;
+// A scrolling panel's fade under its title: only the app named for it (dialog-header-fade) may hold it.
+const HEADER_FADE = /\/dialog\/header-fade\//;
 // The Tabs' sliding indicator: only the app named for it (tabs-indicator) may hold it; a Tabs bar
 // without `indicator` must not.
 const TABS_INDICATOR = /\/tabs\/indicator\//;
@@ -341,9 +349,21 @@ for (const file of apps) {
     const held = r.modules.filter((m) => PULL_TO_REFRESH.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains pull to refresh it does not import:\n    ${held.join("\n    ")}`);
   }
-  if (feature !== "truncate" && !DEFAULTS.test(name)) {
+  if (feature !== "swipe-pad") {
+    const held = r.modules.filter((m) => SWIPE_PAD.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the swipe pad it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (feature !== "swipe-row") {
+    const held = r.modules.filter((m) => SWIPE_ROW.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the swipe row it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (feature !== "truncate" && feature !== "line-breaks" && !DEFAULTS.test(name)) {
     const held = r.modules.filter((m) => TRUNCATE.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains the truncate extension it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (feature !== "line-breaks") {
+    const held = r.modules.filter((m) => LINE_BREAKS.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the line breaks it does not import:\n    ${held.join("\n    ")}`);
   }
   if (feature !== "text-skeleton") {
     const held = r.modules.filter((m) => TEXT_SKELETON.test(m.replaceAll("\\", "/")));
@@ -438,6 +458,10 @@ for (const file of apps) {
   if (name !== "dialog-drag") {
     const held = r.modules.filter((m) => DIALOG_DRAG.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains drag to close it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (name !== "dialog-header-fade") {
+    const held = r.modules.filter((m) => HEADER_FADE.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the dialog's header fade it does not import:\n    ${held.join("\n    ")}`);
   }
   if (name !== "dialog-resize") {
     const held = r.modules.filter((m) => DIALOG_RESIZE.test(m.replaceAll("\\", "/")));

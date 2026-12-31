@@ -8,8 +8,6 @@ export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 4;
 /** The scale a double tap or a double click zooms to, at the point tapped. */
 export const ZOOM_DOUBLE_TAP = 2.5;
-/** How far past its end a drag may still move a picture's swipe, as a share of what it is dragged (iOS's 0.55). */
-export const RUBBER_BAND = 0.55;
 /** The share of the view's width a drag must pass to turn to the next picture when let go slowly. */
 export const SWIPE_COMMIT = 1 / 3;
 /** The speed, in pixels per millisecond, of a flick that turns to the next picture however short. */
@@ -58,16 +56,6 @@ export function clampPan(z: ZoomPan, fitted: Size, view: Size, rest: { x: number
 export function zoomAbout(z: ZoomPan, scale: number, px: number, py: number): ZoomPan {
   const k = scale / z.scale;
   return { scale, x: px - (px - z.x) * k, y: py - (py - z.y) * k };
-}
-
-/**
- * How far content moves when dragged `over` pixels past its end in a view `size` long: less and less
- * the further it goes, never more than `size` (a rubber band).
- */
-export function rubberBand(over: number, size: number): number {
-  if (over === 0 || size <= 0) return 0;
-  const d = Math.abs(over);
-  return Math.sign(over) * size * (1 - 1 / ((d * RUBBER_BAND) / size + 1));
 }
 
 /** A scale past `min`…`max` held back as a rubber band: a pinch beyond the limits moves less and less. */

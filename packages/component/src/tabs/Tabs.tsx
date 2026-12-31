@@ -1,4 +1,4 @@
-import { roundRadius, focusFill, focusFills, focusRing, borderWidth } from "@tv-ui/core";
+import { withAlpha, type Color, roundRadius, focusFill, focusFills, focusRing, borderWidth } from "@tv-ui/core";
 import { merge, omit, untrack, type Accessor, type Element } from "solid-js";
 import {
   Box,
@@ -12,7 +12,6 @@ import {
   type TabsProps as BaseTabsProps,
   type OmitProps,
 } from "@tv-ui/base";
-import type { Color } from "@tv-ui/core";
 import { useTheme } from "../theme";
 
 export type { TabItem, TabState, TabsActivation, TabWords } from "@tv-ui/base";
@@ -61,9 +60,12 @@ export interface TabsProps
    * `tabsIndicator()` from `@tv-ui/component/tabs/indicator`. Read once. Default none.
    */
   indicator?: StyledTabsIndicatorFeature;
+  /**
+   * With a sliding `indicator`, `false` leaves a finger's press to the indicator's slide: the tab shows no press fill.
+   * Default `true`: the fill other controls show. Without an indicator the fill always shows.
+   */
+  pressFill?: boolean;
 }
-
-const CLEAR: Color = "#00000000";
 
 /**
  * A styled tab bar: `underline` (a line under the selected tab, for a page's top navigation),
@@ -84,14 +86,16 @@ export function Tabs(props: TabsProps) {
   const fills = () => focusFills(theme, props.focusStyle);
   // With a sliding indicator, it draws the selected look (fill, underline, border) and the tabs do not.
   const slides = !!untrack(() => props.indicator);
+  // A tab with no fill is clear in the selected fill's own color: a fade to it from "#00000000" goes through grey.
+  const clear = (): Color => withAlpha(variant() === "pill" || variant() === "chip" ? c.primary : variant() === "nav" ? c.secondary : c.background, 0);
   const fill = (s: TabState): Color => {
     if (s.focused && fills()) return focusFill(theme).fill;
     if (!slides && (variant() === "pill" || variant() === "chip") && s.selected) return c.primary;
     // A chip's own fill hides a sliding indicator: the selected chip goes clear as the indicator covers it.
-    if (variant() === "chip") return slides && s.covered ? CLEAR : c.secondary;
+    if (variant() === "chip") return slides && s.covered ? withAlpha(c.secondary, 0) : c.secondary;
     if (!slides && variant() === "segmented" && s.selected) return c.background;
     if (!slides && variant() === "nav" && s.selected) return c.secondary;
-    return s.focused ? c.surface : CLEAR;
+    return s.focused ? c.surface : clear();
   };
   const ink = (s: TabState): Color => {
     if (s.focused && fills()) return focusFill(theme).ink;
@@ -128,6 +132,8 @@ export function Tabs(props: TabsProps) {
     alpha: 1,
     border: { width: !slides && variant() === "outline" && s.selected ? borderWidth(theme) : 0, color: variant() === "outline" ? c.border : c.ring },
     $focus: fills() ? { scale: theme.focus.scale } : { scale: theme.focus.scale, border: focusRing(theme) },
+    // `pressFill={false}`: a press answers with the indicator's slide alone.
+    ...(slides && props.pressFill === false ? { $active: {} } : undefined),
     $disabled: { alpha: 0.4 },
   });
   const fullWidth = (item: TabItem) => Math.ceil(measure(item.label, { fontFamily: theme.typography.fontFamily, fontSize: text().fontSize }));
@@ -161,7 +167,7 @@ export function Tabs(props: TabsProps) {
           )}
         </Box>
         {variant() === "underline" && (
-          <Box width={width() + badgeWidth(item)} height={4} radius={roundRadius(theme, 2)} color={s().selected && !slides ? c.primary : CLEAR} transition={{ color: motion() }} />
+          <Box width={width() + badgeWidth(item)} height={4} radius={roundRadius(theme, 2)} color={s().selected && !slides ? c.primary : withAlpha(c.primary, 0)} transition={{ color: motion() }} />
         )}
       </Box>
     );
@@ -170,7 +176,7 @@ export function Tabs(props: TabsProps) {
     item.badge === undefined
       ? 0
       : theme.spacing.xs + 2 * theme.spacing.xs + measure(String(item.badge), { fontFamily: theme.typography.fontFamily, fontSize: theme.typography.sm.fontSize });
-  const rest = omit(props, "variant", "size", "maxTabWidth", "tab", "focusStyle", "indicator");
+  const rest = omit(props, "variant", "size", "maxTabWidth", "tab", "focusStyle", "indicator", "pressFill");
   const indicator = untrack(() => props.indicator);
   // The bar's look through getters, in a merge made once: a theme that changes (`liveTheme`) restyles it in place.
   const segmented = () => variant() === "segmented";

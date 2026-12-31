@@ -311,6 +311,7 @@ export function createTestHost(): TestHost {
     },
     measureText: testMeasureText,
     openTextInput(session) {
+      let composing = false;
       const entry: TestTextInput = {
         session,
         value: session.value,
@@ -322,7 +323,8 @@ export function createTestHost(): TestHost {
           if (!entry.open || session.readOnly) return;
           entry.value = entry.value.slice(0, entry.selectionStart) + text + entry.value.slice(entry.selectionEnd);
           entry.selectionStart = entry.selectionEnd = entry.selectionStart + text.length;
-          session.onInput(entry.value, entry.selectionStart, entry.selectionEnd, !!options.composing);
+          composing = !!options.composing;
+          session.onInput(entry.value, entry.selectionStart, entry.selectionEnd, composing);
           flush();
         },
         paste(text, files) {
@@ -340,8 +342,16 @@ export function createTestHost(): TestHost {
         update(value, selectionStart, selectionEnd, options) {
           Object.assign(entry, { value, selectionStart, selectionEnd, masked: options?.masked ?? entry.masked });
         },
+        commit() {
+          if (!composing) return;
+          composing = false;
+          session.onInput(entry.value, entry.selectionStart, entry.selectionEnd, false);
+          flush();
+        },
         close() {
           entry.open = false;
+          // As the browser's: a word still being built is committed.
+          if (composing) flush(() => session.onInput(entry.value, entry.selectionStart, entry.selectionEnd, (composing = false)));
         },
       };
       return handle;

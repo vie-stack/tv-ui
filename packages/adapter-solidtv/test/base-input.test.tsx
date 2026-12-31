@@ -89,7 +89,7 @@ describe("openTextInput", () => {
     expect(el.type).toBe("password");
     expect(el.attributes.inputmode).toBe("numeric");
     expect(el.attributes["aria-hidden"]).toBe("true");
-    expect(el.style.opacity).toBe("0");
+    expect(el.style.cssText).toContain("opacity:0;");
     expect(el.focused).toBe(true);
     expect([el.value, el.selectionStart]).toEqual(["ab", 2]);
 

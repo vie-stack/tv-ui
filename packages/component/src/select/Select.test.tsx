@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { mount, type TestNode } from "@tv-ui/adapter-test";
-import { darkTheme } from "../theme";
+import { darkTheme, ThemeProvider } from "../theme";
 import { Select } from "./Select";
 import { selectSearch } from "./search";
 
@@ -33,6 +33,19 @@ test("a framed field with its label and help; the menu is a surface card with th
   expect(host.focused()).toBe(option);
   expect(option.children[0]!.get("color")).toBe(c.focus);
   expect(option.get("height")).toBe(t.lg.lineHeight + darkTheme.spacing.sm);
+});
+
+test("the theme's fieldHeight makes the field that tall, as an Input beside it; a longer line keeps its own", async () => {
+  const height = async (fieldHeight?: number) => {
+    const { root } = await mount(() => (
+      <ThemeProvider theme={{ ...darkTheme, fieldHeight }}>
+        <Select items={["A"]} />
+      </ThemeProvider>
+    ));
+    return [...root.walk()].find((n) => n.kind === "focusable")!.get("height");
+  };
+  const plain = t.md.lineHeight + 2 * darkTheme.spacing.xs;
+  expect([await height(), await height(plain + 20), await height(10)]).toEqual([plain, plain + 20, plain]);
 });
 
 test("an error turns the frame red and replaces the help; disabled dims it", async () => {

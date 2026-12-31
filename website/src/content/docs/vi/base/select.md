@@ -147,7 +147,7 @@ Nhận mọi prop của [Focusable](/base/host#focusable) trừ `children`, `onP
 | `match` | `(option, query) => boolean` | | Lựa chọn có khớp chuỗi tìm hay không. Mặc định: nhãn hoặc mô tả chứa chuỗi tìm, không phân biệt hoa thường và dấu. |
 | `emptyText` | `string` | `"No results"` | Hiện khi tìm không thấy gì. |
 | `menuWidth` | `number` | của ô | Chiều rộng của menu. |
-| `maxVisible` | `number` | `6` | Số lựa chọn hiện cùng lúc; phần còn lại cuộn (phím, con lăn, thanh cuộn, kéo, vuốt: xem bên dưới). |
+| `maxVisible` | `number` | `6` | Số lựa chọn hiện cùng lúc; phần còn lại cuộn (phím, con lăn, thanh cuộn, kéo, vuốt: xem bên dưới). `6.5` hiện thêm nửa lựa chọn kế tiếp, để thấy là còn nữa ở nơi thanh cuộn chỉ hiện khi đang cuộn (điện thoại). |
 | `scrollBar` | `ScrollBarFeature` | của ứng dụng | Thanh cuộn bên cạnh các lựa chọn khi có nhiều hơn `maxVisible`: `scrollBar()` từ `@tv-ui/component/scroll-bar`. Mặc định là `bar` của `ScrollBarProvider` gần nhất (không có trên TV). Nó được vẽ trong phần đệm ở mép phải của menu, bên trong viền, không bao giờ đè lên một lựa chọn. |
 | `placement` | `"auto" \| "below" \| "above"` | `"auto"` | Nơi menu mở ra: `auto` mở bên dưới, hoặc bên trên khi bên dưới không đủ chỗ. Khi cả hai phía đều thiếu chỗ, nó dùng phía rộng hơn và thấp lại; các lựa chọn cuộn bên trong. |
 | `stageHeight` | `number` | của stage | Chiều cao mà menu phải nằm gọn bên trong. |
@@ -160,7 +160,7 @@ Nhận mọi prop của [Focusable](/base/host#focusable) trừ `children`, `onP
 | `width`, `height` | `number` | `400`, `itemHeight` | Kích thước của ô. |
 | `labelPress` | `(handlers: SelectLabelPress) => void` | | Nhận `onPointerDown` và `onPress`: trải chúng lên một `Focusable` của bạn (nhãn của ô), và một cú click hay chạm vào nó mở hoặc đóng menu như trên ô. Chỉ đọc một lần. |
 
-`SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, tiêu đề nhóm, mô tả), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, giữa ô và menu).
+`SelectLook`: `fontFamily`, `fontSize` (26), `textColor`, `mutedColor` (placeholder, tiêu đề nhóm, mô tả), `menuColor`, `focusColor`, `focusTextColor`, `checkColor`, `border`, `radius` (12), `padding` (8), `itemHeight` (`fontSize * 2`), `itemPadding` (20), `offset` (8, giữa ô và menu). Ô chọn lấy cùng khoảng lề, nên chữ trong ô bắt đầu đúng chỗ chữ của các lựa chọn và mũi tên kết thúc cách mép đúng bằng chỗ chữ bắt đầu, thẳng với cuối dấu của lựa chọn đang chọn.
 
 Một giá trị hay một lựa chọn quá dài so với hộp của nó giữ trên một dòng, cắt bằng dấu ba chấm (`maxLines={1}`): giá trị của ô trước mũi tên, nhãn và mô tả của một lựa chọn trước dấu chọn. Ô và lựa chọn vẫn đọc lên cả nhãn. Một `renderValue` hay `renderItem` của riêng bạn tự đặt kích thước cho chữ của nó.
 

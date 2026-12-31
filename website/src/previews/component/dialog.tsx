@@ -2,6 +2,7 @@
 import { createSignal } from "solid-js";
 import { AlertDialog, Box, Button, Dialog, Input, List, Switch, Text, useOverlay, useTheme } from "@tv-ui/component";
 import { dragToClose } from "@tv-ui/component/dialog/drag";
+import { headerFade } from "@tv-ui/component/dialog/header-fade";
 import { dialogResize } from "@tv-ui/component/dialog/resize";
 import { Caption, StatusMark } from "../shared/overlays";
 
@@ -283,6 +284,25 @@ export const resize = () => {
     </Dialog>
   );
 };
+
+// More rows than the dialog has room for: they fade out a little below the title as they scroll.
+export const headerGap = () => (
+  <Dialog
+    title="Settings"
+    headerFade={headerFade()}
+    trigger={(d) => (
+      <Button autofocus onPress={d.open}>
+        Settings
+      </Button>
+    )}
+  >
+    <List orientation="vertical" gap={16}>
+      {["Autoplay", "Subtitles", "Audio description", "Reminders", "High contrast", "Large text", "Data saver", "Kids profile", "Previews", "Sounds", "Voice search", "Quick start"].map((label) => (
+        <Switch label={label} />
+      ))}
+    </List>
+  </Dialog>
+);
 
 // `touch: true` shows the touch look on any screen; an app leaves it out, so only a touch screen gets it.
 export const drag = () => (

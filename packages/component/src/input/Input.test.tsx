@@ -1,8 +1,9 @@
 import { expect, test, vi } from "vitest";
 import { flush } from "solid-js";
 import { mount, type TestNode } from "@tv-ui/adapter-test";
-import type { TextField } from "@tv-ui/base";
-import { darkTheme } from "../theme";
+import { Box, type TextField } from "@tv-ui/base";
+import { darkTheme, ThemeProvider } from "../theme";
+import { NumberInput } from "../number-input";
 import { Input, type InputProps } from "./Input";
 
 const c = darkTheme.colors;
@@ -140,4 +141,47 @@ test("a label longer than the field is cut to the field's width on one line", as
   expect(label.kind).toBe("text");
   expect(label.get("width")).toBe(120);
   expect(label.props.maxLines).toBe(1);
+});
+
+test("the theme's fieldInset is the room at both sides of every Input's text, one-line and multi-line; a Number Input keeps its own", async () => {
+  const sides = async (fieldInset?: number) => {
+    const { root } = await mount(() => (
+      <ThemeProvider theme={{ ...darkTheme, fieldInset }}>
+        <Box>
+          <Input width={400} />
+          <Input width={400} multiline rows={3} />
+          <Input width={400} size="lg" />
+          <NumberInput width={400} />
+        </Box>
+      </ThemeProvider>
+    ));
+    const frames = [...root.walk()].filter((n) => n.kind === "list");
+    // The text's own box: the frame less the room on both sides.
+    return frames.map((n) => [(n.get("padding") as [number, number])[1], [...n.walk()].find((f) => f.kind === "focusable" && n !== frames[3])?.get("width")]);
+  };
+  const { xs, sm, md } = darkTheme.spacing;
+  expect((await sides()).map(([x]) => x)).toEqual([sm, sm, md, xs]);
+  const own = await sides(24);
+  expect(own.map(([x]) => x)).toEqual([24, 24, 24, xs]);
+  expect(own.slice(0, 3).map(([, w]) => w)).toEqual([352, 352, 352]);
+});
+
+test("the theme's fieldHeight makes every one-line field that tall, its text in the middle; a longer line keeps its own, and a multi-line field's first line sits as a one-line field's", async () => {
+  const heights = async (fieldHeight?: number) => {
+    const { root } = await mount(() => (
+      <ThemeProvider theme={{ ...darkTheme, fieldHeight }}>
+        <Box>
+          <Input />
+          <NumberInput />
+          <Input size="lg" />
+          <Input multiline rows={3} />
+        </Box>
+      </ThemeProvider>
+    ));
+    return [...root.walk()].filter((n) => n.kind === "list").map((n) => [n.get("height"), (n.get("padding") as [number, number])[0]]);
+  };
+  const { md, lg } = darkTheme.typography;
+  const own = [[md.lineHeight + 16, 8], [md.lineHeight + 16, 8], [lg.lineHeight + 16, 8], [3 * md.lineHeight + 16, 8]];
+  expect(await heights()).toEqual(own);
+  expect(await heights(64)).toEqual([[64, 12], [64, 12], own[2], [3 * md.lineHeight + 24, 12]]);
 });

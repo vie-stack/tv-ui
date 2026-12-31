@@ -205,6 +205,8 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 | `color` | `Color` | `colors.border`, else white at 24% | The pill. |
 | `focusColor` | `Color` | the theme's focus fill | The pill while its strip has the focus. |
 | `pill` | `{ width?: number; height?: number }` | `9 × spacing.xs` by `spacing.xs` (`36×4` desktop, `72×8` TV/phone) | The pill's size in stage pixels. |
+| `elastic` | `boolean` | `false` | The scrim fades with the panel as it is dragged down and comes back with it, and a docked panel gives a little upwards, as a phone's own sheets do. Without it the scrim stays until the dialog closes. |
+| `onScrim` | `(left: number, motion: Motion) => void` | | With `elastic`: told how much of the scrim is left (1 to 0) as a drag changes it, for what an app dims itself. |
 
 `dragCloses(distance, speed, threshold?)` is the rule it lets go by. With the pill, the first focus goes to the content, not the pill. A Sheet takes `drag` too: wherever its pill shows (a touch screen or a mouse), it becomes a bottom sheet whatever its `side`. The module is opt-in: a dialog without `drag` ships none of it.
 
@@ -212,7 +214,7 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 
 ### `FitBody`
 
-`width` (required), `room` (the most height it takes; taller content scrolls), `gutter` (room at its right for the scroll bar, a panel's padding), `bleed` (`[start, end]`, default `[0, 0]`: how far its view reaches past `room` above and below while it scrolls, so the content scrolls through a panel's gap and padding and rests that far in at its ends), `gap`, `step` (`80`), `reach` (`8`: room kept around the focused control, and how far the cut reaches past the sides for its ring), `thumbColor`, `scrollBar`, `label` and `readerStyle` (the focus stop of a body of text), `onReader` and `children`.
+`width` (required), `room` (the most height it takes; taller content scrolls), `gutter` (room at its right for the scroll bar, a panel's padding), `bleed` (`[start, end]`, default `[0, 0]`: how far its view reaches past `room` above and below while it scrolls, so the content scrolls through a panel's gap and padding and rests that far in at its ends), `veil` (drawn over the view's first `bleed` pixels while it scrolls: `(size) => Element`, `size` with its `width()`, `height()` and `past()`, how far the content has scrolled), `veilHeight` (how tall the veil is: a focused control is scrolled clear of it; default the `bleed` alone), `gap`, `step` (`80`), `reach` (`8`: room kept around the focused control, and how far the cut reaches past the sides for its ring), `thumbColor`, `scrollBar`, `label` and `readerStyle` (the focus stop of a body of text), `onReader` and `children`.
 
 ### `ScrollBody`
 

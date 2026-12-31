@@ -35,10 +35,17 @@ export function keepFocus(): void {
     host.focus(target);
     return true;
   };
-  createEffect(active, (node) => {
+  // Where a node sits is read as it takes the focus, before the update's nodes go in or out: a press that
+  // focuses a button and opens another screen in the same update takes the button off the stage, and read
+  // after that its own dropped tree would be the whole way up, with the dead button still shown in it.
+  const focus = () => {
+    const node = active();
+    return node ? untrack(() => focusPath(host, node)) : undefined;
+  };
+  createEffect(focus, (now) => {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
-    if (node) path = focusPath(host, node);
+    if (now) path = now;
     else if (path) timer = setTimeout(() => ((timer = undefined), untrack(giveBack)), FOCUS_GRACE);
   });
   const doc = typeof document === "undefined" ? undefined : document;

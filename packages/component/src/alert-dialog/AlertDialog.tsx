@@ -3,13 +3,18 @@ import { borderWidth, controlHeight } from "@tv-ui/core";
 import { type OmitProps, useViewport, AlertDialog as BaseAlertDialog, useOverlay, type AlertDialogProps as BaseAlertDialogProps, type CloseReason, type HostNode, type Padding } from "@tv-ui/base";
 import { ThemeProvider, useTheme } from "../theme";
 import { Button } from "../button";
-import { Panel, scrimColor } from "../overlay";
+import { Panel, scrimColor, type HeaderFade } from "../overlay";
 
 export interface AlertDialogProps extends OmitProps<BaseAlertDialogProps, "children" | "scrim" | "title"> {
   title: string;
   description?: string;
   /** Where the header's title and description sit. Default `"center"`: each line centered, a long description too. */
   titleAlign?: "start" | "center";
+  /**
+   * Content that scrolls fades out a little below the header, so nothing comes near the title: `headerFade()` from
+   * `@tv-ui/component/dialog/header-fade`. Default none: it scrolls up to the header's edge. Read once.
+   */
+  headerFade?: HeaderFade;
   /** Before the title: an icon, a status mark. */
   icon?: Element;
   /** More content under the description. */
@@ -128,6 +133,7 @@ export function AlertDialog(props: AlertDialogProps) {
     "title",
     "description",
     "titleAlign",
+    "headerFade",
     "icon",
     "children",
     "confirmLabel",
@@ -182,6 +188,7 @@ export function AlertDialog(props: AlertDialogProps) {
         title={props.title}
         description={props.description}
         titleAlign={props.titleAlign ?? "center"}
+        headerFade={props.headerFade}
         icon={props.icon}
         closeButton={props.closeButton ?? false}
         footerAlign="center"

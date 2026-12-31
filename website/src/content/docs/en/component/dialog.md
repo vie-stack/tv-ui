@@ -295,6 +295,26 @@ The dialog fades in and grows from 96% to its size over the theme's `motion` (20
 
 When the user asks for reduced motion (the platform's setting, or a theme with `motion.reduced`), every entrance only fades: nothing moves or grows. On slow TVs, pass a theme with a `motion.duration` of `0` to show dialogs at once.
 
+### A gap under the title
+
+A body taller than its room scrolls up to the title's edge. Give the dialog `headerFade={headerFade()}`, from `@tv-ui/component/dialog/header-fade`, and the content fades out a little below the title instead, so nothing comes near it while it scrolls. The fade comes in with the first pixels of the scroll: at its top the content stands where it stood, with no second gap and nothing washed out, and a body that fits draws nothing more. A control the keys move to stops clear of it. `height` is how long the fade is (default the theme's `spacing.lg + spacing.sm`, 28 CSS pixels on a phone), `gap` how much of the room under the header it takes (default `spacing.sm`, at most that room) and `color` the panel's color where it is not `colors.surface`. An `AlertDialog` and a `Sheet` take it too. It is its own module: a dialog without it ships none of it:
+
+<tv-preview name="component/dialog/headerGap"></tv-preview>
+
+```tsx
+import { headerFade } from "@tv-ui/component/dialog/header-fade";
+
+<Dialog
+  title="Settings"
+  headerFade={headerFade()}
+  trigger={(d) => <Button onPress={d.open}>Settings</Button>}
+>
+  <SettingsRows />
+</Dialog>;
+```
+
+`Fade`, from the same module, is that fade for a page of your own that scrolls under a bar: laid over the page's edge (`edge="bottom"` for its foot), it takes the page's background as `color` and, as `past`, how far the page has scrolled beyond that edge.
+
 ### Height changes
 
 Give it `resize={dialogResize()}`, from `@tv-ui/component/dialog/resize`, and when its content grows or shrinks while it is open (a switch that shows more, a tab with other fields, a message that comes or goes), the panel eases to its new height over the theme's `motion` (200 ms, ease-out) instead of jumping: a centered dialog grows and shrinks from its middle, one docked at the bottom by drag to close from the stage's bottom. The panel clips its content while it changes, so nothing shows outside it, and only the panel lays out again in each frame, never the app behind it. Under reduced motion, and with `animated={false}` or a fixed `height`, it takes the new height at once. It is its own module: a dialog without it ships none of it (`dialogResize({ motion })` eases on another motion):
@@ -351,6 +371,8 @@ import { dragToClose } from "@tv-ui/component/dialog/drag";
 | `color` | `Color` | `colors.border` | The pill's color. |
 | `focusColor` | `Color` | the focus fill | The pill's color while its strip has the focus. |
 | `pill` | `{ width?: number; height?: number; radius?: number }` | `9 × spacing.xs` by `spacing.xs` (`36×4` desktop, `72×8` TV/phone); `radius` half the height, at most the theme's `radius.full` | The pill's size and corner radius in stage pixels: a theme with square corners (`radius.full` 0) gets a square pill. |
+| `elastic` | `boolean` | `false` | The scrim fades with the panel as it is dragged down and comes back with it, and a docked panel gives a little upwards, as a phone's own sheets do. Without it the scrim stays until the dialog closes. |
+| `onScrim` | `(left: number, motion: Motion) => void` | | With `elastic`: told how much of the scrim is left (1 to 0) as a drag changes it, for what an app dims itself. |
 
 With a mouse and no touch screen (`touch: false, pointer: true` here, so it shows on any screen):
 
@@ -370,7 +392,7 @@ The drag is its own module: an app that does not import `@tv-ui/component/dialog
 
 ### Centered title
 
-`titleAlign="center"` centers the title and description across the full header width, each line on its own, so a long description wraps into centered lines (when `closeButton` is shown without an `icon`, a matching spacer balances the × button on the left). It pairs naturally with `drag={dragToClose()}`:
+`titleAlign="center"` centers the title and description across the full header width, each line on its own, so a long description wraps into centered lines (when `closeButton` is shown without an `icon`, a matching spacer balances the × button on the title's left; the description runs under both). It pairs naturally with `drag={dragToClose()}`:
 
 <tv-preview name="component/dialog/centeredTitle"></tv-preview>
 
@@ -412,8 +434,9 @@ Every [base Dialog](/base/dialog#props) prop is accepted (`open`, `defaultOpen`,
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `title` | `string` | | The heading, in the theme's `lg` type and title weight (`typography.weight.title`, 600 in the kit's themes, once the app loads that face); also announced. A long one wraps in the room the icon and the × leave, never under the ×. |
-| `description` | `string` | | Text under the title, muted; also announced. |
+| `description` | `string` | | Text under the title, muted, over the panel's whole inner width (only the title makes room for the × button); also announced. |
 | `titleAlign` | `"start" \| "center"` | `"start"` | Where the header's title and description sit; `"center"` centers them across the full header width. |
+| `headerFade` | `HeaderFade` | | Fades a body that scrolls out a little below the header: `headerFade()` from `@tv-ui/component/dialog/header-fade` (see [A gap under the title](#a-gap-under-the-title)). Read once. |
 | `icon` | `Element` | | Before the title. |
 | `children` | `Element` | | The body. |
 | `footer` | `Element` | | Buttons along the bottom, in a row the arrows move through. |

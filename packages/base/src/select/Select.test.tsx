@@ -47,6 +47,20 @@ test("OK opens the menu on the selected option; the arrows move, OK chooses and 
   expect(texts(root)[0]).toBe("Egypt");
 });
 
+test("a fraction of maxVisible shows a part of the next option, and nothing more than there is", async () => {
+  const height = async (maxVisible: number) => {
+    const { host, dispose } = await setup({ maxVisible });
+    host.key("enter");
+    await settle();
+    const h = host.overlays[0]!.props["height"] as number;
+    dispose();
+    return h;
+  };
+  const [two, half, three, all] = [await height(2), await height(2.5), await height(3), await height(9.5)];
+  expect(half - two).toBe((three - two) / 2);
+  expect(all).toBe(await height(5));
+});
+
 test("Back, Escape and a press outside close without choosing", async () => {
   const onValueChange = vi.fn();
   const { root, host } = await setup({ onValueChange });

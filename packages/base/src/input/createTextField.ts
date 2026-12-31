@@ -212,10 +212,14 @@ export function createTextField(
   const initial = untrack(() => props.value ?? props.defaultValue ?? "");
   let model: TextEditState = { value: initial, selection: caret(initial.length) };
   const [own, setOwn] = createSignal(model);
+  // An input method's text in progress (a phone's keyboard builds every word so): drawn over the value, the
+  // app's own too, and no edit until it is committed, which `onValueChange` then hears.
+  const [composed, setComposed] = createSignal<string | null>(null);
   const [editing, setEditing] = createSignal(false);
   const [blink, setBlink] = createSignal(true);
   let editingNow = false;
   let handle: TextInputHandle | null = null;
+  let gone = false;
   let goalX: number | null = null;
   const history = createHistory();
   // Selection handles show after a touch selects, until a key, a mouse or an edit takes over.
@@ -225,7 +229,7 @@ export function createTextField(
     const value = props.value ?? model.value;
     return { value, selection: clampSelection(value, model.selection) };
   };
-  const value = () => props.value ?? own().value;
+  const value = () => composed() ?? props.value ?? own().value;
   const selection = () => clampSelection(value(), own().selection);
 
   const maskOf = (text: string) => view.maskChar().repeat(textLength(text));
@@ -253,6 +257,8 @@ export function createTextField(
   onCleanup(() => {
     clearInterval(timer);
     clearTimeout(press?.timer);
+    // Nothing is written while the field goes away: a word an input method was still building goes with it.
+    gone = true;
     handle?.close();
     handle = null;
   });
@@ -316,14 +322,16 @@ export function createTextField(
         return { ...c, x: at.x + c.x - s.x, y: at.y + c.y - s.y };
       }),
       onInput(value, selectionStart, selectionEnd, composing) {
+        if (gone) return;
         setTouchHandles(false);
         const next = { value, selection: { anchor: selectionStart, focus: selectionEnd } };
         // An input method's text in progress is shown as it is; the filter runs on what it commits.
         if (composing) {
-          model = next;
           setOwn(next);
+          setComposed(value);
           return;
         }
+        setComposed(null);
         edit(next, "insert", true);
       },
       onPaste(text, data) {
@@ -348,6 +356,7 @@ export function createTextField(
     const open = handle;
     handle = null;
     open?.close();
+    setComposed(null);
     restartBlink();
     props.onEditingChange?.(false);
   }
@@ -382,12 +391,16 @@ export function createTextField(
       return false;
     }
     if (!action) return false;
+    // A real keyboard's key while the phone's own builds a word: the word first, or the two edit different texts.
+    if (action.type !== "submit") handle?.commit?.();
     const cur = current();
     const options = { masked: props.masked };
     if (action.type !== "lineUp" && action.type !== "lineDown") goalX = null;
     switch (action.type) {
       case "submit":
-        props.onSubmit?.(cur.value);
+        // A word an input method still builds (a phone keyboard's Enter) is committed first: the app may read its own value.
+        if (composed() !== null) stopEditing();
+        props.onSubmit?.(current().value);
         stopEditing();
         return true;
       case "cancel":

@@ -51,7 +51,7 @@ export interface SheetPull {
  */
 export function Sheet(props: SheetProps): Element {
   const viewport = useViewport();
-  const state = createDialogState(props);
+  const state = createDialogState(props, { height: () => rect().height });
   // With the pill (a touch screen, or a mouse to drag it): a bottom sheet.
   const docked = state.handle;
   const rest = omit(props as SheetProps & DialogProps, ...DIALOG_OWN, "side", "size", "exitMotion", "scrimMotion", "pull");
@@ -109,8 +109,8 @@ export function Sheet(props: SheetProps): Element {
             height={rect().height}
             offset={offset()}
             scrim={props.scrim === false ? "#00000000" : (props.scrim ?? "#000000b3")}
-            scrimAlpha={state.presence.shown() ? scrimLeft() : 0}
-            scrimTransition={held() ? AT_ONCE : state.drag().dismiss && state.drag().motion ? state.drag().motion : (props.motion && props.scrimMotion) || motion()}
+            scrimAlpha={state.presence.shown() ? Math.min(scrimLeft(), state.drag().scrim ?? 1) : 0}
+            scrimTransition={held() ? AT_ONCE : (state.drag().dismiss || (state.presence.shown() && state.drag().scrim !== undefined)) && state.drag().motion ? state.drag().motion : (props.motion && props.scrimMotion) || motion()}
             active={state.disclosure.open()}
             returnFocusTo={state.returnFocusTo}
             trap={props.trap ?? true}

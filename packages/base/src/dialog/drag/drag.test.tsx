@@ -64,6 +64,7 @@ describe("dragToClose", () => {
     p.pointerMove(400, 60);
     expect(panel().children[0]!.get("y")).toBe(50);
     // The finger holds still before it lifts: no flick.
+    await new Promise((r) => setTimeout(r, 130));
     p.pointerMove(400, 10);
     p.pointerUp(400, 10);
     expect(panel().children[0]!.get("y")).toBe(0);
@@ -97,6 +98,7 @@ describe("dragToClose", () => {
     expect(p.pointerDown(400, 10)).toBe(true);
     p.pointerMove(400, 60);
     expect(panel().children[0]!.get("y")).toBe(50);
+    await new Promise((r) => setTimeout(r, 130));
     p.pointerMove(400, 10);
     p.pointerUp(400, 10);
     expect(panel().children[0]!.get("y")).toBe(0);

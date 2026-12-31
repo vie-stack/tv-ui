@@ -92,6 +92,73 @@ export function runLive(name: string, probe: LiveProbe): void {
       expect(gl.textures.size).toBe(made);
     });
 
+    for (const inList of [false, true]) {
+      test(`a box a dozen boxes around a part of a ${inList ? "list" : "column"} that goes takes its new height, and gives it back as the part returns`, async () => {
+        const [shown, setShown] = createSignal(true);
+        let outer: HostNode | undefined;
+        let host: HostAdapter;
+        const nest = (depth: number, inside: () => Element): Element => (depth ? <Box direction="column" width={300}>{nest(depth - 1, inside)}</Box> : inside());
+        const parts = () => (
+          <>
+            <Box width={300} height={200} />
+            <Show when={shown()}>
+              <Box width={300} height={80} />
+            </Show>
+          </>
+        );
+        const { frames } = await mount(() => {
+          host = useHost();
+          return (
+            <Box width={600} height={1000}>
+              <Box ref={(n: HostNode) => (outer = n)} direction="column" width={300}>
+                {nest(12, () => (inList ? <List orientation="vertical" scroll="none" gap={0}>{parts()}</List> : <Box direction="column" width={300}>{parts()}</Box>))}
+              </Box>
+            </Box>
+          );
+        });
+        const height = () => host!.bounds!(outer!)!.height;
+        expect(height()).toBe(280);
+        setShown(false);
+        await frames();
+        expect(height()).toBe(200);
+        setShown(true);
+        await frames();
+        expect(height()).toBe(280);
+      });
+    }
+
+    test("a column and a list whose height goes back to none are as tall as their children again, also when those changed meanwhile", async () => {
+      const [cut, setCut] = createSignal<number | undefined>(100);
+      const [row, setRow] = createSignal(200);
+      const seen: Record<string, HostNode> = {};
+      let host: HostAdapter;
+      const { frames } = await mount(() => {
+        host = useHost();
+        return (
+          <Box width={600} height={1000}>
+            <Box ref={(n: HostNode) => (seen["column"] = n)} direction="column" width={300} height={cut()}>
+              <Box width={300} height={row()} />
+            </Box>
+            <List ref={(n: HostNode) => (seen["list"] = n)} orientation="vertical" scroll="none" width={300} height={cut()}>
+              <Box width={300} height={row()} />
+            </List>
+          </Box>
+        );
+      });
+      const heights = () => ["column", "list"].map((k) => host!.bounds!(seen[k]!)!.height);
+      expect(heights()).toEqual([100, 100]);
+      setRow(150);
+      setCut(undefined);
+      await frames();
+      expect(heights()).toEqual([150, 150]);
+      setCut(100);
+      await frames();
+      expect(heights()).toEqual([100, 100]);
+      setCut(undefined);
+      await frames();
+      expect(heights()).toEqual([150, 150]);
+    });
+
     test("a backdrop blurs what is drawn behind it, again only when that changes, never what is drawn over it", async () => {
       // Colors as numbers, as the Vite preset makes the literals of an app (a renderer may not parse strings).
       const rgba = (n: number) => n as unknown as Color;

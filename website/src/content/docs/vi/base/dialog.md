@@ -206,6 +206,8 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 | `color` | `Color` | `colors.border`, nếu không thì trắng 24% | Pill. |
 | `focusColor` | `Color` | màu nền focus của theme | Pill khi dải của nó có focus. |
 | `pill` | `{ width?: number; height?: number }` | `9 × spacing.xs` × `spacing.xs` (`36×4` desktop, `72×8` TV/điện thoại) | Kích thước pill theo pixel stage. |
+| `elastic` | `boolean` | `false` | Lớp phủ mờ dần theo tấm khi kéo xuống và đậm lại theo nó, và tấm gắn ở đáy nhích lên được một chút, như các tấm của điện thoại. Không có nó, lớp phủ giữ nguyên tới khi hộp thoại đóng. |
+| `onScrim` | `(left: number, motion: Motion) => void` | | Khi có `elastic`: cho biết lớp phủ còn bao nhiêu (1 đến 0) khi việc kéo làm nó đổi, để app tự làm tối phần của mình. |
 
 `dragCloses(distance, speed, threshold?)` là quy tắc nó dùng khi thả ra. Khi có pill, focus đầu tiên đi vào nội dung, không phải pill. Sheet cũng nhận `drag`: ở đâu pill của nó hiện (màn hình cảm ứng hoặc có chuột), nó thành bottom sheet bất kể `side`. Module này là opt-in: dialog không có `drag` thì không mang theo chút nào của nó.
 
@@ -213,7 +215,7 @@ import { dragToClose } from "@tv-ui/base/dialog/drag";
 
 ### `FitBody`
 
-`width` (bắt buộc), `room` (chiều cao tối đa; nội dung cao hơn thì cuộn), `gutter` (chỗ bên phải cho thanh cuộn, padding của panel), `bleed` (`[start, end]`, mặc định `[0, 0]`: khi cuộn, vùng nhìn vươn quá `room` bao nhiêu ở trên và ở dưới, để nội dung chạy qua khoảng cách và padding của panel, và khi cuộn hết thì dừng cách mép đúng chừng đó), `gap`, `step` (`80`), `reach` (`8`: khoảng giữ quanh control đang focus, và phần cắt vượt qua hai bên cho vòng focus), `thumbColor`, `scrollBar`, `label` và `readerStyle` (điểm dừng focus của một phần thân chỉ có văn bản), `onReader` và `children`.
+`width` (bắt buộc), `room` (chiều cao tối đa; nội dung cao hơn thì cuộn), `gutter` (chỗ bên phải cho thanh cuộn, padding của panel), `bleed` (`[start, end]`, mặc định `[0, 0]`: khi cuộn, vùng nhìn vươn quá `room` bao nhiêu ở trên và ở dưới, để nội dung chạy qua khoảng cách và padding của panel, và khi cuộn hết thì dừng cách mép đúng chừng đó), `veil` (vẽ đè lên `bleed` pixel đầu của khung nhìn khi nó cuộn: `(size) => Element`, `size` có `width()`, `height()` và `past()`, nội dung đã cuộn bao xa), `veilHeight` (chiều cao của phần vẽ đè: control đang focus được cuộn ra khỏi nó; mặc định chỉ là `bleed`), `gap`, `step` (`80`), `reach` (`8`: khoảng giữ quanh control đang focus, và phần cắt vượt qua hai bên cho vòng focus), `thumbColor`, `scrollBar`, `label` và `readerStyle` (điểm dừng focus của một phần thân chỉ có văn bản), `onReader` và `children`.
 
 ### `ScrollBody`
 

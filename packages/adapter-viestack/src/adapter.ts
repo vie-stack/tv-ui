@@ -18,6 +18,7 @@ import { easingToFunction, listStep, nextListIndex, type Direction, type Orienta
 import {
   HostProvider,
   extendAdapter,
+  themeSwitch,
   keyHeld,
   fontFace,
   openTextInput,
@@ -59,6 +60,7 @@ import {
   type VieStackOptions,
   type VirtualWindow,
   type WheelLike,
+  roots,
 } from "./kit";
 
 export { metaOf, kitChildren, internalOf } from "./kit";
@@ -165,6 +167,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
   const overlayRoot = new Node();
   stage.root.insert(app);
   stage.root.insert(overlayRoot);
+  if (stage.root.owner) roots.set(stage.root.owner, stage.root);
 
   const reducedQuery = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   const [reduced, setReduced] = createSignal(!!reducedQuery?.matches, { ownedWrite: true });
@@ -208,7 +211,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
   const tween = (node: Node, prop: "w" | "h" | "color", to: number, duration: number, easing?: (t: number) => number) => {
     tweens.get(node)?.get(prop)?.();
     const from = prop === "color" ? toRgba(node._color) : node[prop];
-    if (duration <= 0 || !moving() || from === to) {
+    if (duration <= 0 || !moving() || from === to || (prop === "color" && themeSwitch.on)) {
       node[prop] = to;
       return;
     }
@@ -970,7 +973,14 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     switch (key) {
       case "width":
       case "height":
-        if (value === undefined) return;
+        if (value === undefined) {
+          // The size it was given goes: a row, a column or a list takes its children's again.
+          for (const n of content ? [node, content] : [node]) {
+            n[key === "width" ? "_userW" : "_userH"] = false;
+            n.markLayout();
+          }
+          return;
+        }
         tween(node, key === "width" ? "w" : "h", value as number, motion?.duration ?? 0, easing);
         if (content) content[key] = value as number;
         return;
