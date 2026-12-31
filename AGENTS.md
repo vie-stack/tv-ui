@@ -232,7 +232,9 @@ does not cover it.
   `values` or `fromEntries`, `padStart`/`padEnd`, `trimStart`/`trimEnd`, `Promise.prototype.finally` or
   newer built-ins; use core's `compat` (`microtask`, `globalScope`, `padStart`, `matchAll`,
   `packages/core/src/compat.ts`) or plain code. CSS the kit writes has no `inset` and puts a `vh` before a
-  `dvh`. `pnpm legacy` fails on them.
+  `dvh`. `pnpm legacy` fails on them. An app's CSS is lowered in its `oldTv()` build only, which sets
+  `build.cssTarget` as well as `build.target` (a `cssTarget` of the app's own is kept): Vite copies the
+  target to `cssTarget` before `configResolved`, so a plugin that changes one there must change both. Tests: `packages/app/src/old-tv.test.ts`.
 - Core logic is one plain file per topic at `packages/core/src/<topic>.ts`, with
   `<topic>.test.ts` beside it, exported from `packages/core/src/index.ts`.
 - Optional features are subpath exports (`@tv-ui/component/select/search`,
