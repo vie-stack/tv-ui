@@ -411,8 +411,9 @@ async function checkStart(adapter, rows, limit) {
   let a, b;
   let over = true;
   // In turn, the first one first every other time: what else runs on the machine slows both alike. Over the limit, both
-  // are timed again, up to three times as often: a slower page stays over it, a busy moment does not.
-  for (let i = 0; i < STARTS || (i < 3 * STARTS && over); i++) {
+  // are timed again and judged at 3, then at 8 times as many: a shared machine's starts differ by more than the limit
+  // leaves, and a few of them tell a tenth from a fifth only by luck.
+  for (let i = 0; over ? i < 8 * STARTS : ![1, 3].some((k) => i === k * STARTS); i++) {
     for (const kind of i % 2 ? ["virtual", "list"] : ["list", "virtual"])
       times[kind].push(
         await undisturbed(async () => {
@@ -427,9 +428,9 @@ async function checkStart(adapter, rows, limit) {
     const [c, d] = [times.list, times.virtual].map((all) => middle([...all]));
     [a, b] = GPU ? [c, d] : [times.list, times.virtual].map((all) => Math.min(...all));
     // By the fastest of each and by the middle ones: one lucky start of the List alone is no slower page.
-    over = b > a * limit && d > c * limit;
+    if ([1, 3, 8].some((k) => i + 1 === k * STARTS)) over = b > a * limit && d > c * limit;
   }
-  console.log(`${adapter}, ${rows} rows, CPU ${SLOW}x slower: a cold start takes ${a.toFixed(0)} ms in a List, ${b.toFixed(0)} in a VirtualList`);
+  console.log(`${adapter}, ${rows} rows, CPU ${SLOW}x slower: a cold start takes ${a.toFixed(0)} ms in a List, ${b.toFixed(0)} in a VirtualList (${times.list.length} of each)`);
   if (over) errors.push(`${adapter}, ${rows} rows: the start takes ${b.toFixed(0)} ms, List's ${a.toFixed(0)}`);
 }
 
