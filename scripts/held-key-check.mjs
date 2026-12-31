@@ -7,7 +7,8 @@
 //                                             right after a cold start (a new browser's first page) never
 //                                             shows a row with a card missing nor loses the focus, and finds
 //                                             the rows it comes to first there, so few cards are made under it
-//                                             (12 and 40 rows, on a CPU 20 times slower); one held
+//                                             (12 and 40 rows, on a CPU 20 times slower); one held half a second
+//                                             after it, as a page of 40 rows makes the others, is heard at once; one held
 //                                             later makes no card, also along the longest row, where a frame runs about as
 //                                             much script as in a List; both end where List's do, the wheel ends
 //                                             where List's does, and the page starts no slower (one of 2 rows
@@ -24,7 +25,7 @@
 // Options: `--slow 40` (how many times slower the CPU is: 6, or 40 with --gpu, where a page of 40 rows in a
 // List takes 3 s to start on a 2022 laptop), `--rows 12,40`, `--adapter viestack`,
 // `--only cold,steps,along,start,row,down30` (some measures alone), `--after 500` (how long after the first frame of a cold start the key goes
-// down: at once, and with --gpu 1000 ms after it too), `--runs 3` (how many times each page is measured: the middle one counts), `--table` (prints the numbers, checks nothing), `--anew`
+// down: at once, and 500 ms after it too, 1000 with --gpu), `--runs 3` (how many times each page is measured: the middle one counts), `--table` (prints the numbers, checks nothing), `--anew`
 // (`reuse={false}`).
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -49,7 +50,7 @@ const FIRST = !GPU || process.argv.includes("--first");
 const ONLY = option("only", "") ? option("only", "").split(",") : undefined;
 const wants = (name) => !ONLY || ONLY.includes(name);
 const RUNS = Number(option("runs", GPU ? "3" : "1"));
-const AFTER = option("after", GPU ? "0,1000" : "0").split(",").map(Number);
+const AFTER = option("after", GPU ? "0,1000" : "0,500").split(",").map(Number);
 // Looking for missing cards in every frame takes time of its own: not where the frame rate is measured.
 const LOOK = !GPU || process.argv.includes("--cards");
 const TABLE = process.argv.includes("--table");
@@ -131,11 +132,15 @@ async function open(html, cold, slow = SLOW) {
     const socket = new WebSocket(webSocketDebuggerUrl);
     await new Promise((r) => (socket.onopen = r));
     const waiting = new Map();
+    let shown;
+    const first = new Promise((r) => (shown = r));
     let id = 0;
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       // An error in the page is the check's.
       if (message.method === "Runtime.exceptionThrown") console.error(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
+      // The page's first frame is there: heard as it comes, where a question of ours would wait behind all the page makes next.
+      if (message.method === "Runtime.consoleAPICalled" && message.params.args[0]?.value === "first frame") shown();
       waiting.get(message.id)?.(message);
       waiting.delete(message.id);
     };
@@ -153,9 +158,10 @@ async function open(html, cold, slow = SLOW) {
     // A cold start: the slow CPU loads, reads and runs the page's code for the first time as it shows its rows.
     if (cold) await send("Emulation.setCPUThrottlingRate", { rate: slow });
     await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/${cold ? `#${cold}` : ""}` });
-    for (let i = 0; !(await evaluate(cold ? "!!window.cold" : "typeof window.start === 'function'")); i++) {
+    if (cold) await Promise.race([first, sleep(120_000).then(() => Promise.reject(new Error("The page did not start.")))]);
+    for (let i = 0; !cold && !(await evaluate("typeof window.start === 'function'")); i++) {
       if (i > 1200) throw new Error("The page did not start.");
-      await sleep(cold ? 20 : 100);
+      await sleep(100);
     }
     return { send, evaluate, close };
   } catch (error) {
@@ -178,17 +184,16 @@ async function hold({ send }, name, count, gap) {
 }
 
 /** Runs `keys` and tells what the page showed meanwhile. */
-async function watched({ send, evaluate }, keys, missing = false, after = 0) {
-  const time = async (name) => (await send("Performance.getMetrics")).metrics.find((m) => m.name === name).value;
-  const task = () => time("TaskDuration");
-  await evaluate(`watch(${missing})`);
-  await sleep(after);
-  const from = [await task(), Date.now(), await time("ScriptDuration")];
+async function watched({ send, evaluate }, keys, after) {
+  const metrics = async () => Object.fromEntries((await send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+  if (after === undefined) await evaluate("watch()");
+  // Not waited for: a page that makes its rows may answer only once it is done.
+  const before = metrics();
+  if (after) await sleep(after);
   await keys();
-  const busy = ((await task()) - from[0]) / ((Date.now() - from[1]) / 1000);
-  const script = 1000 * ((await time("ScriptDuration")) - from[2]);
+  const [from, to] = [await before, await metrics()];
   const seen = await evaluate("report()");
-  return { ...seen, busy: 100 * busy, script: script / seen.frames };
+  return { ...seen, busy: (100 * (to.TaskDuration - from.TaskDuration)) / (to.Timestamp - from.Timestamp), script: (1000 * (to.ScriptDuration - from.ScriptDuration)) / seen.frames };
 }
 
 /** Until the page has made all it makes ahead: how long that takes is this machine's. */
@@ -268,9 +273,12 @@ const steps = async (page) => {
 /** Right held along the first row, from its first card to its last. */
 const along = (page) => hold(page, "Right", 11, 100);
 
-/** A page of its own, opened on a slow CPU, the `keys` pressed `after` ms once its first frame is there. */
-async function coldStart(page, keys, after, missing) {
-  const out = await watched(page, () => keys(page), missing, after);
+/**
+ * A page of its own, opened on a slow CPU, the `keys` pressed `after` ms once its first frame is there. The page watches
+ * from its first frame by itself: asked to, it would answer only once it had made its rows, seconds after that.
+ */
+async function coldStart(page, keys, after) {
+  const out = await watched(page, () => keys(page), after);
   return { ...out, start: await page.evaluate("window.cold") };
 }
 
@@ -286,7 +294,7 @@ async function check(adapter, rows) {
     for (const kind of ["list", process.argv.includes("--anew") ? "anew" : "virtual"])
       out.push(
         await undisturbed(async () => {
-          const page = await open(html, cold ? `${kind},${rows}` : undefined, slow);
+          const page = await open(html, cold ? `${kind},${rows},${LOOK}` : undefined, slow);
           try {
             return await run(page, kind);
           } finally {
@@ -308,17 +316,26 @@ async function check(adapter, rows) {
   const starts = [];
   if (wants("cold")) {
     for (const after of AFTER) {
+      // A page of 12 rows made them all in its first frame.
+      if (after && !GPU && rows <= 12) continue;
       const runs = [];
       for (let i = 0; i < RUNS; i++) {
-        const [a, b] = await both((page) => coldStart(page, held(rows), after, LOOK), true, after ? SLOW : SLOWER);
+        const [a, b] = await both((page) => coldStart(page, held(rows), after), true, SLOWER);
         runs.push([a, b]);
-        if (after || SLOWER === SLOW) starts.push([a.start, b.start]);
-        line(after ? "cold start" : `cold start, CPU ${SLOWER}x slower`, startOf(a), startOf(b));
-        line(`  held ${after} ms later`, show(a), show(b));
+        if (SLOWER === SLOW) starts.push([a.start, b.start]);
+        line(`cold start, CPU ${SLOWER}x slower`, startOf(a), startOf(b));
+        line(`  held ${after} ms later`, `${show(a)}, heard ${a.late.toFixed(0)} ms late`, `${show(b)}, heard ${b.late.toFixed(0)} ms late`);
         same("held after a cold start", a, b);
         const most = after ? MADE.later : MADE.once;
         if (b.made > most) fail(`held ${after} ms after a cold start: ${b.made} cards made while it is held, more than ${most}`);
         if (b.start.made < THERE) fail(`the first frame of a cold start has ${b.start.made} cards, fewer than the ${THERE} a key held at once comes to first`);
+        // A busy machine holds a key up now and then, a page that lets none in until its rows are made every time.
+        let { late } = b;
+        for (let i = 0; after && !GPU && i < 3 && late > LATE; i++) {
+          late = Math.min(late, (await both((page) => coldStart(page, held(rows), after), true, SLOWER))[1].late);
+          line("  held again", "", `heard ${late.toFixed(0)} ms late`);
+        }
+        if (after && !GPU && late > LATE) fail(`held ${after} ms after a cold start: a key is heard ${late.toFixed(0)} ms late, more than ${LATE}`);
         if (b.holes) fail(`held after a cold start: a card of a row on the screen is missing for ${b.hole.toFixed(0)} ms (${b.most} at most)`);
       }
       const [a, b] = [0, 1].map((k) => middle(runs.map((r) => r[k].fps)));
@@ -333,7 +350,7 @@ async function check(adapter, rows) {
     if (!on || !wants(name)) continue;
     const runs = [];
     for (let i = 0; i < RUNS; i++) {
-      const [a, b] = await both((page) => coldStart(page, keys, after, LOOK), true, SLOWER);
+      const [a, b] = await both((page) => coldStart(page, keys, after), true, SLOWER);
       runs.push([a, b]);
       line(`cold start, CPU ${SLOWER}x slower`, startOf(a), startOf(b));
       line(`  ${title}`, show(a), `${show(b)}, ${b.batch} in one go at most`);
@@ -448,6 +465,8 @@ const SHARE = { cold: 0.65, first: 0.7, later: 0.8 };
 const MADE = { once: 25, later: 40 };
 /** The least cards a page's first frame has, for a key held at once: what 12 rows show of theirs. */
 const THERE = 100;
+/** How long, in ms, a key pressed while the page makes its rows may wait to be heard: 650 when they were made inside the frames. */
+const LATE = 400;
 /** The most cards made in one go once the first frame is there: no frame comes, and no key is heard, until they are. */
 const BATCH = 45;
 /** The most cards made under a key held along a row right after a cold start: the row's own. */

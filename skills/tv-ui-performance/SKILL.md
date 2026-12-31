@@ -68,9 +68,15 @@ short steps after a frame within a time budget, and others that wait until the r
   list alone, and to the page only while something in it waits.
 - **Making ahead in slices.** `VirtualList` with `scrollMargin` once made nine rows in one go right after the
   first frame: on a CPU 40 times slower no key was heard for over a second, and single presses had frames of
-  300 ms. A slice is about a frame of work (3 cards, then look at the clock), begins inside the next frame, and
+  300 ms. A slice is about a frame of work (3 cards, then look at the clock), runs in a task of its own after a frame was drawn, and
   waits for *any* key: a key held along a row must stop the page's making too, or 50 cards are made under it.
   Count the cards made in one task of the browser, not between two frames, to check it (`pnpm held-keys`).
+- **Never work inside back-to-back animation frames.** Slices made in the frames of the adapter's `frames` left Chrome no gap to
+  hand over a key: on a CPU 20 times slower the first held key was heard 0.65 s late, at 40 to 60 times 2 to 3.6 s, then all came
+  at once. From the frame, set a timer and work there. Measure how late a key is heard (`performance.now()` less the event's
+  `timeStamp`), on a page with the extensions apps have (`motion`): without `frames` the fault did not show.
+- **Several repeats of a held key may come before one frame.** Rows filled for each hold that frame up for rows no one sees:
+  `VirtualList` with `scrollMargin` fills once a frame, and at once when the key is let go.
 - **Nodes that do not show still cost.** `@js-stack/renderer` walks every node it may draw each time the drawing order
   changes, which a scrolled row does on each step: a page of 40 rows made whole walked thousands. Rows far from the view get
   alpha 0 (`leaveOut`), which keeps their place. And an `onLayout` for every card must compare numbers, not build objects

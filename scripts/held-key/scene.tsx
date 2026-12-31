@@ -187,10 +187,13 @@ export function expose(render: (app: () => Element) => void) {
   let look = false;
   let keys = 0;
   let armed = false;
+  // How long a key waited at most until the page heard it: a page at work hands none over.
+  let late = 0;
   addEventListener(
     "keydown",
-    () => {
+    (e) => {
       keys++;
+      late = Math.max(late, performance.now() - e.timeStamp);
       if (!armed) return;
       armed = false;
       frames = [];
@@ -219,7 +222,7 @@ export function expose(render: (app: () => Element) => void) {
     watch(missing = false) {
       look = missing;
       frames = undefined;
-      keys = 0;
+      keys = late = 0;
       armed = true;
     },
     report() {
@@ -246,6 +249,7 @@ export function expose(render: (app: () => Element) => void) {
         lost: seen.filter((f) => f.lost).length,
         made,
         batch: most,
+        late,
         keys,
         focused,
       };
@@ -257,6 +261,13 @@ export function expose(render: (app: () => Element) => void) {
   });
 
   // Opened with a page in the address: a cold start, the page as the first thing the tab does.
-  const [kind, rows] = location.hash.slice(1).split(",");
-  if (kind) void (window as unknown as { start(kind: string, rows: number): Promise<object> }).start(kind, Number(rows)).then((at) => Object.assign(window, { cold: at }));
+  const [kind, rows, missing] = location.hash.slice(1).split(",");
+  const { start, watch } = window as unknown as { start(kind: string, rows: number): Promise<object>; watch(missing: boolean): void };
+  if (kind)
+    void start(kind, Number(rows)).then((at) => {
+      Object.assign(window, { cold: at });
+      watch(missing === "true");
+      // Tells the check, which cannot ask while the page makes its next rows.
+      console.log("first frame");
+    });
 }

@@ -18,11 +18,12 @@
 // only what is off the screen is made little by little. An item whose function reads `item()` once, as it
 // is made, cannot be given another: its contents are made anew.
 import { createContext, createEffect, createMemo, createRoot, createSignal, flush, getObserver, getOwner, omit, onCleanup, runWithOwner, untrack, useContext, type Accessor, type Element } from "solid-js";
-import { SCROLL_LAG, microtask } from "@tv-ui/core";
+import { SCROLL_LAG, globalScope, microtask } from "@tv-ui/core";
 import { Box, Focusable, HostList, useActiveNode, useViewport } from "./components";
 import { HostProvider, useHost } from "./context";
 import { animationFrames } from "./dom";
 import { keepLists } from "./keep-lists";
+import { keyHeld } from "./key-hold";
 import { useRowWindow } from "./row-window";
 import type { HostAdapter, HostLayout, HostNode, ListProps, VirtualListProps } from "./types";
 
@@ -235,18 +236,16 @@ function next(took = 0): void {
     } while (spent < (from - touched > LONG ? FIRST : WORK) && !stirs());
     next(spent);
   };
-  // At rest in the next frame, before it is drawn: a timer would lose the rest of the frame it comes in.
-  if (!stirs()) {
-    const [waiter] = due();
-    const stop = waiter!.frames(() => {
-      stop();
-      go();
-    });
-    return void (cancel = stop);
-  }
-  // As long as the last go took, while the focus moves: the frames get their half.
-  const timer = setTimeout(go, Math.max(16, took));
-  cancel = () => clearTimeout(timer);
+  const [waiter] = due();
+  const stop = waiter!.frames(() => {
+    stop();
+    // After that frame, in a task of its own: made in the frame, one after the other, a browser on a slow TV hands over no key
+    // until all is made, seconds later. While the focus moves, as long after it as the last go took: the frames get their half,
+    // and where keys leave no time to draw, none of it goes to a row that may never show.
+    const timer = setTimeout(go, stirs() ? took : 0);
+    cancel = () => clearTimeout(timer);
+  });
+  cancel = stop;
 }
 
 /** Takes a list out of those that wait, and ends the wait with the last one. */
@@ -723,7 +722,8 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
   const land = (place: Place<T>) => {
     const node = place.content?.node;
     if (!node || untrack(active) !== (place.standIn ?? null)) return;
-    if (takesFocus(node)) return host.focus(node, { instant: true });
+    // A held key's page glides on: only focus given to a far row places it at once.
+    if (takesFocus(node)) return host.focus(node, { instant: !late });
     // It takes no focus (a disabled item, an empty row): on to the next one, as the arrows go.
     for (let i = place.at + step; all[i]; i += step) if (all[i]!.box && takesFocus(all[i]!.box!)) return host.focus(all[i]!.box!, { instant: true });
   };
@@ -820,6 +820,41 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
   onCleanup(() => measuring?.());
   // Whether what waits is a row that does not show yet, but may at the next key.
   let gives = false;
+  // On a slow TV more of a held key's repeats may come before the next frame, and a browser hands them all over before it draws:
+  // rows filled for each would hold that frame up for rows no one sees. So a frame has them filled once: the first repeat does
+  // it, those after it only move the focus, to a stand-in, and the next frame fills what it shows before it is drawn. The key let
+  // go fills it at once: what is pressed next finds the cards. Only with the adapter's `frames`: another's come after the draw.
+  let filled = false;
+  let put = false;
+  let late = false;
+  let listed: readonly Place<T>[] | undefined;
+  const [frame, setFrame] = createSignal(0, { ownedWrite: true });
+  const fillNow = () => {
+    filled = false;
+    if (!put) return;
+    put = false;
+    late = true;
+    globalScope.removeEventListener?.("keyup", fillNow, true);
+    setFrame((n) => n + 1);
+  };
+  let drawn: (() => void) | undefined;
+  onCleanup(() => {
+    drawn?.();
+    if (put) globalScope.removeEventListener?.("keyup", fillNow, true);
+  });
+  /** Whether the rows wait for the next frame; else that frame is told they are filled. */
+  const waitsForFrame = (list: readonly Place<T>[]) => {
+    if (around || !vertical || shared.once || !host.frames || !keyHeld() || !untrack(opened)) return false;
+    if (filled && list === listed) {
+      if (!put) globalScope.addEventListener?.("keyup", fillNow, true);
+      return (put = true);
+    }
+    listed = list;
+    filled = true;
+    drawn?.();
+    drawn = waitFrames(0, () => ((drawn = undefined), fillNow()));
+    return false;
+  };
   // Which place has which content. Those near the view and the focus have their own item's; the others
   // keep what they had until a place needs one, the farthest first.
   const contents = createMemo<ReadonlyMap<Place<T>, Content<T>>>((was = new Map(made.map((content) => [content.place!, content]))) => {
@@ -830,6 +865,8 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
       waits = false;
       return was;
     }
+    frame();
+    if (waitsForFrame(list)) return was;
     const focus = held();
     const next = new Map<Place<T>, Content<T>>();
     const wanted: Place<T>[] = [];
@@ -1017,6 +1054,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
         land(place);
         break;
       }
+      late = false;
       if (!waits || !untrack(opened)) return leave(waiter);
       waiters.add(waiter);
       next();

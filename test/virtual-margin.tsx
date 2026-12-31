@@ -2,7 +2,7 @@
 // a VirtualList with `scrollMargin` against the same List. Each script of keys runs on both, and after
 // every key the focused node, where it shows and how far each list scrolled must be the same.
 import { expect, vi } from "vitest";
-import { For, Show, createSignal, onCleanup, untrack, type Element } from "solid-js";
+import { For, Show, createSignal, flush, onCleanup, untrack, type Element } from "solid-js";
 import { Box, Button, List, Text, VirtualList, type HostNode } from "@tv-ui/base";
 import { ScrollBar } from "@tv-ui/base/scroll-bar";
 import type { ScrollMargin } from "@tv-ui/core";
@@ -273,6 +273,59 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
       await go("U", 4);
       cleanup();
     }
+  });
+
+  spec("virtualScrollMargin: several repeats of a held key before one frame focus the card List does, with every card that shows made", async () => {
+    // A slow TV: a browser hands over all the repeats that came during a long frame before it draws the next one.
+    const rows = rowsOf(40);
+    const run = async (kind: "list" | "virtual") => {
+      const h = home(kind, rows, { margin: 60 });
+      const a = await mount(h.ui, [...EXTENSIONS, "motion"]);
+      await settle(a);
+      const seen: unknown[] = [];
+      for (const [k, bursts] of [["D", [3, 1, 6, 4, 9]], ["U", [2, 7, 5]], ["D", [8, 8]]] as const) {
+        await a.key(KEYS[k]!);
+        for (const n of bursts) {
+          for (let i = 0; i < n; i++) {
+            await a.repeat(KEYS[k]!, 0);
+            expect(a.host().activeNode!(), `${kind} ${k} ${i} of ${n}`).toBeTruthy();
+          }
+          await a.wait(32);
+          await a.layout();
+          expectShown(a, h, rows);
+          seen.push(a.focused());
+        }
+        // Let go, and pressed again.
+        await a.key(KEYS[k]!);
+        await settle(a);
+        seen.push(snapshot(a, h));
+      }
+      cleanup();
+      return seen;
+    };
+    expect(await run("virtual")).toEqual(await run("list"));
+  });
+
+  spec("virtualScrollMargin: a held key let go before the next frame has its rows filled at once", async () => {
+    const up = new Set<() => void>();
+    vi.stubGlobal("addEventListener", (type: string, listener: () => void) => void (type === "keyup" && up.add(listener)));
+    vi.stubGlobal("removeEventListener", (_: string, listener: () => void) => void up.delete(listener));
+    const rows = rowsOf(40);
+    const h = home("virtual", rows, { margin: 60 });
+    const a = await mount(h.ui, [...EXTENSIONS, "motion"]);
+    await settle(a);
+    await a.key("ArrowDown");
+    for (let i = 0; i < 16; i++) await a.repeat("ArrowDown", 0);
+    // The rows after the first repeat's wait for a frame, or for the key to be let go.
+    expect(up.size).toBe(1);
+    for (const letGo of up) letGo();
+    flush();
+    expect(up.size).toBe(0);
+    await a.layout();
+    expectShown(a, h, rows);
+    expect(a.focused()).toBe("17.0");
+    cleanup();
+    vi.unstubAllGlobals();
   });
 
   spec("virtualScrollMargin: a held key, turned round while the list moves, focuses the same cards as a List, with every card that shows made", async () => {
