@@ -150,6 +150,7 @@ const expectShown = (a: FeatureApp, h: Home, rows: readonly RowData[]) => {
     if (top + ROW <= 0 || top >= 1080) return;
     const list = h.rowNode(data.id);
     expect(list, `row ${data.id} at ${top}`).toBeDefined();
+    for (let n: HostNode | null = list!; n; n = host.parentNode!(n)) expect((n as { alpha?: number }).alpha, `row ${data.id} at ${top} is drawn`).not.toBe(0);
     const at = host.listState!(list!)!.offset;
     data.cards.forEach((id, c) => {
       const x = c * (CARD + GAP) - at;
@@ -298,7 +299,6 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
       await a.wait(600);
       await settle(a);
       const end = snapshot(a, h);
-      // Far fewer than all are made at once.
       const count = a.labels().length;
       cleanup();
       return { seen, end, count };
@@ -308,8 +308,10 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     expect(virtual.seen).toEqual(list.seen);
     expect(virtual.end).toEqual(list.end);
     expect(list.count).toBe(rows.reduce((sum, r) => sum + r.cards.length, 0));
-    // The short rows are made whole, the long ones near the view, but for the one the focus rested in.
-    expect(virtual.count).toBeLessThan(10 * (12 + 3 + 7) + 9 * 16 + 30);
+    // A page of up to 48 rows has them all once it rests, about 32 cards of each at most: no key held later makes any.
+    expect(virtual.count).toBeGreaterThanOrEqual(rows.reduce((sum, r) => sum + Math.min(32, r.cards.length), 0));
+    // A few more wait out of sight, where a longer row's cards went to a shorter one while a key was held.
+    expect(virtual.count).toBeLessThan(list.count + 30);
   });
 
   // `gap`: from one key to the next; a slow repeat (5 keys a second, as some remotes do) leaves room for all that is made in between.
@@ -413,6 +415,42 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     expect(h.nodes.size).toBeGreaterThan(50);
   }, 60_000);
 
+  spec("virtualScrollMargin: the rows far from the view may be left out of the drawing, and are back before they show, however the page moves", async () => {
+    for (const count of [12, 40, 60]) {
+      const rows = Array.from({ length: count }, (_, r) => row(r, 5));
+      const h = home("virtual", rows, { margin: 60 });
+      const a = await mount(h.ui, EXTENSIONS);
+      await a.wait(4000);
+      await settle(a);
+      const host = a.host();
+      const out = () => rows.filter((data) => {
+        for (let n: HostNode | null = h.rowNode(data.id) ?? null; n; n = host.parentNode!(n)) if ((n as { alpha?: number }).alpha === 0) return true;
+        return false;
+      }).length;
+      const left = out();
+      // @solidtv/renderer passes by what is off the screen itself.
+      if (left) expect(left).toBeGreaterThanOrEqual(Math.min(count, 48) - 9);
+      expectShown(a, h, rows);
+      for (let i = 0; i < count; i++) {
+        await a.repeat("ArrowDown", 32);
+        expectShown(a, h, rows);
+      }
+      // Back to the first row at once, over all the rows between.
+      host.restoreList!(h.refs.page!, { offset: 0, selected: 0 });
+      await a.layout();
+      expectShown(a, h, rows);
+      for (let i = 0; i < 30; i++) {
+        await a.wheel(400, 300, 0, 400);
+        expectShown(a, h, rows);
+      }
+      await a.wait(3000);
+      expectShown(a, h, rows);
+      // Those left behind are out again.
+      expect(out()).toBeGreaterThanOrEqual(left && Math.min(count, 48) - 9);
+      cleanup();
+    }
+  }, 60_000);
+
   spec("virtualScrollMargin: rows are made ahead a few cards at a time, no frame waits for more than a row or two, and Right held along a row stops it as Down does", async () => {
     const rows = Array.from({ length: 40 }, (_, r) => row(r, 12));
     const h = home("virtual", rows, { margin: 60 });
@@ -436,8 +474,11 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
       for (let i = 0; i < 9; i++) await a.repeat("ArrowRight", 100);
       expect(a.focused()).toBe("0.10");
       expect(count()).toBe(held);
-      // It goes on once the key rests, in shorter goes.
-      await a.wait(340);
+      // Presses that follow one another keep their frames too, while the next rows are there.
+      await a.wait(700);
+      expect(count()).toBe(held);
+      // It goes on once the keys rest, in shorter goes.
+      await a.wait(500);
       was = count();
       most = 0;
       for (let i = 0; i < 30; i++) await frame();

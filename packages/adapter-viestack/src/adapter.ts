@@ -874,17 +874,25 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
 
   // --- layout callbacks ---
 
-  const layoutListeners = new Set<{ node: Node; props: BoxProps; last: string }>();
+  /** `last`: the box last told, its place and size. */
+  type LayoutListener = { node: Node; props: BoxProps; last: HostLayout | null };
+  const layoutListeners = new Set<LayoutListener>();
+  const movedBox = ({ node, last }: LayoutListener) =>
+    !last || last.width !== node._w || last.height !== node._h || last.x !== startOf(node, false) || last.y !== startOf(node, true);
   // Asked for by each node made with an `onLayout`, and run once for all of them.
   let laying = false;
   function flushLayout(): void {
     laying = false;
     runLayout(stage.root);
+    // Every frame comes here, and a long page has hundreds of these: one in which no box moved only compares numbers.
+    let any = false;
+    layoutListeners.forEach((l) => (any = any || movedBox(l)));
+    if (!any) return;
     for (const l of [...layoutListeners]) {
-      const layout: HostLayout = { x: startOf(l.node, false), y: startOf(l.node, true), width: l.node._w, height: l.node._h };
-      const key = JSON.stringify(layout);
-      if (key === l.last) continue;
-      l.last = key;
+      if (!movedBox(l)) continue;
+      const { node } = l;
+      const layout: HostLayout = { x: startOf(node, false), y: startOf(node, true), width: node._w, height: node._h };
+      l.last = { ...layout };
       call(() => l.props.onLayout?.(layout));
     }
   }
@@ -916,7 +924,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
       if (typeof props.ref === "function") props.ref(node);
       if (props.autofocus) microtask(() => focusNode(node, "show"));
       if (props.onLayout) {
-        const listener = { node, props: props as BoxProps, last: "" };
+        const listener = { node, props: props as BoxProps, last: null };
         layoutListeners.add(listener);
         onCleanup(() => layoutListeners.delete(listener));
         if (!laying) microtask(flushLayout);

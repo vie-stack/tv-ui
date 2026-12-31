@@ -32,6 +32,11 @@ export interface VirtualScrollMarginPlatform {
   box?(node: HostNode): void;
   /** Whether focus given to a box lands on a control in it. Default: the adapter's `hasFocusable`. */
   takesFocus?(node: HostNode): boolean;
+  /**
+   * Leaves a page's row far from the view out of what is drawn, or takes it back in; it keeps its place in the layout. For a
+   * renderer that walks every node it may draw.
+   */
+  leaveOut?(node: HostNode, out: boolean): void;
 }
 
 /** One item's box in the list. It may be given another item, when the list's items change. */
@@ -75,6 +80,8 @@ interface Content<T> {
   lists: Set<() => void>;
   /** The most cards a list in it has: the row to give a row that may be longer. */
   cards: number;
+  /** Whether it is left out of what is drawn; undefined until that was looked at. */
+  out?: boolean;
   dispose(): void;
 }
 
@@ -127,7 +134,7 @@ const SPARE = 2;
 const KEPT = 48;
 /** How many rows of a page the first frame makes: a key held from it on finds those it comes to first there, and draws. */
 const START = 12;
-/** How many cards of a row are made once the focus rests in it: a key held along it then only scrolls, as in a List. */
+/** How many cards a row of such a page has made, and any other row once the focus rests in it: a key held along it then only scrolls, as in a List. */
 const ALONG = 32;
 /** How long lists make contents in one go, in ms: no other is begun after it. About a frame, since a key may come soon. */
 const WORK = 16;
@@ -136,8 +143,16 @@ const FIRST = 50;
 const LONG = 3000;
 /** How long after a key the making goes on, in ms: longer than a slow remote's time between two repeats. */
 const PAUSE = 350;
+/** The same for what the keys do not come to soon, while presses follow one another: their frames are for the scroll. */
+const REST = 1200;
+/** How many rows ahead of the focus are soon needed. */
+const SOON = 4;
 /** How many cards of a row that does not show yet are made, or given their items, at a time. */
 const GIVES = 3;
+/** How many rows before and after those that show are drawn: a held key's scroll trails its focus by fewer. */
+const DRAWN = 2;
+/** How many rows are left out of the drawing in a frame, at rest. */
+const OUTS = 3;
 /** No boxes. */
 const NONE: readonly Element[] = [];
 /** A turn after every row's. */
@@ -150,6 +165,8 @@ interface Waiter {
   moving(): boolean;
   /** Whether it waits for what the next key needs. */
   now(): boolean;
+  /** Whether it waits for what a few more keys may need. */
+  soon(): boolean;
   make(): void;
   frames: NonNullable<HostAdapter["frames"]>;
 }
@@ -157,19 +174,30 @@ const waiters = new Set<Waiter>();
 let cancel: (() => void) | undefined;
 /** Whether the focus moved in the last moments, in any of these lists: Right held along a row stops the page's making too. */
 let busy: ReturnType<typeof setTimeout> | undefined;
+/** The same, for longer: more presses may follow. */
+let resting: ReturnType<typeof setTimeout> | undefined;
 /** When it last did. */
 let touched = -Infinity;
 const touch = () => {
   touched = performance.now();
   clearTimeout(busy);
+  clearTimeout(resting);
   busy = setTimeout(() => {
     busy = undefined;
     next();
   }, PAUSE);
+  resting = setTimeout(() => {
+    resting = undefined;
+    next();
+  }, REST);
 };
 const stirs = () => busy !== undefined || untrack(() => [...waiters].some((waiter) => waiter.moving()));
-/** The lists whose turn may come: while the focus moves, only those that wait for what the next key needs. */
-const due = (): Waiter[] => (stirs() ? [...waiters].filter((waiter) => waiter.now()) : [...waiters]);
+/** The lists whose turn may come: while the focus moves, only those that wait for what the next key needs, and for a while after it what the next few do. */
+const due = (): Waiter[] => {
+  const all = [...waiters];
+  if (stirs()) return all.filter((waiter) => waiter.now());
+  return resting !== undefined ? all.filter((waiter) => waiter.soon()) : all;
+};
 /**
  * Has the lists that wait make a content each in turn, those the keys may come to first before the others. A held key
  * goes first: the rest waits until it rests. `took`: how long the last go was.
@@ -197,7 +225,7 @@ function next(took = 0): void {
   };
   // At rest in the next frame, before it is drawn: a timer would lose the rest of the frame it comes in.
   if (!stirs()) {
-    const [waiter] = waiters;
+    const [waiter] = due();
     const stop = waiter!.frames(() => {
       stop();
       go();
@@ -246,6 +274,8 @@ interface Window<T> {
 }
 
 const lengthIn = (vertical: boolean, box: Partial<HostLayout>) => (vertical ? box.height : box.width) ?? 0;
+/** How many rows a page's first frame makes: more where the app asks for a longer buffer. */
+const firstRows = (props: VirtualListProps<any>) => Math.max(START, props.displaySize + (props.bufferSize ?? 2));
 const itemsOf = <T,>(props: VirtualListProps<T>) => (props.each || []) as readonly T[];
 
 /** Has `children` make an item's content, in a box of its own. */
@@ -335,18 +365,20 @@ function makeContent<T>(props: MarginListProps<T>, shared: Shared<T>, first: T, 
 function MarginList<T>(props: MarginListProps<T>): Element {
   const around = useContext(AroundContext);
   const owner = getOwner();
+  const host = useHost();
   const vertical = untrack(() => props.orientation === "vertical");
   const [windowed, setWindowed] = createSignal<Window<T> | undefined>(undefined, { ownedWrite: true });
   const shared: Shared<T> = { owner, vertical, once: untrack(() => props.reuse) === false, window: () => windowed() ?? shared.made };
   // A page's rows cost more to make ahead than a row's cards.
   const small = untrack(() =>
-    around ? (vertical ? 0 : around.keeps() * props.displaySize) : vertical ? Math.max(START, props.displaySize + (props.bufferSize ?? 2)) : 2 * props.displaySize,
+    around ? (vertical ? 0 : around.keeps() * props.displaySize) : vertical ? firstRows(props) : 2 * props.displaySize,
   );
   // A page that goes ends its pause, and lets the next one make its own.
   if (!around)
     onCleanup(() => {
       clearTimeout(busy);
-      busy = undefined;
+      clearTimeout(resting);
+      busy = resting = undefined;
       microtask(() => next());
     });
   // The contents made, those past the list's end for when it is given a longer row's items: out of sight.
@@ -356,6 +388,7 @@ function MarginList<T>(props: MarginListProps<T>): Element {
   let parked: Accessor<readonly Element[]> = () => NONE;
   const parks = small > 0 && !!around;
   if (parks) around.park(() => parked());
+  const look = around ? undefined : drawnNear(props, shared, host, { count: () => (shared.made ? 0 : count), box: (i) => made[i]!.node, content: (i) => made[i] });
   const elements = createMemo<Element>(() => {
     if (!shared.made) {
       const items = itemsOf(props);
@@ -381,6 +414,7 @@ function MarginList<T>(props: MarginListProps<T>): Element {
   });
   // Out of the same change as the list's own: a box that left the list and came here an update later would be freed.
   if (parks) parked = createMemo(() => (elements(), made.length > count ? made.slice(count).map((content) => content.element) : NONE));
+  if (look) createEffect(elements, look);
   const rest = omit(props, "each", "children", "displaySize", "bufferSize", "scrollIndex", "reuse", "onEndReached", "onEndReachedThreshold", "onSelectedChange", "platform", "ref") as ListProps;
   return (
     <HostList
@@ -401,6 +435,87 @@ function MarginList<T>(props: MarginListProps<T>): Element {
       {elements()}
     </HostList>
   );
+}
+
+/** A page's rows, by index. */
+interface Rows<T> {
+  count(): number;
+  box(i: number): HostNode | undefined;
+  content(i: number): Content<T> | undefined;
+}
+
+/**
+ * Leaves a page's rows far from the view out of what is drawn, where the adapter can (`leaveOut`): they stay made, and a
+ * renderer that walks every node it may draw does not walk them. One made ahead is left out from the start, one that showed
+ * once the page rests, a few a frame. They are back as the scroll is sent to them, with those it passes on its way. Returns
+ * what looks again, as rows are made; nothing where no row is ever left out.
+ */
+function drawnNear<T>(props: MarginListProps<T>, shared: Shared<T>, host: HostAdapter, rows: Rows<T>): (() => void) | undefined {
+  const { leaveOut } = props.platform;
+  if (!leaveOut || !shared.vertical || !host.view || !host.onScroll) return undefined;
+  // The rows drawn now, those passed since the page last rested among them.
+  let [from, to] = [0, -1];
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  let stop: (() => void) | undefined;
+  const end = () => {
+    clearTimeout(resting);
+    stop = void stop?.();
+  };
+  onCleanup(end);
+  const set = (i: number, out: boolean) => {
+    const content = rows.content(i);
+    if (!content?.node) return;
+    if (!!content.out !== out) leaveOut(content.node, out);
+    content.out = out;
+  };
+  const look = () => {
+    const count = rows.count();
+    const view = (i: number) => {
+      const box = rows.box(i);
+      return box && host.view!(box, "vertical");
+    };
+    const [first, last] = [count > 1 && view(0), count > 1 && view(count - 1)];
+    // Not laid out yet: every row is at the start.
+    if (!first || !last || first.start === last.start) return;
+    // The rows follow one another: the first of them for which `past` holds.
+    const find = (past: (view: { start: number; end: number }) => boolean) => {
+      let [a, b] = [0, count];
+      while (a < b) {
+        const m = (a + b) >> 1;
+        const v = view(m);
+        if (!v || past(v)) b = m;
+        else a = m + 1;
+      }
+      return a;
+    };
+    // How far a row's start is before the view's grows less from row to row, as does how far it reaches in before the view's end.
+    const lo = Math.max(0, find((v) => v.start <= 0) - 1 - DRAWN);
+    const hi = Math.min(count - 1, find((v) => v.end <= 0) - 1 + DRAWN);
+    if (to < from) [from, to] = [lo, hi];
+    [from, to] = [Math.min(from, lo), Math.min(count - 1, Math.max(to, hi))];
+    let far = false;
+    for (let i = 0; i < count; i++) {
+      if (i >= from && i <= to) set(i, false);
+      else if (rows.content(i)?.out === undefined) set(i, true);
+      far ||= (i < lo || i > hi) && rows.content(i)?.out === false;
+    }
+    end();
+    if (!far) return;
+    resting = setTimeout(() => {
+      [from, to] = [lo, hi];
+      stop = (host.frames ?? animationFrames)(() => {
+        let left = OUTS;
+        for (let i = 0; i < rows.count() && left; i++)
+          if ((i < from || i > to) && rows.content(i)?.out === false) {
+            set(i, true);
+            left--;
+          }
+        if (left) stop = void stop?.();
+      });
+    }, REST);
+  };
+  onCleanup(host.onScroll((lists) => void ((!lists || (shared.list && lists.includes(shared.list))) && look())));
+  return look;
 }
 
 /** The window over a list's items: it goes on with the contents `made` by a small list that grew. */
@@ -746,7 +861,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     most = Math.max(most, wanted.length);
     // Rows for a key held at once, made in the start, which no key waits for: under the key they would take its frames.
     if (!ready && !around && vertical && !shared.once) {
-      reserved = Math.min(START, list.length);
+      reserved = Math.min(untrack(() => firstRows(props)), list.length);
       for (let i = Math.max(0, lo); list[i] && next.size < reserved; i++) if (!next.has(list[i]!)) make(list[i]!, true);
     }
     if (ahead && next.get(ahead)?.item !== ahead.item && (next.has(ahead) || free.length || !full())) {
@@ -764,8 +879,10 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     const gets = () => [...next].some(([place, content]) => content.item !== place.item && isNear.has(place));
     let left = around && gets() && !inView() && moving() ? allowed * GIVES : Infinity;
     // The items next to those, the way the focus goes first, while no key needs the frames.
-    const rested = !vertical && !!focus && (!around || around.keeps() > 0);
-    if (rested && !shared.once && !moving() && contains(shared.list!, active())) reserved = Math.min(ALONG, list.length);
+    // A row of a page whose rows keep their contents is made whole before the focus comes to it: a key held along it then
+    // makes and asks nothing, as in a List.
+    const rested = !vertical && (around ? around.keeps() > 0 : !!focus);
+    if (rested && !shared.once && ready && !moving() && (around || contains(shared.list!, active()))) reserved = Math.min(ALONG, list.length);
     if (!shared.once && (vertical || rested) && ready && !moving()) {
       const fill = (i: number, by: number) => {
         for (; list[i] && !full() && !waits; i += by) if (!next.has(list[i]!)) make(list[i]!, false);
@@ -829,11 +946,22 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     return next;
   });
 
+  if (!around) {
+    const look = drawnNear(props, shared, host, { count: () => all.length, box: (i) => all[i]!.box ?? all[i]!.content?.node, content: (i) => all[i]!.content });
+    if (look) createEffect(contents, look);
+  }
+
   const waiter: Waiter = {
     // A row is made whole before the next; the cards out of view along it wait for every row.
     turn: () => (around ? around.turn() + (gives ? 0 : LAST) : gives ? 0 : turnOf(all.length)),
     moving,
     now: () => gives,
+    soon: () => {
+      if (gives || around) return gives;
+      const at = untrack(held)?.at ?? 0;
+      for (let i = at; all[i] && Math.abs(i - at) <= SOON; i += step) if (!all[i]!.ready) return true;
+      return false;
+    },
     frames: host.frames ?? animationFrames,
     make() {
       setTurns((n) => n + 1);
