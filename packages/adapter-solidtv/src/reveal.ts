@@ -15,7 +15,7 @@ import { Config, ElementNode, activeElement } from "@solidtv/solid";
 import type { HostAdapterExtension, HostListState } from "@tv-ui/base";
 import { appSelected, listHooks } from "./list-hooks";
 import { withoutAnimation } from "./instant";
-import { absOf, axisOf, fixedSlot, isList, onScroll, orientationOf, placeOf, restOf, restingMetrics, scrolled, sizeOf, view, type ListNode } from "./view";
+import { absOf, axisOf, fixedSlot, isList, onScroll, orientationOf, placeOf, restOf, restingMetrics, scrolled, sizeOf, targetOf, view, type ListNode } from "./view";
 import { catchUp, type Orientation } from "@tv-ui/core";
 
 /**
@@ -70,28 +70,42 @@ const inside = (child: ElementNode, node: ElementNode) => {
 };
 
 /**
- * Before a list's eased scroll goes on to `next` along `axis`, brings it within SCROLL_LAG steps of
+ * The latest focus change's scroll of each list: where it was going before (`target`) and drew (`drawn`), and where its
+ * ease was then started (`from`). One focus change may send a list on twice (the reveal, then the margins): one step.
+ * The node's own `x` and `y` tell where an ease draws, never where it goes.
+ */
+const steps = new WeakMap<ElementNode, { focus?: ElementNode; target: number; drawn?: number; from?: number }>();
+
+/**
+ * Before a list's eased scroll goes on to `next` along its axis, brings it within SCROLL_LAG steps of
  * it (`catchUp`): a held key's scroll, which each new target starts again from where it is, never
  * falls further behind the focus, and catches up at once when the key is let go. Called before the
- * new target is written, while the node still holds the last one.
+ * new target is written, while the list still holds the last one. `own`: @solidtv/solid's own scrolling, once for each key.
  */
-export function trailAtMost(list: ElementNode, axis: "x" | "y", next: number): void {
+export function trailAtMost(list: ElementNode, next: number, own?: boolean): void {
+  const o = orientationOf(list);
+  const axis = axisOf(o);
   const lng = list.lng as unknown as Record<"x" | "y", number> | undefined;
   if (!lng || !list.rendered || !Config.animationsEnabled) return;
   // A list whose own selection has not moved yet (the focus moves in a list inside it) eases as its keys would.
-  const eased = list as { transitionDown?: ElementNode["transition"]; transitionRight?: ElementNode["transition"] };
-  list.transition ??= axis === "y" ? eased.transitionDown : eased.transitionRight;
+  list.transition ??= (list as { transitionDown?: ElementNode["transition"]; transitionRight?: ElementNode["transition"] })[axis === "y" ? "transitionDown" : "transitionRight"];
   // A spring scroll takes it over, with no catch-up jump.
   if (listHooks.scrolling?.(list, axis, next)) return;
   const now = lng[axis];
-  const from = catchUp(now, (list[axis] as number) ?? now, next);
+  const focus = own ? undefined : activeElement();
+  let step = steps.get(list);
+  if (!step || own || (step.focus && step.focus !== focus)) steps.set(list, (step = { target: targetOf(list, o) }));
+  // Sent on again before a frame drew it: from where it drew, not from where the first one put it.
+  if (now !== step.from) step.drawn = now;
+  step.focus = focus;
+  const from = (step.from = catchUp(step.drawn!, step.target, next));
   // The renderer's running ease starts its next leg from where the node is.
   if (from !== now) lng[axis] = from;
   listHooks.sent?.(list, from - now);
 }
 
 /** @solidtv/solid's own scrolling tells a list where it goes next (`onScrolled`) just before it writes it. */
-const onScrolled = (list: ElementNode, next: number) => trailAtMost(list, list.flexDirection === "column" ? "y" : "x", next);
+const onScrolled = (list: ElementNode, next: number) => trailAtMost(list, next, true);
 
 /** Has a list's own scrolling (@solidtv/solid's) start each leg within the lag too. */
 const trailing = (list: ElementNode) => {
@@ -112,7 +126,7 @@ export function restList(node: ElementNode, o: Orientation, offset: number): voi
   list.offset ??= rest;
   list._screenOffset ??= absOf(list, o) - ((list.lng[axis] as number) ?? 0);
   const position = rest - offset;
-  trailAtMost(list, axis, position);
+  trailAtMost(list, position);
   list._targetPosition = position;
   list[axis] = position;
   scrolled(list);

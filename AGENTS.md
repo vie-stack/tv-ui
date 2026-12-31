@@ -893,7 +893,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   again goes on from where it draws: never measure a step from the target set a moment before, or a key
   throws the page forward (spec "scrollMargin: a key eases the page all the way to the margin…");
   adapter-solidtv in `trailAtMost` (`src/reveal.ts`), from `restList` and from @solidtv/solid's own
-  scrolling through the list's `onScrolled`, set on the list by the reveal's hooks. Spec "fixedFocus:
+  scrolling through the list's `onScrolled`, set on the list by the reveal's hooks, the step measured from
+  the list's `_targetPosition` (its own `y` reads where the ease draws: measured from that, no scroll was ever held to the
+  lag, and rows used again ahead left the screen blank when several keys came in a frame). Spec "fixedFocus:
   a held key's scroll trails the focus by at most SCROLL_LAG cards…" (with the probe's `ease()`, which
   turns the eases on where the probe's clock runs them: adapter-viestack; adapter-solidtv's harness has
   no renderer and checks `trailAtMost` in `packages/adapter-solidtv/test/scroll-lag.test.ts`).
