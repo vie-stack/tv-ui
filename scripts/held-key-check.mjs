@@ -409,11 +409,14 @@ const STARTS = GPU ? 7 : 4;
 const CUT = 1.5;
 /** How much longer a start may measure than List's and still be as fast: the fastest of each, since what else runs only adds. */
 const NOISE = 1.15;
-/** The same of a page of 12 rows, all made in the first frame: each row and card has a box of its own on top (a tenth more). */
-const BOXES = 1.25;
+/**
+ * The same of a page of up to 12 rows, all made in the first frame: each row and card has a box of its own on top (about a
+ * tenth more). Of 2 rows too long is what a page once took that made its window as it started: 1.24 and 1.38 times List's.
+ */
+const BOXES = { 2: 1.2, 12: 1.25 };
 const startsOf = async (adapter) => {
-  await checkStart(adapter, 2, NOISE);
-  if (ROWS.includes(12)) await checkStart(adapter, 12, BOXES);
+  await checkStart(adapter, 2, BOXES[2]);
+  if (ROWS.includes(12)) await checkStart(adapter, 12, BOXES[12]);
 };
 const all = async (adapter) => {
   for (const rows of ROWS) await check(adapter, rows);
