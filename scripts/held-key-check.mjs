@@ -102,15 +102,20 @@ async function open(html, cold, slow = SLOW) {
   const profile = mkdtempSync(join(tmpdir(), "held-key-"));
   const chrome = spawn(CHROME, ["--headless=new", "--no-sandbox", "--no-first-run", "--window-size=1000,800", `--user-data-dir=${profile}`, ...(GPU ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "--remote-debugging-port=0", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const closed = new Promise((r) => chrome.once("close", r));
-  // Never left behind when the check is stopped.
-  const stop = () => void chrome.kill();
+  // Neither Chrome nor its profile (up to 170 MB) is left behind when the check fails or is stopped: an exit waits for nothing,
+  // so Chrome is killed at once, and the removal tried again while its last processes still write.
+  const remove = () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  const stop = () => {
+    chrome.kill("SIGKILL");
+    remove();
+  };
   process.once("exit", stop);
   const close = async () => {
     chrome.kill();
     server.close();
     await closed;
+    remove();
     process.off("exit", stop);
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   };
   try {
     const port = await new Promise((resolve, reject) => {
@@ -413,7 +418,8 @@ const startsOf = async (adapter) => {
 const all = async (adapter) => {
   for (const rows of ROWS) await check(adapter, rows);
 };
-for (const signal of ["SIGINT", "SIGTERM", "SIGPIPE"]) process.once(signal, () => process.exit(1));
+// Every time, not once: a second Ctrl-C (or pnpm's, which passes its own on) would end the check before its profiles are gone.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGPIPE"]) process.on(signal, () => process.exit(1));
 // Pages side by side slow each other down: frame rates are measured one page at a time.
 // So are the starts: a few hundred milliseconds, which another page beside them may double.
 for (const adapter of ADAPTERS) await startsOf(adapter);
