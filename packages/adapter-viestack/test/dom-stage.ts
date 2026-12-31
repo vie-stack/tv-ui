@@ -59,13 +59,18 @@ export function domStage(measure: MeasureFn): DomStage {
     schedule: () => {},
   });
   const problems: string[] = [];
+  // The style and the box each node was last found right with: the same two again need no parsing, and most
+  // nodes hold still from one frame to the next.
+  const right = new WeakMap<Node, string>();
   const check = (node: Node, parentEl: Element | null, path: string) => {
     if (node.flags) return; // written in the next frame
     const el = renderer.elementOf(node);
     if (!el) return void problems.push(`${path}: no element`);
     if (parentEl && el.parentElement !== parentEl)
       problems.push(`${path}: not in its parent's element`);
-    if (node !== renderer.root) {
+    const box = `${el.getAttribute("style")}|${node._x + node._lx},${node._y + node._ly},${node._w},${node._h}`;
+    if (node !== renderer.root && right.get(node) !== box) {
+      const before = problems.length;
       const [x, y] = placeOf(el.style.transform);
       if (!near(x!, node._x + node._lx) || !near(y!, node._y + node._ly))
         problems.push(
@@ -78,21 +83,30 @@ export function domStage(measure: MeasureFn): DomStage {
         problems.push(
           `${path}: ${el.style.width} x ${el.style.height}, the node ${node._w} x ${node._h}`,
         );
+      if (problems.length === before) right.set(node, box);
+    }
+    if (node !== renderer.root && node._text !== null) {
       const lines = node.textLayout?.lines.map((l) => l.text).join("\n") ?? "";
       const shown = Array.from(el.children)
         .filter((c) => c.tagName === "SPAN")
         .map((c) => c.textContent)
         .join("\n");
-      if (node._text !== null && shown !== lines)
+      if (shown !== lines)
         problems.push(`${path}: shows "${shown}", the node "${lines}"`);
     }
-    let prev: Element | null = null;
+    // Read once for all the children: asking the DOM for the order of each two walks them all each time.
+    const kids: unknown[] =
+      node.children.length > 1 ? Array.from(el.childNodes) : [];
+    let at = -1;
     node.children.forEach((c, i) => {
       check(c, el, `${path}/${i}`);
       const ce = renderer.elementOf(c);
-      if (ce && prev && !c.flags && prev.compareDocumentPosition(ce) & 2)
+      if (!ce) return;
+      // The children's order is nearly always the elements' own: the next one, or a search.
+      const next = kids[at + 1] === ce ? at + 1 : kids.indexOf(ce);
+      if (!c.flags && next >= 0 && next < at)
         problems.push(`${path}/${i}: drawn before its sibling`);
-      if (ce) prev = ce;
+      if (next >= 0) at = next;
     });
   };
   return {
