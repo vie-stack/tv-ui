@@ -1,6 +1,11 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createContext, runInContext, runInNewContext } from "node:vm";
+import { build, type BuildEnvironmentOptions } from "vite";
 import { expect, test } from "vitest";
-import { classicPage, OLD_TV_BUILT_INS, OLD_TV_POLYFILLS, oldTv, wrapTopLevelAwait } from "./old-tv";
+import { classicPage, OLD_TV_BUILT_INS, OLD_TV_POLYFILLS, oldTv, type OldTvOptions, wrapTopLevelAwait } from "./old-tv";
+import { tvApp } from "./vite";
 
 /** What the plugin makes of a built script. */
 async function lowered(code: string) {
@@ -141,7 +146,7 @@ test("an entry's top-level await runs in an async function after its imports", a
 test("below Chrome 61 the page loads one classic script and preloads no module", () => {
   const html = '<head><script type="module" crossorigin src="./assets/index-1.js"></script>\n<link rel="modulepreload" crossorigin href="./assets/x.js"><script async type="module">go()</script></head>';
   expect(classicPage(html)).toBe('<head><script defer src="./assets/index-1.js"></script><script>go()</script></head>');
-  const config = (target?: `chrome${number}`) => (oldTv({ target }).config as unknown as () => { build?: { rolldownOptions: unknown } } | undefined)();
+  const config = (target?: `chrome${number}`) => (oldTv({ target }).config as unknown as (config: object) => { build?: { rolldownOptions: unknown } } | undefined)({});
   expect(config()!.build!.rolldownOptions).toEqual({ output: { format: "iife", codeSplitting: false } });
   expect(config("chrome69")).toBeUndefined();
 });
@@ -153,4 +158,77 @@ test("the page's polyfills come first in its head, also with modules", () => {
     expect(out.tags).toEqual([{ tag: "script", children: OLD_TV_POLYFILLS, injectTo: "head-prepend" }]);
     expect(out.html.includes('type="module"')).toBe(target === "chrome69");
   }
+});
+
+/** Builds a page with `css` imported by its script and `inline` in a `<style>`, as an app does; gives the built CSS of both. */
+async function builtCss(css: string, options: { inline?: string; build?: BuildEnvironmentOptions; plugin?: OldTvOptions } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "old-tv-css-"));
+  try {
+    writeFileSync(join(root, "index.html"), `<!doctype html><html><head><style>${options.inline ?? ""}</style></head><body><script type="module" src="/main.js"></script></body></html>`);
+    writeFileSync(join(root, "main.js"), `import "./app.css"; console.log(window.a?.b);`);
+    writeFileSync(join(root, "app.css"), css);
+    await build({ root, configFile: false, logLevel: "error", build: options.build, plugins: [tvApp({ font: false, html: false }), oldTv(options.plugin)] });
+    const assets = join(root, "dist/assets");
+    const names = readdirSync(assets);
+    const read = (ext: string) => readFileSync(join(assets, names.find((name) => name.endsWith(ext))!), "utf8");
+    // A classic script holds its CSS as text, which it puts in a <style>; modules have a .css file.
+    const text = /\.textContent=(`[^`]*`|"(?:[^"\\]|\\.)*")/;
+    const app = names.some((name) => name.endsWith(".css")) ? read(".css") : (runInNewContext(text.exec(read(".js"))![1]!) as string);
+    return { app, page: /<style>([\s\S]*?)<\/style>/.exec(readFileSync(join(root, "dist/index.html"), "utf8"))![1]! };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+/** `#rgba` and `#rrggbbaa` (Chrome 62). */
+const ALPHA_HEX = /#(?:[\da-f]{8}|[\da-f]{4})(?![\da-z_-])/i;
+
+test("the built CSS writes no color with alpha as hex, which Chrome 53 drops", async () => {
+  const colors = `
+    :root { --veil: rgba(255, 255, 255, .7); }
+    .text { color: rgba(255, 255, 255, .7); }
+    .hex { color: #ffffffb3; border-color: #fff8; }
+    .fade { background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .8)); }
+    .hsl { color: hsla(120, 50%, 50%, .5); }
+    .space { color: rgb(255 255 255 / 70%); }`;
+  // In the classic script, and in the .css file of a build of modules.
+  for (const classic of [true, false]) {
+    const { app, page } = await builtCss(colors, { inline: ".page { color: rgba(255, 255, 255, .7); }", plugin: { classic } });
+    expect(app).not.toMatch(ALPHA_HEX);
+    expect(app).toContain(".text{color:rgba(255,255,255,.7)}");
+    expect(app).toContain("--veil:rgba(255,255,255,.7)");
+    expect(app).toContain(".space{color:rgba(255,255,255,.7)}");
+    expect(page).toContain(".page{color:rgba(255,255,255,.7)}");
+  }
+});
+
+test("the built CSS writes the other short and new forms as Chrome 53 reads them", async () => {
+  const { app } = await builtCss(`
+    .sides { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+    .inset { inset: 0; }
+    .scroll { overflow-x: hidden; overflow-y: auto; }
+    .grid { place-items: center; place-content: center; }
+    .margin { margin-inline: 4px; }
+    .full { height: 100vh; height: 100dvh; }
+    .oklch { color: oklch(70% .1 200); }
+    .nest { color: red; & .in { color: blue; } }
+    .pick { user-select: none; }
+    :is(.x, .y) { color: red; }
+    @media (min-width: 100px) { .min { color: red; } }
+    @media (100px <= width <= 200px) { .range { color: red; } }`);
+  expect(app).not.toMatch(/[{;](inset|place-items|place-content|margin-inline)\s*:/);
+  expect(app).not.toMatch(/overflow:\s*\w+ \w+|&|width\s*[<>]=?|[<>]=?\s*width/);
+  expect(app).toMatch(/\.oklch\{color:#[\da-f]{6};/);
+  expect(app).toContain(".full{height:100vh;height:100dvh}");
+  expect(app).toContain("-webkit-user-select:none");
+  expect(app).toContain(":-webkit-any(.x,.y){color:red}");
+  expect(app).toContain("@media (min-width:100px)");
+});
+
+test("the CSS follows `target`, and a `build.cssTarget` of the app's own is kept", async () => {
+  const css = ".a { color: rgba(255, 255, 255, .7); }";
+  expect((await builtCss(css, { plugin: { target: "chrome69" } })).app).toMatch(ALPHA_HEX);
+  expect((await builtCss(css, { build: { cssTarget: "chrome69" } })).app).toMatch(ALPHA_HEX);
+  expect((await builtCss(css, { build: { cssTarget: "chrome53" }, plugin: { target: "chrome69" } })).app).not.toMatch(ALPHA_HEX);
+  // The app's `build.target` is for its other builds: this one is for that browser.
+  expect((await builtCss(css, { build: { target: "es2022" } })).app).not.toMatch(ALPHA_HEX);
 });

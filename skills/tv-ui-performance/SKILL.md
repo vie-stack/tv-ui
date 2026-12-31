@@ -252,7 +252,8 @@ A new page:
 
 A new row or grid:
 
-- [ ] It makes what is near the view, reuses it, and reads its item through `slot()`.
+- [ ] It makes what is near the view, reuses it, and reads its item through `slot()`. A list whose rows the app
+  draws gets that from `useItemWindow` (`@tv-ui/block/item-window`).
 - [ ] A place not made yet takes the focus, and hands it over once made.
 - [ ] More data does not rebuild what is there, and is added while the remote rests.
 - [ ] Its next pages are asked for by time from the farthest of the focus and the last card in view, with

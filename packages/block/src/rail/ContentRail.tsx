@@ -32,7 +32,8 @@ export interface ContentRailProps<T extends CardItem = CardItem> extends OmitPro
   /**
    * Draws each item instead of the default {@link Card}. Give it a fixed height (`height`). Called
    * once per `id`: an item that comes back with the same `id` keeps what it drew. Every item is made:
-   * a rail of default cards makes only those near the view. Read once.
+   * a rail of default cards makes only those near the view, and so does one that draws its items through
+   * `useItemWindow` (`@tv-ui/block/item-window`). Read once.
    */
   renderItem?: (item: T, index: Accessor<number>) => Element;
   /** Height of the row of cards, with `renderItem`. Default: the card's full height. */

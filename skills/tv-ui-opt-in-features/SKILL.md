@@ -188,7 +188,7 @@ passed in through a prop such as `timelineExtensions`; `@tv-ui/block/search/keyb
 `@tv-ui/block/hero/parts` and `@tv-ui/block/hero/button`, components an app puts in the banner's slots
 `rank`, `logo`, `chips`, `aside` and `actions`). A block's richer parts are slots that take elements
 (or a feature function), never string props drawn by the block itself: a banner without them carries
-none of their code. A block of its own can be opt-in too (`@tv-ui/block/skeleton`: in
+none of their code. A block of its own can be opt-in too (`@tv-ui/block/skeleton`, `@tv-ui/block/item-window`: in
 no other block's `BLOCK_DEPS`, and left out of the package root). The size check bundles one app per block,
 `scripts/size/block-<name>.tsx`:
 

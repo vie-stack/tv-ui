@@ -239,7 +239,9 @@ does not cover it.
   `values` or `fromEntries`, `padStart`/`padEnd`, `trimStart`/`trimEnd`, `Promise.prototype.finally` or
   newer built-ins; use core's `compat` (`microtask`, `globalScope`, `padStart`, `matchAll`,
   `packages/core/src/compat.ts`) or plain code. CSS the kit writes has no `inset` and puts a `vh` before a
-  `dvh`. `pnpm legacy` fails on them.
+  `dvh`. `pnpm legacy` fails on them. An app's CSS is lowered in its `oldTv()` build only, which sets
+  `build.cssTarget` as well as `build.target` (a `cssTarget` of the app's own is kept): Vite copies the
+  target to `cssTarget` before `configResolved`, so a plugin that changes one there must change both. Tests: `packages/app/src/old-tv.test.ts`.
 - Core logic is one plain file per topic at `packages/core/src/<topic>.ts`, with
   `<topic>.test.ts` beside it, exported from `packages/core/src/index.ts`.
 - Optional features are subpath exports (`@tv-ui/component/select/search`,
@@ -855,6 +857,11 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   along its row (`orientation: "horizontal"`, `reused: true`): each default card sits in a box of the
   card's width, made near the view and the focus, else a stand-in; a box is placed by its card's index
   accessor (`place(index)`), so a card kept by `id` keeps its box. With `renderItem` every item is made.
+- A list whose rows the app draws itself gets the same window and reuse from `useItemWindow`
+  (`@tv-ui/block/item-window`, `packages/block/src/item-window`; opt-in, not in the package root): it returns what draws an
+  item in its box, for a `For` keyed by id or a `ContentRail`'s `renderItem`, with a stand-in for one not made; the item
+  reads `item()` and `index()` where it draws and spreads `focus` on its focusable. Specs: "item window: …" in
+  `test/features.tsx`; size app `block-item-window`; docs `block/item-window.md`, en and vi.
 - A windowed `ContentRail` reuses its cards (`useRecycler` in `packages/block/src/shared/recycle.ts`):
   a card that leaves the window stays made in its box until a box coming into the window needs one;
   then the card farthest from the window takes that box's item and index (it reads them through a

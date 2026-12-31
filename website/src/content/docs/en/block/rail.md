@@ -55,7 +55,7 @@ Use `onFocusItem` to follow the focus, for example to show the focused title in 
 | `titleMarquee` | `TitleMarquee` | none | Moves a card title too long for its card sideways while the card is focused or hovered: `titleMarquee()` from `@tv-ui/block/card/marquee`, see [Card](/blocks/card#title-marquee). |
 | `onSelect` | `(item: T, index: number) => void` | | Enter on a card. |
 | `onFocusItem` | `(item: T, index: number) => void` | | A card received focus. |
-| `renderItem` | `(item: T, index: Accessor<number>) => Element` | | Draws each item instead of a `Card`; set `height` with it. Called once per `id`: an item that comes back with the same `id` keeps what it drew. With it, every item is made (see [Long rails](#long-rails)). Read once. |
+| `renderItem` | `(item: T, index: Accessor<number>) => Element` | | Draws each item instead of a `Card`; set `height` with it. Called once per `id`: an item that comes back with the same `id` keeps what it drew. With it, every item is made, unless it draws them through [`useItemWindow`](/blocks/item-window) (see [Long rails](#long-rails)). Read once. |
 | `height` | `number` | the card's height | Height of the row of cards. |
 | `width` | `number` | | Width of the block. The row itself has no width: it scrolls against the screen's edge, or a clipping parent's. |
 | `focusMask` | `FocusMaskFeature` | | Draws the focus once for the whole row at a fixed place: `focusMask()` from [`@tv-ui/component/list/focus-mask`](/components/list). The row keeps the focus at its `fixedFocus` place (the first unless `fixedFocus` says another) and the cards draw no ring of their own. See [Fixed focus](#fixed-focus). Read once. |
@@ -142,7 +142,7 @@ The rail reuses its cards. A card that leaves the view stays made where it was u
 - **A next page appended** while a card holds the focus adds empty boxes after the last card: the focused card, the row's place and the focus stay as they were, and the new cards are made as they come near.
 - **Focus given to a card that is not made** (going back to a screen that remembered a far card) lands on the card's stand-in, which makes the card and hands the focus to it, already in view.
 
-There is no prop to set. It needs the adapter's `view` and `onScroll` ([Host components](/base/host)), which the `reveal` extension adds under both adapters (`scroll` applies it too, and `@tv-ui/app`'s starts turn it on); the same extension keeps a held key's scroll within two cards. Under an adapter without them, or with `renderItem` (whose width the rail does not know), the rail makes every card.
+There is no prop to set. It needs the adapter's `view` and `onScroll` ([Host components](/base/host)), which the `reveal` extension adds under both adapters (`scroll` applies it too, and `@tv-ui/app`'s starts turn it on); the same extension keeps a held key's scroll within two cards. Under an adapter without them, or with `renderItem` (whose width the rail does not know), the rail makes every card. A long rail of your own items draws them through [`useItemWindow`](/blocks/item-window).
 
 A card a rail reuses gets its new item through its props: a picture that changes shows the skeleton color until the new one is in, never the old picture or white. Give each item a picture near the size the card draws (a 240-wide poster drawn 1:1 needs a picture about 185 to 342 wide, not 500 or more): a TV decodes and uploads every picture it shows, and a smaller one costs it less.
 

@@ -213,6 +213,8 @@ const BLOCK_DEPS = {
   "hero-slides": ["hero", "card"],
   "hero-video": ["hero", "card"],
   "picture-viewer": ["picture-viewer"],
+  // Opt-in: in no other block's list (the rail and the grid use the shared window itself).
+  "item-window": ["item-window"],
 };
 // What the opt-in search filters bring: the Tabs (base, styled, core), allowed only in block-search-filters.
 const TABS_CODE = /\/dist\/(tabs|navigation)\/|\/core\/dist\/(tabs|focus-group)\.js$/;

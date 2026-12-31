@@ -5,7 +5,7 @@
 // keys. A missing extension or one that behaves otherwise fails here, on either adapter. It lives
 // with the repo's tests and is not published.
 import { describe, expect, test, vi } from "vitest";
-import { createSignal, onCleanup, Repeat, Show, type Element } from "solid-js";
+import { createSignal, For, onCleanup, Repeat, Show, type Element } from "solid-js";
 import { Box, Button, Carousel, CarouselContent, CarouselItem, Focusable, FocusScope, HOVER_TINT, Layer, List, Marquee, Tabs, Text, Toaster, Tooltip, createMarqueeTrigger, createToaster, useCursor, usePointer, useHost, useMeasureText, useViewport, type FocusPlace, type HostAdapter, type HostAdapterExtension, type HostNode, type HostPagePlace, type HostPointerEvent, type HostScrollMetrics, type HostWheelEvent } from "@tv-ui/base";
 import { ScrollBar, ScrollBarProvider, scrollBar } from "@tv-ui/base/scroll-bar";
 import { ScrollBar as StyledScrollBar } from "@tv-ui/component/scroll-bar";
@@ -23,6 +23,7 @@ import { HERO_LOGO_WAIT, HeroAside, HeroChip, HeroChips, HeroLogo, HeroRank } fr
 import { heroSlides } from "@tv-ui/block/hero/slides";
 import { HERO_COMPACT_DELAY, heroVideo, type HeroVideoControl } from "@tv-ui/block/hero/video";
 import { PictureViewer } from "@tv-ui/block/picture-viewer";
+import { useItemWindow } from "@tv-ui/block/item-window";
 import { ContentRail } from "@tv-ui/block/rail";
 import { SearchPanel } from "@tv-ui/block/search";
 import { SearchFilters } from "@tv-ui/block/search/filters";
@@ -2667,6 +2668,107 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(inView(a)).toBe(true);
       cleanup();
     });
+
+    /**
+     * A 1920x1080 page of `count` rows drawn by the app itself through `useItemWindow`, in a List under a focus
+     * mask: a column the page scrolls, or a ContentRail's `renderItem`. `drawn` counts the rows ever made.
+     */
+    const itemWindow = (orientation: "vertical" | "horizontal", count: number) => {
+      const page = (from: number, n: number, name = "Row") => Array.from({ length: n }, (_, i) => ({ id: from + i, title: `${name} ${from + i}` }));
+      const [items, setItems] = createSignal(page(0, count));
+      const refs = { list: undefined as HostNode | undefined, drawn: 0 };
+      const size = orientation === "vertical" ? { width: 800, height: 200 } : { width: 600, height: 300 };
+      const Rows = () => {
+        const row = useItemWindow<{ id: number; title: string }>({
+          orientation,
+          count: () => items().length,
+          width: () => size.width,
+          height: () => size.height,
+          render: (item, _index, focus) => {
+            refs.drawn++;
+            return <Focusable {...size} label={item().title} {...focus} />;
+          },
+        });
+        const ref = (n: HostNode) => (refs.list = n);
+        if (orientation === "horizontal") return <ContentRail x={64} width={1856} autofocus items={items()} height={size.height} renderItem={(item, i) => row(() => items()[i()] ?? item, i)} fixedFocus scrollPastEnd focusMask={focusMask()} ref={ref} />;
+        return focusMask()({
+          list: (fixed) => (
+            <List orientation="vertical" autofocus gap={20} {...fixed} ref={ref}>
+              <For each={items()} keyed={(item) => item.id}>
+                {row}
+              </For>
+            </List>
+          ),
+          frame: { width: 1920, get height() { return items().length * 220 - 20; } },
+        });
+      };
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List orientation="vertical" width={1920} scroll="edge" scrollMargin={{ start: 96, end: 160 }}>
+            <Rows />
+          </List>
+        </Box>
+      );
+      return { refs, ui, more: (n: number) => setItems((all) => [...all, ...page(all.length, n)]), rename: () => setItems((all) => page(0, all.length, "Other")) };
+    };
+
+    for (const orientation of ["vertical", "horizontal"] as const) {
+      const [on, back] = orientation === "vertical" ? ["ArrowDown", "ArrowUp"] : ["ArrowRight", "ArrowLeft"];
+      const long = orientation === "vertical" ? 200 : 600;
+      const rows = (a: FeatureApp) => a.labels().filter((l) => /^(Row|Other) /.test(l));
+      const whole = (a: FeatureApp) => {
+        const v = a.host().view!(a.host().activeNode!()!, orientation);
+        return v.start <= 0.5 && v.end >= long - 0.5;
+      };
+
+      spec(`item window: a long ${orientation} list of an app's own rows makes only those near the view, and every key lands on a whole row`, async () => {
+        const { refs, ui } = itemWindow(orientation, 100);
+        const a = await mount(ui, ["reveal", "focusScope", "scrollPastEnd", "scrollMargin"]);
+        await settle(a);
+        expect(a.focused()).toBe("Row 0");
+        expect(rows(a).length).toBeLessThan(12);
+        for (let i = 1; i < 100; i++) {
+          await a.key(on);
+          expect(a.focused()).toBe(`Row ${i}`);
+          expect(whole(a)).toBe(true);
+        }
+        // Past the last row nothing moves, and the focus stays.
+        await a.key(on);
+        expect(a.focused()).toBe("Row 99");
+        for (let i = 98; i >= 90; i--) {
+          await a.key(back);
+          expect(a.focused()).toBe(`Row ${i}`);
+        }
+        await settle(a);
+        expect(rows(a)).not.toContain("Row 0");
+        // The rows were used again: a hundred rows walked through made about a screen of them.
+        expect(refs.drawn).toBeLessThan(20);
+        cleanup();
+      });
+
+      spec(`item window: focus given to a far row of a ${orientation} list makes it, focused and in view; rows appended and rows with new content keep the focus`, async () => {
+        const { refs, ui, more, rename } = itemWindow(orientation, 100);
+        const a = await mount(ui, ["reveal", "focusScope", "scrollPastEnd", "scrollMargin"]);
+        await settle(a);
+        const host = a.host();
+        expect(rows(a)).not.toContain("Row 80");
+        host.focus(host.childNodes!(host.childNodes!(refs.list!)[80]!)[0]!, { instant: true });
+        await settle(a);
+        expect(a.focused()).toBe("Row 80");
+        expect(whole(a)).toBe(true);
+        const node = host.activeNode!()!;
+        more(20);
+        await settle(a);
+        expect(host.activeNode!()).toBe(node);
+        rename();
+        await settle(a);
+        expect(host.activeNode!()).toBe(node);
+        expect(a.focused()).toBe("Other 80");
+        await a.key(on);
+        expect(a.focused()).toBe("Other 81");
+        cleanup();
+      });
+    }
 
     spec("card title: a click or a tap on a card's title opens the card; a drag or a swipe of the row that starts on the title opens nothing; the mouse turns the title the link color, a finger never", async () => {
       const opened = vi.fn();

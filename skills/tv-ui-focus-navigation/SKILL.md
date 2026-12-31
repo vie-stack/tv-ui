@@ -46,7 +46,9 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   solidtv adapter's `List` hands @solidtv/solid `scroll="none"` until they overflow, because its
   first scroll (on layout, with `selected` above 0) would put the selected child at the start
   (`holdWhileFits` in `packages/adapter-solidtv/src/host.tsx`).
-- Long or endless content uses `VirtualList` (`displaySize`, `bufferSize`, `onEndReached`). A long
+- Long or endless content uses `VirtualList` (`displaySize`, `bufferSize`, `onEndReached`). A long list of
+  the app's own rows that needs a `List`'s props (`fixedFocus`, a focus mask, a page that scrolls it) uses
+  `useItemWindow` (`@tv-ui/block/item-window`): the window below for rows the app draws. A long
   grid of rows (a `CardGrid`) keeps every row as a box of its fixed height and makes only the rows
   near the view and the focus (`useRowWindow` in `packages/base/src/host/row-window.ts`, from the
   adapter's `view` and `onScroll`, which the `reveal` extension adds); a row not made holds a 0x0 stand-in `Focusable` that, given focus,

@@ -48,6 +48,7 @@ The package root re-exports everything (`import { ContentRail } from "@tv-ui/blo
 | `@tv-ui/block/settings-list` | `SettingsList` | |
 | `@tv-ui/block/states` | `EmptyState`, `ErrorState`, `LoadingState` | card |
 | `@tv-ui/block/picture-viewer` | [`PictureViewer`](/blocks/picture-viewer): pictures full screen, swiped, pinched and panned | |
+| `@tv-ui/block/item-window` | [`useItemWindow`](/blocks/item-window): only the rows near the view made, in a long list whose rows the app draws (opt-in; not in the package root) | |
 | `@tv-ui/block/skeleton` | [Page skeletons](/blocks/skeleton): placeholders with the exact places of the rail, the grid, the hero, the title page and search (opt-in; not in the package root) | card |
 
 ## Mouse and pointer
