@@ -23,7 +23,7 @@ import { Box, Focusable, HostList, useActiveNode, useViewport } from "./componen
 import { HostProvider, useHost } from "./context";
 import { animationFrames } from "./dom";
 import { keepLists } from "./keep-lists";
-import { keyHeld } from "./key-hold";
+import { HELD_GAP, RELEASE_GAP } from "./key-hold";
 import { useRowWindow } from "./row-window";
 import type { HostAdapter, HostLayout, HostNode, ListProps, VirtualListProps } from "./types";
 
@@ -81,6 +81,8 @@ interface Content<T> {
   lists: Set<() => void>;
   /** The most cards a list in it has: the row to give a row that may be longer. */
   cards: number;
+  /** What the lists in it are told, and wait under. */
+  around: Around;
   /** Whether it is left out of what is drawn; undefined until that was looked at. */
   out?: boolean;
   dispose(): void;
@@ -101,6 +103,8 @@ interface Around {
   /** The most contents a list in any item of the list around needed at once, when items are given others' contents (else 0). Reactive. */
   widest(): number;
   widen(count: number): void;
+  /** The least length of an item in any such list, once one is laid out: a new row's cards are as long, most likely. */
+  sizes: { least: number };
   lists: Set<() => void>;
   /** Told by such a list how many cards it has. */
   holds(count: number): void;
@@ -166,6 +170,14 @@ const GIVES = 3;
 const DRAWN = 2;
 /** How many rows are left out of the drawing in a frame, at rest. */
 const OUTS = 3;
+/** How long a held key waits for the next row at most, in ms. */
+const WAIT = 2000;
+/**
+ * Presses of one key that follow one another faster than this, in ms, are a held key's from the fifth on (`RUNS` before it):
+ * some remotes let the key go before each repeat, and no finger presses that fast for long.
+ */
+const RUN = 150;
+const RUNS = 4;
 /** No boxes. */
 const NONE: readonly Element[] = [];
 /** A turn after every row's. */
@@ -173,6 +185,8 @@ const LAST = 1e6;
 
 /** A list with something to make ahead. */
 interface Waiter {
+  /** The item's content it is in; none for a page. */
+  around: Around | null;
   /** How soon the keys may come to it: the least goes first. */
   turn(): number;
   moving(): boolean;
@@ -191,7 +205,10 @@ let busy: ReturnType<typeof setTimeout> | undefined;
 let resting: ReturnType<typeof setTimeout> | undefined;
 /** When it last did. */
 let touched = -Infinity;
+/** Whether a held key waits for a row: it is made then, a slice a frame, with no pause between. */
+let wanting = false;
 const touch = () => {
+  wanting = false;
   touched = performance.now();
   clearTimeout(busy ?? resting);
   // One timer after the other: a held key sets one a press.
@@ -239,6 +256,8 @@ function next(took = 0): void {
   const [waiter] = due();
   const stop = waiter!.frames(() => {
     stop();
+    // A key waits for it: one slice in each frame, since a browser may hold a task back for many frames while a key comes.
+    if (wanting) return go();
     // After that frame, in a task of its own: made in the frame, one after the other, a browser on a slow TV hands over no key
     // until all is made, seconds later. While the focus moves, as long after it as the last go took: the frames get their half,
     // and where keys leave no time to draw, none of it goes to a row that may never show.
@@ -264,6 +283,8 @@ interface Shared<T> {
   vertical: boolean;
   /** Whether contents are made anew for each item: `reuse={false}`, or `children` read an item once. */
   once: boolean;
+  /** See `Around.sizes`. */
+  sizes: { least: number };
   list?: HostNode;
   made?: Window<T>;
   /** The window over the items (`made`); none while the list is small. Reactive. */
@@ -295,6 +316,7 @@ function makeContent<T>(props: MarginListProps<T>, shared: Shared<T>, first: T, 
     createRoot((dispose) =>
       untrack(() => {
         const owner = getOwner();
+        const around = useContext(AroundContext);
         const { vertical } = shared;
         const [item, setItem] = createSignal<{ item: T }>({ item: first }, { ownedWrite: true });
         const [index, setIndex] = createSignal(at, { ownedWrite: true });
@@ -311,6 +333,7 @@ function makeContent<T>(props: MarginListProps<T>, shared: Shared<T>, first: T, 
           element: undefined,
           lists: new Set(),
           cards: 0,
+          around: undefined as unknown as Around,
           dispose,
         };
         // Read as something is made, with nothing to run again when it changes: these contents cannot be given another item.
@@ -320,7 +343,7 @@ function makeContent<T>(props: MarginListProps<T>, shared: Shared<T>, first: T, 
         // Each key's scroll asks it of every row that waits; few hear another answer.
         let shows: (() => boolean) | undefined;
         const of = shared.window;
-        const context: Around = {
+        const context: Around = (self.around = {
           shows: () => (shows ??= runWithOwner(owner, () => createMemo(() => of()?.shows(self) ?? true)))(),
           opened: () => of()?.opened() ?? true,
           keeps: () => of()?.keeps() ?? 3,
@@ -328,10 +351,11 @@ function makeContent<T>(props: MarginListProps<T>, shared: Shared<T>, first: T, 
           turn: () => of()?.turn(self) ?? 0,
           widest: () => of()?.widest() ?? 0,
           widen: (count) => of()?.widen(count),
+          sizes: shared.sizes,
           lists: self.lists,
           holds: (count) => void (self.cards = Math.max(self.cards, count)),
           park: (boxes) => void setParks((other) => [...other, boxes]),
-        };
+        });
         const [parks, setParks] = createSignal<readonly (() => readonly Element[])[]>([], { ownedWrite: true });
         // Disabled, so no focus, key or pointer finds what it holds. There as soon as a list may need it: boxes that
         // left their list before it was made would be off the stage meanwhile, where a renderer frees them.
@@ -344,6 +368,7 @@ function makeContent<T>(props: MarginListProps<T>, shared: Shared<T>, first: T, 
               const size = lengthIn(vertical, box);
               if (size <= 0) return;
               self.size = size;
+              if (around) around.sizes.least = Math.min(around.sizes.least, size);
               untrack(of)?.sized(self);
             }}
           >
@@ -379,7 +404,7 @@ function MarginList<T>(props: MarginListProps<T>): Element {
   const host = useHost();
   const vertical = untrack(() => props.orientation === "vertical");
   const [windowed, setWindowed] = createSignal<Window<T> | undefined>(undefined, { ownedWrite: true });
-  const shared: Shared<T> = { owner, vertical, once: untrack(() => props.reuse) === false, window: () => windowed() ?? shared.made };
+  const shared: Shared<T> = { owner, vertical, once: untrack(() => props.reuse) === false, sizes: { least: Infinity }, window: () => windowed() ?? shared.made };
   // A page's rows cost more to make ahead than a row's cards.
   const small = untrack(() =>
     around ? (vertical ? 0 : around.keeps() * props.displaySize) : vertical ? firstRows(props) : 2 * props.displaySize,
@@ -550,7 +575,9 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
   const [common, setCommon] = createSignal(0, { ownedWrite: true });
   // Once two differ, a list measures them all, so its end is where a List's is, for the wheel too.
   const [varied, setVaried] = createSignal(false, { ownedWrite: true });
-  const guess = () => common() || (lengthOf(props as Partial<HostLayout>) || lengthOf(viewport())) / Math.max(1, props.displaySize);
+  // A new row's from the other rows' cards: with too few made for its first frame, places would be empty in it.
+  const hint = around && around.sizes.least < Infinity ? around.sizes.least : 0;
+  const guess = () => common() || hint || (lengthOf(props as Partial<HostLayout>) || lengthOf(viewport())) / Math.max(1, props.displaySize);
   const boxes = new Map<HostNode, Place<T>>();
   // The items' places as last made, by index: read by handlers, never tracked.
   let all: Place<T>[] = [];
@@ -722,8 +749,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
   const land = (place: Place<T>) => {
     const node = place.content?.node;
     if (!node || untrack(active) !== (place.standIn ?? null)) return;
-    // A held key's page glides on: only focus given to a far row places it at once.
-    if (takesFocus(node)) return host.focus(node, { instant: !late });
+    if (takesFocus(node)) return host.focus(node, { instant: true });
     // It takes no focus (a disabled item, an empty row): on to the next one, as the arrows go.
     for (let i = place.at + step; all[i]; i += step) if (all[i]!.box && takesFocus(all[i]!.box!)) return host.focus(all[i]!.box!, { instant: true });
   };
@@ -792,7 +818,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     opened: () => untrack(opened),
     moving,
     turn: (content) => turnOf(content.at),
-    keeps: () => (untrack(shares) ? 0 : 2),
+    keeps: () => (untrack(shares) ? 0 : 3),
     widest: () => (shares() ? widest() : 0),
     widen: (count) => void (count > untrack(widest) && setWidest(count)),
   };
@@ -820,41 +846,6 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
   onCleanup(() => measuring?.());
   // Whether what waits is a row that does not show yet, but may at the next key.
   let gives = false;
-  // On a slow TV more of a held key's repeats may come before the next frame, and a browser hands them all over before it draws:
-  // rows filled for each would hold that frame up for rows no one sees. So a frame has them filled once: the first repeat does
-  // it, those after it only move the focus, to a stand-in, and the next frame fills what it shows before it is drawn. The key let
-  // go fills it at once: what is pressed next finds the cards. Only with the adapter's `frames`: another's come after the draw.
-  let filled = false;
-  let put = false;
-  let late = false;
-  let listed: readonly Place<T>[] | undefined;
-  const [frame, setFrame] = createSignal(0, { ownedWrite: true });
-  const fillNow = () => {
-    filled = false;
-    if (!put) return;
-    put = false;
-    late = true;
-    globalScope.removeEventListener?.("keyup", fillNow, true);
-    setFrame((n) => n + 1);
-  };
-  let drawn: (() => void) | undefined;
-  onCleanup(() => {
-    drawn?.();
-    if (put) globalScope.removeEventListener?.("keyup", fillNow, true);
-  });
-  /** Whether the rows wait for the next frame; else that frame is told they are filled. */
-  const waitsForFrame = (list: readonly Place<T>[]) => {
-    if (around || !vertical || shared.once || !host.frames || !keyHeld() || !untrack(opened)) return false;
-    if (filled && list === listed) {
-      if (!put) globalScope.addEventListener?.("keyup", fillNow, true);
-      return (put = true);
-    }
-    listed = list;
-    filled = true;
-    drawn?.();
-    drawn = waitFrames(0, () => ((drawn = undefined), fillNow()));
-    return false;
-  };
   // Which place has which content. Those near the view and the focus have their own item's; the others
   // keep what they had until a place needs one, the farthest first.
   const contents = createMemo<ReadonlyMap<Place<T>, Content<T>>>((was = new Map(made.map((content) => [content.place!, content]))) => {
@@ -865,8 +856,6 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
       waits = false;
       return was;
     }
-    frame();
-    if (waitsForFrame(list)) return was;
     const focus = held();
     const next = new Map<Place<T>, Content<T>>();
     const wanted: Place<T>[] = [];
@@ -1015,7 +1004,48 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     if (look) createEffect(contents, look);
   }
 
+  // A held key goes on to the next row once that has the cards it will show: until then its repeats are not heard, and the row
+  // is made a few cards a frame. Else each repeat would have whole rows made in one go, the next ones come meanwhile, and the
+  // frame after them make as many again. A press alone is always heard.
+  if (!around && vertical && host.view) {
+    let id = "";
+    let [at, run, heard] = [0, 0, 0];
+    let up = true;
+    /** Whether an item has all it shows. */
+    const complete = (place: Place<T>) => place.ready && ![...waiters].some((w) => w.around === place.content!.around && w.now());
+    const onKey = (e: KeyboardEvent) => {
+      // When it was pressed, not when it is heard: presses that came during a long frame are all heard after it.
+      const time = e.timeStamp || performance.now();
+      const same = e.key === id;
+      if (e.type === "keyup") {
+        if (same) [up, at] = [true, time];
+        return;
+      }
+      run = same && time - at < (up ? RUN : HELD_GAP) ? run + 1 : 0;
+      const repeats = e.repeat || (same && time - at < (up ? RELEASE_GAP : HELD_GAP)) || run >= RUNS;
+      [id, up, at] = [e.key, false, time];
+      const now = performance.now();
+      const by = id === "ArrowDown" ? 1 : id === "ArrowUp" ? -1 : 0;
+      const from = untrack(held);
+      if (repeats && by === step && from && !shared.once && now - heard < WAIT && contains(shared.list!, untrack(active))) {
+        let i = from.at + by;
+        while (all[i] && untrack(() => near.shows(i)) && complete(all[i]!)) i += by;
+        if (all[i] && !complete(all[i]!)) {
+          wanting = true;
+          e.preventDefault();
+          return e.stopImmediatePropagation();
+        }
+      }
+      heard = now;
+    };
+    for (const type of ["keydown", "keyup"]) {
+      globalScope.addEventListener?.(type, onKey as EventListener, true);
+      onCleanup(() => globalScope.removeEventListener?.(type, onKey as EventListener, true));
+    }
+  }
+
   const waiter: Waiter = {
+    around,
     // A row is made whole before the next; the cards out of view along it wait for every row.
     turn: () => (around ? around.turn() + (gives ? 0 : LAST) : gives ? 0 : turnOf(all.length)),
     moving,
@@ -1054,7 +1084,6 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
         land(place);
         break;
       }
-      late = false;
       if (!waits || !untrack(opened)) return leave(waiter);
       waiters.add(waiter);
       next();

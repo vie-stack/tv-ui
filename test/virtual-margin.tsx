@@ -3,8 +3,9 @@
 // every key the focused node, where it shows and how far each list scrolled must be the same.
 import { expect, vi } from "vitest";
 import { For, Show, createSignal, flush, onCleanup, untrack, type Element } from "solid-js";
-import { Box, Button, List, Text, VirtualList, type HostNode } from "@tv-ui/base";
+import { Avatar, Badge, Box, Button, Highlight, Image, Label, List, Marquee, Progress, Rating, Tag, Text, VirtualList, type HostNode } from "@tv-ui/base";
 import { ScrollBar } from "@tv-ui/base/scroll-bar";
+import { Card } from "@tv-ui/block/card";
 import type { ScrollMargin } from "@tv-ui/core";
 import { forgetFocus, useFocusMemory } from "@tv-ui/app/focus-memory";
 import type { FeatureApp, FeatureName } from "./features";
@@ -39,6 +40,8 @@ interface HomeOptions {
   scroll?: "auto" | "edge";
   /** The VirtualLists' items read `item()` once, as they are made, so none is given another item. Default: read where drawn, so they are. */
   once?: boolean;
+  /** How many cards the rows say they show. Default: 8. */
+  displaySize?: number;
 }
 
 /** A screen of rows of cards, each a List or a VirtualList, under a header that takes `header()` of the stage. */
@@ -86,7 +89,7 @@ function home(kind: "list" | "virtual", initial: readonly RowData[], options: Ho
           <For each={data().cards}>{(id) => card(() => id)}</For>
         </List>
       ) : (
-        <VirtualList {...common} each={data().cards} displaySize={8}>
+        <VirtualList {...common} each={data().cards} displaySize={options.displaySize ?? 8}>
           {(id) => (options.once ? card(((it) => () => it)(id())) : card(id))}
         </VirtualList>
       );
@@ -275,57 +278,141 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     }
   });
 
-  spec("virtualScrollMargin: several repeats of a held key before one frame focus the card List does, with every card that shows made", async () => {
-    // A slow TV: a browser hands over all the repeats that came during a long frame before it draws the next one.
-    const rows = rowsOf(40);
-    const run = async (kind: "list" | "virtual") => {
-      const h = home(kind, rows, { margin: 60 });
-      const a = await mount(h.ui, [...EXTENSIONS, "motion"]);
-      await settle(a);
-      const seen: unknown[] = [];
-      for (const [k, bursts] of [["D", [3, 1, 6, 4, 9]], ["U", [2, 7, 5]], ["D", [8, 8]]] as const) {
-        await a.key(KEYS[k]!);
-        for (const n of bursts) {
-          for (let i = 0; i < n; i++) {
-            await a.repeat(KEYS[k]!, 0);
-            expect(a.host().activeNode!(), `${kind} ${k} ${i} of ${n}`).toBeTruthy();
-          }
-          await a.wait(32);
+  /**
+   * The keys as the window hears them first, before the adapter. `press` gives the list one more keydown `ms` after the last
+   * (and with `up` its keyup), and tells whether it reached the adapter.
+   */
+  const windowKeys = (a: FeatureApp) => {
+    const heard = new Map<string, Set<(e: unknown) => void>>([["keydown", new Set()], ["keyup", new Set()]]);
+    vi.stubGlobal("addEventListener", (type: string, listener: (e: unknown) => void) => void heard.get(type)?.add(listener));
+    vi.stubGlobal("removeEventListener", (type: string, listener: (e: unknown) => void) => void heard.get(type)?.delete(listener));
+    let time = 1000;
+    const send = (type: string, key: string, repeat: boolean) => {
+      let taken = false;
+      const e = { type, key, repeat, timeStamp: time, preventDefault() {}, stopImmediatePropagation: () => void (taken = true) };
+      for (const listener of heard.get(type)!) listener(e);
+      return !taken;
+    };
+    return {
+      heard,
+      async press(key: string, { ms = 100, repeat = false, up = false } = {}) {
+        time += ms;
+        const goes = send("keydown", key, repeat);
+        if (goes) await (repeat ? a.repeat(key, 0) : a.key(key));
+        if (up) send("keyup", key, false);
+        flush();
+        return goes;
+      },
+    };
+  };
+
+  for (const motion of [true, false])
+    spec(`virtualScrollMargin: a held key goes on to a row once it has its cards, made a few at a time, and never shows one without them${motion ? "" : ", also without the motion extension"}`, async () => {
+      const rows = rowsOf(40);
+      const h = home("virtual", rows, { margin: 60 });
+      let a!: FeatureApp;
+      const keys = windowKeys({ key: (k: string) => a.key(k), repeat: (k: string, ms?: number) => a.repeat(k, ms) } as FeatureApp);
+      a = await mount(h.ui, motion ? [...EXTENSIONS, "motion"] : EXTENSIONS);
+      await slowCards(h, async () => {
+        await settle(a);
+        await keys.press("ArrowDown");
+        const passed: boolean[] = [];
+        for (let i = 0; i < 200 && a.focused() !== "39.0"; i++) {
+          const [made, at] = [h.made.mock.calls.length, Number(a.focused()!.split(".")[0])];
+          passed.push(await keys.press("ArrowDown", { ms: 33, repeat: true }));
+          // The key itself makes no card: they were there.
+          expect(h.made.mock.calls.length - made, `row ${at}`).toBe(0);
+          expect(Number(a.focused()!.split(".")[0]) - at).toBe(passed[passed.length - 1] ? 1 : 0);
           await a.layout();
           expectShown(a, h, rows);
-          seen.push(a.focused());
+          await a.wait(33);
         }
-        // Let go, and pressed again.
-        await a.key(KEYS[k]!);
-        await settle(a);
-        seen.push(snapshot(a, h));
-      }
+        // It got to the end, and waited on its way there.
+        expect(a.focused()).toBe("39.0");
+        expect(passed).toContain(false);
+      });
       cleanup();
-      return seen;
-    };
-    expect(await run("virtual")).toEqual(await run("list"));
-  });
+      expect(keys.heard.get("keydown")!.size).toBe(0);
+      expect(keys.heard.get("keyup")!.size).toBe(0);
+      vi.unstubAllGlobals();
+    });
 
-  spec("virtualScrollMargin: a held key let go before the next frame has its rows filled at once", async () => {
-    const up = new Set<() => void>();
-    vi.stubGlobal("addEventListener", (type: string, listener: () => void) => void (type === "keyup" && up.add(listener)));
-    vi.stubGlobal("removeEventListener", (_: string, listener: () => void) => void up.delete(listener));
+  spec("virtualScrollMargin: every press of a key let go in between is heard, also those that come together after a long frame", async () => {
     const rows = rowsOf(40);
     const h = home("virtual", rows, { margin: 60 });
-    const a = await mount(h.ui, [...EXTENSIONS, "motion"]);
+    let a!: FeatureApp;
+    const keys = windowKeys({ key: (k: string) => a.key(k) } as FeatureApp);
+    a = await mount(h.ui, [...EXTENSIONS, "motion"]);
     await settle(a);
-    await a.key("ArrowDown");
-    for (let i = 0; i < 16; i++) await a.repeat("ArrowDown", 0);
-    // The rows after the first repeat's wait for a frame, or for the key to be let go.
-    expect(up.size).toBe(1);
-    for (const letGo of up) letGo();
-    flush();
-    expect(up.size).toBe(0);
+    // No frame between them: no row is made ahead.
+    for (const k of "DDDDRDDDDRDDDDRDDDD") expect(await keys.press(KEYS[k]!, { up: true })).toBe(true);
     await a.layout();
+    expect(a.focused()).toMatch(/^16\./);
     expectShown(a, h, rows);
-    expect(a.focused()).toBe("17.0");
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  spec("virtualScrollMargin: a card made of the kit's pictures and texts is given the next item, not made anew", async () => {
+    const items = Array.from({ length: 60 }, (_, i) => ({ name: `I ${i}`, src: `/${i}.jpg` }));
+    type Item = () => (typeof items)[number];
+    for (const [name, draw] of [
+      ["Image", (item: Item) => <Image src={item().src} width={300} height={150} fadeIn={{ duration: 100 }} placeholder={<Text>{item().name}</Text>} fallback={<Text>{item().name}</Text>} />],
+      ["Avatar", (item: Item) => <Avatar src={item().src} name={item().name} size={80} />],
+      ["Marquee", (item: Item) => <Marquee width={200} fontSize={20} lineHeight={24}>{item().name}</Marquee>],
+      ["Highlight", (item: Item) => <Highlight>{item().name}</Highlight>],
+      ["Badge", (item: Item) => <Badge>{item().name}</Badge>],
+      ["Card", (item: Item) => <Card item={{ id: item().name, title: item().name, image: item().src }} width={200} />],
+      ["Tag", (item: Item) => <Tag interactive={false}>{item().name}</Tag>],
+      ["Label", (item: Item) => <Label>{item().name}</Label>],
+      ["Rating", (item: Item) => <Rating value={item().name.length} readOnly />],
+      ["Progress", (item: Item) => <Progress value={item().name.length} width={200} />],
+    ] as const) {
+      const made = vi.fn();
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <VirtualList orientation="vertical" gap={10} scrollMargin={40} autofocus each={items} displaySize={5}>
+              {(item) => {
+                made();
+                if (name === "Card") return draw(item);
+                return (
+                  <Button label={item().name} width={1000} height={200}>
+                    {draw(item)}
+                  </Button>
+                );
+              }}
+            </VirtualList>
+          </Box>
+        ),
+        [...EXTENSIONS, "image"],
+      );
+      await settle(a);
+      await a.wait(2000);
+      const before = made.mock.calls.length;
+      for (let i = 1; i < 40; i++) {
+        await a.key("ArrowDown");
+        await settle(a);
+      }
+      expect(a.focused(), name).toBe("I 39");
+      expect.soft(made.mock.calls.length, name).toBe(before);
+      cleanup();
+    }
+  });
+
+  spec("virtualScrollMargin: a row that comes onto the screen as it is made has every card that shows, also where displaySize says fewer", async () => {
+    const rows = Array.from({ length: 40 }, (_, r) => row(r, 30));
+    const h = home("virtual", rows, { margin: 60, displaySize: 4 });
+    const a = await mount(h.ui, EXTENSIONS);
+    await settle(a);
+    // No wait between: each row is made for the key that shows it.
+    for (let i = 0; i < 30; i++) {
+      await a.key("ArrowDown");
+      const labels = new Set(a.labels());
+      // Before any layout tells how long its cards are.
+      for (let c = 0; c < 8; c++) expect(labels.has(`${i + 1}.${c}`), `card ${i + 1}.${c}`).toBe(true);
+    }
+    cleanup();
   });
 
   spec("virtualScrollMargin: a held key, turned round while the list moves, focuses the same cards as a List, with every card that shows made", async () => {

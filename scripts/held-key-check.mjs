@@ -325,7 +325,11 @@ async function check(adapter, rows) {
         if (SLOWER === SLOW) starts.push([a.start, b.start]);
         line(`cold start, CPU ${SLOWER}x slower`, startOf(a), startOf(b));
         line(`  held ${after} ms later`, `${show(a)}, heard ${a.late.toFixed(0)} ms late`, `${show(b)}, heard ${b.late.toFixed(0)} ms late`);
-        same("held after a cold start", a, b);
+        // A held key waits for a row that is not made yet: it may be a few rows behind List's, never past it nor in another column.
+        const [[ra, ca], [rb, cb]] = [a, b].map((r) => r.focused.split(".").map(Number));
+        if (ca !== cb || rb > ra || rb < Math.min(ra, FAR)) fail(`held after a cold start: the focus ends on ${b.focused}, List's on ${a.focused}`);
+        if (b.lost) fail(`held after a cold start: ${b.lost} frames without a focus`);
+        if (b.batch > BATCH) fail(`held after a cold start: ${b.batch} cards made in one go, more than ${BATCH}`);
         const most = after ? MADE.later : MADE.once;
         if (b.made > most) fail(`held ${after} ms after a cold start: ${b.made} cards made while it is held, more than ${most}`);
         if (b.start.made < THERE) fail(`the first frame of a cold start has ${b.start.made} cards, fewer than the ${THERE} a key held at once comes to first`);
@@ -467,6 +471,8 @@ const MADE = { once: 25, later: 40 };
 const THERE = 100;
 /** How long, in ms, a key pressed while the page makes its rows may wait to be heard: 650 when they were made inside the frames. */
 const LATE = 400;
+/** The least row a key held for 30 repeats gets to while the page still makes its rows: those of the first frame, and on. */
+const FAR = 12;
 /** The most cards made in one go once the first frame is there: no frame comes, and no key is heard, until they are. */
 const BATCH = 45;
 /** The most cards made under a key held along a row right after a cold start: the row's own. */

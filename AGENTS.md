@@ -1075,7 +1075,7 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   it is the adapter's own `List` with one box per item, as long as the item, of which `useRowWindow` fills
   those near the view and the focus. So the resting places, the ends, the scroll range, `listState` and
   `restoreList` are a List's by construction: never give it margin or scroll math of its own. A list of few items (`small`: a page of at most `START` (12) rows, or
-  `displaySize + bufferSize`, a row of twice its `displaySize` cards, three times in such a page) makes them all at once with no window at all (`MarginList`), and hands its contents
+  `displaySize + bufferSize`, a row of three times its `displaySize` cards where the page keeps every row's contents: `keeps`) makes them all at once with no window at all (`MarginList`), and hands its contents
   to `windowOf` as they are when its items change past that. A place made with its content is that content's own box, one
   node more than in a List, until the content goes to another item; then, or from the start, a box not
   filled holds a 0x0 stand-in `Focusable` that takes focus given to it, makes the item and hands the focus
@@ -1090,7 +1090,15 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   a List's frames). The first frame's rows are `displaySize + bufferSize` when that is more than `START` (`firstRows`): the app's choice between a
   quick start and a key held from it. Lists make in slices (`next`): each in a task of its own after a drawn frame, never inside the frame (with the adapter's
   `frames`, which every app has, back-to-back frames full of work kept Chrome from handing over any key until all 40 rows were made, seconds on a slow TV), no
-  other content begun after `WORK` ms (16; `FIRST`, 50, before any key), so no frame and no key waits long: never make whole rows in one go.
+  other content begun after `WORK` ms (16; `FIRST`, 50, before any key), so no frame and no key waits long: never make several rows in one go.
+  **A held key waits for the next row** (`onKey`, a window capture listener of each page's window): its repeats are swallowed until the row past those that
+  show has its cards (`complete`: its content is its item's and no list in it waits for what shows), so a passed key makes nothing; meanwhile that row is
+  made in the frames (`wanting`, the one work done inside a frame: a browser held a timer back 0.4 to 0.8 s while keys came), and after `WAIT` (2 s) the key
+  goes on anyway. Before, each repeat had whole rows made, the repeats that came meanwhile asked for as many again, and a page of heavy cards drew
+  nothing for 0.5 to 2 s at a time, or drew a row with another's cards once its contents were used again under the scroll. Held is told by the events'
+  own `timeStamp`, never by when they are heard (presses that come together after a long frame are presses, all heard); presses under `RUN` (150 ms)
+  apart count from the fifth on. It needs no `frames`. So on a slow machine a held key may end some rows before a List's.
+  A new row's cards are taken to be as long as the least in the other rows (`sizes`), not `displaySize`'s share: with that, its first frame had empty places.
   **A key wins over it**: from a move of the focus in any of these lists, Right along a row too (`touch`, `busy`), until `PAUSE` after the last one
   (`moving`; `pressed` in the first moments of a page) only what the next key needs is made (`due`, a waiter's `now`), then until `REST` (1200 ms, `resting`) only what lies near (`soon`, `SOON`), so single
   presses keep their frames; and a row hears neither the
@@ -1102,7 +1110,9 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   disabled box, there as soon as the list is and filled in the same update that takes them out of the list: @solidtv/renderer frees a node off the stage; the content with the most cards is used again first (`Content.cards`), and a short row holds as many cards as any row needed, `widest`, or a longer row given its cards
   would show without its last ones) and goes back to where that row was. While a key is held the row after the next is
   given its item ahead (`ahead`), its cards `GIVES` a frame. A `children` that reads its item once, as it is made, cannot be given another:
-  its items are made anew (`once`; `reuse` forces either). One walk up from
+  its items are made anew (`once`; `reuse` forces either). So **a kit component never reads a prop untracked at setup when it follows it later**: it reads it through a memo
+  (`untrack(createMemo(() => props.src))`), or every card that holds it is made anew (`Image` did: 117 cards under a held key where there should be none; spec
+  "a card made of the kit's pictures and texts is given the next item…"). One walk up from
   the focus, by the outermost list, tells the boxes around it (`holders`), and a row with all its cards (`still`) starts no timer and moves no window of its
   own: a key in one row once had 40 rows look, half again a List's script. Rows made but far from the view (`DRAWN`) are left out of the drawing where the adapter gives
   `leaveOut` (adapter-viestack: alpha 0, since its renderer walks every node it may draw each time the drawing order changes; `drawnNear`), back in as the

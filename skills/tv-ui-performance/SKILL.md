@@ -74,9 +74,16 @@ short steps after a frame within a time budget, and others that wait until the r
 - **Never work inside back-to-back animation frames.** Slices made in the frames of the adapter's `frames` left Chrome no gap to
   hand over a key: on a CPU 20 times slower the first held key was heard 0.65 s late, at 40 to 60 times 2 to 3.6 s, then all came
   at once. From the frame, set a timer and work there. Measure how late a key is heard (`performance.now()` less the event's
-  `timeStamp`), on a page with the extensions apps have (`motion`): without `frames` the fault did not show.
+  `timeStamp`), on a page with the extensions apps have (`motion`): without `frames` the fault did not show. The exception: work
+  a held key itself waits for, one row at most, since a timer may be held back many frames while keys come.
 - **Several repeats of a held key may come before one frame.** Rows filled for each hold that frame up for rows no one sees:
-  `VirtualList` with `scrollMargin` fills once a frame, and at once when the key is let go.
+  the next frame then has as many again to fill, and so on, in blocks of 0.5 to 2 s. `VirtualList` with `scrollMargin` does not hear
+  a repeat until the next row is made, a slice a frame. Do not only fill once a frame: the focus runs on, and rows still drawn are taken
+  for those ahead (a row showed another's cards).
+- **Check with cards as heavy as an app's**, not only light ones: a gradient, a rounded picture from the network, a title under it,
+  and the CPU slowed until a `List` starts as slowly as on the TV (80 times on a fast laptop). Light cards ran at 53 frames a
+  second where an app's ran at 7. And count the cards made: any at all in a list that uses them again means one reads its item
+  untracked as it is made (`shared.once`).
 - **Nodes that do not show still cost.** `@js-stack/renderer` walks every node it may draw each time the drawing order
   changes, which a scrolled row does on each step: a page of 40 rows made whole walked thousands. Rows far from the view get
   alpha 0 (`leaveOut`), which keeps their place. And an `onLayout` for every card must compare numbers, not build objects

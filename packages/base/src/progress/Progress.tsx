@@ -1,4 +1,4 @@
-import { For, createEffect, createSignal, omit, untrack, type Accessor, type Element } from "solid-js";
+import { For, createEffect, createMemo, createSignal, omit, untrack, type Accessor, type Element } from "solid-js";
 import {
   indeterminateSegment,
   progressFraction,
@@ -54,7 +54,8 @@ export function createProgress(props: ProgressStateProps): ProgressState {
       indeterminate: indeterminate(),
       valueText: props.valueText?.(Math.max(props.min ?? 0, Math.min(props.max ?? 100, props.value ?? 0)), fraction()),
     });
-  let previous = untrack(fraction);
+  // Through a memo, as in Image: a virtual list may give the card it is in another item.
+  let previous = untrack(createMemo(fraction));
   createEffect(
     () => (indeterminate() ? null : fraction()),
     (next) => {
