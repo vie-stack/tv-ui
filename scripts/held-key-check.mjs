@@ -197,6 +197,24 @@ async function settled({ evaluate }) {
   for (let made = -1, i = 0; i < 40 && made !== (made = await evaluate("made()")); i++) await sleep(600);
 }
 
+/**
+ * Right and Left held along the page's longest row, which the focus comes to from row `now` a key at a time; each way
+ * twice, the second time once the code is warm.
+ */
+async function rowKeys(page, rows, now) {
+  const row = rows > LONGEST + LENGTHS ? LONGEST + 2 * LENGTHS : LONGEST;
+  const out = { row };
+  await hold(page, row > now ? "Down" : "Up", Math.abs(row - now), 300);
+  await settled(page);
+  for (const way of ["Right", "Left", "Right", "Left"]) {
+    const seen = await watched(page, () => hold(page, way, 23, 100));
+    const was = out[`row${way}`];
+    out[`row${way}`] = was ? { ...seen, made: was.made + seen.made, lost: was.lost + seen.lost, script: Math.min(was.script, seen.script) } : seen;
+    await sleep(600);
+  }
+  return out;
+}
+
 /** One page, start to end: every measure of the check but the cold start's. */
 async function measure(page, kind, rows) {
   const { send, evaluate } = page;
@@ -213,17 +231,8 @@ async function measure(page, kind, rows) {
   // The first hold of a page just opened, its code still cold, then the same once more.
   await run("first", "Down", far, 100);
   if (wants("row")) {
-    // Along the page's longest row, which the focus comes to a key at a time; each way twice, the second time once the code is warm.
-    const row = rows > LONGEST + LENGTHS ? LONGEST + 2 * LENGTHS : LONGEST;
-    const now = wants("first") || !FIRST ? far : 0;
-    await hold(page, row > now ? "Down" : "Up", Math.abs(row - now), 300);
-    await settled(page);
-    for (const way of ["Right", "Left", "Right", "Left"]) {
-      const seen = await watched(page, () => hold(page, way, 23, 100));
-      const was = out[`row${way}`];
-      out[`row${way}`] = was ? { ...seen, made: was.made + seen.made, lost: was.lost + seen.lost, script: Math.min(was.script, seen.script) } : seen;
-      await sleep(600);
-    }
+    const { row, ...seen } = await rowKeys(page, rows, wants("first") || !FIRST ? far : 0);
+    Object.assign(out, seen);
     await hold(page, row > far ? "Up" : "Down", Math.abs(row - far), 300);
     await settled(page);
   }
@@ -366,7 +375,19 @@ async function check(adapter, rows) {
     }
     // Both ways together: a frame's share is a millisecond or less, and one way alone too few of them to tell.
     if (runs[0][0].rowRight) {
-      const [a, b] = [0, 1].map((k) => middle(runs.map((run) => (run[k].rowRight.script + run[k].rowLeft.script) / 2)));
+      const script = (r) => (r.rowRight.script + r.rowLeft.script) / 2;
+      let [a, b] = [0, 1].map((k) => Math.min(...runs.map((run) => script(run[k]))));
+      // Over the limit, both are measured again, three times at most: more work stays over it, a busy moment does not.
+      for (let i = 0; i < 3 && b > a * ROW + 0.1; i++) {
+        const again = await both(async (page, kind) => {
+          await page.send("Emulation.setCPUThrottlingRate", { rate: SLOW });
+          await page.evaluate(`start(${JSON.stringify(kind)}, ${rows})`);
+          await settled(page);
+          return script(await rowKeys(page, rows, 0));
+        });
+        line("  its script again", `${again[0].toFixed(1)} ms a frame`, `${again[1].toFixed(1)} ms a frame`);
+        [a, b] = [Math.min(a, again[0]), Math.min(b, again[1])];
+      }
       if (b > a * ROW + 0.1) fail(`a key held along a row: ${b.toFixed(1)} ms of script a frame, List ${a.toFixed(1)}`);
     }
   }

@@ -116,6 +116,8 @@ const columns = new WeakSet<HostNode>();
 
 /** The boxes that hold a stand-in beside an item's content, and whose they are. */
 const wraps = new WeakMap<HostNode, Place<any>>();
+/** What hears that the focus is in an item's box, whichever list it is in. */
+const holders = new WeakMap<HostNode, () => void>();
 /** The lists of this module. */
 const lists = new WeakSet<HostNode>();
 /** What such a box shows: its item's content, once it has it. */
@@ -190,16 +192,16 @@ let resting: ReturnType<typeof setTimeout> | undefined;
 let touched = -Infinity;
 const touch = () => {
   touched = performance.now();
-  clearTimeout(busy);
-  clearTimeout(resting);
+  clearTimeout(busy ?? resting);
+  // One timer after the other: a held key sets one a press.
   busy = setTimeout(() => {
     busy = undefined;
+    resting = setTimeout(() => {
+      resting = undefined;
+      next();
+    }, REST - PAUSE);
     next();
   }, PAUSE);
-  resting = setTimeout(() => {
-    resting = undefined;
-    next();
-  }, REST);
 };
 const stirs = () => busy !== undefined || untrack(() => [...waiters].some((waiter) => waiter.moving()));
 /** The lists whose turn may come: while the focus moves, only those that wait for what the next key needs, and for a while after it what the next few do. */
@@ -383,6 +385,12 @@ function MarginList<T>(props: MarginListProps<T>): Element {
   const small = untrack(() =>
     around ? (vertical ? 0 : around.keeps() * props.displaySize) : vertical ? firstRows(props) : 2 * props.displaySize,
   );
+  // The focus may come to the item a list remembers, which is no change of its selection. One walk up from it tells every list
+  // around it: with one each, a key in one row had every row of the page look.
+  if (!around)
+    createEffect(useActiveNode(), (node) => {
+      for (let n = node; n; n = props.platform.parentNode?.(n) ?? null) holders.get(n)?.();
+    });
   // A page that goes ends its pause, and lets the next one make its own.
   if (!around)
     onCleanup(() => {
@@ -608,15 +616,19 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
   const hold = (place: Place<T> | undefined) => {
     if (!place) return;
     const from = untrack(held);
+    // A row with all its cards has nothing to make, whatever a key does in it: its window hears where the focus is once that changes.
+    const still = whole && !!around;
     if (from && from !== place) {
       touch();
       step = place.at < from.at ? -1 : 1;
-      setPressed(true);
-      clearTimeout(released);
-      released = setTimeout(() => setPressed(false), PAUSE);
+      if (!still) {
+        setPressed(true);
+        clearTimeout(released);
+        released = setTimeout(() => setPressed(false), PAUSE);
+      }
     }
-    setHeld(place);
-    near.focus(place.at);
+    if (from !== place) setHeld(place);
+    if (!still) near.focus(place.at);
   };
   const root = <R,>(make: (dispose: () => void) => R): R => runWithOwner(owner, () => createRoot((dispose) => untrack(() => make(dispose))));
 
@@ -635,6 +647,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
         onCleanup(() => box && boxes.get(box) === self && boxes.delete(box));
         return (node: HostNode) => {
           boxes.set((self.box = box = node), self);
+          holders.set(node, () => boxes.get(node) === self && hold(self));
           if (wrapped) wraps.set(node, self);
           windowed(node);
           props.platform.box?.(node);
@@ -1015,10 +1028,6 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     if (!plain.has(node)) for (const child of host.childNodes?.(node) ?? []) startOver(child);
   };
 
-  // The focus may come to the item the list remembers, which is no change of its selection.
-  createEffect(active, (node) => {
-    for (let n = node; n; n = parentOf(n)) if (boxes.has(n)) return hold(boxes.get(n));
-  });
   if (!around) createEffect(moving, (on) => void (on || next()));
   // Items put in front of the focused one, or taken out: the window goes along with it.
   createEffect(places, () => {
