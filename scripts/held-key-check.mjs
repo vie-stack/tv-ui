@@ -359,8 +359,10 @@ async function checkStart(adapter, rows, limit) {
   if (!wants("start")) return;
   const html = `<!doctype html><body style="margin:0"><script>${(await bundle(adapter)).replaceAll("</script", "<\\/script")}</script>`;
   const times = { list: [], virtual: [] };
-  // In turn, the first one first every other time: what else runs on the machine slows both alike.
-  for (let i = 0; i < STARTS; i++)
+  let a, b;
+  // In turn, the first one first every other time: what else runs on the machine slows both alike. Over the limit, both
+  // are timed again, up to three times as often: a slower page stays over it, a busy moment does not.
+  for (let i = 0; i < STARTS || (i < 3 * STARTS && b > a * limit); i++) {
     for (const kind of i % 2 ? ["virtual", "list"] : ["list", "virtual"])
       times[kind].push(
         await undisturbed(async () => {
@@ -372,7 +374,8 @@ async function checkStart(adapter, rows, limit) {
           }
         }),
       );
-  const [a, b] = [times.list, times.virtual].map((all) => (GPU ? middle(all) : Math.min(...all)));
+    [a, b] = [times.list, times.virtual].map((all) => (GPU ? middle([...all]) : Math.min(...all)));
+  }
   console.log(`${adapter}, ${rows} rows, CPU ${SLOW}x slower: a cold start takes ${a.toFixed(0)} ms in a List, ${b.toFixed(0)} in a VirtualList`);
   if (b > a * limit) errors.push(`${adapter}, ${rows} rows: the start takes ${b.toFixed(0)} ms, List's ${a.toFixed(0)}`);
 }
@@ -403,13 +406,17 @@ const CUT = 1.5;
 const NOISE = 1.15;
 /** The same of a page of 12 rows, all made in the first frame: each row and card has a box of its own on top (a tenth more). */
 const BOXES = 1.25;
-const all = async (adapter) => {
+const startsOf = async (adapter) => {
   await checkStart(adapter, 2, NOISE);
   if (ROWS.includes(12)) await checkStart(adapter, 12, BOXES);
+};
+const all = async (adapter) => {
   for (const rows of ROWS) await check(adapter, rows);
 };
 for (const signal of ["SIGINT", "SIGTERM", "SIGPIPE"]) process.once(signal, () => process.exit(1));
 // Pages side by side slow each other down: frame rates are measured one page at a time.
+// So are the starts: a few hundred milliseconds, which another page beside them may double.
+for (const adapter of ADAPTERS) await startsOf(adapter);
 if (GPU) for (const adapter of ADAPTERS) await all(adapter);
 else await Promise.all(ADAPTERS.map(all));
 if (disturbed) console.log(`${disturbed} measures made again: another program kept the machine busy.`);
