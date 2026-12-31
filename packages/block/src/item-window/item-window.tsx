@@ -4,7 +4,7 @@ import { untrack, type Accessor, type Element } from "solid-js";
 import { Box, Focusable, type FocusableProps } from "@tv-ui/component";
 import type { Orientation } from "@tv-ui/core";
 import { useRecycler } from "../shared/recycle";
-import { useRowWindow } from "../shared/row-window";
+import { useRowWindow } from "@tv-ui/base";
 
 /** What the drawn item hands its focusable: spread it there (chain your own `onFocusChange`). */
 export type ItemWindowFocus = Pick<FocusableProps, "autofocus" | "onFocusChange">;

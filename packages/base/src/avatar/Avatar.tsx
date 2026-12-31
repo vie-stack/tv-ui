@@ -32,12 +32,13 @@ export interface AvatarProps extends OmitProps<BoxProps, "children" | "width" | 
  * Not focusable: put it in a Button for a profile picker.
  */
 export function Avatar(props: AvatarProps) {
-  const [status, setStatus] = createSignal<ImageStatus>(props.src ? "loading" : "empty");
+  const [status, setStatus] = createSignal<ImageStatus>("loading");
   const placeholder = children(() => props.placeholder);
   const size = () => props.size ?? 96;
   const text = () => (props.name ? initials(props.name, props.maxInitials ?? 2) : "");
   const colors = () => avatarColors(props.name ?? "", props.scheme !== "light");
-  const showFallback = () => status() !== "loaded";
+  // The status is the last picture's: an avatar given none shows its initials again.
+  const showFallback = () => !props.src || status() !== "loaded";
   const rest = omit(props, "src", "name", "size", "maxInitials", "placeholder", "textColor", "fontFamily", "fontSize", "scheme", "onStatusChange", "color", "radius");
   const radius = () => props.radius ?? size() / 2;
   return (

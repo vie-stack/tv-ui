@@ -1,4 +1,4 @@
-import { For, createSignal, omit, untrack, type Element } from "solid-js";
+import { For, createMemo, createSignal, omit, untrack, type Element } from "solid-js";
 import { pressRating, ratingAt, ratingFill, ratingLabel, snapRating, stepRating, type Color } from "@tv-ui/core";
 import { star, starHalf } from "@tv-ui/core/icons";
 import { Box, Focusable, useAnnounce, useHasImages, type FocusableProps, type HostPointerEvent, type OmitProps, useFocusVisible } from "../host";
@@ -106,7 +106,8 @@ export function Rating(props: RatingProps) {
   const say = useAnnounce();
   const count = () => Math.max(1, Math.round(props.count ?? 5));
   const range = () => ({ count: count(), half: props.half });
-  const [own, setOwn] = createSignal(untrack(() => snapRating(props.defaultValue ?? props.value ?? 0, range())));
+  // Through a memo, as in Image: a virtual list may give the card it is in another item.
+  const [own, setOwn] = createSignal(untrack(createMemo(() => snapRating(props.defaultValue ?? props.value ?? 0, range()))));
   const value = () => (props.value !== undefined ? snapRating(props.value, range()) : own());
   const [preview, setPreview] = createSignal<number | null>(null);
   const [focused, setFocused] = createSignal(false);

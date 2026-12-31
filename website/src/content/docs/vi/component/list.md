@@ -105,7 +105,7 @@ Khi List cắt các mục của nó trong một box riêng, hãy để `focusMas
 
 ## Props
 
-Cùng các props như [List của base](/base/list) (`orientation`, `selected`, `scroll`, `fixedFocus`, `scrollPastEnd`, `onFocusPlace`, `scrollMargin`, `wrap`, `onSelectedChange` và mọi prop của Box); `VirtualList` nhận các props của VirtualList base (`each`, `displaySize`, v.v.). Điểm khác duy nhất:
+Cùng các props như [List của base](/base/list) (`orientation`, `selected`, `scroll`, `fixedFocus`, `scrollPastEnd`, `onFocusPlace`, `scrollMargin`, `wrap`, `onSelectedChange` và mọi prop của Box); `VirtualList` nhận các props của VirtualList base (`each`, `displaySize`, v.v.), với `scrollMargin` là [một tuỳ chọn có tiện ích riêng](/base/list#trên-virtuallist). Điểm khác duy nhất:
 
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |

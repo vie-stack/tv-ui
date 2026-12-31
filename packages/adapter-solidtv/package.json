@@ -90,6 +90,10 @@
       "types": "./dist/fixed-focus.d.ts",
       "import": "./dist/fixed-focus.js"
     },
+    "./virtual-scroll-margin": {
+      "types": "./dist/virtual-scroll-margin.d.ts",
+      "import": "./dist/virtual-scroll-margin.js"
+    },
     "./scroll-past-end": {
       "types": "./dist/scroll-past-end.d.ts",
       "import": "./dist/scroll-past-end.js"

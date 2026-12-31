@@ -101,6 +101,11 @@ export function layout(node: ElementNode, absX: number, absY: number): void {
       offset += ((vertical ? child.height : child.width) || 0) + (node.gap ?? 0) + between;
     } else layout(child, absX + (child.x ?? 0), absY + (child.y ?? 0));
   }
+  // A list given more children than it was laid out with is as long as they are, its end padding after
+  // them, as the renderer's flex sizes it again: here there is no renderer to ask for one.
+  const last = kids[kids.length - 1];
+  const end = last ? (last.x ?? 0) + (last.width || 0) : 0;
+  if (!vertical && (node as { scrollToIndex?: unknown }).scrollToIndex !== undefined && node.flexBoundary !== "fixed" && node.width > 0 && end > node.width) node.width = end + padRight;
 }
 
 // There is no renderer here: a node added after the first layout (a selection's highlight, say)

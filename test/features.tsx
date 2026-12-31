@@ -54,6 +54,7 @@ import { headerFade } from "@tv-ui/component/dialog/header-fade";
 import { ELLIPSIS, PRESS_DELAY, focusRing, noRing, revealReach, PRESS_FADE, PRESS_TAP, SCROLL_LAG, boundaries, sideInset, hoverOutline, hoverRing, hoverTint, linkHoverColor, type ScrollMargin, type TextTruncate } from "@tv-ui/core";
 import { Select as SelectField } from "@tv-ui/component";
 import { ContextMenu } from "@tv-ui/component/context-menu";
+import { virtualMarginSpecs } from "./virtual-margin";
 
 /** The address the links specs lead to. */
 const LINK_URL = "https://example.test/title/1";
@@ -79,6 +80,7 @@ export const FEATURES = [
   "fixedFocus",
   "scrollPastEnd",
   "scrollMargin",
+  "virtualScrollMargin",
   "truncate",
   "lineBreaks",
   "springScroll",
@@ -115,6 +117,7 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   fixedFocus: "fixed-focus",
   scrollPastEnd: "scroll-past-end",
   scrollMargin: "scroll-margin",
+  virtualScrollMargin: "virtual-scroll-margin",
   truncate: "truncate",
   lineBreaks: "line-breaks",
   springScroll: "spring-scroll",
@@ -250,7 +253,7 @@ export interface FeatureProbe {
 
 /** Registers the suite under `describe("features: <name>")`. `skip` names specs the adapter cannot pass yet. */
 export function runFeatures(name: string, probe: FeatureProbe, options: { skip?: readonly string[] } = {}): void {
-  const spec = (title: string, fn: () => Promise<void>) => (options.skip?.includes(title) ? test.skip : test)(title, fn);
+  const spec = (title: string, fn: () => Promise<void>, timeout?: number) => (options.skip?.includes(title) ? test.skip : test)(title, fn, timeout);
   describe(`features: ${name}`, () => {
     let app: FeatureApp | undefined;
     // What a spec started that outlives it (a scroll watch): stopped with the app, even when the spec fails.
@@ -11709,5 +11712,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(seen.length).toBe(stopped);
       cleanup();
     });
+
+    virtualMarginSpecs({ spec, mount, cleanup });
   });
 }

@@ -499,11 +499,34 @@ export interface FocusPlace extends HostLayout {
 
 /** A list that renders only the items near the selection. */
 export interface VirtualListProps<T> extends OmitProps<ListProps, "children" | "fixedFocus" | "scrollPastEnd" | "onFocusPlace" | "scrollMargin"> {
+  /**
+   * The room the list keeps between its focused item and the ends of the part of it that shows, as a
+   * List's `scrollMargin`: a number for both ends, `{ start, end }`, or `align: "center"`. Every item
+   * rests where the same List would rest it, the first and the last too. The list then keeps one empty
+   * box per item, as long as the item, and makes the items that show, `bufferSize` more on each side,
+   * and the focused one with its neighbours; its scroll range, `listState` and `restoreList` cover every
+   * item, and focus given to an item that is not made makes it. Until an item was made once, its box is
+   * as long as the first item made. `scrollIndex` is not used. Needs the adapter's `virtualScrollMargin`
+   * extension (`@tv-ui/adapter-<name>/virtual-scroll-margin`); without it the prop is ignored. Whether
+   * it is set is read once. Default none: the list scrolls as `scroll` and `scrollIndex` say.
+   */
+  scrollMargin?: number | ScrollMargin;
   each: readonly T[] | undefined | null | false;
   /** How many items are on screen at once. */
   displaySize: number;
-  /** How many extra items are kept mounted on each side. */
+  /**
+   * How many extra items are kept mounted on each side. With `scrollMargin`, a page's first frame makes `displaySize` plus this
+   * many rows, at least 12: more make the page open later, and leave a key held from the start fewer rows to make.
+   */
   bufferSize?: number;
+  /**
+   * With `scrollMargin`: whether what `children` made for an item that left the window is given the next
+   * item that comes into it, instead of being made anew, which keeps a held key smooth on a slow TV:
+   * `item()` and `index()` change, so read them where they are drawn, and reset any state of its own when
+   * `item()` changes. Default: yes, unless `children` reads one of them once, as it is made. `true` says
+   * such a read is fine to keep; `false` makes every item anew. Read once.
+   */
+  reuse?: boolean;
   /** With `scroll="auto"`: the slot the selection stays in while the list scrolls. */
   scrollIndex?: number;
   /** Called when the selection comes within `onEndReachedThreshold` items of the end. */

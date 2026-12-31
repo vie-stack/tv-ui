@@ -301,7 +301,8 @@ bar stopping at the row's own end while only the keys run past it, a Content Rai
 holding its row to the last), `scrollMargin` (Down and Up keeping the room at each end as little as
 it takes, a number with `scroll="auto"`, an instant focus to a far row, the arrow after the wheel
 landing between the margins, a click that moves nothing, `fixedFocus` winning, and rails with masks in
-a page with margins; `align: "center"`: `centreMoves`, each key's exact target through rails, a grid,
+a page with margins; on a VirtualList, `test/virtual-margin.tsx`: the same key script on a List and a
+VirtualList, the focused node and the offsets compared after every key, with items read live and once, a held key that makes no card, repeats that wait for a row (`windowKeys`: the keys as the window hears them, with their own `timeStamp`) with and without `motion`, presses that come together, cards made of the kit's components that are used again, the most cards made in one frame on a slow clock, Right that stops the page's making, a short list that grows, no row that shows with a card missing, rows of different heights, rows fetched again, OK and Back six times from any row, no shown row left out of the drawing (`pnpm held-keys` holds the same page in a slowed Chrome); `align: "center"`: `centreMoves`, each key's exact target through rails, a grid,
 Left and Right, turns and both ends, with and without `springScroll`, the end read from the same page
 without centring (`lastRest`), and a grid whose rows grow after the key; a list that scrolls in its own clip box, `clippedPage` and
 `clippedMoves`: the page's and the list's target per key, 1 s and 300 ms apart and held, centred and between

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { createSignal, flush } from "solid-js";
 import { avatarColors } from "@tv-ui/core";
 import { mount } from "@tv-ui/adapter-test";
 import { Text } from "../host";
@@ -38,4 +39,15 @@ test("a group overlaps its avatars and counts the rest", async () => {
   expect(root.get("width")).toBe(3 * 60 + 80);
   expect(slots[3]!.find((n) => n.kind === "text")!.text).toBe("+2");
   expect(slots[0]!.get("color")).toBe("#000000ff");
+});
+
+test("an avatar given no picture any more shows its initials again", async () => {
+  const [src, setSrc] = createSignal<string | undefined>("ada.jpg");
+  const { root, host } = await mount(() => <Avatar name="Ada Lovelace" src={src()} />);
+  host.images[0]!.load();
+  flush();
+  expect(root.find((n) => n.kind === "text")).toBeUndefined();
+  setSrc(undefined);
+  flush();
+  expect(root.find((n) => n.kind === "text")!.text).toBe("AL");
 });

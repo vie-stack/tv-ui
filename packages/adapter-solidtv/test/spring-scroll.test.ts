@@ -47,7 +47,7 @@ const press = async (node: Node, to: number, trusted = true) => {
   const e = new Event("keydown");
   if (trusted) Object.defineProperty(e, "isTrusted", { value: true });
   win.dispatchEvent(e);
-  trailAtMost(node, "y", to);
+  trailAtMost(node, to);
   node.y = to;
   // Its transition, here one that lands at once: the glide holds the node back where it drew.
   node.lng.animateProp("y", to);

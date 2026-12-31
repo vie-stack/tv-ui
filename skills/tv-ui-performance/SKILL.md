@@ -53,9 +53,49 @@ short steps after a frame within a time budget, and others that wait until the r
 - **Reuse, never remount.** `ContentRail` and `CardGrid` move a card or a row that left the view to the
   place coming in (`useRecycler`), and make a few spare ones while the focus rests (`reserve`). So a card
   reads its item through `slot()`, never once. `renderItem` turns the reuse off in a `CardGrid`.
+  A `VirtualList` with `scrollMargin` reuses rows and their cards the same way, while its `children` reads
+  `item()` where it is drawn; read once, each row is made anew. **TV**, held Down through 40 rows made anew
+  whole: 9 to 14 frames a second, 43 to 44 in a `List`. It keeps 48 rows, so a page of that many is only
+  scrolled by a held key once they are made.
+- **What shows is never left for later.** Only what is off the screen is made in steps. A row given to a
+  longer one needs that row's cards before it shows: made one by one then, the last ones were missing for
+  0.4 to 0.6 s on a slowed desktop (`VirtualList` with `scrollMargin`; `pnpm held-keys` looks for it).
 - **Where making a card is slow**, `CardGrid` shows the places of a row a key needs and makes only the card
   the focus lands on, the others between the keys. **C53**, Genres right after a switch: 27 to 31 of 40
   without it, 31 to 33 with it (at 5 times slower).
+- **Who hears a key?** Each key's scroll and each change of "the focus moves" reach every row that reads them: 40 rows
+  that each looked where their cards show took a held key at 30 a second from 60 to 33 frames. A row listens to its own
+  list alone, and to the page only while something in it waits.
+- **Making ahead in slices.** `VirtualList` with `scrollMargin` once made nine rows in one go right after the
+  first frame: on a CPU 40 times slower no key was heard for over a second, and single presses had frames of
+  300 ms. A slice is about a frame of work (3 cards, then look at the clock), runs in a task of its own after a frame was drawn, and
+  waits for *any* key: a key held along a row must stop the page's making too, or 50 cards are made under it.
+  Count the cards made in one task of the browser, not between two frames, to check it (`pnpm held-keys`).
+- **Never work inside back-to-back animation frames.** Slices made in the frames of the adapter's `frames` left Chrome no gap to
+  hand over a key: on a CPU 20 times slower the first held key was heard 0.65 s late, at 40 to 60 times 2 to 3.6 s, then all came
+  at once. From the frame, set a timer and work there. Measure how late a key is heard (`performance.now()` less the event's
+  `timeStamp`), on a page with the extensions apps have (`motion`): without `frames` the fault did not show. The exception: work
+  a held key itself waits for, one row at most, since a timer may be held back many frames while keys come.
+- **Several repeats of a held key may come before one frame.** Rows filled for each hold that frame up for rows no one sees:
+  the next frame then has as many again to fill, and so on, in blocks of 0.5 to 2 s. `VirtualList` with `scrollMargin` does not hear
+  a repeat until the next row is made, a slice a frame. Do not only fill once a frame: the focus runs on, and rows still drawn are taken
+  for those ahead (a row showed another's cards).
+- **Check with cards as heavy as an app's**, not only light ones: a gradient, a rounded picture from the network, a title under it,
+  and the CPU slowed until a `List` starts as slowly as on the TV (80 times on a fast laptop). Light cards ran at 53 frames a
+  second where an app's ran at 7. And count the cards made: any at all in a list that uses them again means one reads its item
+  untracked as it is made (`shared.once`).
+- **Nodes that do not show still cost.** `@js-stack/renderer` walks every node it may draw each time the drawing order
+  changes, which a scrolled row does on each step: a page of 40 rows made whole walked thousands. Rows far from the view get
+  alpha 0 (`leaveOut`), which keeps their place. And an `onLayout` for every card must compare numbers, not build objects
+  and strings: it runs on every frame.
+- **What a key held at once needs is made in the start.** The rows its first presses come to cost more to make than
+  the frames of a slow TV leave free: made in slices under the key they took it from 40 frames a second to 7, in one go
+  after the first frame they froze it. The first frame of a page has 12 rows, each with the cards that show; a larger `bufferSize` makes
+  more, for a later start. A key held from the start past those rows drops frames: that is the trade, not a waste to find.
+- **Ask for one layout, not one per node.** Under `@tv-ui/adapter-viestack` each node made with an `onLayout` asked for
+  a flush of its own that read every other node: 157 cards cost 190 ms of a slowed start.
+- **A short list needs no window.** On a cold start a slow browser first reads and compiles the window's code: a
+  page of two rows took a third longer than in a `List` until it made them all at once.
 - **Nothing else while keys keep coming**: no trimming or taking down of a hidden page, no next page added
   to a grid (it is laid out again). Ask for the data early, keep it aside, add it
   once the remote rests. A trim of a hidden Home cost 312 ms in the middle of a hold (**TV**). When it does
@@ -202,6 +242,12 @@ A reused row: about 59 ms to update, and 35 ms of frame.
 - **A desktop browser of today cannot show** the old engine's compiling: slowed down 40 or 80 times it
   showed no difference between builds the old one told apart. It does show long blocks, lost focus, moved
   pixels and wrong order. Neither shows the TV's GPU, image decoding or frame rate.
+- **Frames of a whole page**: `node scripts/held-key-check.mjs --gpu` holds the arrows in a slowed Chrome of
+  today, 40 times (at 6 both pages drew 60 frames a second), each page from a cold start in a new browser: a page
+  opened again in a warm one hides what its first keys cost. It showed the gap between a List and a
+  VirtualList that the TV showed. Look at how long the first key waits too: a page frozen before it hears a key
+  has a fine frame rate once it moves. Set `--slow` so that List's own rate is the TV's: too slow hides the gain of
+  work spread over the frames. Without the GPU the drawing is the slow part, and frame rates say nothing.
 - **Find the cause by parts**: build the commits apart, and change one thing at a time. A trace of the
   engine's compiling (`--trace-opt --trace-deopt`) and a CPU profile tell where the time goes.
 - **Heap**: after a garbage collection, once every row is made and after a few rounds through the pages. A

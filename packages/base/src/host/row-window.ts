@@ -1,12 +1,14 @@
-// Rows (or a rail's cards) created only near the view: a long grid keeps one empty box per row, as tall
+// Rows (a grid's, a virtual list's items, or a rail's cards) created only near the view: a long grid keeps one empty box per row, as tall
 // as the row, so the scroller's length (and a scroll bar's thumb) is the whole grid's, and fills only the
 // rows that show, a row's height above and below them, and the rows next to the focus. A rail does the
 // same along its row: one box per card, as wide as the card. Where the rows show comes from
 // the adapter (`view`, heard again through `onScroll` after a key's scroll, a reveal, a pointer's
 // scroll frame or a layout): nothing runs per frame for it. An adapter without them gets every row.
 import { createSignal, onCleanup, untrack } from "solid-js";
-import { useHost, useViewport, type HostNode } from "@tv-ui/component";
 import { SCROLL_LAG, type Orientation } from "@tv-ui/core";
+import { useViewport } from "./components";
+import { useHost } from "./context";
+import type { HostNode } from "./types";
 
 export interface RowWindow {
   /** Whether rows are created only near the view (the adapter gives `view` and `onScroll`). */
@@ -66,6 +68,8 @@ export function useRowWindow(options: {
   sizeOf: (r: number) => number;
   buffer: () => number;
   orientation?: Orientation;
+  /** The row that takes the focus first: the first rows made start there. Read once. Default 0. */
+  first?: number;
   /**
    * The rows are reused (`useRecycler`): a row the window no longer wants keeps its content until a
    * row coming into view takes it, so nothing is dropped while the focus moves, and only the rows
@@ -78,15 +82,16 @@ export function useRowWindow(options: {
   const windowed = !!(host.view && host.onScroll);
   const o = options.orientation ?? "vertical";
   const slots = new Map<HostNode, () => number>();
-  const [focused, setFocused] = createSignal(0);
+  const first = options.first ?? 0;
+  const [focused, setFocused] = createSignal(first);
   // Before the first reading, the rows that fill the stage from its start, with the buffer.
   const viewport = useViewport();
-  const guess = untrack(() => Math.ceil(((o === "vertical" ? viewport().height : viewport().width) + options.buffer()) / Math.max(1, options.sizeOf(1))));
+  const guess: Range = [first, first + untrack(() => Math.ceil(((o === "vertical" ? viewport().height : viewport().width) + options.buffer()) / Math.max(1, options.sizeOf(1))))];
   // The rows that show, and those within the buffer of the view.
-  const [shown, setShown] = createSignal<Range>([0, guess]);
-  const [buffered, setBuffered] = createSignal<Range>([0, guess]);
+  const [shown, setShown] = createSignal<Range>(guess);
+  const [buffered, setBuffered] = createSignal<Range>(guess);
   // What was wanted when the focus last settled: the buffered rows and the focus.
-  const [settled, setSettled] = createSignal<{ rows: Range; focus: number }>({ rows: [0, guess], focus: 0 });
+  const [settled, setSettled] = createSignal<{ rows: Range; focus: number }>({ rows: guess, focus: first });
   // The focus moved in the last moments: the rows out of view wait for it to settle.
   const [moving, setMoving] = createSignal(false);
   // The rows shown at the last places the scroll was sent to while the focus moves. A held key sends
@@ -125,6 +130,7 @@ export function useRowWindow(options: {
     const count = options.count();
     if (!count) return;
     if (stale || nodes.length !== count || slots.get(nodes[0]!)?.() !== 0 || slots.get(nodes[count - 1]!)?.() !== count - 1) {
+      stale = true;
       nodes = Array.from({ length: count });
       for (const [node, at] of slots) {
         const r = at();
@@ -174,20 +180,23 @@ export function useRowWindow(options: {
       }
       return a;
     };
-    let [blo, bhi, lo, hi] = [firstPast(buffer), lastBefore(buffer), firstPast(0), lastBefore(0)];
-    if (blo > bhi) [blo, bhi] = [-1, -2];
-    if (lo > hi) [lo, hi] = [-1, -2];
+    /** The rows within `edge` of the view; none is a range that holds no row. */
+    const rows = (edge: number): Range => {
+      const [a, b] = [firstPast(edge), lastBefore(edge)];
+      return a > b ? [-1, -2] : [a, b];
+    };
+    const [ahead, now] = [rows(buffer), rows(0)];
     const same = (a: Range, b: Range) => a[0] === b[0] && a[1] === b[1];
     const was = untrack(shown);
-    if (!same(was, [lo, hi])) {
-      setShown([lo, hi]);
+    if (!same(was, now)) {
+      setShown(now);
       // The places the scroll was sent to last, the one it left first among them.
-      if (untrack(moving)) setPassed((ranges) => [[lo, hi] as Range, ...(ranges.length ? ranges : [was])].slice(0, SCROLL_LAG + 1));
+      if (untrack(moving)) setPassed((ranges) => [now, ...(ranges.length ? ranges : [was])].slice(0, SCROLL_LAG + 1));
     }
-    if (!same(untrack(buffered), [blo, bhi])) {
-      setBuffered([blo, bhi]);
+    if (!same(untrack(buffered), ahead)) {
+      setBuffered(ahead);
       // At rest the buffer is what is wanted: a later key starts from it, not from an older one.
-      if (!untrack(moving)) setSettled({ rows: [blo, bhi], focus: untrack(focused) });
+      if (!untrack(moving)) setSettled({ rows: ahead, focus: untrack(focused) });
     }
   };
   if (windowed) onCleanup(host.onScroll!(measure));
