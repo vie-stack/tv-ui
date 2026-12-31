@@ -59,6 +59,12 @@ export function expose(render: (app: () => Element) => void) {
   let uneven = false;
   let made = 0;
   let focused = "";
+  // The longest time the focus stood still between two keys of a held one: a held key that waits for a row must go on.
+  let [stood, since] = [0, 0];
+  const moved = (now = performance.now()) => {
+    if (since) stood = Math.max(stood, now - since);
+    since = now;
+  };
   // What is on the stage: each card and each row's title, with what it draws now.
   const cards = new Map<HostNode, () => Film>();
   const heads = new Map<HostNode, () => Row>();
@@ -80,7 +86,7 @@ export function expose(render: (app: () => Element) => void) {
     }
     most = Math.max(most, go);
     let node: HostNode;
-    const drawn = <Card ref={(n: HostNode) => (node = n)} item={film()} width={WIDTH} showText onFocusChange={(on) => void (on && (focused = film().id))} />;
+    const drawn = <Card ref={(n: HostNode) => (node = n)} item={film()} width={WIDTH} showText onFocusChange={(on) => void (on && ((focused = film().id), moved()))} />;
     on(cards, node!, film);
     return drawn;
   };
@@ -193,11 +199,13 @@ export function expose(render: (app: () => Element) => void) {
     "keydown",
     (e) => {
       keys++;
+      if (since) stood = Math.max(stood, performance.now() - since);
       late = Math.max(late, performance.now() - e.timeStamp);
       if (!armed) return;
       armed = false;
       frames = [];
       made = 0;
+      [stood, since] = [0, performance.now()];
       requestAnimationFrame(tick);
     },
     true,
@@ -250,6 +258,7 @@ export function expose(render: (app: () => Element) => void) {
         made,
         batch: most,
         late,
+        stood,
         keys,
         focused,
       };
