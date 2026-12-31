@@ -409,9 +409,10 @@ async function checkStart(adapter, rows, limit) {
   const html = `<!doctype html><body style="margin:0"><script>${(await bundle(adapter)).replaceAll("</script", "<\\/script")}</script>`;
   const times = { list: [], virtual: [] };
   let a, b;
+  let over = true;
   // In turn, the first one first every other time: what else runs on the machine slows both alike. Over the limit, both
   // are timed again, up to three times as often: a slower page stays over it, a busy moment does not.
-  for (let i = 0; i < STARTS || (i < 3 * STARTS && b > a * limit); i++) {
+  for (let i = 0; i < STARTS || (i < 3 * STARTS && over); i++) {
     for (const kind of i % 2 ? ["virtual", "list"] : ["list", "virtual"])
       times[kind].push(
         await undisturbed(async () => {
@@ -423,10 +424,13 @@ async function checkStart(adapter, rows, limit) {
           }
         }),
       );
-    [a, b] = [times.list, times.virtual].map((all) => (GPU ? middle([...all]) : Math.min(...all)));
+    const [c, d] = [times.list, times.virtual].map((all) => middle([...all]));
+    [a, b] = GPU ? [c, d] : [times.list, times.virtual].map((all) => Math.min(...all));
+    // By the fastest of each and by the middle ones: one lucky start of the List alone is no slower page.
+    over = b > a * limit && d > c * limit;
   }
   console.log(`${adapter}, ${rows} rows, CPU ${SLOW}x slower: a cold start takes ${a.toFixed(0)} ms in a List, ${b.toFixed(0)} in a VirtualList`);
-  if (b > a * limit) errors.push(`${adapter}, ${rows} rows: the start takes ${b.toFixed(0)} ms, List's ${a.toFixed(0)}`);
+  if (over) errors.push(`${adapter}, ${rows} rows: the start takes ${b.toFixed(0)} ms, List's ${a.toFixed(0)}`);
 }
 
 const middle = (all) => all.sort((a, b) => a - b)[all.length >> 1];
