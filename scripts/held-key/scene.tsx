@@ -240,6 +240,7 @@ export function expose(render: (app: () => Element) => void) {
         holes: all,
         most: Math.max(...seen.map((f) => f.holes)),
         fps: ((seen.length - 1) * 1000) / total,
+        frames: seen.length - 1,
         worst: Math.max(...long),
         off: cut,
         lost: seen.filter((f) => f.lost).length,

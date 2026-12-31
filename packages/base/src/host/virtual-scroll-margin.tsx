@@ -114,6 +114,16 @@ const plain = new WeakSet<HostNode>();
 /** The vertical lists of this module. */
 const columns = new WeakSet<HostNode>();
 
+/** The boxes that hold a stand-in beside an item's content, and whose they are. */
+const wraps = new WeakMap<HostNode, Place<any>>();
+/** The lists of this module. */
+const lists = new WeakSet<HostNode>();
+/** What such a box shows: its item's content, once it has it. */
+const inside = (node: HostNode): HostNode | undefined => {
+  const place = wraps.get(node);
+  return place?.ready ? place.content?.node : undefined;
+};
+
 /** Runs `use` as under another adapter. */
 function withHost<R>(adapter: HostAdapter, use: () => R): R {
   let result: R;
@@ -245,7 +255,7 @@ function leave(waiter: Waiter): void {
   cancel = undefined;
 }
 
-type MarginListProps<T> = VirtualListProps<T> & { platform: VirtualScrollMarginPlatform };
+type MarginListProps<T> = VirtualListProps<T> & { platform: VirtualScrollMarginPlatform & Pick<HostAdapter, "parentNode"> };
 
 /** What a list and its contents share. */
 interface Shared<T> {
@@ -421,6 +431,7 @@ function MarginList<T>(props: MarginListProps<T>): Element {
       {...rest}
       ref={(node: HostNode) => {
         shared.list = node;
+        lists.add(node);
         if (vertical) columns.add(node);
         if (typeof props.ref === "function") (props.ref as (node: HostNode) => void)(node);
       }}
@@ -618,17 +629,18 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
       const length = () => own() || guess();
       const self: Place<T> = { item, at: i, setAt, length, setLength: setOwn, hasLength: () => untrack(own) > 0, content: had, show: (c) => setContent(() => c), ready: !!had, setReady, element: undefined, dispose };
       /** The ref of the place's box. */
-      const boxed = () => {
+      const boxed = (wrapped = false) => {
         const windowed = near.place(at);
         let box: HostNode | undefined;
         onCleanup(() => box && boxes.get(box) === self && boxes.delete(box));
         return (node: HostNode) => {
           boxes.set((self.box = box = node), self);
+          if (wrapped) wraps.set(node, self);
           windowed(node);
           props.platform.box?.(node);
         };
       };
-      const wrapped = (enter = boxed()) => (
+      const wrapped = (enter = boxed(true)) => (
         <Box
           ref={(node: HostNode) => enter(node)}
           direction={direction}
@@ -684,8 +696,10 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
     place.kept = undefined;
   };
 
+  // The items' boxes among them, which the adapter's own `parentNode` leaves out.
+  const parentOf = (node: HostNode): HostNode | null => props.platform.parentNode?.(node) ?? null;
   const contains = (outer: HostNode, node: HostNode | null) => {
-    for (let n = node; n; n = host.parentNode?.(n) ?? null) if (n === outer) return true;
+    for (let n = node; n; n = parentOf(n)) if (n === outer) return true;
     return false;
   };
   /** Puts the lists in a content where its item's were, unless the focus is there already. */
@@ -1003,7 +1017,7 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
 
   // The focus may come to the item the list remembers, which is no change of its selection.
   createEffect(active, (node) => {
-    for (let n = node; n; n = host.parentNode?.(n) ?? null) if (boxes.has(n)) return hold(boxes.get(n));
+    for (let n = node; n; n = parentOf(n)) if (boxes.has(n)) return hold(boxes.get(n));
   });
   if (!around) createEffect(moving, (on) => void (on || next()));
   // Items put in front of the focused one, or taken out: the window goes along with it.
@@ -1035,9 +1049,25 @@ function windowOf<T>(props: MarginListProps<T>, shared: Shared<T>, made: readonl
  */
 export function virtualScrollMarginAdapter(adapter: HostAdapter, platform: VirtualScrollMarginPlatform = {}): HostAdapter {
   const plain = adapter.VirtualList;
+  const { parentNode, childNodes } = adapter;
+  const own = { ...platform, parentNode };
   return {
     ...adapter,
+    // The box around an item's content shows in no tree: whether an item has one depends on how it was made, and the way
+    // to a card, which the focus memory keeps, must lead to it again on Back.
+    ...(parentNode && {
+      parentNode(node: HostNode) {
+        const parent = parentNode(node);
+        return parent && inside(parent) === node ? parentNode(parent) : parent;
+      },
+    }),
+    ...(childNodes && {
+      childNodes(node: HostNode) {
+        const nodes = childNodes(node);
+        return lists.has(node) ? nodes.map((child) => inside(child) ?? child) : nodes;
+      },
+    }),
     VirtualList: <T,>(props: VirtualListProps<T>): Element =>
-      untrack(() => props.scrollMargin) === undefined ? plain(props) : <MarginList {...props} platform={platform} />,
+      untrack(() => props.scrollMargin) === undefined ? plain(props) : <MarginList {...props} platform={own} />,
   };
 }

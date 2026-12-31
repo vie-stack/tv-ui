@@ -514,7 +514,10 @@ export interface VirtualListProps<T> extends OmitProps<ListProps, "children" | "
   each: readonly T[] | undefined | null | false;
   /** How many items are on screen at once. */
   displaySize: number;
-  /** How many extra items are kept mounted on each side. */
+  /**
+   * How many extra items are kept mounted on each side. With `scrollMargin`, a page's first frame makes `displaySize` plus this
+   * many rows, at least 12: more make the page open later, and leave a key held from the start fewer rows to make.
+   */
   bufferSize?: number;
   /**
    * With `scrollMargin`: whether what `children` made for an item that left the window is given the next

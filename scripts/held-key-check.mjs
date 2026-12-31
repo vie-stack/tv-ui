@@ -8,7 +8,8 @@
 //                                             shows a row with a card missing nor loses the focus, and finds
 //                                             the rows it comes to first there, so few cards are made under it
 //                                             (12 and 40 rows, on a CPU 20 times slower); one held
-//                                             later makes no card, both end where List's do, the wheel ends
+//                                             later makes no card, also along the longest row, where a frame runs about as
+//                                             much script as in a List; both end where List's do, the wheel ends
 //                                             where List's does, and the page starts no slower (one of 2 rows
 //                                             too; one of 12 at most a quarter); right after a cold start, Down pressed every half second
 //                                             (40 rows) never waits for more than a few rows' cards made in
@@ -21,8 +22,8 @@
 //                                             missing cards too, which slows both
 //
 // Options: `--slow 40` (how many times slower the CPU is: 6, or 40 with --gpu, where a page of 40 rows in a
-// List takes 3 s to start on a 2022 laptop), `--rows 12,40`, `--adapter viestack`, 
-// `--only cold,steps,along,start,down30` (some measures alone), `--after 500` (how long after the first frame of a cold start the key goes
+// List takes 3 s to start on a 2022 laptop), `--rows 12,40`, `--adapter viestack`,
+// `--only cold,steps,along,start,row,down30` (some measures alone), `--after 500` (how long after the first frame of a cold start the key goes
 // down: at once, and with --gpu 1000 ms after it too), `--runs 3` (how many times each page is measured: the middle one counts), `--table` (prints the numbers, checks nothing), `--anew`
 // (`reuse={false}`).
 import { spawn } from "node:child_process";
@@ -178,18 +179,21 @@ async function hold({ send }, name, count, gap) {
 
 /** Runs `keys` and tells what the page showed meanwhile. */
 async function watched({ send, evaluate }, keys, missing = false, after = 0) {
-  const task = async () => (await send("Performance.getMetrics")).metrics.find((m) => m.name === "TaskDuration").value;
+  const time = async (name) => (await send("Performance.getMetrics")).metrics.find((m) => m.name === name).value;
+  const task = () => time("TaskDuration");
   await evaluate(`watch(${missing})`);
   await sleep(after);
-  const from = [await task(), Date.now()];
+  const from = [await task(), Date.now(), await time("ScriptDuration")];
   await keys();
   const busy = ((await task()) - from[0]) / ((Date.now() - from[1]) / 1000);
-  return { ...(await evaluate("report()")), busy: 100 * busy };
+  const script = 1000 * ((await time("ScriptDuration")) - from[2]);
+  const seen = await evaluate("report()");
+  return { ...seen, busy: 100 * busy, script: script / seen.frames };
 }
 
 /** Until the page has made all it makes ahead: how long that takes is this machine's. */
 async function settled({ evaluate }) {
-  await sleep(1200);
+  await sleep(1500);
   for (let made = -1, i = 0; i < 40 && made !== (made = await evaluate("made()")); i++) await sleep(600);
 }
 
@@ -199,7 +203,7 @@ async function measure(page, kind, rows) {
   const out = {};
   const far = Math.min(rows - 1, 25);
   const run = async (name, key, count, gap) => {
-    if (!wants(name)) return hold(page, key, count, gap);
+    if (!wants(name)) return FIRST ? undefined : hold(page, key, count, gap);
     out[name] = await watched(page, () => hold(page, key, count, gap));
     await sleep(1200);
   };
@@ -208,12 +212,26 @@ async function measure(page, kind, rows) {
   await settled(page);
   // The first hold of a page just opened, its code still cold, then the same once more.
   await run("first", "Down", far, 100);
+  if (wants("row")) {
+    // Along the page's longest row, which the focus comes to a key at a time; each way twice, the second time once the code is warm.
+    const row = rows > LONGEST + LENGTHS ? LONGEST + 2 * LENGTHS : LONGEST;
+    const now = wants("first") || !FIRST ? far : 0;
+    await hold(page, row > now ? "Down" : "Up", Math.abs(row - now), 300);
+    await settled(page);
+    for (const way of ["Right", "Left", "Right", "Left"]) {
+      const seen = await watched(page, () => hold(page, way, 23, 100));
+      const was = out[`row${way}`];
+      out[`row${way}`] = was ? { ...seen, made: was.made + seen.made, lost: was.lost + seen.lost, script: Math.min(was.script, seen.script) } : seen;
+      await sleep(600);
+    }
+    await hold(page, row > far ? "Up" : "Down", Math.abs(row - far), 300);
+    await settled(page);
+  }
   if (FIRST) return out;
   await run("up10", "Up", far, 100);
   await run("down10", "Down", far, 100);
   await run("up30", "Up", far, 33);
   await run("down30", "Down", far, 33);
-  await run("right10", "Right", 7, 100);
   return out;
 }
 
@@ -247,7 +265,7 @@ async function coldStart(page, keys, after, missing) {
   return { ...out, start: await page.evaluate("window.cold") };
 }
 
-const NAMES = { first: "first held Down, 10/s", up10: "held Up, 10 keys/s", down10: "held Down, 10 keys/s", up30: "held Up, 30 keys/s", down30: "held Down, 30 keys/s", right10: "held Right, 10 keys/s" };
+const NAMES = { first: "first held Down, 10/s", up10: "held Up, 10 keys/s", down10: "held Down, 10 keys/s", up30: "held Up, 30 keys/s", down30: "held Down, 30 keys/s", rowRight: "held Right along a row", rowLeft: "held Left along a row" };
 const errors = [];
 
 async function check(adapter, rows) {
@@ -321,7 +339,7 @@ async function check(adapter, rows) {
     const [c, d] = [0, 1].map((k) => middle(runs.map((r) => r[k].worst)));
     if (d > c * CUT + 100) fail(`${title}: the longest frame takes ${d.toFixed(0)} ms, List's ${c.toFixed(0)}`);
   }
-  if (Object.keys(NAMES).some(wants)) {
+  if (["row", ...Object.keys(NAMES)].some(wants)) {
     const runs = [];
     for (let i = 0; i < RUNS; i++) {
       const [a, b] = await both((page, kind) => measure(page, kind, rows));
@@ -338,13 +356,18 @@ async function check(adapter, rows) {
         const mid = all.toSorted((x, y) => x.fps - y.fps)[all.length >> 1];
         return { ...mid, each, made: Math.max(...all.map((r) => r.made)), lost: Math.max(...all.map((r) => r.lost)) };
       });
-      line(title, show(a), show(b));
-      if (name === "right10") continue;
+      const along = name.startsWith("row");
+      line(title, show(a) + (along ? `, ${a.script.toFixed(1)} ms a frame` : ""), show(b) + (along ? `, ${b.script.toFixed(1)} ms a frame` : ""));
       for (const run of runs) same(title, run[0][name], run[1][name]);
       if (b.made) fail(`${title}: ${b.made} cards made while it is held`);
       if (!GPU) continue;
       if (b.off > a.off * CUT + 200) fail(`${title}: the focused card is cut for ${b.off.toFixed(0)} ms, List's for ${a.off.toFixed(0)}`);
       if (b.fps < a.fps * SHARE[name === "first" ? "first" : "later"]) fail(`${title}: ${b.fps.toFixed(0)} fps, List ${a.fps.toFixed(0)}`);
+    }
+    // Both ways together: a frame's share is a millisecond or less, and one way alone too few of them to tell.
+    if (runs[0][0].rowRight) {
+      const [a, b] = [0, 1].map((k) => middle(runs.map((run) => (run[k].rowRight.script + run[k].rowLeft.script) / 2)));
+      if (b > a * ROW + 0.1) fail(`a key held along a row: ${b.toFixed(1)} ms of script a frame, List ${a.toFixed(1)}`);
     }
   }
   if (starts.length && rows > 12) {
@@ -403,6 +426,11 @@ const THERE = 100;
 const BATCH = 45;
 /** The most cards made under a key held along a row right after a cold start: the row's own. */
 const ALONG = 20;
+/** The page's row with the most cards, 24, in every so many rows. */
+const LONGEST = 7;
+const LENGTHS = 11;
+/** How much more script than List's a frame may run while a key is held along a row: a window that works at each key took 1.6 and 1.85 times. */
+const ROW = 1.5;
 /** How many cold starts of a short page are timed. */
 const STARTS = GPU ? 7 : 4;
 /** How much longer than List's the focused card may be cut by the screen's edge, plus 200 ms. */

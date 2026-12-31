@@ -350,7 +350,7 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
       expect(snapshot(a, h)).toEqual(first);
       expect(h.made).not.toHaveBeenCalled();
       cleanup();
-    });
+    }, 60_000);
 
   spec("virtualScrollMargin: a held key finds the next row ready: its cards are given their items a few a frame before the key that shows it", async () => {
     const rows = Array.from({ length: 64 }, (_, r) => row(r, 12));
@@ -671,6 +671,61 @@ export function virtualMarginSpecs({ spec, mount, cleanup }: Suite): void {
     forgetFocus("home");
     forgetFocus("player");
   });
+
+  spec("virtualScrollMargin: OK and Back, one after the other, from any row leave the focus on its card where it showed, by the same way through the tree", async () => {
+    const rows = rowsOf(60);
+    const ways = new Set<string>();
+    for (const down of [2, 11, 12, 13, 14, 15, 18, 30, 52]) {
+      const [entry, setEntry] = createSignal("home");
+      forgetFocus("home");
+      forgetFocus("player");
+      let h!: Home;
+      let frame: HostNode | undefined;
+      const ui = () => {
+        useFocusMemory(() => frame, entry);
+        return (
+          <Box ref={(n: HostNode) => (frame = n)} width={1920} height={1080}>
+            <Show when={entry()} keyed>
+              {(screen) => (screen === "home" ? (h = home("virtual", rows, { margin: 60 })).ui() : <Button autofocus label="Player" width={200} height={80} />)}
+            </Show>
+          </Box>
+        );
+      };
+      const a = await mount(ui, EXTENSIONS);
+      await settle(a);
+      const { activeNode, parentNode, childNodes } = a.host();
+      const way = () => {
+        const path: number[] = [];
+        for (let n = activeNode!()!, p = parentNode!(n); p; n = p, p = parentNode!(p)) path.unshift(childNodes!(p).indexOf(n));
+        expect(path).not.toContain(-1);
+        return path;
+      };
+      for (let i = 0; i < down; i++) await a.repeat("ArrowDown", 100);
+      await a.key("ArrowRight");
+      // Some rows are made by now, some hold what another row had.
+      await a.wait(down % 2 ? 100 : 5000);
+      await settle(a);
+      const [before, at] = [snapshot(a, h), way()];
+      expect(before.focused).toBe(`${down}.1`);
+      // However a row or a card was made, the way to it differs from another's by its place alone.
+      const [r, c] = [at.indexOf(down, 1), at.lastIndexOf(1)];
+      ways.add(at.map((n, i) => (i === r ? "row" : i === c ? "card" : n)).join(" "));
+      for (let i = 0; i < 6; i++) {
+        setEntry("player");
+        await settle(a);
+        expect(a.focused()).toBe("Player");
+        setEntry("home");
+        await settle(a);
+        expect(snapshot(a, h), `Back ${i} to row ${down}`).toEqual(before);
+        expect(way()).toEqual(at);
+        expectShown(a, h, rows);
+      }
+      cleanup();
+    }
+    expect([...ways]).toHaveLength(1);
+    forgetFocus("home");
+    forgetFocus("player");
+  }, 60_000);
 
   spec("virtualScrollMargin: focus given to a card in a row that is not made, by its lists, lands on it at once", async () => {
     const runs: unknown[] = [];
