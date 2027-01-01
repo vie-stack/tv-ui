@@ -440,6 +440,14 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   once (`focus(node, { instant: true })`). Before, the options' List was as tall as all of them and took no
   wheel: the wheel only stepped the focus as arrows, and a long list never scrolled with it. Specs
   "select: a long menu opens on the chosen option and scrolls…" in `test/features.tsx`.
+- A click presses only the control its press went down on, as a web page's does: one that slips onto another (a pointer
+  remote moving while its button is held), or starts on none, presses nothing and moves no focus; a link's Ctrl/Cmd/Shift+click
+  and middle click the same. adapter-viestack: `from` beside the order-20 layer in `src/adapter.ts` (`hooks.near`: the control a
+  finger's tap beside it reaches, set by `touch`); adapter-solidtv: `pressHooks.from`, set as the button or the finger goes down
+  (`src/press.ts`), read by the click (`src/pointer.ts`; undefined, for a click with no press before it, presses). A control that
+  takes its press (`onPointerDown`) decides for itself. Specs "click: a button that goes down on one card…", "links: … that slips
+  from one link…" and "touch: a finger that comes down on one button…" in `test/features.tsx`; adapter-viestack runs the mouse's
+  specs again in a browser without pointer events (`runFeatures`'s `only`).
 - A layer with a scrim is modal: the scrim (never inert, from mount to the end of the exit, while the
   panel goes inert as it leaves) takes every press, hover, cursor, right click, drag, wheel and touch
   over the app; a `Dialog` with `scrim={false}` keeps a transparent one. A press lands in the layer it

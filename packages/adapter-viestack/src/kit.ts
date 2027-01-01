@@ -456,6 +456,8 @@ export interface VieStackInternal {
      * extension: only in the layer the press went down on).
      */
     click?(x: number, y: number): Node | null;
+    /** The control a press that lands on none goes down on: the nearest within a finger's reach (the touch extension). */
+    near?(): Node | null;
     /** Where a list shows (see {@link ListGeometry}), as the core measured it: an extension may change it (springScroll). */
     geometry?(list: Node, g: ListGeometry): ListGeometry;
     /** The stage took another pixel ratio (`liveViewport`): what is drawn for one (an SVG's bitmap) is drawn again. */

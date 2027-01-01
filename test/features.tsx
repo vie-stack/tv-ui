@@ -202,9 +202,10 @@ export interface FeatureApp {
   /**
    * A whole click at (x, y) as a browser sends it: the button goes down and up, then `click` (the main
    * button, 0) or `auxclick` (the middle one, 1), with the keys held (`ctrl`, `meta` for Cmd, `shift`).
-   * Resolves to whether the press's default was prevented (the middle button's scroll mode).
+   * With `to`, the button comes up there. Resolves to whether the press's default was prevented (the middle
+   * button's scroll mode).
    */
-  click(x: number, y: number, options?: { button?: number; ctrl?: boolean; meta?: boolean; shift?: boolean }): Promise<boolean>;
+  click(x: number, y: number, options?: { button?: number; ctrl?: boolean; meta?: boolean; shift?: boolean; to?: [x: number, y: number] }): Promise<boolean>;
   /** A right click at (x, y): the `contextmenu` event. Resolves to whether the page's own menu was kept away. */
   contextMenu(x: number, y: number): Promise<boolean>;
   /** Two clicks of the main button at (x, y), as fast as a double click. */
@@ -250,9 +251,14 @@ export interface FeatureProbe {
   mount(ui: () => Element, extensions: readonly FeatureName[]): Promise<FeatureApp>;
 }
 
-/** Registers the suite under `describe("features: <name>")`. `skip` names specs the adapter cannot pass yet. */
-export function runFeatures(name: string, probe: FeatureProbe, options: { skip?: readonly string[] } = {}): void {
-  const spec = (title: string, fn: () => Promise<void>) => (options.skip?.includes(title) ? test.skip : test)(title, fn);
+/**
+ * Registers the suite under `describe("features: <name>")`. `skip` names specs the adapter cannot pass yet;
+ * `only` runs the specs whose title matches, for a second probe (another kind of input) of the same adapter.
+ */
+export function runFeatures(name: string, probe: FeatureProbe, options: { skip?: readonly string[]; only?: RegExp } = {}): void {
+  const spec = (title: string, fn: () => Promise<void>) => {
+    if (!options.only || options.only.test(title)) (options.skip?.includes(title) ? test.skip : test)(title, fn);
+  };
   describe(`features: ${name}`, () => {
     let app: FeatureApp | undefined;
     // What a spec started that outlives it (a scroll watch): stopped with the app, even when the spec fails.
@@ -914,6 +920,96 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(await a.click(200, 150, { button: 1 })).toBe(false);
       expect(open).toHaveBeenCalledTimes(4);
       expect(a.host().links?.windows).toBe(true);
+      cleanup();
+    });
+
+    spec("links: a middle click, Ctrl+click or Shift+click that slips from one link onto another opens and presses neither", async () => {
+      const onPress = vi.fn(() => true);
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List orientation="vertical" gap={0} width={400} height={200}>
+            <Link href={LINK_URL} label="One" text="One" width={400} height={100} onPress={onPress} />
+            <Link href={`${LINK_URL}/two`} label="Two" text="Two" y={100} width={400} height={100} onPress={onPress} />
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["links"]);
+      const open = opened();
+      for (const how of [{ button: 1 }, { ctrl: true }, { shift: true }, {}]) {
+        await a.click(200, 95, { ...how, to: [200, 105] });
+        await a.click(200, 105, { ...how, to: [200, 95] });
+        await a.click(200, 500, { ...how, to: [200, 95] });
+      }
+      expect(open).not.toHaveBeenCalled();
+      expect(onPress).not.toHaveBeenCalled();
+      // Within one link it is a click.
+      await a.click(200, 50, { button: 1, to: [200, 60] });
+      await a.click(200, 50, { ctrl: true, to: [200, 60] });
+      expect(open).toHaveBeenCalledTimes(2);
+      cleanup();
+    });
+
+    for (const feature of [[], ["overlay", "focusScope", "touch"]] as const)
+      spec(`click: a button that goes down on one card and comes up on another presses neither, as on a page${feature.length ? " (overlay, touch)" : ""}`, async () => {
+        const pressed: string[] = [];
+        const ui = () => (
+          <Box width={1920} height={1080}>
+            <List gap={0} width={600} height={100}>
+              {["One", "Two", "Three"].map((label, i) => (
+                <Button label={label} x={i * 200} width={200} height={100} onPress={() => pressed.push(label)} />
+              ))}
+            </List>
+          </Box>
+        );
+        const a = await mount(ui, feature);
+        await a.layout();
+        const slip = async (from: number, to: number) => {
+          await a.mouseDown(from, 50);
+          await a.mouseDrag(to, 50);
+          await a.mouseUp(to, 50);
+        };
+        await a.click(50, 50);
+        expect(pressed).toEqual(["One"]);
+        // From card 2 onto card 3, and back onto card 1: nothing opens, and the focus stays.
+        await slip(395, 405);
+        await slip(205, 195);
+        // From no card onto one, and off one.
+        await slip(700, 500);
+        await slip(500, 700);
+        expect(pressed).toEqual(["One"]);
+        expect(a.focused()).toBe("One");
+        // Within one card, also by way of another, it is a click, and presses once.
+        await slip(250, 350);
+        await a.mouseDown(250, 50);
+        await a.mouseDrag(450, 50);
+        await a.mouseDrag(260, 50);
+        await a.mouseUp(260, 50);
+        expect(pressed).toEqual(["One", "Two", "Two"]);
+        expect(a.focused()).toBe("Two");
+        // The slip before leaves nothing behind: the next click is its own.
+        await slip(395, 405);
+        await a.click(500, 50);
+        expect(pressed).toEqual(["One", "Two", "Two", "Three"]);
+        cleanup();
+      });
+
+    spec("touch: a finger that comes down on one button and lifts on the next, a few pixels away, presses neither", async () => {
+      const pressed: string[] = [];
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Button label="One" width={200} height={100} onPress={() => pressed.push("One")} />
+          <Button label="Two" x={200} width={200} height={100} onPress={() => pressed.push("Two")} />
+        </Box>
+      );
+      for (const features of [[], ["touch"]] as const) {
+        const a = await mount(ui, features);
+        await a.touchStart(197, 50);
+        await a.touchEnd(203, 50);
+        expect(pressed).toEqual([]);
+        await a.touchStart(203, 50);
+        await a.touchEnd(207, 50);
+        expect(pressed.splice(0)).toEqual(["Two"]);
+      }
       cleanup();
     });
 

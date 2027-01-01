@@ -640,11 +640,13 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
   // The core's layers. A press a focusable takes (`onPointerDown`) is its, with the moves it keeps
   // (`onPointerMove` returns true) and its release; a move it does not keep goes on to the layers after
   // it (a vertical drag over a hero's swipe surface or a carousel scrolls the page through drag-scroll),
-  // and so does the release after one, as under adapter-solidtv. Any other press is a click, which focuses and presses what it lands on when it ends. The hover look
+  // and so does the release after one, as under adapter-solidtv. Any other press is a click, which focuses and presses what it went down on when it ends there. The hover look
   // follows the mouse; the wheel steps the lists as the arrows do.
   let lastClick = { node: null as Node | null, time: 0, clicks: 0 };
   let taken: { node: Node; clicks: number; handed?: boolean } | null = null;
   let clicking = false;
+  // What the press under way went down on: a click presses that alone, as a page's does.
+  let from: Node | null = null;
   let lastTouch = -Infinity;
   let hovered: Node | null = null;
   let hoverPoint: StagePoint | null = null;
@@ -682,6 +684,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     down(p) {
       if (p.type === "touch") lastTouch = Date.now();
       const node = pressableAt(p.x, p.y);
+      from = node ?? hooks.near?.() ?? null;
       if (!node) return;
       const m = metas.get(node)!;
       const now = Date.now();
@@ -725,10 +728,10 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
       if (!clicking) return;
       clicking = false;
       if (canceled) return;
-      // The click lands where the press ends, as a page's click does (in the layer it went down on,
-      // with the overlay extension): focused there, then pressed.
+      // The click lands where the press ends (in the layer it went down on, with the overlay
+      // extension), and only on what it went down on: one that slips onto another control presses neither.
       const node = hooks.click ? hooks.click(p.x, p.y) : pressableAt(p.x, p.y);
-      if (!node) return;
+      if (!node || node !== from) return;
       if (focused !== node) focusNode(node, "none");
       press(node);
     },

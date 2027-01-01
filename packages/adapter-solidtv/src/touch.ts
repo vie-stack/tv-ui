@@ -157,6 +157,7 @@ function listen(options: PointerOptions): () => void {
       if (!e.touches?.length) look.up();
       // A swipe is no tap, whether or not a list scrolled under it: no click after it.
       if (!tap || tap.swiped) {
+        pressHooks.from = undefined;
         if (tap && e.cancelable) e.preventDefault();
         return;
       }
@@ -175,6 +176,8 @@ function listen(options: PointerOptions): () => void {
       // The tap's click, at its own point, ends its press (the overlay extension: in the layer it went
       // down on). One that would press nothing there presses nothing beside it either.
       if (pressHooks.click?.(t.clientX, t.clientY) === false) return;
+      // This click is the control's, though the finger came down beside it.
+      pressHooks.from = undefined;
       const clientX = (near.box.x + near.box.width / 2) * r;
       const clientY = (near.box.y + near.box.height / 2) * r;
       const init = { bubbles: true, cancelable: true, clientX, clientY };

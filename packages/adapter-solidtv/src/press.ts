@@ -188,7 +188,10 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   };
 
   function begin(clientX: number, clientY: number, type: HostPointerType, clicks: number, e: MouseEvent | TouchEvent, touch?: number): boolean {
-    const node = targetAt(root, clientX / ratio(), clientY / ratio(), respectClipping);
+    const x = clientX / ratio();
+    const y = clientY / ratio();
+    pressHooks.from = clickableAt(root, x, y, respectClipping) ?? null;
+    const node = targetAt(root, x, y, respectClipping);
     if (!node) return false;
     const target = targets.get(node)!;
     focusNode(node);
@@ -212,7 +215,7 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   const recentTouch = () => Date.now() - lastTouch < COMPAT_MOUSE;
 
   const onMouseDown = (e: MouseEvent) => {
-    if (ignoreTarget?.(e.target)) return;
+    if (ignoreTarget?.(e.target)) return void (pressHooks.from = null);
     styleCanvas(e.target);
     if (recentTouch() || (e.button !== undefined && e.button !== 0)) return;
     // A new press: the click after it is its own, not the last press's.
@@ -312,7 +315,7 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   for (const [type, fn, options] of listeners) window.addEventListener(type, fn, options);
   if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") document.querySelectorAll("canvas").forEach(styleCanvas);
   onCleanup(() => {
-    pressHooks.cancel = undefined;
+    pressHooks.cancel = pressHooks.from = undefined;
     for (const [type, fn, options] of listeners) window.removeEventListener(type, fn, options);
   });
 }

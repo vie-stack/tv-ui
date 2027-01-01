@@ -55,13 +55,16 @@ export function createLinks(options: LinksOptions = {}): HostAdapterExtension {
         held = how && href ? { how, href } : null;
       };
       // The middle button's press would start the browser's scroll mode over a link: not on one.
+      // Released on another link, it opens neither.
+      let middle: string | undefined;
       const onDown = (e: MouseEvent) => {
-        if (!ignored(e) && e.button === 1 && linkAt(...toStage(e))) e.preventDefault();
+        middle = !ignored(e) && e.button === 1 ? linkAt(...toStage(e)) : undefined;
+        if (middle) e.preventDefault();
       };
       const onAux = (e: MouseEvent) => {
         if (ignored(e) || e.button !== 1) return;
         const href = linkAt(...toStage(e));
-        if (!href) return;
+        if (!href || href !== middle) return;
         e.preventDefault();
         open(href, "tab");
       };
@@ -85,11 +88,11 @@ export function createLinks(options: LinksOptions = {}): HostAdapterExtension {
         held = null;
         return pending ? true : undefined;
       },
-      up(_p, canceled) {
+      up(at, canceled) {
         const p = pending;
         if (!p) return;
         pending = null;
-        if (!canceled) open(p.href, p.how);
+        if (!canceled && linkAt(at.x, at.y) === p.href) open(p.href, p.how);
         return true;
       },
       move(p) {

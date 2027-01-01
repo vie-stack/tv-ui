@@ -549,6 +549,8 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   `pressLook` is set; their focusable takes `$active: {}` and forwards its states. `$active: {}` opts a control out. States order on both adapters: hover, active,
   focus, pressed, disabled, so a focused control keeps its focus fill. Never scales, no ring.
   Specs `press:` in `test/features.tsx` (the probes' `active(node)` and `touchCancel`).
+- A click presses only the control its press went down on, as on a web page: one that slips onto another control presses
+  neither and moves no focus (a link's middle and Ctrl/Cmd/Shift+click too). Specs `click:` in `test/features.tsx`.
 - A layer with a scrim (Dialog, AlertDialog, Sheet, your own `Layer` with `scrim`) is modal: until
   its exit ends, nothing behind it takes a press, hover, cursor, right click, drag, wheel or touch. A
   press lands in the layer it went down on, so the click of a press on a scrim that closes its dialog

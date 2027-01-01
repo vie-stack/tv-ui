@@ -178,7 +178,8 @@ lone Shift does not, and without the extension nothing hides. Its keys go to the
 the extension listens. The shared spec "focus-visible started from the pointer…" in `test/features.tsx` mounts
 `createFocusVisible({ pointer: true })` (the probes' `focusVisiblePointer`) and checks that the focus an app
 gives at mount shows no look in the first frame, nor after a focus given without a key, until a real key.
-adapter-viestack's `mouse-events.test.tsx` runs the pointer in a browser without pointer events (`PointerEvent` stubbed
+adapter-viestack's `features.test.ts` runs the shared `click`, `hover` and middle-click specs a second time in a browser without
+pointer events (`runFeatures(name, probe(true), { only: /…/ })`), and its `mouse-events.test.tsx` runs the pointer in one (`PointerEvent` stubbed
 `undefined`: Chrome 53), and checks that one that has them hears no mouse event twice. A test that sends `pointerdown`
 to the canvas stubs `PointerEvent`, which node lacks: `vi.stubGlobal("PointerEvent", Event)`.
 `grid-window.test.tsx` mounts a flat `CardGrid` in a page list, writes each row box's `y` (the

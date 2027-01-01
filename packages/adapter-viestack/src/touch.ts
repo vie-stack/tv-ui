@@ -168,6 +168,7 @@ export const touch: HostAdapterExtension = (adapter) => {
       else look.up();
     },
   });
+  k.hooks.near = () => finger?.near ?? null;
   k.addLayer({
     // First: it only watches, and the press goes on to the others.
     order: 0,

@@ -222,12 +222,12 @@ runFeatures("solidtv", {
       mouseUp: (x, y, time) => pointer.mouseUp(x, y, time),
       async click(x, y, options = {}) {
         const button = options.button ?? 0;
-        const mouse = (type: string) =>
+        const mouse = (type: string, [px, py] = type === "mousedown" ? [x, y] : (options.to ?? [x, y])) =>
           Object.assign(new Event(type, { cancelable: true }), {
-            clientX: x,
-            clientY: y,
-            pageX: x,
-            pageY: y,
+            clientX: px,
+            clientY: py,
+            pageX: px,
+            pageY: py,
             button,
             buttons: type === "mousedown" ? (button === 1 ? 4 : 1) : 0,
             detail: 1,
