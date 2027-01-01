@@ -49,6 +49,7 @@ import {
   metas,
   setInternal,
   type DomKey,
+  hasPointerEvents,
   type Kind,
   type ListGeometry,
   type Meta,
@@ -856,20 +857,36 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const onMenu = (e: MouseEvent) => {
       if (enabled() && dispatch("menu", at(e, 2))) e.preventDefault();
     };
-    const events: [string, EventListener, AddEventListenerOptions?][] = [
-      ["pointerdown", onDown as EventListener],
-      ["pointermove", onMove as EventListener, { passive: true }],
-      ["pointerup", onUp as EventListener],
-      ["pointercancel", onUp as EventListener],
-      ["pointerleave", onLeave as EventListener],
-      ["wheel", onWheel as EventListener, { passive: true }],
-      ["contextmenu", onMenu as EventListener],
-    ];
-    for (const [name, fn, o] of events) canvas.addEventListener(name, fn, o);
-    onCleanup(() => {
-      for (const [name, fn] of events) canvas.removeEventListener(name, fn);
-      leave();
-    });
+    const on = (to: EventTarget, name: string, fn: (e: never) => void, o?: AddEventListenerOptions) => {
+      to.addEventListener(name, fn as EventListener, o);
+      onCleanup(() => to.removeEventListener(name, fn as EventListener, o));
+    };
+    onCleanup(leave);
+    if (hasPointerEvents()) {
+      on(canvas, "pointerdown", onDown);
+      on(canvas, "pointermove", onMove, { passive: true });
+      on(canvas, "pointerup", onUp);
+      on(canvas, "pointercancel", onUp);
+      on(canvas, "pointerleave", onLeave);
+    } else {
+      // The mouse's own events, which carry what the handlers read of a pointer's. Nothing captures the
+      // mouse: a press that leaves the canvas is followed on the window until its button comes up.
+      let held = false;
+      on(canvas, "mousedown", (e: PointerEvent) => {
+        if (e.button === 0) held = true;
+        onDown(e);
+      });
+      on(canvas, "mousemove", (e: PointerEvent) => held || onMove(e), { passive: true });
+      on(window, "mousemove", (e: PointerEvent) => held && onMove(e), { passive: true });
+      on(window, "mouseup", (e: PointerEvent) => {
+        if (!held || e.button !== 0) return;
+        held = false;
+        onUp(e);
+      });
+      on(canvas, "mouseleave", onLeave);
+    }
+    on(canvas, "wheel", onWheel, { passive: true });
+    on(canvas, "contextmenu", onMenu);
   }
 
   // --- layout callbacks ---

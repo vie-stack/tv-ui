@@ -125,7 +125,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | `focus(node, { instant, scroll })` | built in | built in |
 | `parentNode`, `childNodes` | built in | built in |
 | `onLayout` | built in | built in, checked after each frame |
-| Pointer: hover, click, tap, `onPointerDown`, the cursor | built in (`usePointer`) | built in (`usePointer`) |
+| Pointer: hover, click, tap, `onPointerDown`, the cursor | built in (`usePointer`), from mouse and touch events | built in (`usePointer`), from pointer events, or mouse events in a browser without them (Chrome before 55) |
 | The wheel steps focus (no scroll bar) | built in | built in |
 | `measureText`, `openTextInput` | built in | built in |
 | `Image` (`fit`, tint, load events, SVG) | `@tv-ui/adapter-solidtv/image` | `@tv-ui/adapter-viestack/image` |
@@ -135,6 +135,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | Files in a paste | `@tv-ui/adapter-solidtv/paste-files` | `@tv-ui/adapter-viestack/paste-files` |
 | `frames`, `reducedMotion` | `@tv-ui/adapter-solidtv/motion` | `@tv-ui/adapter-viestack/motion` |
 | `onHover` | `@tv-ui/adapter-solidtv/hover` | `@tv-ui/adapter-viestack/hover` |
+| The focus follows the pointer, scrolling nothing ([`hoverFocus`](/base/pointer#focus-on-hover)) | `@tv-ui/adapter-solidtv/hover-focus` | `@tv-ui/adapter-viestack/hover-focus` |
 | `onContextMenu`, `onRightClick` | `@tv-ui/adapter-solidtv/right-click` | `@tv-ui/adapter-viestack/right-click` |
 | `links`, `href` (middle click, Ctrl/Cmd/Shift+click, OK held) | `@tv-ui/adapter-solidtv/links` | `@tv-ui/adapter-viestack/links` |
 | Focus brought into view, `view`, `onScroll`, `listState`, `restoreList`, a held key's scroll within `SCROLL_LAG` | `@tv-ui/adapter-solidtv/reveal` | `@tv-ui/adapter-viestack/reveal` |

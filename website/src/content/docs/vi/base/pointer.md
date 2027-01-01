@@ -5,7 +5,7 @@ group: Base
 order: 14
 ---
 
-`usePointer` bật nhập liệu bằng con trỏ cho toàn bộ ứng dụng: LG Magic Remote, chuột trên máy tính, trackpad hoặc cảm ứng. Adapter cung cấp tính năng này: `@tv-ui/adapter-solidtv` kiểm tra va chạm (hit-test) trên cây node, và mọi component của tv-ui đều được xây dựng để hoạt động với nó. Remote vẫn hoạt động y như trước. Focus của phím và con trỏ tách biệt nhau: rê chuột chỉ đánh dấu thứ nằm dưới con trỏ, còn focus chỉ di chuyển bằng một phím, một cú click hoặc một cú chạm.
+`usePointer` bật nhập liệu bằng con trỏ cho toàn bộ ứng dụng: LG Magic Remote, chuột trên máy tính, trackpad hoặc cảm ứng. Adapter cung cấp tính năng này: `@tv-ui/adapter-solidtv` kiểm tra va chạm (hit-test) trên cây node, và mọi component của tv-ui đều được xây dựng để hoạt động với nó. Remote vẫn hoạt động y như trước. Focus của phím và con trỏ tách biệt nhau: rê chuột chỉ đánh dấu thứ nằm dưới con trỏ, còn focus chỉ di chuyển bằng một phím, một cú click hoặc một cú chạm. Ứng dụng muốn focus đi theo con trỏ thì bật riêng: xem [Focus khi rê chuột](#focus-khi-rê-chuột).
 
 ## Import
 
@@ -61,6 +61,47 @@ usePointer({ enabled: pointerOn });
 - Component **bị vô hiệu hóa** không bị con trỏ chạm tới: rê chuột lên nó không hiện gì và giữ con trỏ mặc định của trang (không phải `pointer`), và click vào nó không làm gì cả.
 - Node có `alpha` bằng 0 cũng không bị chạm tới.
 
+## Focus khi rê chuột
+
+Mặc định, rê chuột không di chuyển focus. Trên TV có remote con trỏ, ứng dụng có thể muốn mục nằm dưới con trỏ chính là mục có focus, với cùng kiểu focus mà phím mũi tên cho. Đó là extension tùy chọn `hoverFocus` của adapter, mặc định tắt và giống nhau ở cả hai adapter. Nó chạy cùng con trỏ (`usePointer`):
+
+```tsx
+import { render } from "@tv-ui/adapter-viestack";
+import { hoverFocus } from "@tv-ui/adapter-viestack/hover-focus";
+
+render(() => <App />, renderer, { extensions: [hoverFocus] });
+```
+
+```tsx
+import { createRendererWith } from "@tv-ui/adapter-solidtv";
+import { hoverFocus } from "@tv-ui/adapter-solidtv/hover-focus";
+
+const { render } = createRendererWith([hoverFocus]);
+```
+
+Với `@tv-ui/app`, thêm nó vào hàm khởi động. Bỏ [`focusVisible`](/base/host#dáng-focus-khi-dùng-con-trỏ), extension mà hàm khởi động bật sẵn và ẩn kiểu focus trong lúc con trỏ đang được dùng:
+
+```tsx
+import { startVieStack } from "@tv-ui/app/viestack";
+import { hoverFocus } from "@tv-ui/adapter-viestack/hover-focus";
+
+const { render } = await startVieStack({
+  add: [hoverFocus],
+  off: ["focusVisible"],
+});
+```
+
+- **Nó focus vào đâu:** component đang bật nằm dưới con trỏ. Các danh sách bao quanh chọn nó, nên phím mũi tên kế tiếp đi tiếp từ đó, và nó được đọc lên như khi remote di chuyển tới. Khi dưới con trỏ không có gì nhận focus, focus ở yên chỗ cũ: nó không bao giờ bị mất.
+- **Không cuộn:** mục nhận focus ngay tại chỗ nó đang hiện. Một card bị mép màn hình cắt vẫn bị cắt, không hàng hay trang nào di chuyển. Phím mũi tên kế tiếp cuộn như thường lệ.
+- **Chỉ khi thật sự di chuyển:** con trỏ nhận focus khi nó dời tới chỗ khác. Con trỏ đứng yên không bao giờ giành lại focus sau một phím mũi tên, kể cả khi trang cuộn bên dưới nó. Sự kiện đầu tiên sau khi khởi động chỉ cho biết con trỏ đang ở đâu.
+- **Để yên:** một lần kéo (đang giữ nút), ngón tay, những gì nằm sau một menu đang mở, và mọi component trong lúc đang gõ chữ, vì rời ô nhập sẽ đóng bàn phím ảo.
+- **Không bao giờ focus:** component nằm ngoài đường đi của remote, từ đó không phím mũi tên nào đi tiếp được (wordmark của [Top Nav](/blocks/top-nav), nút Back), chữ chỉ để cuộn, và bề mặt chỉ nhận thao tác vuốt. Chúng vẫn hiện kiểu hover, và click vẫn như trước.
+- **Tần suất:** tối đa một lần trong mỗi `throttle`.
+- **Khi vẫn bật `focusVisible`:** focus vẫn đi theo con trỏ, nhưng mục đó hiện kiểu hover; phím kế tiếp hiện kiểu focus từ đó.
+- **Những gì đi theo focus** cũng đi theo con trỏ: Top Nav có `activateOnFocus` sẽ mở tab mà con trỏ lướt qua.
+
+Ứng dụng không import nó thì không mang theo dòng code nào của nó.
+
 ## Tắt con trỏ
 
 - **Toàn ứng dụng:** không gọi `usePointer`, hoặc truyền `enabled: false` (hay một accessor trả về `false`).
@@ -68,11 +109,11 @@ usePointer({ enabled: pointerOn });
 
 ## Adapter
 
-`usePointer` gọi `usePointer` của adapter. Với `@tv-ui/adapter-solidtv`, nó gán trạng thái `$hover` cho node dưới chuột và CSS `cursor` của canvas (trong cùng bước hover đã được điều tiết, và chỉ khi hình con trỏ đổi), chuyển focus và bấm khi click, biến con lăn thành các phím mũi tên, và theo dõi các lần nhấn bằng chuột và cảm ứng cho `Focusable` có `onPointerDown`; nó cần `useFocusManager` đang chạy. Extension tùy chọn `touch` của nó (`@tv-ui/adapter-solidtv/touch`) bỏ các sự kiện chuột mà trình duyệt tự tạo sau một cú chạm, nên cảm ứng không bao giờ hover hay đổi hình con trỏ, và giao mọi cử chỉ cho canvas (trang không bị kéo hay phóng to). Adapter kiểm thử chỉ ghi lại các tùy chọn và không làm gì khác.
+`usePointer` gọi `usePointer` của adapter. Với `@tv-ui/adapter-solidtv`, nó gán trạng thái `$hover` cho node dưới chuột và CSS `cursor` của canvas (trong cùng bước hover đã được điều tiết, và chỉ khi hình con trỏ đổi), chuyển focus và bấm khi click, biến con lăn thành các phím mũi tên, và theo dõi các lần nhấn bằng chuột và cảm ứng cho `Focusable` có `onPointerDown`; nó cần `useFocusManager` đang chạy. Extension tùy chọn `touch` của nó (`@tv-ui/adapter-solidtv/touch`) bỏ các sự kiện chuột mà trình duyệt tự tạo sau một cú chạm, nên cảm ứng không bao giờ hover hay đổi hình con trỏ, và giao mọi cử chỉ cho canvas (trang không bị kéo hay phóng to). Với `@tv-ui/adapter-viestack`, nó nghe pointer event của canvas; trong trình duyệt không có pointer event (Chrome trước bản 55, như Chrome 53 của LG webOS 4), nó nghe sự kiện chuột thay thế, không bao giờ nghe cả hai, nên hover, click, kéo và hình con trỏ vẫn hoạt động ở đó. Adapter kiểm thử chỉ ghi lại các tùy chọn và không làm gì khác.
 
 ## Trợ năng
 
-Rê chuột không đọc gì lên: chỉ focus được đọc, và rê chuột không di chuyển focus. Một cú click chuyển focus tới component, nên nó được đọc lên như khi remote di chuyển tới đó.
+Rê chuột không đọc gì lên: chỉ focus được đọc, và rê chuột không di chuyển focus (với [`hoverFocus`](#focus-khi-rê-chuột) thì có, và mục đó được đọc lên). Một cú click chuyển focus tới component, nên nó được đọc lên như khi remote di chuyển tới đó.
 
 ## Theme token
 

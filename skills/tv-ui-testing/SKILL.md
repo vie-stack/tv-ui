@@ -178,6 +178,9 @@ lone Shift does not, and without the extension nothing hides. Its keys go to the
 the extension listens. The shared spec "focus-visible started from the pointer…" in `test/features.tsx` mounts
 `createFocusVisible({ pointer: true })` (the probes' `focusVisiblePointer`) and checks that the focus an app
 gives at mount shows no look in the first frame, nor after a focus given without a key, until a real key.
+adapter-viestack's `mouse-events.test.tsx` runs the pointer in a browser without pointer events (`PointerEvent` stubbed
+`undefined`: Chrome 53), and checks that one that has them hears no mouse event twice. A test that sends `pointerdown`
+to the canvas stubs `PointerEvent`, which node lacks: `vi.stubGlobal("PointerEvent", Event)`.
 `grid-window.test.tsx` mounts a flat `CardGrid` in a page list, writes each row box's `y` (the
 harness does not), calls `scrolled()` from `src/view.ts` and waits out the 350 ms settle: only the
 rows near the view are made, every row box keeps its height (the page's content is the whole grid's,
@@ -288,7 +291,7 @@ does not tell a skipped frame or a rounded place.
 `test/features.tsx` holds `runFeatures(name, probe, { skip })`: every opt-in extension of an
 adapter, driven by pointer, wheel and key events as a browser sends them (hover and the cursor,
 the wheel with and without a bar, a bar's thumb, OK and an arrow after the wheel, `view`/`onScroll`
-and CardGrid windowing, drag scrolling, touch, `focusVisible`, `nearestVisible` for a rail and a
+and CardGrid windowing, drag scrolling, touch, `focusVisible`, `hoverFocus` (its first `mouseMove` only tells where the pointer is: move twice), `nearestVisible` for a rail and a
 row (entering a scrolled rail; an arrow along a rail the wheel or a drag ran the focus out of, either
 way; a Card Grid; a row, a column and a Card Grid with `fixedFocus`, landing at the slot; `scrollPastEnd`;
 Up into a scrolled fixed row; a focused card still in view changes nothing), `fixedFocus` (the focus held at its place while a row scrolls, the mask still, sliding only at the

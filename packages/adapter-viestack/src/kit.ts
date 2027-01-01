@@ -529,6 +529,12 @@ export function shown(node: Node): boolean {
 }
 
 /**
+ * Whether the browser sends pointer events. Chrome does from 55: an older TV (LG webOS 4, Chrome 53) only
+ * sends the mouse's, which the pointer then listens to instead, never to both.
+ */
+export const hasPointerEvents = (): boolean => typeof PointerEvent !== "undefined";
+
+/**
  * Runs `start` whenever the adapter's pointer starts (`usePointer`, under its owner, so what it
  * returns is cleaned up with it): how an extension adds listeners of its own beside the canvas's.
  */

@@ -15,6 +15,7 @@ import { image } from "../src/image";
 import { clipboard } from "../src/clipboard";
 import { motion } from "../src/motion";
 import { hover } from "../src/hover";
+import { hoverFocus } from "../src/hover-focus";
 import { rightClick } from "../src/right-click";
 import { links } from "../src/links";
 import { pasteFiles } from "../src/paste-files";
@@ -43,7 +44,7 @@ import { DOM, domWindow } from "./dom-stage";
 // Events on the canvas: under TV_RENDERER=dom it is the DOM renderer's root, a happy-dom element, which takes its own events.
 const CanvasEvent: typeof Event = DOM ? (domWindow().Event as unknown as typeof Event) : Event;
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, lineBreaks, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, hoverFocus, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, lineBreaks, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 /** A wheel event as a browser makes it: its fields are getters on the prototype, not own fields. */
 class FakeWheel extends CanvasEvent {
@@ -113,6 +114,8 @@ runFeatures("viestack", {
       : Object.assign(new EventTarget(), { tagName: "CANVAS", style: { cursor: "", touchAction: "" } as Record<string, string> }, rect);
     const win = new EventTarget();
     vi.stubGlobal("window", win);
+    // A browser with pointer events (./mouse-events.test.tsx has one without).
+    vi.stubGlobal("PointerEvent", CanvasEvent);
     // The page's document, whose window hears a key first (its capturing listeners: the app's own, such as
     // the focus keeper's), as a browser's does.
     const doc = Object.assign(new EventTarget(), { defaultView: win });

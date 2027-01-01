@@ -125,7 +125,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | `focus(node, { instant, scroll })` | có sẵn | có sẵn |
 | `parentNode`, `childNodes` | có sẵn | có sẵn |
 | `onLayout` | có sẵn | có sẵn, kiểm tra sau mỗi khung hình |
-| Con trỏ: hover, click, chạm, `onPointerDown`, hình con trỏ chuột | có sẵn (`usePointer`) | có sẵn (`usePointer`) |
+| Con trỏ: hover, click, chạm, `onPointerDown`, hình con trỏ chuột | có sẵn (`usePointer`), từ sự kiện chuột và chạm | có sẵn (`usePointer`), từ pointer event, hoặc sự kiện chuột trong trình duyệt không có chúng (Chrome trước bản 55) |
 | Con lăn chuyển focus (không có thanh cuộn) | có sẵn | có sẵn |
 | `measureText`, `openTextInput` | có sẵn | có sẵn |
 | `Image` (`fit`, phủ màu, sự kiện tải, SVG) | `@tv-ui/adapter-solidtv/image` | `@tv-ui/adapter-viestack/image` |
@@ -135,6 +135,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | Tệp khi dán | `@tv-ui/adapter-solidtv/paste-files` | `@tv-ui/adapter-viestack/paste-files` |
 | `frames`, `reducedMotion` | `@tv-ui/adapter-solidtv/motion` | `@tv-ui/adapter-viestack/motion` |
 | `onHover` | `@tv-ui/adapter-solidtv/hover` | `@tv-ui/adapter-viestack/hover` |
+| Focus đi theo con trỏ mà không cuộn gì ([`hoverFocus`](/base/pointer#focus-khi-rê-chuột)) | `@tv-ui/adapter-solidtv/hover-focus` | `@tv-ui/adapter-viestack/hover-focus` |
 | `onContextMenu`, `onRightClick` | `@tv-ui/adapter-solidtv/right-click` | `@tv-ui/adapter-viestack/right-click` |
 | `links`, `href` (chuột giữa, Ctrl/Cmd/Shift+nhấp, giữ OK) | `@tv-ui/adapter-solidtv/links` | `@tv-ui/adapter-viestack/links` |
 | Đưa focus vào tầm nhìn, `view`, `onScroll`, `listState`, `restoreList`, lần cuộn của phím đang giữ trong `SCROLL_LAG` | `@tv-ui/adapter-solidtv/reveal` | `@tv-ui/adapter-viestack/reveal` |

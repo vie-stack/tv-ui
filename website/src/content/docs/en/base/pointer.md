@@ -5,7 +5,7 @@ group: Base
 order: 14
 ---
 
-`usePointer` turns on pointer input for the whole app: an LG Magic Remote, a desktop mouse, a trackpad or touch. The adapter supplies it: `@tv-ui/adapter-solidtv` hit-tests the node tree, and every tv-ui component is built to work with it. The remote keeps working exactly as before. The key focus and the pointer stay apart: hovering only marks what is under the pointer, and the focus moves only by a key, a click or a tap.
+`usePointer` turns on pointer input for the whole app: an LG Magic Remote, a desktop mouse, a trackpad or touch. The adapter supplies it: `@tv-ui/adapter-solidtv` hit-tests the node tree, and every tv-ui component is built to work with it. The remote keeps working exactly as before. The key focus and the pointer stay apart: hovering only marks what is under the pointer, and the focus moves only by a key, a click or a tap. An app that wants the focus to follow the pointer turns that on: see [Focus on hover](#focus-on-hover).
 
 ## Import
 
@@ -61,6 +61,47 @@ usePointer({ enabled: pointerOn });
 - **Disabled** components are not hit by the pointer: hovering one shows nothing and keeps the page's own cursor (not `pointer`), and clicking one does nothing.
 - A node with `alpha` 0 is not hit either.
 
+## Focus on hover
+
+By default hovering moves no focus. On a TV with a pointer remote, an app may want the item under the pointer to be the focused one, with the same focus look the arrows give. That is the adapter's opt-in `hoverFocus` extension, off by default and the same on both adapters. It runs with the pointer (`usePointer`):
+
+```tsx
+import { render } from "@tv-ui/adapter-viestack";
+import { hoverFocus } from "@tv-ui/adapter-viestack/hover-focus";
+
+render(() => <App />, renderer, { extensions: [hoverFocus] });
+```
+
+```tsx
+import { createRendererWith } from "@tv-ui/adapter-solidtv";
+import { hoverFocus } from "@tv-ui/adapter-solidtv/hover-focus";
+
+const { render } = createRendererWith([hoverFocus]);
+```
+
+With `@tv-ui/app`, add it to the start. Leave out [`focusVisible`](/base/host#the-focus-look-under-the-pointer), which the starts turn on and which hides the focus look while the pointer is in use:
+
+```tsx
+import { startVieStack } from "@tv-ui/app/viestack";
+import { hoverFocus } from "@tv-ui/adapter-viestack/hover-focus";
+
+const { render } = await startVieStack({
+  add: [hoverFocus],
+  off: ["focusVisible"],
+});
+```
+
+- **What it focuses:** the enabled component under the pointer. The lists around it select it, so the next arrow moves on from there, and it is announced as when the remote moves there. Over nothing that takes the focus, the focus stays where it was: it is never lost.
+- **No scrolling:** the item takes the focus where it shows. A card cut by the edge of the screen stays cut, and no row or page moves. The next arrow scrolls as it always does.
+- **Only a real move:** the pointer takes the focus when it moves to another place. A resting pointer never takes it back after an arrow, also when the page scrolls under it. The first event after the start only tells where the pointer is.
+- **Left alone:** a drag (a button is held), a finger, what lies behind an open menu, and every component while text is being typed, since leaving the field would close the on-screen keyboard.
+- **Never focused:** a component kept out of the remote's way, from which no arrow would lead on (the wordmark of a [Top Nav](/blocks/top-nav), a Back button), text that only scrolls, and a surface that only takes swipes. They still show their hover look, and a click works as before.
+- **How often:** at most once per `throttle`.
+- **With `focusVisible` on:** the focus still follows the pointer, but the item shows its hover look; the next key shows the focus look from there.
+- **What follows the focus** follows the pointer too: a Top Nav with `activateOnFocus` opens the tab the pointer passes over.
+
+An app that does not import it ships none of its code.
+
 ## Turning it off
 
 - **App-wide:** do not call `usePointer`, or pass `enabled: false` (or an accessor that returns `false`).
@@ -68,11 +109,11 @@ usePointer({ enabled: pointerOn });
 
 ## Adapters
 
-`usePointer` calls the adapter's `usePointer`. Under `@tv-ui/adapter-solidtv` it sets the `$hover` state on the node under the mouse and the canvas's CSS `cursor` (in the same throttled hover step, and only when the cursor changes), focuses and presses on a click, turns the wheel into the arrow keys, and follows mouse and touch presses for a `Focusable` with `onPointerDown`; it needs `useFocusManager` running. Its opt-in `touch` extension (`@tv-ui/adapter-solidtv/touch`) drops the mouse events a browser makes up after a tap, so a touch never hovers or sets a cursor, and gives the canvas every gesture (no page pan or zoom). The test adapter records the options and does nothing else.
+`usePointer` calls the adapter's `usePointer`. Under `@tv-ui/adapter-solidtv` it sets the `$hover` state on the node under the mouse and the canvas's CSS `cursor` (in the same throttled hover step, and only when the cursor changes), focuses and presses on a click, turns the wheel into the arrow keys, and follows mouse and touch presses for a `Focusable` with `onPointerDown`; it needs `useFocusManager` running. Its opt-in `touch` extension (`@tv-ui/adapter-solidtv/touch`) drops the mouse events a browser makes up after a tap, so a touch never hovers or sets a cursor, and gives the canvas every gesture (no page pan or zoom). Under `@tv-ui/adapter-viestack` it listens to the canvas's pointer events; in a browser without them (Chrome before 55, such as LG webOS 4's Chrome 53) it listens to the mouse events instead, never to both, so hover, clicks, drags and the cursor work there too. The test adapter records the options and does nothing else.
 
 ## Accessibility
 
-Hovering announces nothing: only focus is announced, and hovering does not move it. A click focuses the component, so it is announced as when the remote moves there.
+Hovering announces nothing: only focus is announced, and hovering does not move it (with [`hoverFocus`](#focus-on-hover) it does, and the item is announced). A click focuses the component, so it is announced as when the remote moves there.
 
 ## Theme tokens
 

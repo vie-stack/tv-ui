@@ -9,7 +9,7 @@ import { createSignal, onCleanup } from "solid-js";
 import type { Node } from "@js-stack/renderer";
 import { clickOpen, resolveHref, type LinkOpen, globalScope } from "@tv-ui/core";
 import { domLinks, holdLinkKey, type FocusableProps, type HostAdapterExtension } from "@tv-ui/base";
-import { call, internalOf, metas } from "./kit";
+import { call, hasPointerEvents, internalOf, metas } from "./kit";
 import { rightClick } from "./right-click";
 
 export interface LinksOptions {
@@ -66,7 +66,7 @@ export function createLinks(options: LinksOptions = {}): HostAdapterExtension {
         open(href, "tab");
       };
       const events: [string, EventListener][] = [
-        ["pointerdown", onPointer as EventListener],
+        [hasPointerEvents() ? "pointerdown" : "mousedown", onPointer as EventListener],
         ["mousedown", onDown as EventListener],
         ["auxclick", onAux as EventListener],
       ];

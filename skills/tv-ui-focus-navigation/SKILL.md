@@ -300,6 +300,14 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   A click or a tap focuses the focusable (each list around it selects it) and presses it like OK.
   The wheel moves lists like the arrows. Nothing needs the pointer: never put an action only on
   hover or on a click, and never make hover move focus.
+- Opt-in `hoverFocus` (`@tv-ui/adapter-<name>/hover-focus`, off by default, runs with `usePointer`) is an app's choice to
+  have the focus follow the pointer (a TV's pointer remote): a real move focuses the control under it, scrolling nothing;
+  a resting pointer never takes the focus back from the arrows. Never call `focus` from `onHover` for it. A control in
+  no list, which no arrow leaves, carries `skipFocus` so hover never leaves the focus there. With `focusVisible` on, the
+  focus look still hides under the pointer: leave it out (`off: ["focusVisible"]`) to show it. Specs `hoverFocus:` in
+  `test/features.tsx`.
+- adapter-viestack listens to pointer events, or to mouse events where the browser has none (Chrome 53): an extension
+  with a `pointerdown` listener of its own asks `hasPointerEvents()` (`packages/adapter-viestack/src/kit.ts`).
 - Opt-in `focusVisible` (`@tv-ui/adapter-solidtv/focus-visible`, runs with `usePointer`) hides the
   focus look while the pointer is in use (mouse move, button, wheel, touch) by taking `$focus` off
   the focused node, and gives it back at the next real key (not a lone modifier) before the key acts.

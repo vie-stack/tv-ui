@@ -47,7 +47,7 @@ const write = process.argv.includes("--write");
 // app that does not use one must not ship any of them. So do the navigation components (a folder in
 // base and component, a file in core), and @tv-ui/app (the app setup), which only the app-* apps import.
 const FEATURE =
-  /\/(input\/(context-menu|touch-menu|edit-menu|tokens)|select\/search|number-input\/scrub|number-scrub|scroll-bar|keyboard\/layouts|keyboard-layouts|edit-commands|text-tokens|image|icon|icons|avatar|badge|tag|label|highlight|carousel|grid-layout|grid-edit|progress|spinner|skeleton|shimmer|motion|alert|empty|overlay|dialog|alert-dialog|sheet|popover|tooltip|notification|toast|focus-mask|marquee|link|split-pane|collapsible|color-picker|tree-view|live-texture|overscroll|ad-slot)\/|\/dist\/(icon|avatar|badge|highlight|highlight-mark|image|carousel|grid)\.js$|\/(progress|loop|motion|marquee|feedback|scroll|drag-scroll|gesture-debug|touch|focus-entry|focus-visible|fixed-focus|mask-slide|scroll-past-end|scroll-margin|spring-scroll|overscroll|truncate|text-skeleton|live-viewport|live-texture|desktop|pointer-target|gestures|page-place|zoom-pan)\.js$|\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/adapter-viestack\/dist\/(overlay|focus-scope|clipboard|paste-files|hover|right-click|reveal)\.js$|\/adapter-(solidtv|viestack)\/dist\/links\.js$|\/dist\/(tabs|pagination|stepper|menu|sidebar|navigation)\/|\/core\/dist\/(tabs|pagination|stepper|menu|popup|tree|focus-group|split-pane|collapsible|color-picker)\.js|\/(packages|@tv-ui)\/app\/dist\//;
+  /\/(input\/(context-menu|touch-menu|edit-menu|tokens)|select\/search|number-input\/scrub|number-scrub|scroll-bar|keyboard\/layouts|keyboard-layouts|edit-commands|text-tokens|image|icon|icons|avatar|badge|tag|label|highlight|carousel|grid-layout|grid-edit|progress|spinner|skeleton|shimmer|motion|alert|empty|overlay|dialog|alert-dialog|sheet|popover|tooltip|notification|toast|focus-mask|marquee|link|split-pane|collapsible|color-picker|tree-view|live-texture|overscroll|ad-slot)\/|\/dist\/(icon|avatar|badge|highlight|highlight-mark|image|carousel|grid)\.js$|\/(progress|loop|motion|marquee|feedback|scroll|drag-scroll|gesture-debug|touch|focus-entry|focus-visible|hover-focus|fixed-focus|mask-slide|scroll-past-end|scroll-margin|spring-scroll|overscroll|truncate|text-skeleton|live-viewport|live-texture|desktop|pointer-target|gestures|page-place|zoom-pan)\.js$|\/adapter-solidtv\/dist\/(reveal|view)\.js$|\/adapter-viestack\/dist\/(overlay|focus-scope|clipboard|paste-files|hover|right-click|reveal)\.js$|\/adapter-(solidtv|viestack)\/dist\/links\.js$|\/dist\/(tabs|pagination|stepper|menu|sidebar|navigation)\/|\/core\/dist\/(tabs|pagination|stepper|menu|popup|tree|focus-group|split-pane|collapsible|color-picker)\.js|\/(packages|@tv-ui)\/app\/dist\//;
 // Paths of components a plain app does not use: their modules must be shaken out.
 const UNUSED = /\/(radio|slider|rating|select|number-input|otp-input|keyboard)\/|\/core\/dist\/(range|slider|choice|select|number|otp|keyboard)\.js$|\/component\/dist\/theme\/desktop\.js$/;
 // The opt-in keyboard layouts: only an app named keyboard-<something> may hold them (keyboard.tsx,
@@ -66,6 +66,9 @@ const TOUCH = /\/adapter-(solidtv|viestack)\/dist\/touch\.js$/;
 const FOCUS_ENTRY = /\/adapter-(solidtv|viestack)\/dist\/focus-entry\.js$/;
 // The adapter's focus-visible extension: only the app named for it (focus-visible) may hold it.
 const FOCUS_VISIBLE = /\/adapter-(solidtv|viestack)\/dist\/focus-visible\.js$/;
+// The adapter's hover-focus extension and what both share of it in base: only the apps named for it
+// (hover-focus, viestack-hover-focus) may hold it; the starts do not turn it on.
+const HOVER_FOCUS = /\/adapter-(solidtv|viestack)\/dist\/hover-focus\.js$|\/base\/dist\/host\/hover-focus\.js$/;
 // The focus mask and the adapter's fixed focus: only the apps named for them (fixed-focus, focus-mask,
 // block-rail-focus-mask) may hold them; a List or a rail without them must not.
 const FIXED_FOCUS = /\/adapter-(solidtv|viestack)\/dist\/(fixed-focus|mask-slide)\.js$|\/list\/focus-mask\//;
@@ -320,6 +323,10 @@ for (const file of apps) {
   if (feature !== "focus-visible" && !DEFAULTS.test(name)) {
     const held = r.modules.filter((m) => FOCUS_VISIBLE.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains the focus-visible extension it does not import:\n    ${held.join("\n    ")}`);
+  }
+  if (feature !== "hover-focus") {
+    const held = r.modules.filter((m) => HOVER_FOCUS.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the hover-focus extension it does not import:\n    ${held.join("\n    ")}`);
   }
   if (feature !== "focus-entry" && !DEFAULTS.test(name)) {
     const held = r.modules.filter((m) => FOCUS_ENTRY.test(m.replaceAll("\\", "/")));

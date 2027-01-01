@@ -38,6 +38,10 @@
       "types": "./dist/hover.d.ts",
       "import": "./dist/hover.js"
     },
+    "./hover-focus": {
+      "types": "./dist/hover-focus.d.ts",
+      "import": "./dist/hover-focus.js"
+    },
     "./clipboard": {
       "types": "./dist/clipboard.d.ts",
       "import": "./dist/clipboard.js"

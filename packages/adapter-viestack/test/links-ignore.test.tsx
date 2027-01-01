@@ -17,6 +17,7 @@ test("links ignores events targeting external DOM elements when ignoreTarget is 
   });
   const doc = new EventTarget();
   vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("PointerEvent", Event);
   vi.stubGlobal("document", doc);
   const stage: Stage = {
     ...headlessStage(),
