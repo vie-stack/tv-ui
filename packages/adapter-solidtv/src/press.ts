@@ -106,21 +106,6 @@ export function hitPath(root: ElementNode, x: number, y: number, respectClipping
   return path;
 }
 
-/**
- * The kit Focusable a press at a stage point goes to: the innermost focusable under it, if it takes
- * presses. A button inside a field keeps its press from the field.
- */
-function targetAt(root: ElementNode, x: number, y: number, respectClipping: boolean): ElementNode | undefined {
-  const path = hitPath(root, x, y, respectClipping);
-  for (let i = path.length - 1; i >= 0; i--) {
-    const node = path[i]!;
-    const target = targets.get(node);
-    if (target) return target.enabled() ? node : undefined;
-    if (node.onEnter || node.onMouseClick) return undefined;
-  }
-  return undefined;
-}
-
 /** The innermost node under a stage point that a click presses: a kit Focusable, or an app's node with `onEnter` or `onMouseClick`. */
 export function clickableAt(root: ElementNode, x: number, y: number, respectClipping: boolean): ElementNode | undefined {
   const path = hitPath(root, x, y, respectClipping);
@@ -188,12 +173,11 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   };
 
   function begin(clientX: number, clientY: number, type: HostPointerType, clicks: number, e: MouseEvent | TouchEvent, touch?: number): boolean {
-    const x = clientX / ratio();
-    const y = clientY / ratio();
-    pressHooks.from = clickableAt(root, x, y, respectClipping) ?? null;
-    const node = targetAt(root, x, y, respectClipping);
-    if (!node) return false;
-    const target = targets.get(node)!;
+    // A press goes to the innermost control under it: a button inside a field keeps its press from the field.
+    const node = clickableAt(root, clientX / ratio(), clientY / ratio(), respectClipping);
+    pressHooks.from = [node];
+    const target = node && targets.get(node);
+    if (!node || !target?.enabled()) return false;
     focusNode(node);
     offered.set(node, Date.now());
     press = { node, target, type, touch, clicks, event: e, x: clientX, y: clientY };
@@ -215,7 +199,7 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   const recentTouch = () => Date.now() - lastTouch < COMPAT_MOUSE;
 
   const onMouseDown = (e: MouseEvent) => {
-    if (ignoreTarget?.(e.target)) return void (pressHooks.from = null);
+    if (ignoreTarget?.(e.target)) return void (pressHooks.from = []);
     styleCanvas(e.target);
     if (recentTouch() || (e.button !== undefined && e.button !== 0)) return;
     // A new press: the click after it is its own, not the last press's.
@@ -315,7 +299,7 @@ export function usePresses(root: ElementNode, respectClipping: boolean, ignoreTa
   for (const [type, fn, options] of listeners) window.addEventListener(type, fn, options);
   if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") document.querySelectorAll("canvas").forEach(styleCanvas);
   onCleanup(() => {
-    pressHooks.cancel = pressHooks.from = undefined;
+    pressHooks.cancel = undefined;
     for (const [type, fn, options] of listeners) window.removeEventListener(type, fn, options);
   });
 }

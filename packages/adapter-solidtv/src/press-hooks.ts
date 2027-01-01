@@ -15,7 +15,7 @@ export const pressHooks: {
   cancel?: () => void;
   /**
    * What the press under way went down on (./press), until its click: a click presses that alone, as a
-   * page's does. `null` for nothing pressable, `undefined` for a click with no press before it.
+   * page's does. Empty for nothing pressable, `undefined` for a click with no press before it.
    */
-  from?: object | null;
+  from?: [node?: object];
 } = {};
