@@ -326,7 +326,7 @@ Mọi prop của [Keyboard của base](/base/keyboard#props), với `look` lấy
 | Prop | Kiểu | Mặc định | Mô tả |
 | --- | --- | --- | --- |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Cỡ phím và cỡ chữ theo thang của theme. |
-| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền phím đang focus (kiểu `"filled"`) thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |
+| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền phím đang focus (kiểu `"filled"`) thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, sát mép (cách `focus.ringOffset` khi theme đặt). |
 | `variant` | `"filled" \| "outline"` | `"filled"` | `"outline"`: phím không tô nền, viền `colors.border` và góc `radius.md`; phím đang focus được tô `colors.foreground` với chữ `colors.background`. Chữ của phím hành động lớn bằng chữ của phím ký tự. |
 | `panel` | `boolean` | `true` | Vẽ các phím trên một tấm nền `colors.surface`. |
 | `target` | `KeyboardTarget` | | Các Input nó gõ vào, từ `createKeyboardTarget()`. |

@@ -73,7 +73,7 @@ const FIXED_FOCUS = /\/adapter-(solidtv|viestack)\/dist\/(fixed-focus|mask-slide
 // viestack-scroll-past-end) may hold it; an app with fixed focus alone must not.
 const SCROLL_PAST_END = /\/adapter-(solidtv|viestack)\/dist\/scroll-past-end\.js$/;
 // Scroll margins (a List's `scrollMargin`), with their math in core: only the apps named for them
-// (scroll-margin, viestack-scroll-margin) may hold them; the app-* defaults must not. The spring scroll
+// (scroll-margin, viestack-scroll-margin) and the starts' defaults may hold them. The spring scroll
 // apps may hold the core's math alone (`keepInMargin`: a grid's row kept in the page's margins), never
 // the adapter's extension.
 const SCROLL_MARGIN = /\/adapter-(solidtv|viestack)\/dist\/scroll-margin\.js$|\/core\/dist\/scroll-margin\.js$/;
@@ -120,6 +120,11 @@ const GESTURES = /\/adapter-(solidtv|viestack)\/dist\/gestures\.js$/;
 // The adapter's page-place extension and what both share of it in base (where a node shows on the
 // page, for a DOM element laid over the canvas): only page-place, viestack-page-place and ad-slot may hold it.
 const PAGE_PLACE = /\/adapter-(solidtv|viestack)\/dist\/page-place\.js$|\/base\/dist\/host\/page-place\.js$/;
+// The arrows by what is drawn, their rules in base and their arithmetic in core: only the apps named for them (arrows,
+// viestack-arrows) and the starts' defaults may hold them.
+const ARROWS = /\/adapter-(solidtv|viestack)\/dist\/arrows\.js$|\/base\/dist\/host\/arrows\.js$/;
+// The focus test and the stage it runs on: for development, in no app.
+const FOCUS_TEST = /\/focus-test(\/|\.js$)|\/adapter-viestack\/dist\/headless\.js$/;
 // An ad slot (AdSlot, its providers): only ad-slot may hold it.
 const AD_SLOT = /\/(base|component)\/dist\/ad-slot\//;
 // The app's right-click menu (ContextMenu): only page-context-menu may hold it (an Input's own is `input/context-menu`).
@@ -333,7 +338,7 @@ for (const file of apps) {
     const held = r.modules.filter((m) => SCROLL_PAST_END.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains scrolling past the end it does not import:\n    ${held.join("\n    ")}`);
   }
-  if (!name.endsWith("scroll-margin")) {
+  if (!name.endsWith("scroll-margin") && !DEFAULTS.test(name)) {
     const held = r.modules.filter((m) => SCROLL_MARGIN.test(m.replaceAll("\\", "/")) && !(name.endsWith("spring-scroll") && SCROLL_MARGIN_MATH.test(m.replaceAll("\\", "/"))));
     if (held.length) errors.push(`${name} contains scroll margins it does not import:\n    ${held.join("\n    ")}`);
   }
@@ -405,6 +410,12 @@ for (const file of apps) {
     const held = r.modules.filter((m) => PAGE_PLACE.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains page-place code it does not import:\n    ${held.join("\n    ")}`);
   }
+  if (feature !== "arrows" && !DEFAULTS.test(name)) {
+    const held = r.modules.filter((m) => ARROWS.test(m.replaceAll("\\", "/")));
+    if (held.length) errors.push(`${name} contains the drawn arrows it does not import:\n    ${held.join("\n    ")}`);
+  }
+  const testing = r.modules.filter((m) => FOCUS_TEST.test(m.replaceAll("\\", "/")));
+  if (testing.length) errors.push(`${name} contains the focus test, which is for development only:\n    ${testing.join("\n    ")}`);
   if (name !== "ad-slot") {
     const held = r.modules.filter((m) => AD_SLOT.test(m.replaceAll("\\", "/")));
     if (held.length) errors.push(`${name} contains the ad slot it does not import:\n    ${held.join("\n    ")}`);

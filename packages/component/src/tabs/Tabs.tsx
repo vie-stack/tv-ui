@@ -88,27 +88,29 @@ export function Tabs(props: TabsProps) {
   const slides = !!untrack(() => props.indicator);
   // A tab with no fill is clear in the selected fill's own color: a fade to it from "#00000000" goes through grey.
   const clear = (): Color => withAlpha(variant() === "pill" || variant() === "chip" ? c.primary : variant() === "nav" ? c.secondary : c.background, 0);
+  // With a focus ring the ring alone shows the focus: a focused tab that is not the chosen one never looks chosen.
+  const lit = (s: TabState) => s.focused && fills();
   const fill = (s: TabState): Color => {
-    if (s.focused && fills()) return focusFill(theme).fill;
+    if (lit(s)) return focusFill(theme).fill;
     if (!slides && (variant() === "pill" || variant() === "chip") && s.selected) return c.primary;
     // A chip's own fill hides a sliding indicator: the selected chip goes clear as the indicator covers it.
     if (variant() === "chip") return slides && s.covered ? withAlpha(c.secondary, 0) : c.secondary;
     if (!slides && variant() === "segmented" && s.selected) return c.background;
     if (!slides && variant() === "nav" && s.selected) return c.secondary;
-    return s.focused ? c.surface : clear();
+    return clear();
   };
   const ink = (s: TabState): Color => {
-    if (s.focused && fills()) return focusFill(theme).ink;
+    if (lit(s)) return focusFill(theme).ink;
     // `covered`: the selected look lies under the label (with a sliding indicator, from when it covers half of it).
     if ((variant() === "pill" || variant() === "chip") && s.covered) return c.primaryForeground;
     if (variant() === "chip") return c.secondaryForeground;
-    return s.covered || s.focused ? c.foreground : c.mutedForeground;
+    return s.covered ? c.foreground : c.mutedForeground;
   };
   // A badge's pill never takes the fill it sits on: the selected pill's primary, a segmented track's secondary.
   const badge = (s: TabState): { fill: Color; ink: Color } => {
     if ((variant() === "pill" || variant() === "chip") && s.covered) return { fill: c.primaryForeground, ink: c.primary };
-    if (variant() === "chip" && !s.focused) return { fill: c.background, ink: c.foreground };
-    if ((variant() === "segmented" && !s.covered && !s.focused) || (variant() === "nav" && s.covered && !s.focused)) return { fill: c.background, ink: c.foreground };
+    if (variant() === "chip" && !lit(s)) return { fill: c.background, ink: c.foreground };
+    if ((variant() === "segmented" && !s.covered && !lit(s)) || (variant() === "nav" && s.covered && !lit(s))) return { fill: c.background, ink: c.foreground };
     return { fill: c.secondary, ink: c.secondaryForeground };
   };
   // A row without a width fits what it holds (the padding centers it): the label's column below has

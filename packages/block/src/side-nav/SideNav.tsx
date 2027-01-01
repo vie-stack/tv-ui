@@ -50,8 +50,10 @@ export function SideNav(props: SideNavProps) {
   let endBox: HostNode | undefined;
   // Whether the focus is in `end`: the active node or one above it is its box.
   const endFocused = () => {
+    // Read first: asked before `end` is made, it still follows the focus.
+    let n = active();
     if (!endBox || !host.parentNode) return false;
-    for (let n = active(); n; n = host.parentNode(n)) if (n === endBox) return true;
+    for (; n; n = host.parentNode(n) ?? null) if (n === endBox) return true;
     return false;
   };
   const open = () => props.expanded || focused() >= 0 || endFocused();

@@ -3,7 +3,7 @@ import { createRenderEffect, omit, runWithOwner, untrack, type Element } from "s
 import { Config, ElementNode, isFocused } from "@solidtv/solid";
 import { Column, Row, VirtualColumn, VirtualRow } from "@solidtv/solid/primitives";
 import { watchKeyHold, type BoxProps, type FocusableProps, type ListProps, type TextProps, type VirtualListProps } from "@tv-ui/base";
-import { AXIS, heldStop } from "./held-edge";
+import { AXIS, OWN, heldStop } from "./held-edge";
 import { placeChildren, restyle, toNodeProps } from "./translate";
 import { faceOf, toHostKey, type KeyLike } from "./text";
 import { textHooks } from "./text-hooks";
@@ -181,14 +181,14 @@ export function Focusable(props: FocusableProps): Element {
       onEnter={function (this: ElementNode, ...args: unknown[]) {
         // A handler of the app's own (a @solidtv/solid prop) runs first and may consume Enter.
         if ((props.onEnter as Function | undefined)?.apply(this, args)) return true;
-        if (keyDown(args[0])) return true;
+        if (keyDown(args[0]) || listHooks.key?.(this, args[0] as object, "Enter")) return true;
         press();
         return true;
       }}
       // The focus manager's fallback for every key without a handler of its own on this node.
       onKeyPress={function (this: ElementNode, ...args: unknown[]) {
         if ((props.onKeyPress as Function | undefined)?.apply(this, args)) return true;
-        return keyDown(args[0]);
+        return keyDown(args[0]) || !!listHooks.key?.(this, args[0] as object, args[1] as string);
       }}
       // The pointer (./pointer, or an app's own useMouse) calls this for a click on the node. Pressing
       // here, not through a synthetic Enter a tick later, keeps a click synchronous.
@@ -254,7 +254,7 @@ function holdWhileFits(node: ElementNode, vertical: boolean, scroll: ListProps["
   // How far its children reach in it (a flex list's last child reaches furthest).
   const content = last ? (last[axis] ?? 0) + (last[size] ?? 0) : 0;
   // A list as long as its rows inside one its owner moves (`scroll="none"`, a dialog's fitted body) is that list's to scroll.
-  const next = at + content <= end + 0.5 || (content <= (node[size] ?? 0) + 0.5 && ownedAlong(node, vertical)) ? "none" : scroll;
+  const next = at + content <= end + 0.5 || (content <= (node[size] ?? 0) + 0.5 && ownedAlong(node, vertical, content)) ? "none" : scroll;
   if (node.scroll !== next) node.scroll = next;
   // At its end it leaves its inset from where its view starts: the stage's start, or for a row its
   // clipping parent's (a row of tabs in a page that clips ends as far in as it starts).
@@ -292,6 +292,7 @@ export function List(props: ListProps): Element {
   const ref = (node: ElementNode) => {
     if (sets) appSelected.add(node);
     (node as unknown as Record<string, unknown>)[AXIS] = vertical ? "v" : "h";
+    (node as unknown as Record<string, unknown>)[OWN] = native;
     if (untrack(() => props.scroll) === "none") ownerLists.add(node);
     relayout(node);
   };

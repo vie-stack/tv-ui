@@ -63,7 +63,7 @@ The text is what is announced (followed by ", link") and what "Copy link text" c
 </Box>;
 ```
 
-The link has no padding: its box is its text's, so its first letter is where the first letter of the line above is, and a link in a row of text keeps the row's rhythm. Its hover fill (and a finger's press) is a box `linkBleed(theme)` (`spacing.xs`) wider on each side, behind the text, and the focus ring is drawn outside that box, `focus.ringOffset` away. Both reach past the text and move nothing.
+The link has no padding: its box is its text's, so its first letter is where the first letter of the line above is, and a link in a row of text keeps the row's rhythm. Its hover fill (and a finger's press) is a box `linkBleed(theme)` (`spacing.xs`) wider on each side, behind the text, and the focus ring is drawn outside that box, against it. Both reach past the text and move nothing.
 
 A parent that clips (a scroll box, a card) cuts what reaches past its edge. When a link starts at a clipping parent's edge, put it `linkReach(theme)` in (the bleed, the ring's offset and its width), or give the parent that much room, so its ring shows whole. Links side by side in a row take a gap of at least `2 * linkBleed(theme)`, so their fills do not touch.
 
@@ -135,7 +135,7 @@ Every [base Link](/base/link#props) prop except `children`, plus:
 | State | Look |
 | --- | --- |
 | idle | The text and its line in `colors.foreground`, no fill. The link's box is its text's. |
-| `$focus` | The `focus.ringWidth` ring in `colors.ring`, `focus.ringOffset` outside the box behind the text (`linkBleed` wider than the text on each side), its corners `radius.sm`. No scale: nothing around it moves. |
+| `$focus` | The `focus.ringWidth` ring in `colors.ring`, outside the box behind the text, against it (`linkBleed` wider than the text on each side), its corners `radius.sm`. No scale: nothing around it moves. |
 | `$hover` | The shared hover look on the box behind the text: no fill, so a faint `colors.foreground` tint reaching `linkBleed` past the text on each side, never a ring (with `focus.hover: hoverOutline`, the hover ring around that box). |
 | `$disabled` | 40% opacity. |
 

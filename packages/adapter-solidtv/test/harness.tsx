@@ -5,7 +5,7 @@ import { vi } from "vitest";
 import { children, createComponent, createRenderEffect, createRoot, flush, type Element } from "solid-js";
 import { Config, ElementNode, activeElement, getRenderer, setActiveElement, type KeyEventTarget } from "@solidtv/solid";
 import { useFocusManager } from "@solidtv/solid/primitives";
-import { HostProvider, type HostAdapter, type PointerOptions } from "@tv-ui/base";
+import { HostProvider, keyHoldEvent, type HostAdapter, type PointerOptions } from "@tv-ui/base";
 import { solidtv } from "../src";
 
 /** The keyboard's modifiers a key event carries. */
@@ -45,6 +45,10 @@ export function layout(node: ElementNode, absX: number, absY: number): void {
     }
     return true;
   };
+  // The renderer's node lies at 0 until it is moved.
+  const at = node.lng as unknown as { x?: number; y?: number };
+  at.x ??= 0;
+  at.y ??= 0;
   Object.assign(node.lng, { absX, absY, stage, animate: () => ({ start() {}, stop() {} }), insertBefore() {}, destroy() {}, measure });
   if (typeof node.text === "string" && !node.width) {
     measure();
@@ -200,7 +204,10 @@ function captureFirst<T extends EventTarget>(target: T): T {
  * `adapter` (the adapter with extensions added), that adapter's pointer and services.
  */
 export function mountWithPointer(app: () => Element, options: Omit<PointerOptions, "root"> = {}, adapter: HostAdapter = solidtv) {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  // The clock starts again: the last spec's key is no key held down.
+  keyHoldEvent({ type: "keydown" }, -1e9);
+  keyHoldEvent({ type: "keyup" }, -1e9);
   // The window stands in for the app's canvas too: mouse events carry it as their target, and the
   // pointer sets its cursor.
   const win = Object.assign(captureFirst(new EventTarget()), { tagName: "CANVAS", style: { cursor: "" } as Record<string, string> });

@@ -4,11 +4,12 @@
 import { vi } from "vitest";
 import { flush } from "solid-js";
 import { Node } from "@js-stack/renderer";
-import { useHost, type HostAdapter } from "@tv-ui/base";
+import { keyHoldEvent, useHost, type HostAdapter } from "@tv-ui/base";
 import { numberToColor } from "@tv-ui/core";
 import { runFeatures, type FeatureName } from "../../../test/features";
 import { metaOf, render, type Stage } from "../src";
 import { internalOf, type KitNode } from "../src/kit";
+import { arrows } from "../src/arrows";
 import { overlay } from "../src/overlay";
 import { focusScope } from "../src/focus-scope";
 import { image } from "../src/image";
@@ -43,7 +44,7 @@ import { DOM, domWindow } from "./dom-stage";
 // Events on the canvas: under TV_RENDERER=dom it is the DOM renderer's root, a happy-dom element, which takes its own events.
 const CanvasEvent: typeof Event = DOM ? (domWindow().Event as unknown as typeof Event) : Event;
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, lineBreaks, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
+const extensions = { arrows, overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, lineBreaks, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 /** A wheel event as a browser makes it: its fields are getters on the prototype, not own fields. */
 class FakeWheel extends CanvasEvent {
@@ -99,7 +100,7 @@ function labels(node: Node, out: string[] = []): string[] {
 runFeatures("viestack", {
   extensions,
   async mount(ui, names: readonly FeatureName[]) {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     vi.stubGlobal("navigator", { clipboard: { writeText: async () => {}, readText: async () => "" } });
     // CSS pixels a stage pixel (`cssScale`): points are given in stage pixels, events carry the page's.
     let css = 1;
@@ -135,6 +136,9 @@ runFeatures("viestack", {
     let running = true;
     // The page's clock is the fake one too (what a key's time is read from).
     vi.spyOn(performance, "now").mockImplementation(() => now);
+    // The clock starts again: the last spec's key is no key held down.
+    keyHoldEvent({ type: "keydown" }, -1e9);
+    keyHoldEvent({ type: "keyup" }, -1e9);
     const loop = () => {
       if (!running) return;
       now += frame + late;

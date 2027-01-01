@@ -17,6 +17,7 @@ import { pasteFiles } from "@tv-ui/adapter-solidtv/paste-files";
 import { rightClick } from "@tv-ui/adapter-solidtv/right-click";
 import { links } from "@tv-ui/adapter-solidtv/links";
 import { scroll } from "@tv-ui/adapter-solidtv/scroll";
+import { arrows } from "@tv-ui/adapter-solidtv/arrows";
 import { fixedFocus } from "@tv-ui/adapter-solidtv/fixed-focus";
 import { scrollPastEnd } from "@tv-ui/adapter-solidtv/scroll-past-end";
 import { scrollMargin } from "@tv-ui/adapter-solidtv/scroll-margin";
@@ -73,7 +74,7 @@ export const start: StageFactory = async ({ Preview, theme, target }) => {
         : lateText
           ? await import("@tv-ui/adapter-solidtv/text-skeleton").then((m) => [m.textSkeleton(theme)])
           : [];
-  const { render, renderer } = createRendererWith([overlay, focusScope, rightClick, links, hover, clipboard, pasteFiles, image, scroll, fixedFocus, scrollPastEnd, scrollMargin, liveTexture, backdrop, desktop, liveViewport, gestures, ...bounce], undefined, target);
+  const { render, renderer } = createRendererWith([overlay, focusScope, rightClick, links, hover, clipboard, pasteFiles, image, scroll, arrows, fixedFocus, scrollPastEnd, scrollMargin, liveTexture, backdrop, desktop, liveViewport, gestures, ...bounce], undefined, target);
   // borderRadius, border and shadow draw through these shader types, as an app registers them at startup.
   registerDefaultShaders(renderer as Parameters<typeof registerDefaultShaders>[0]);
 

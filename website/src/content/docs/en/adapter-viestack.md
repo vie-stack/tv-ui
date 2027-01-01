@@ -129,7 +129,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | The wheel steps focus (no scroll bar) | built in | built in |
 | `measureText`, `openTextInput` | built in | built in |
 | `Image` (`fit`, tint, load events, SVG) | `@tv-ui/adapter-solidtv/image` | `@tv-ui/adapter-viestack/image` |
-| `Overlay`, `bounds`, `viewport` | `@tv-ui/adapter-solidtv/overlay` | `@tv-ui/adapter-viestack/overlay` |
+| `Overlay`, `bounds`, `viewport`, `layerOf` | `@tv-ui/adapter-solidtv/overlay` | `@tv-ui/adapter-viestack/overlay` |
 | `FocusScope`, `activeNode`, `hasFocusable` | `@tv-ui/adapter-solidtv/focus-scope` | `@tv-ui/adapter-viestack/focus-scope` |
 | `clipboard` | `@tv-ui/adapter-solidtv/clipboard` | `@tv-ui/adapter-viestack/clipboard` |
 | Files in a paste | `@tv-ui/adapter-solidtv/paste-files` | `@tv-ui/adapter-viestack/paste-files` |
@@ -141,6 +141,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | Scroll bars and the wheel (`scroll`) | `@tv-ui/adapter-solidtv/scroll` | `@tv-ui/adapter-viestack/scroll` |
 | Press and drag scrolling | `@tv-ui/adapter-solidtv/drag-scroll` | `@tv-ui/adapter-viestack/drag-scroll` |
 | Touch | `@tv-ui/adapter-solidtv/touch` | `@tv-ui/adapter-viestack/touch` |
+| `arrows`, `drawnArrows` (an arrow goes to what is drawn on its side: [Focus rules](/docs/focus-rules)) | `@tv-ui/adapter-solidtv/arrows` | `@tv-ui/adapter-viestack/arrows` |
 | `nearestVisible` | `@tv-ui/adapter-solidtv/focus-entry` | `@tv-ui/adapter-viestack/focus-entry` |
 | `focusVisible` | `@tv-ui/adapter-solidtv/focus-visible` | `@tv-ui/adapter-viestack/focus-visible` |
 | `fixedFocus`, `onFocusPlace`, `slideMask` (a focus mask) | `@tv-ui/adapter-solidtv/fixed-focus` | `@tv-ui/adapter-viestack/fixed-focus` |
@@ -160,6 +161,7 @@ Both adapters pass the same shared suites: the [conformance suite](/docs/adapter
 | `gestures` (a box that takes every finger of a pinch, the mouse and the wheel where no focusable is: the Picture Viewer) | `@tv-ui/adapter-solidtv/gestures` | `@tv-ui/adapter-viestack/gestures` |
 | `pagePlace` (where a node shows on the page, frame by frame, for a DOM element laid over the canvas: an [Ad Slot](/components/ad-slot)) | `@tv-ui/adapter-solidtv/page-place`: the renderer's absolute place, cut by each `clipping` box | `@tv-ui/adapter-viestack/page-place`: the node's live rect, cut by each `clip` box |
 | `ref` | an `ElementNode` | a `Node` of @js-stack/renderer |
+| A stage that draws nothing, for tests ([Focus rules](/docs/focus-rules#the-test)) | none: `testFocus` runs on the other adapter, the arrows are the same code | `@tv-ui/adapter-viestack/headless` |
 | Library props on kit boxes | @solidtv/solid's, by declaration merging | none, except the three the blocks use (below) |
 
 The blocks pass a few @solidtv/solid props to plain boxes: `src` and `onEvent` (`loaded`, `failed`) for a card's artwork, and `forwardStates` on a card, whose artwork draws the focus ring. The adapter honors these three, so the blocks draw as they do on `@tv-ui/adapter-solidtv`. As there, a box with a `src` is drawn by its image alone: its `color` is the image's tint, never a fill, so nothing is drawn until the image is in and the artwork's skeleton color shows while it loads, not a white box. The conformance spec "an image box paints nothing until its image is in" checks it on both adapters.

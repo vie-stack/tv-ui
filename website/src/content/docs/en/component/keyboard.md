@@ -326,7 +326,7 @@ Every [base Keyboard](/base/keyboard#props) prop, with `look` from the theme, pl
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Key and type size from the theme's scale. |
-| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the focused key (`"filled"` variant) to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |
+| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the focused key (`"filled"` variant) to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, against its edge (`focus.ringOffset` away when the theme sets one). |
 | `variant` | `"filled" \| "outline"` | `"filled"` | `"outline"`: keys with no fill, a `colors.border` outline and `radius.md` corners; the focused key is filled in `colors.foreground` with its text in `colors.background`. Action keys' text is as large as a character's. |
 | `panel` | `boolean` | `true` | Draws the keys on a `colors.surface` panel. |
 | `target` | `KeyboardTarget` | | The Inputs it types into, from `createKeyboardTarget()`. |

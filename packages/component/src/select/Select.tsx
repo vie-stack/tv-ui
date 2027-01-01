@@ -103,6 +103,7 @@ export function Select<V = string>(props: SelectProps<V>): Element {
             height={small().lineHeight}
             label={props.label}
             disabled={props.disabled}
+            skipFocus
             onPointerDown={() => pressLabel?.onPointerDown()}
             onPress={() => pressLabel?.onPress()}
           >

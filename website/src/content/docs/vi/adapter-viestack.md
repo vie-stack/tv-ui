@@ -129,7 +129,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | Con lăn chuyển focus (không có thanh cuộn) | có sẵn | có sẵn |
 | `measureText`, `openTextInput` | có sẵn | có sẵn |
 | `Image` (`fit`, phủ màu, sự kiện tải, SVG) | `@tv-ui/adapter-solidtv/image` | `@tv-ui/adapter-viestack/image` |
-| `Overlay`, `bounds`, `viewport` | `@tv-ui/adapter-solidtv/overlay` | `@tv-ui/adapter-viestack/overlay` |
+| `Overlay`, `bounds`, `viewport`, `layerOf` | `@tv-ui/adapter-solidtv/overlay` | `@tv-ui/adapter-viestack/overlay` |
 | `FocusScope`, `activeNode`, `hasFocusable` | `@tv-ui/adapter-solidtv/focus-scope` | `@tv-ui/adapter-viestack/focus-scope` |
 | `clipboard` | `@tv-ui/adapter-solidtv/clipboard` | `@tv-ui/adapter-viestack/clipboard` |
 | Tệp khi dán | `@tv-ui/adapter-solidtv/paste-files` | `@tv-ui/adapter-viestack/paste-files` |
@@ -141,6 +141,7 @@ Hai adapter vượt qua cùng các bộ kiểm thử dùng chung: [bộ kiểm t
 | Thanh cuộn và con lăn (`scroll`) | `@tv-ui/adapter-solidtv/scroll` | `@tv-ui/adapter-viestack/scroll` |
 | Nhấn và kéo để cuộn | `@tv-ui/adapter-solidtv/drag-scroll` | `@tv-ui/adapter-viestack/drag-scroll` |
 | Cảm ứng | `@tv-ui/adapter-solidtv/touch` | `@tv-ui/adapter-viestack/touch` |
+| `arrows`, `drawnArrows` (phím mũi tên đi tới thứ đang vẽ ở phía đó: [Quy tắc focus](/docs/focus-rules)) | `@tv-ui/adapter-solidtv/arrows` | `@tv-ui/adapter-viestack/arrows` |
 | `nearestVisible` | `@tv-ui/adapter-solidtv/focus-entry` | `@tv-ui/adapter-viestack/focus-entry` |
 | `focusVisible` | `@tv-ui/adapter-solidtv/focus-visible` | `@tv-ui/adapter-viestack/focus-visible` |
 | `fixedFocus`, `onFocusPlace`, `slideMask` (một focus mask) | `@tv-ui/adapter-solidtv/fixed-focus` | `@tv-ui/adapter-viestack/fixed-focus` |

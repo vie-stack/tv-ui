@@ -155,11 +155,11 @@ export interface ThemeTokens {
     ringWidth: number;
     /**
      * Where the ring is drawn. `"outer"` (the default) draws it outside the control's edge,
-     * `ringOffset` away from it, following its corners, like an outline: it covers none of the
+     * against it (or `ringOffset` away), following its corners, like an outline: it covers none of the
      * control's content or artwork and moves nothing around it. `"inner"` draws it inside the edge.
      */
     ring?: "outer" | "inner";
-    /** The gap between an outer ring and the control's edge, in pixels. Optional: default 3. */
+    /** The gap between an outer ring and the control's edge, in pixels. Optional: default 0, the ring lies against the control. */
     ringOffset?: number;
     /**
      * How far a finger's press (a touch or a pen, never the mouse or the remote) tints a control's fill

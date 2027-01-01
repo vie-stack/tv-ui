@@ -70,6 +70,7 @@ Every [base Swipe Row](/base/swipe-row#props) prop except `actionStyle`, with th
 | `width`, `height` | `number` | | The row's size. Both are required. |
 | `onPress` | `() => void` | | Called on OK, a click or a tap on the row; never by a swipe, nor by the tap that closes it. |
 | `actionLabel` | `string` | | Names the action: its text, and what is announced when it takes the focus. Required. |
+| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How the row and its action show focus: the focus fill, or the focus ring (around the row; inside the action, which the row's place cuts). |
 | `onAction` | `() => void` | | What the action does. The row closes first. |
 | `tone` | `Tone` | `"danger"` | The action's color. |
 | `actionWidth` | `number` | the label's width and `spacing.lg` on both sides | How far the row slides. |

@@ -35,6 +35,7 @@ import {
   darkTheme,
   lightTheme,
   type ThemeTokens,
+  useTheme,
 } from "@tv-ui/component";
 import { liveTheme } from "@tv-ui/component/theme/live";
 import { Card } from "./card";
@@ -54,6 +55,7 @@ const items = [1, 2, 3].map((i) => ({ id: `m${i}`, title: `Movie ${i}`, image: `
 
 /** Most of the kit on one screen, with a dialog open over it. */
 function Gallery(): Element {
+  const theme = useTheme();
   return (
     <Box>
       <List orientation="vertical">
@@ -74,8 +76,8 @@ function Gallery(): Element {
         <Skeleton width={200} height={40} />
         <Text>Plain text</Text>
         <Card item={items[0]!} />
-        <ContentRail title="Popular" items={items} />
-        <SettingsList items={[{ id: "a", label: "Autoplay", kind: "toggle", value: true, onChange: () => {} }]} />
+        <ContentRail title="Popular" items={items} x={theme.spacing.xl} />
+        <SettingsList x={theme.spacing.xl} items={[{ id: "a", label: "Autoplay", kind: "toggle", value: true, onChange: () => {} }]} />
         <TitleDetail title="A movie" description="About it" />
         <RailSkeleton />
         <HeroSkeleton />
@@ -102,11 +104,12 @@ function Gallery(): Element {
 
 /** The menu on the left, rails and a grid with fixed focus and a focus mask, search, a hero and the states. */
 function Screens(): Element {
+  const theme = useTheme();
   return (
     <NavLayout position="left" items={[{ id: "home", label: "Home" }, { id: "search", label: "Search" }]} active="home">
       <HeroBanner title="A movie" description="About it" />
-      <ContentRail title="Fixed" items={items} fixedFocus focusMask={focusMask()} autofocus />
-      <CardGrid items={items} columns={3} fixedFocus focusMask={focusMask()} />
+      <ContentRail x={theme.spacing.xl} title="Fixed" items={items} fixedFocus focusMask={focusMask()} autofocus />
+      <CardGrid x={theme.spacing.xl} items={items} columns={3} fixedFocus focusMask={focusMask()} />
       <SearchPanel query="" onQueryChange={() => {}} results={items} />
       <GridSkeleton />
       <EmptyState title="Nothing here" />

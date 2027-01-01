@@ -79,7 +79,7 @@ export function OnScreenKeyboard(props: OnScreenKeyboardProps) {
     <List orientation="vertical" gap={gap} width={rowWidth()} autofocus={props.autofocus}>
       <Repeat count={Math.ceil(chars().length / columns())}>
         {(r) => (
-          <List orientation="horizontal" gap={gap} height={size()} selected={Math.min(column(), rowOf(r).length - 1)}>
+          <List orientation="horizontal" gap={gap} height={size()} selected={Math.min(column(), rowOf(r).length - 1)} enter="place">
             <For each={rowOf(r)} keyed={false}>
               {(char, c) => key(() => char().toUpperCase(), size(), () => props.onInput(char()), char, c)}
             </For>

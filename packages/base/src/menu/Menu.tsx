@@ -6,8 +6,11 @@ import {
   HostList,
   Overlay,
   Text,
+  backTo,
   focusFallback,
   focusPath,
+  holdFocus,
+  takesFocus,
   followNode,
   stillShown,
   useActiveNode,
@@ -355,11 +358,11 @@ function OpenMenu(props: MenuProps): Element {
   const close = (reason: "select" | "key" | "outside") => {
     let back = props.anchor ?? opener ?? undefined;
     const root = openerPath?.nodes[openerPath.nodes.length - 1];
-    const gone = !!back && !!root && !stillShown(host, back, root);
+    const gone = !!back && !!root && (!takesFocus(host, back) || !stillShown(host, back, root));
     if (gone) back = focusFallback(host, openerPath!) ?? undefined;
     // A press outside leaves focus where the pointer puts it, but never on the items about to go:
     // the next OK would choose a hidden item.
-    if (back && (reason === "outside" ? focusInside() : props.restoreFocus !== false)) focus(back, { scroll: gone });
+    if (back && (reason === "outside" ? focusInside() : props.restoreFocus !== false)) focus(back, gone ? undefined : backTo(host, openerPath));
     props.onClose(reason);
   };
   const closeLevel = (level: number) => {
@@ -377,6 +380,18 @@ function OpenMenu(props: MenuProps): Element {
     flush();
     microtask(() => microtask(() => focusItem(level + 1, initial(level + 1))));
   };
+
+  // The menu keeps the focus while it is open, whatever the page behind it does.
+  const firstNode = () => nodes[0]?.[initial(0) ?? 0];
+  holdFocus(
+    host,
+    () => true,
+    () => {
+      const node = firstNode();
+      return node && (host.layerOf?.(node) ?? undefined);
+    },
+    firstNode,
+  );
 
   // The focus look shows only while the focus is visible (not while the pointer is in use).
   const shown = useFocusVisible();

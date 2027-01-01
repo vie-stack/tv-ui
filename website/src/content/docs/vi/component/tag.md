@@ -205,7 +205,7 @@ Mọi prop của [Tag base](/base/tag) trừ `children`, cùng với:
 | `tone` | `Tone` | `"secondary"` | Màu. |
 | `outline` | `boolean` | `false` | Trong suốt, có viền theo màu của tone. |
 | `size` | `"sm" \| "md"` | `"md"` | Theo thang chữ của theme. |
-| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền tag thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |
+| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền tag thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, sát mép (cách `focus.ringOffset` khi theme đặt). |
 | `pill` | `boolean` | `false` | Hai đầu bo tròn hẳn. |
 | `radius` | `number` | `radius.sm` | Bán kính góc bất kỳ. |
 | `icon` | `IconData` | | Một icon trước chữ. |

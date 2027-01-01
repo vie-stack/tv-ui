@@ -11,7 +11,7 @@ import { microtask } from "@tv-ui/core";
 // (a start's defaults, then its own `add`).
 const layered = new WeakSet<object>();
 
-/** Adds `Overlay`, `bounds` and `viewport`: what menus, an Input's menus and token previews draw with. */
+/** Adds `Overlay`, `bounds`, `layerOf` and `viewport`: what menus, an Input's menus and token previews draw with. */
 export const overlay: HostAdapterExtension = (adapter) => {
   const k = internalOf(adapter);
   /**
@@ -81,5 +81,10 @@ export const overlay: HostAdapterExtension = (adapter) => {
     const r = k.rect(node as KitNode);
     return { x: r.x, y: r.y, width: r.w, height: r.h };
   };
-  return { ...adapter, Overlay, bounds, viewport: () => k.viewport() };
+  const layerOf = (node: unknown) => {
+    let n = node as KitNode | null;
+    while (n && metas.get(n)?.kind !== "overlay") n = n.parent as KitNode | null;
+    return n;
+  };
+  return { ...adapter, Overlay, bounds, layerOf, viewport: () => k.viewport() };
 };

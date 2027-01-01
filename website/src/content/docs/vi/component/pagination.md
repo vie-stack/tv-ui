@@ -98,7 +98,7 @@ Nhận mọi prop của [Pagination của base](/base/pagination#props) trừ `b
 | --- | --- | --- | --- |
 | `variant` | `"pages" \| "compact" \| "dots"` | `"pages"` | Các nút đánh số, dòng trạng thái giữa các nút điều khiển, hoặc một chấm mỗi trang. |
 | `size` | `"sm" \| "md" \| "lg"` | `"md"` | Cỡ chữ và kích thước nút. |
-| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền nút thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, cách mép `focus.ringOffset`. |
+| `focusStyle` | `"fill" \| "ring"` | `focus.buttons` của theme (`"fill"`) | Cách báo focus: `"fill"` đổi nền nút thành `colors.focus` với chữ màu `colors.focusForeground`; `"ring"` vẽ vòng `focus.ringWidth` màu `colors.ring` bên ngoài nó, sát mép (cách `focus.ringOffset` khi theme đặt). |
 
 ## Trạng thái
 

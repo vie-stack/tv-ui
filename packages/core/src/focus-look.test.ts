@@ -5,12 +5,12 @@ import type { ThemeTokens } from "./tokens";
 const theme = (focus: Partial<ThemeTokens["focus"]>, colors: Partial<ThemeTokens["colors"]> = {}) =>
   ({ colors: { ring: "#3b82f6ff", ...colors }, focus: { ringWidth: 4, scale: 1, ...focus } }) as ThemeTokens;
 
-test("the ring is outer by default, ringOffset off the edge (3 without one); inner has no offset", () => {
-  expect(focusRing(theme({}))).toEqual({ width: 4, color: "#3b82f6ff", offset: 3 });
+test("the ring is outer by default, against the edge (ringOffset off it when the theme sets one); inner has no offset", () => {
+  expect(focusRing(theme({}))).toEqual({ width: 4, color: "#3b82f6ff", offset: -1 });
   expect(focusRing(theme({ ringOffset: 6 }), "#ffffffff")).toEqual({ width: 4, color: "#ffffffff", offset: 6 });
   expect(focusRing(theme({ ring: "inner" }))).toEqual({ width: 4, color: "#3b82f6ff" });
-  expect(noRing(theme({}))).toEqual({ width: 0, color: "#3b82f6ff", offset: 3 });
-  expect(ringReach(theme({}))).toBe(7);
+  expect(noRing(theme({}))).toEqual({ width: 0, color: "#3b82f6ff", offset: 0 });
+  expect(ringReach(theme({}))).toBe(4);
   expect(ringReach(theme({ ring: "inner" }))).toBe(0);
 });
 
@@ -36,7 +36,7 @@ test("frames are 2 pixels without a borderWidth; a focused field draws the ring,
   const tv = theme({}, { border: "#404040ff" });
   expect(borderWidth(tv)).toBe(2);
   expect(frameBorder(tv)).toEqual({ width: 2, color: "#404040ff" });
-  expect(fieldFocus(tv)).toEqual({ width: 4, color: "#3b82f6ff", offset: 3 });
+  expect(fieldFocus(tv)).toEqual({ width: 4, color: "#3b82f6ff", offset: -1 });
   expect(fieldFocusWidth(tv)).toBe(4);
   const hairline = { ...theme({ ringWidth: 2 }, { border: "#404040ff" }), borderWidth: 1 };
   expect(borderWidth(hairline)).toBe(1);

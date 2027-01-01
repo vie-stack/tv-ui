@@ -205,7 +205,7 @@ Every [base Tag](/base/tag) prop except `children`, plus:
 | `tone` | `Tone` | `"secondary"` | The color. |
 | `outline` | `boolean` | `false` | Transparent, with a border in the tone's color. |
 | `size` | `"sm" \| "md"` | `"md"` | From the theme's type scale. |
-| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the tag to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, `focus.ringOffset` from its edge. |
+| `focusStyle` | `"fill" \| "ring"` | the theme's `focus.buttons` (`"fill"`) | How focus shows: `"fill"` turns the tag to `colors.focus` with its text in `colors.focusForeground`; `"ring"` draws the `focus.ringWidth` ring in `colors.ring` outside it, against its edge (`focus.ringOffset` away when the theme sets one). |
 | `pill` | `boolean` | `false` | Fully rounded ends. |
 | `radius` | `number` | `radius.sm` | Any corner radius. |
 | `icon` | `IconData` | | An icon before the text. |

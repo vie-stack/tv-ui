@@ -15,7 +15,7 @@ test("items from the theme's scale, filled in primary on muted; focus shows the 
   expect(root.children[0]!.children[0]!.kind).toBe("image");
   expect(root.children[0]!.children[0]!.get("color")).toBe(c.muted);
   expect(root.children[0]!.children[1]!.get("color")).toBe(c.primary);
-  expect(root.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: 3 });
+  expect(root.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: -1 });
   host.keyDown("ArrowRight");
   expect(onValueChange).toHaveBeenLastCalledWith(3);
 });

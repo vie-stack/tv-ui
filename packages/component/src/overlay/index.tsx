@@ -11,7 +11,6 @@ import {
   FitBody,
   FocusScope,
   HostList,
-  ScrollBody,
   Text,
   useFocus,
   useHasFocusable,
@@ -56,7 +55,8 @@ export function createSections(count: number) {
       focus(nodes[k]!);
       return true;
     }
-    return true;
+    // No part that way takes it: the key goes on, and the layer around keeps it when it traps the arrows.
+    return false;
   };
   const part = (k: number) => ({
     ref: (n: HostNode) => (nodes[k] = n),
@@ -136,10 +136,10 @@ export interface PanelProps {
   /** The space above the footer. Default the theme's `spacing.md`, as between the other parts. */
   footerGap?: number;
   /**
-   * With a height, the body is one focus stop of that height that scrolls: Up and Down, the wheel, a
-   * drag. Without one it fits the room its overlay leaves (a Dialog, an AlertDialog, a Sheet: the stage
-   * less the margins, the padding and the header and footer) and scrolls past it, its controls keeping
-   * their own focus order (`FitBody`).
+   * The body's height. Without one it is as tall as its content, at most the room its overlay leaves (a
+   * Dialog, an AlertDialog, a Sheet: the stage less the margins, the padding and the header and footer).
+   * Content taller than that scrolls: its controls keep their own focus order and each comes into view as it
+   * takes the focus; text alone is one focus stop that Up and Down scroll (`FitBody`).
    */
   bodyHeight?: number;
   /**
@@ -252,36 +252,23 @@ export function Panel(props: PanelProps) {
       )}
       {props.children != null && (
         <FocusScope direction="column" gap={theme.spacing.sm} width={props.width} {...sections.part(1)}>
-          {props.bodyHeight !== undefined ? (
-            <ScrollBody
-              width={props.width}
-              height={props.bodyHeight}
-              label={props.bodyLabel ?? props.title}
-              thumbColor={theme.colors.border}
-              radius={theme.radius.sm}
-              // A body of text to read, never a control: no hover fill, even while it holds the focus with its look hidden.
-              style={{ border: noRing(theme), $hover: {}, $focus: { border: focusRing(theme) } }}
-            >
-              {props.children}
-            </ScrollBody>
-          ) : (
-            <FitBody
-              width={props.width}
-              room={bodyRoom()}
-              gutter={props.gutter}
-              bleed={[hasHeader() ? Math.min(theme.spacing.md, props.headerFade?.height(theme) ?? theme.spacing.md) : (props.gutter ?? 0), footHeight() > 0 ? Math.max(theme.spacing.md, props.footerGap ?? theme.spacing.md) : (props.gutter ?? 0)]}
-              veil={hasHeader() ? props.headerFade?.draw : undefined}
-              veilHeight={props.headerFade?.length(theme)}
-              gap={theme.spacing.sm}
-              reach={ringReach(theme)}
-              label={props.bodyLabel ?? props.title}
-              thumbColor={theme.colors.border}
-              onReader={sections.takeLate}
-              readerStyle={{ radius: theme.radius.sm, border: noRing(theme), $hover: {}, $focus: { border: focusRing(theme) } }}
-            >
-              {props.children}
-            </FitBody>
-          )}
+          <FitBody
+            width={props.width}
+            room={props.bodyHeight ?? bodyRoom()}
+            fixed={props.bodyHeight !== undefined}
+            gutter={props.gutter}
+            bleed={[hasHeader() ? Math.min(theme.spacing.md, props.headerFade?.height(theme) ?? theme.spacing.md) : (props.gutter ?? 0), footHeight() > 0 ? Math.max(theme.spacing.md, props.footerGap ?? theme.spacing.md) : (props.gutter ?? 0)]}
+            veil={hasHeader() ? props.headerFade?.draw : undefined}
+            veilHeight={props.headerFade?.length(theme)}
+            gap={theme.spacing.sm}
+            reach={ringReach(theme)}
+            label={props.bodyLabel ?? props.title}
+            thumbColor={theme.colors.border}
+            onReader={sections.takeLate}
+            readerStyle={{ radius: theme.radius.sm, border: noRing(theme), $hover: {}, $focus: { border: focusRing(theme) } }}
+          >
+            {props.children}
+          </FitBody>
         </FocusScope>
       )}
       {props.footer != null && props.footerGap !== undefined && props.footerGap > theme.spacing.md && (

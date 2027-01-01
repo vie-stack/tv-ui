@@ -293,7 +293,7 @@ export function CardGrid<T extends CardItem = CardItem>(props: CardGridProps<T>)
       );
     };
     return (
-      <List ref={rowRef} orientation="horizontal" autofocus={take} height={rowHeight()} gap={gap()} selected={Math.min(column(), row().length - 1)} onSelectedChange={focusRow}>
+      <List ref={rowRef} orientation="horizontal" autofocus={take} height={rowHeight()} gap={gap()} selected={Math.min(column(), row().length - 1)} enter="place" onSelectedChange={focusRow}>
         {custom ? (
           <For each={row()} keyed={false}>
             {(item, c) => (
@@ -414,17 +414,18 @@ export function CardGrid<T extends CardItem = CardItem>(props: CardGridProps<T>)
   );
   const clipWidth = () => (props.width === undefined ? undefined : props.width + 2 * room);
   const clipHeight = () => props.height! - top() + 2 * room;
-  const grid = (x: number | undefined, y: number | undefined) => (
+  // Its place is read where it is drawn: one from the theme (`x={theme.spacing.xl}`) then moves it and makes nothing again.
+  const grid = (own: boolean) => (
     <Show
       when={props.height !== undefined}
       fallback={
-        <Box direction="column" gap={theme.spacing.sm} x={x} y={y} width={props.width}>
+        <Box direction="column" gap={theme.spacing.sm} x={own ? props.x : 0} y={own ? props.y : 0} width={props.width}>
           {title()}
           {rowsList()}
         </Box>
       }
     >
-      <Box x={x} y={y} width={props.width} height={props.height}>
+      <Box x={own ? props.x : 0} y={own ? props.y : 0} width={props.width} height={props.height}>
         {/* The title stays above the clip box, so the rows scrolled up go under it, not over it. */}
         {title()}
         <Box x={-room} y={top() - room} width={clipWidth()} height={clipHeight()} clip>
@@ -460,10 +461,10 @@ export function CardGrid<T extends CardItem = CardItem>(props: CardGridProps<T>)
     );
   // With a scroll bar, a box holds the grid and the bar, which sits over the grid's right edge.
   return (
-    <Show when={bar()} fallback={grid(props.x, props.y)}>
+    <Show when={bar()} fallback={grid(true)}>
       {(feature) => (
         <Box x={props.x} y={props.y} width={props.width} height={props.height}>
-          {grid(0, 0)}
+          {grid(false)}
           {feature()({
             target: list,
             orientation: "vertical",

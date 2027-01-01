@@ -22,7 +22,7 @@ test("a focusable placeholder shows the ring and scale", async () => {
   const { root } = await mount(() => <Skeleton focusable width={200} height={300} />);
   root.focus();
   expect(root.get("scale")).toBe(1);
-  expect(root.get("border")).toEqual({ width: t.focus.ringWidth, color: t.colors.ring, offset: 3 });
+  expect(root.get("border")).toEqual({ width: t.focus.ringWidth, color: t.colors.ring, offset: -1 });
 });
 
 test("SkeletonText: lines spaced like the type, the last one shorter", async () => {

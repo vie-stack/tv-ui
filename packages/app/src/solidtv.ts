@@ -15,6 +15,8 @@ import { focusScope } from "@tv-ui/adapter-solidtv/focus-scope";
 import { hover } from "@tv-ui/adapter-solidtv/hover";
 import { reveal } from "@tv-ui/adapter-solidtv/reveal";
 import { scroll } from "@tv-ui/adapter-solidtv/scroll";
+import { arrows } from "@tv-ui/adapter-solidtv/arrows";
+import { scrollMargin } from "@tv-ui/adapter-solidtv/scroll-margin";
 import { dragScroll } from "@tv-ui/adapter-solidtv/drag-scroll";
 import { nearestVisible } from "@tv-ui/adapter-solidtv/focus-entry";
 import { createFocusVisible } from "@tv-ui/adapter-solidtv/focus-visible";
@@ -31,13 +33,13 @@ export type { AppGlyphs } from "./font";
 import { globalScope } from "@tv-ui/core";
 
 /** The default extensions, by name: what each one is for is on the `@tv-ui/app` docs page. */
-export type SolidTVDefault = "focusScope" | "reveal" | "hover" | "scroll" | "dragScroll" | "nearestVisible" | "focusVisible" | "touch" | "truncate" | "overlay";
+export type SolidTVDefault = "focusScope" | "reveal" | "hover" | "scroll" | "arrows" | "scrollMargin" | "dragScroll" | "nearestVisible" | "focusVisible" | "touch" | "truncate" | "overlay";
 
 /**
  * The adapter's extensions an app gets by default, in the order they apply: `focusScope` (the focused
  * node and the kit's tree, for the focus memory and the frame's Back), `reveal` (focus that lands far
  * away is scrolled into view; a long grid makes only the rows near the view), `hover`, `scroll` (the
- * scroll bars, the wheel), `dragScroll` (a press or a swipe drags a list), `nearestVisible` (a key into
+ * scroll bars, the wheel), `arrows` (the arrows by what is drawn, a page's very ends, text read by steps), `scrollMargin` (the room a page keeps under a fixed bar), `dragScroll` (a press or a swipe drags a list), `nearestVisible` (a key into
  * a list the pointer scrolled lands on what shows), `focusVisible` (the focus ring hides while the
  * pointer is in use, and until the first key where `startsWithPointer()`), `touch` on anything with a touch screen, and `truncate` (text cut by `maxLines`
  * keeps every character that fits before the ellipsis), and `overlay` (dialogs, menus and popovers
@@ -50,6 +52,8 @@ export function solidTVDefaults(off: readonly SolidTVDefault[] = [], pointer: bo
     ["reveal", reveal],
     ["hover", hover],
     ["scroll", scroll],
+    ["arrows", arrows],
+    ["scrollMargin", scrollMargin],
     ["dragScroll", dragScroll],
     ["nearestVisible", nearestVisible],
     ["focusVisible", createFocusVisible({ pointer })],

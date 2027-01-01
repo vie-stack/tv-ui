@@ -168,7 +168,9 @@ export function Tabs(props: TabsProps) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   onSettled(() => () => clearTimeout(timer));
   const enabled = (i: number) => !props.disabled && !props.items[i]?.disabled;
-  const offset = () => (props.prefix != null ? 1 : 0);
+  // Made once: every reading of the prop makes its elements again.
+  const prefix = createMemo(() => props.prefix);
+  const offset = () => (prefix() != null ? 1 : 0);
   const selectedIndex = () => Math.max(0, props.items.findIndex((i) => i.value === tabs.value())) + offset();
   const rest = omit(
     props,
@@ -220,7 +222,7 @@ export function Tabs(props: TabsProps) {
 
   const list = (hooks?: TabsIndicatorHooks) => (
     <HostList scroll="edge" {...rest} {...(hooks ? INNER : undefined)} selected={selectedIndex()}>
-      {props.prefix}
+      {prefix()}
       {/* Keyed by value: new item objects with the same values (a label in another language) keep their tabs, and the focus on one. */}
       <For each={props.items} keyed={(item) => item.value}>
         {(entry, index) => {

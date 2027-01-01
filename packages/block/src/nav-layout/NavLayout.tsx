@@ -270,10 +270,10 @@ export function NavLayout(props: NavLayoutProps) {
       <FocusScope
         width={viewport().width}
         height={height()}
-        // An arrow the page did not take: Up from its first row.
+        // An arrow the page did not take: Up from its first row. By what is drawn, the arrows find the bar and the page themselves.
         onKeyDown={(k) => {
           const to = barList ?? menu;
-          if (k.key !== "ArrowUp" || !to) return false;
+          if (k.key !== "ArrowUp" || !to || host.drawnArrows) return false;
           focus(to);
           return true;
         }}
@@ -286,7 +286,7 @@ export function NavLayout(props: NavLayoutProps) {
         height={barHeight()}
         onKeyDown={(k) => {
           const p = page();
-          if (k.key !== "ArrowDown" || !p) return false;
+          if (k.key !== "ArrowDown" || !p || host.drawnArrows) return false;
           focus(p);
           return true;
         }}
@@ -332,7 +332,7 @@ export function NavLayout(props: NavLayoutProps) {
       <Show
         when={props.rail}
         fallback={
-          <List orientation="horizontal" width={viewport().width} height={height()} scroll="none">
+          <List orientation="horizontal" gap={0} width={viewport().width} height={height()} scroll="none">
             <SideNav ref={navRef} items={props.items} active={props.active} onActivate={props.onActivate} header={props.start} end={props.end} height={height()} />
             {pageList(undefined, true)}
           </List>

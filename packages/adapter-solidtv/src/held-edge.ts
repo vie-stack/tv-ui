@@ -5,10 +5,12 @@ import { keyHeld } from "@tv-ui/base";
 
 /** A node's axis as a kit List (`h` a Row, `v` a Column), set by the List as it is made. */
 export const AXIS = "_tvAxis";
-/** Set on a focus scope's `onKeyPress`, so the walk knows where a part of the screen begins. */
+/** A kit List's own arrow handlers (the app's `onLeft`, ...), kept beside those the List puts on the node (./arrows). */
+export const OWN = "_tvOwn";
+/** Set on a focus scope's `onKeyPress`, so the walk knows where a part of the screen begins: whether it keeps the arrows (`trap`). */
 export const SCOPE = "_tvScope";
 
-type Walked = ElementNode & { [AXIS]?: string; selected?: number; wrap?: boolean; onKeyPress?: { [SCOPE]?: boolean } };
+type Walked = ElementNode & { [AXIS]?: string; selected?: number; wrap?: boolean; onKeyPress?: { [SCOPE]?: () => boolean } };
 
 /** Whether the list has a child to take the focus `step` from the focused one, as its navigation picks (`skipFocus` skipped). */
 function canMove(list: Walked, step: number): boolean {

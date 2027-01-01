@@ -76,8 +76,8 @@ test("the focus fill reads: its text at 4.5:1 or more, and it is none of the fil
   }
 });
 
-test("both themes draw the focus ring outside (3 pixels off the edge), fill button-like controls, and never scale", () => {
-  for (const theme of [darkTheme, lightTheme]) expect(theme.focus).toEqual({ ringWidth: 4, ring: "outer", ringOffset: 3, buttons: "fill", scale: 1 });
+test("both themes draw the focus ring outside, against the edge, fill button-like controls, and never scale", () => {
+  for (const theme of [darkTheme, lightTheme]) expect(theme.focus).toEqual({ ringWidth: 4, ring: "outer", ringOffset: 0, buttons: "fill", scale: 1 });
 });
 
 test("desktop themes provide compact 1:1 typography and spacing with no focus scale and WCAG-checked colors", () => {

@@ -149,10 +149,10 @@ test("a rail in a page: a sideways swipe scrolls the rail, the wheel the page; a
   );
   await pointer.move(600, 200);
   await wheelAt(600, 200, { deltaX: 50, wheelDeltaX: -50 });
-  expect([rail.x, column.y]).toEqual([-50, undefined]);
+  expect([rail.x, column.y]).toEqual([-50, 0]);
   // Still the same gesture: even a vertical delta stays with the rail (which does not take it).
   await wheelAt(600, 200, { deltaY: 40, wheelDeltaY: -40 });
-  expect([rail.x, column.y]).toEqual([-50, undefined]);
+  expect([rail.x, column.y]).toEqual([-50, 0]);
   // A new gesture: up and down goes to the page.
   await pointer.wait(200);
   await wheelAt(600, 200, { deltaY: 40, wheelDeltaY: -40 });

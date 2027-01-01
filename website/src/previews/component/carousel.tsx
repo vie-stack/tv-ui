@@ -60,12 +60,12 @@ export const centered = () => (
 );
 
 export const autoplay = () => (
-  <Box direction="row" gap={40} align="center">
+  <Box direction="column" gap={72}>
     <Carousel count={titles.length} width={960} height={540} autoplay={3000} loop label="Highlights" itemLabel={(i) => titles[i]!.title}>
       <For each={titles}>{(_, i) => <Slide index={i()} width={960} height={540} />}</For>
     </Carousel>
-    <Box direction="column" gap={24} width={480}>
-      <Button autofocus>Focus me, then Left</Button>
+    <Box direction="row" align="center" gap={24}>
+      <Button autofocus>Focus me, then Up</Button>
       <Caption>It moves on every 3 s, and stops while it has focus.</Caption>
     </Box>
   </Box>

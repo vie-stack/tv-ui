@@ -37,7 +37,7 @@ test("focus fills the row; with focusStyle ring, the surface and the ring outsid
   expect(root.get("color")).toBe("#00000000");
   root.focus();
   expect(root.get("color")).toBe(c.surface);
-  expect(root.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: 3 });
+  expect(root.get("border")).toEqual({ width: darkTheme.focus.ringWidth, color: c.ring, offset: -1 });
 });
 
 test("disabled switch ignores Enter and cannot take focus", async () => {

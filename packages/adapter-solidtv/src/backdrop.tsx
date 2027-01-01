@@ -387,7 +387,7 @@ export const backdrop: HostAdapterExtension = (adapter) => {
     const native = toNodeProps(rest as BoxProps);
     // The Canvas2D build, or no stage: its color.
     if (!stage || !backend?.ctx?.gl || typeof backend.draw !== "function") {
-      onSettled(() => props.onActive?.(false, "unsupported"));
+      onSettled(() => void props.onActive?.(false, "unsupported"));
       return untrack(() => <view {...native} color={props.color as NodeProps["color"]} />);
     }
     const [shown, setShown] = createSignal<Handle | null>(null, { ownedWrite: true });

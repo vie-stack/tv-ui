@@ -1,6 +1,7 @@
 // Live versions of the examples on docs/block/nav-layout.
 import { createSignal } from "solid-js";
 import { Backdrop, Button, Icon, Text, ThemeProvider, useTheme, useViewport, type Color, type IconData } from "@tv-ui/component";
+import { liveTheme } from "@tv-ui/component/theme/live";
 import { film, house, search, settings, tv } from "@tv-ui/component/icons";
 import { navDrawer } from "@tv-ui/block/nav-layout/drawer";
 import { NavLayout, navPageWidth, type NavPosition } from "@tv-ui/block/nav-layout";
@@ -123,7 +124,7 @@ const drawer = navDrawer();
 export const drawerUsage = () => {
   const theme = useTheme();
   // The preview's stage is 1920 wide: a theme whose side inset is a phone's makes it narrow, as a phone held upright is.
-  const phone = { ...theme, spacing: { ...theme.spacing, lg: 80, narrow: theme.spacing.lg } };
+  const phone = liveTheme(() => ({ ...theme, spacing: { ...theme.spacing, lg: 80, narrow: theme.spacing.lg } }));
   const [active, setActive] = createSignal("home");
   return (
     <ThemeProvider theme={phone}>

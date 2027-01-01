@@ -28,7 +28,7 @@ export const linkBleed = (theme: ThemeTokens): number => theme.spacing.xs;
  * bleed ({@link linkBleed}), the ring's offset and its width. A parent that clips (a scroll box, a card)
  * and starts at the link's text leaves this much room, or puts the link this far in.
  */
-export const linkReach = (theme: ThemeTokens): number => linkBleed(theme) + (theme.focus.ringOffset ?? 3) + theme.focus.ringWidth;
+export const linkReach = (theme: ThemeTokens): number => linkBleed(theme) + (theme.focus.ringOffset ?? 0) + theme.focus.ringWidth;
 
 /**
  * A link with the theme's look: its text in `colors.foreground` over a line, at the type size. Its box

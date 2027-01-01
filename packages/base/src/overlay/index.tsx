@@ -20,8 +20,11 @@ import { type OmitProps,
   Box,
   FocusScope,
   Overlay,
+  backTo,
   focusFallback,
   focusPath,
+  holdFocus,
+  takesFocus,
   stillShown,
   useActiveNode,
   useAnnounce,
@@ -247,12 +250,12 @@ export function Layer(props: LayerProps): Element {
       const root = path?.nodes[path.nodes.length - 1];
       // The opener goes back to where it shows, and no list moves: the page stays where the user left it
       // (scrolled by the wheel or a finger while the opener stayed focused), as nothing behind a layer
-      // scrolls while it is open.
-      if (opener && (!root || stillShown(host, opener, root))) return focus(opener, { scroll: false });
+      // scrolls while it is open. Unless what is behind it changed meanwhile and took the opener elsewhere.
+      if (opener && takesFocus(host, opener) && (!root || stillShown(host, opener, root))) return focus(opener, backTo(host, path));
       // Gone, or nothing had focus: the `returnFocusTo` node (a dialog's trigger), brought into view, then
       // the nearest focusable still shown where the opener was, up to the screen's first.
       const back = props.returnFocusTo?.();
-      if (back && (!root || stillShown(host, back, root))) return focus(back);
+      if (back && takesFocus(host, back) && (!root || stillShown(host, back, root))) return focus(back);
       // A layer that opened in the same update (a dialog that gives way to a sheet) takes its own focus first.
       const way = path;
       if (way)
@@ -266,6 +269,8 @@ export function Layer(props: LayerProps): Element {
         );
     });
   };
+  // One that keeps the arrows in keeps the focus too, whatever happens behind it or in it.
+  holdFocus(host, () => active() && !!props.trap, () => scope);
   createEffect(active, (on, previous) => {
     if (on) {
       notifyLayerOpen();

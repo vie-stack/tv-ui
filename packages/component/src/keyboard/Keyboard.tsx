@@ -1,5 +1,5 @@
 import { focusFill, focusFills, focusRing, borderWidth } from "@tv-ui/core";
-import { omit, type Element } from "solid-js";
+import { createMemo, omit, type Element } from "solid-js";
 import type { ThemeTokens } from "@tv-ui/core";
 import { Box, Keyboard as BaseKeyboard, type KeyboardLook, type KeyboardProps as BaseKeyboardProps } from "@tv-ui/base";
 import { useTheme } from "../theme";
@@ -109,6 +109,8 @@ export function Keyboard(props: KeyboardProps): Element {
   const theme = useTheme();
   const rest = omit(props, "size", "variant", "panel", "look", "x", "y", "focusStyle");
   const panel = () => props.panel !== false;
+  // Made once per theme: every key reads it, many times for each move.
+  const look = createMemo(() => ({ ...keyboardLook(theme, props.size, props.variant, props.focusStyle), ...props.look }));
   return (
     <Box
       x={props.x}
@@ -118,7 +120,7 @@ export function Keyboard(props: KeyboardProps): Element {
       color={panel() ? theme.colors.surface : "#00000000"}
       direction="row"
     >
-      <BaseKeyboard {...rest} look={{ ...keyboardLook(theme, props.size, props.variant, props.focusStyle), ...props.look }} />
+      <BaseKeyboard {...rest} look={look()} />
     </Box>
   );
 }

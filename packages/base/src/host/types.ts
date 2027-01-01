@@ -351,6 +351,11 @@ export interface FocusableProps extends BoxProps {
   /** Takes focus when it mounts. */
   autofocus?: boolean;
   /**
+   * The pointer alone presses it: no arrow stops on it (a field's label that opens the field, a logo that
+   * leads home, a surface that closes a menu). Default `false`.
+   */
+  skipFocus?: boolean;
+  /**
    * How far its focus look (an outer ring) reaches out of its box on each side, in stage pixels: a
    * list the keys scroll to it keeps that much room around it, so the whole ring shows. Under a theme
    * base `Focusable` gives a styled one `revealReach(theme)`, its ring and a small margin.
@@ -413,6 +418,14 @@ export interface ListProps extends OmitProps<BoxProps, "direction"> {
   orientation?: Orientation;
   /** Index of the child that takes focus when the list does. Default 0. */
   selected?: number;
+  /**
+   * Which child an arrow that comes from outside the list, across it, lands on when the app sets `selected`:
+   * `"chosen"`, the selected one (the tab, the menu item the page is on), or `"place"`, the one nearest where
+   * the arrow comes from (a grid's row, whose `selected` only says which column shows). Read by the adapter's
+   * `arrows` extension (`@tv-ui/adapter-<name>/arrows`); a list whose `selected` is not set is always entered
+   * by place. Default `"chosen"`.
+   */
+  enter?: "chosen" | "place";
   /** Past the last child, continue at the first, and the other way round. */
   wrap?: boolean;
   /** When the list scrolls to keep the focused child in view. Default `auto`. */
@@ -1053,6 +1066,15 @@ export interface HostAdapter {
    * (`focusFallback`) takes every node as shown.
    */
   isHidden?(node: HostNode): boolean;
+  /**
+   * The {@link Overlay} `node` lies in, or null for the app's own nodes. The `overlay` extension adds it: a
+   * dialog that keeps the focus (`holdFocus`) tells by it what a page behind it took from what is drawn over it.
+   */
+  layerOf?(node: HostNode): HostNode | null;
+  /** The arrows go by what is drawn (the `arrows` extension): a component whose arrows are only that leaves them to it. */
+  drawnArrows?: boolean;
+  /** Whether the arrows pass `node` by: a focusable with `skipFocus`, or one that shows nothing of the focus (the `arrows` extension). Focus that lost its place goes to another. */
+  passedBy?(node: HostNode): boolean;
   /**
    * Whether the focus look shows now: `false` while the pointer (a mouse, a finger, a pointer remote)
    * is in use, `true` again at the next key. Reactive. The adapter hides the `$focus` style itself;

@@ -63,7 +63,7 @@ Chữ là thứ được đọc (kèm ", link") và là thứ "Copy link text" s
 </Box>;
 ```
 
-Link không có padding: hộp của nó là hộp của chữ, nên chữ cái đầu của nó nằm đúng chỗ chữ cái đầu của dòng phía trên, và một link trong một hàng chữ giữ nhịp của hàng đó. Nền hover (và nền khi ngón tay nhấn) là một hộp rộng hơn chữ `linkBleed(theme)` (`spacing.xs`) mỗi bên, nằm sau chữ, và vòng focus vẽ bên ngoài hộp đó, cách `focus.ringOffset`. Cả hai chườm ra ngoài chữ và không dời gì.
+Link không có padding: hộp của nó là hộp của chữ, nên chữ cái đầu của nó nằm đúng chỗ chữ cái đầu của dòng phía trên, và một link trong một hàng chữ giữ nhịp của hàng đó. Nền hover (và nền khi ngón tay nhấn) là một hộp rộng hơn chữ `linkBleed(theme)` (`spacing.xs`) mỗi bên, nằm sau chữ, và vòng focus vẽ bên ngoài hộp đó, sát nó. Cả hai chườm ra ngoài chữ và không dời gì.
 
 Một phần tử cha có cắt (một hộp cuộn, một thẻ) sẽ cắt phần chườm qua cạnh của nó. Khi link bắt đầu ở cạnh của một phần tử cha có cắt, đặt nó vào trong `linkReach(theme)` (phần chườm, khoảng cách và độ dày của vòng), hoặc chừa cho phần tử cha chừng ấy chỗ, để vòng hiện trọn. Các link đứng cạnh nhau trong một hàng cách nhau ít nhất `2 * linkBleed(theme)`, để nền của chúng không chạm nhau.
 
@@ -135,7 +135,7 @@ Mọi prop của [Link base](/base/link#props) trừ `children`, cộng thêm:
 | Trạng thái | Dáng |
 | --- | --- |
 | bình thường | Chữ và đường gạch bằng `colors.foreground`, không có nền. Hộp của link là hộp của chữ. |
-| `$focus` | Vòng `focus.ringWidth` màu `colors.ring`, cách `focus.ringOffset` bên ngoài hộp sau chữ (rộng hơn chữ `linkBleed` mỗi bên), góc bo `radius.sm`. Không phóng to: không có gì xung quanh bị dời. |
+| `$focus` | Vòng `focus.ringWidth` màu `colors.ring`, bên ngoài hộp sau chữ, sát nó (rộng hơn chữ `linkBleed` mỗi bên), góc bo `radius.sm`. Không phóng to: không có gì xung quanh bị dời. |
 | `$hover` | Giao diện hover dùng chung trên hộp sau chữ: không có nền, nên là một lớp `colors.foreground` mờ chườm ra ngoài chữ `linkBleed` mỗi bên, không bao giờ là vòng (với `focus.hover: hoverOutline`, vòng hover quanh hộp đó). |
 | `$disabled` | Độ mờ 40%. |
 

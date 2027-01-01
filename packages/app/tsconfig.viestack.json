@@ -1,5 +1,5 @@
 {
-  // src/viestack.ts on its own: see tsconfig.json.
+  // src/viestack.ts and src/focus-test.ts with its test (on the same adapter) on their own: see tsconfig.json.
   "extends": "../../tsconfig.source.json",
-  "files": ["src/viestack.ts"]
+  "files": ["src/viestack.ts", "src/focus-test.ts", "src/focus-test.test.tsx"]
 }

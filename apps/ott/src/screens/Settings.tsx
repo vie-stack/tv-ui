@@ -3,7 +3,7 @@ import { appRoot, back, paths, push } from "../router";
 import { audio, autoplay, profile, quality, setAudio, setAutoplay, setQuality, setShowScrollBars, setSubtitles, showScrollBars, subtitles } from "../state";
 import { Shell } from "./Shell";
 import { hasScrollBars } from "@tv-ui/app/scroll-bars";
-import { inset } from "../layout";
+import { inset, stage } from "../layout";
 
 export function Settings() {
   return (
@@ -11,7 +11,7 @@ export function Settings() {
       <SettingsList
         x={inset}
         autofocus
-        width={1200}
+        width={Math.min(1200, stage.width - 2 * inset)}
         onBack={back}
         items={[
           { kind: "toggle", id: "autoplay", label: "Autoplay next episode", value: autoplay(), onChange: setAutoplay },

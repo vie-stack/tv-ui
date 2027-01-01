@@ -78,6 +78,10 @@
       "types": "./dist/touch.d.ts",
       "import": "./dist/touch.js"
     },
+    "./arrows": {
+      "types": "./dist/arrows.d.ts",
+      "import": "./dist/arrows.js"
+    },
     "./focus-entry": {
       "types": "./dist/focus-entry.d.ts",
       "import": "./dist/focus-entry.js"

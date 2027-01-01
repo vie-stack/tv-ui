@@ -407,6 +407,7 @@ function control(step: -1 | 1, name: string) {
     return (
       <Focusable
         label={name}
+        skipFocus
         {...props}
         disabled={props.disabled || !c.canStep(step)}
         onPress={() => c.step(step)}
@@ -458,6 +459,7 @@ export function CarouselPagination(props: CarouselPaginationProps) {
           width={props.markerSize?.(index, c.selected() === index).width}
           height={props.markerSize?.(index, c.selected() === index).height}
           label={props.markerLabel?.(index) ?? `Item ${index + 1}`}
+          skipFocus
           onPress={() => c.select(index)}
           onKeyDown={(e) => {
             if (!e.key.startsWith("Arrow")) return false;

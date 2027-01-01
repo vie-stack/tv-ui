@@ -26,6 +26,26 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
 - Move focus from code with `useFocus()` (call it during setup, keep the function, pass it a node
   from `ref`). Check `useHasFocusable()` before focusing a node that may hold no focusable.
 
+## The rules, and the test that checks them
+
+Every app follows the nine rules of the docs page `focus-rules.md` with nothing of its own. Read it before a change to
+focus, and run the walks after one: `pnpm vitest run website/src/previews/focus- apps/ott/test` (short), `pnpm walks`
+(long). A fault names the page, the rule, the last keys and the seed; mend the cause in the kit (or the preview), and
+add an exception with a reason only for a page that means it. An app tests its own pages with `testFocus` from
+`@tv-ui/app/focus-test` (dev only).
+
+- With the adapter's `arrows` extension (both starts turn it on) an arrow goes by drawn places: in line first, else
+  the nearest further that way, also in another list, column or scroll area; the opposite one comes back; a page
+  stands at its very ends; text is read by steps. `arrowKeys` in `packages/base/src/host/arrows.ts`. An `onKeyDown`
+  that returns `true` keeps the key from it: return `false` for what you do not use. Never write arrow handling to
+  cross from one part of a screen to another.
+- A list whose `selected` you set (tabs, a menu) is entered at that child, with `enter="place"` by place; any other
+  list by place. `skipFocus` on what only the pointer uses; a focusable with no look for the focus is passed by too.
+  A box that clips is as wide as its widest row and the ring around it: the focus test tells a ring cut at its sides.
+- A component that moves focus by its own geometry checks `host.drawnArrows` and lets the arrows go.
+- An open layer keeps the focus while it is on top (`holdFocus`, `packages/base/src/host/hold-focus.ts`): an app
+  never writes a guard for a page that takes the focus behind a dialog.
+
 ## Moving focus: lists, never by hand
 
 - The arrows move focus between the children of a `List` (`HostList` in base, `List` in the kits).
@@ -120,7 +140,8 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   and focuses that key's node with `useFocus()`. Nothing is remembered per row. At an edge it returns
   `false`, so the arrow bubbles out as it does from a list. When its items are replaced (a new
   layout), the item under the old one's center, or else the nearest (`keyboardNearest`), takes focus through
-  `autofocus`, read as it mounts. See `packages/base/src/keyboard/Keyboard.tsx`.
+  `autofocus`, read as it mounts. With `host.drawnArrows` it leaves all this to the `arrows` extension (but `wrap`).
+  See `packages/base/src/keyboard/Keyboard.tsx`.
 - To know whether focus is anywhere in a group of parts (for a highlight that stays on while focus
   moves between them), use `createFocusWithin()` from `packages/base/src/navigation/index.ts`.
 
@@ -179,7 +200,7 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
     `focusFallback(host, focusPath(host, opener))` (`packages/base/src/host/focus-fallback.ts`): in the
     nearest node above the opener that is still on the stage and shown, the child that now stands where
     the opener's branch stood (`focusPath` keeps each place), then the one before, the one after, and so
-    on, its first shown focusable (a list's remembered child first), up to the screen's first. `stillShown` walks `parentNode` checking
+    on, what is drawn in it nearest to where the opener was, up to the screen's first. `stillShown` walks `parentNode` checking
     each node is among its parent's `childNodes` and none `isHidden` (the host contract's optional
     `isHidden`, from each adapter's `focusScope`). `Menu` does the same. A layer that opened in the same
     update keeps the focus it takes. Every adapter's `parentNode` leads from an overlay to the root the app
@@ -193,7 +214,8 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
   focus changes, before a screen opened by the same press takes the button off the stage); when
   `activeNode()` turns null and stays so for `FOCUS_GRACE` (250 ms), or a key comes while nothing has
   the focus (a window capture listener, before the adapter's: under adapter-solidtv a node taken off the
-  stage reads as null only when asked), the focus goes to `focusFallback` of that path. That key does
+  stage reads as null only when asked), the focus goes to `focusFallback` of that path. The same when what has it is disabled or hidden at two looks in a
+  row (`FOCUS_LOOK`, 300 ms). That key does
   nothing more only when it is an arrow or OK (`LANDING_KEYS`) with no Ctrl, Cmd or Alt; every other key
   (Back, a letter, Space, a shortcut such as Ctrl+E or Alt+Left) goes on to the app: never swallow an app's
   shortcut to land the focus. A screen that gives the focus within the grace wins. Under adapter-solidtv a
@@ -257,7 +279,7 @@ The host contract is in `packages/base/src/host/types.ts`. Read the JSDoc of `Fo
 
 In the styled kit, the focus ring is outer by default: `border: focusRing(theme)` (from
 `@tv-ui/core`, base value `noRing(theme)`), a `theme.focus.ringWidth` ring in `theme.colors.ring`
-drawn outside the control, `theme.focus.ringOffset` (3) from its edge, plus `scale: theme.focus.scale`,
+drawn outside the control, against its edge (`theme.focus.ringOffset` away when a theme sets one; 0 by default), plus `scale: theme.focus.scale`,
 on the `$focus` state of the style sheet, animated with `theme.motion`. Controls that are not
 button-like show it. Pictures (a card's artwork, a poster, a thumbnail, an avatar, a focus mask over
 them) draw `imageRing(theme)` instead (base `noImageRing(theme)`): the same ring around the
@@ -350,7 +372,7 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   `frame`, never a `FocusMask` inside the clip box.
   Needs the adapter's `fixedFocus` extension (`@tv-ui/adapter-<name>/fixed-focus`, which applies
   `reveal`); specs in `test/features.tsx` (`fixedFocus:`, `scrollPastEnd:`).
-- Room around the focused row is opt-in: a List's `scrollMargin` (a number, or `{ start, end }`;
+- Room around the focused row (a default of both starts): a List's `scrollMargin` (a number, or `{ start, end }`;
   `ScrollMargin` and the math, `keepInMargin`, in `packages/core/src/scroll-margin.ts`) keeps the
   focused child `end` pixels before the view's end when the focus moves down (a peek of the next row)
   and `start` after its start when it moves up. It runs on top of `scroll`: the list first rests as
@@ -556,9 +578,9 @@ focus restores it. When the platform asks for reduced motion, check `useReducedM
   stays where it was: the innermost list that can still move along the wheel's axis takes the
   gesture (Shift or a sideways swipe scrolls a rail), among the lists of the topmost layer under the
   pointer only (an open dialog's, never the screen behind it; nothing over its scrim). A dialog's or a
-  sheet's scrolling body (`ScrollBody`, the styled `bodyHeight`) is such a list: the wheel, its bar
+  sheet's scrolling body (base `ScrollBody`) is such a list: the wheel, its bar
   (the app's default), a drag and a swipe scroll it, and the keys step it; so is the body a styled
-  dialog, alert dialog or sheet fits to the stage without `bodyHeight` (`FitBody`): its controls keep
+  dialog, alert dialog or sheet fits to the stage, or to its `bodyHeight` (`FitBody`): its controls keep
   their own Up and Down and the focused one is scrolled into view, text alone is one stop the keys step,
   and a List in it as long as its rows never scrolls itself (give such a List no height). The next arrow goes on from the focused item
   as if it showed, in one press (Down to the row below, Right to the neighbour), and the reveal

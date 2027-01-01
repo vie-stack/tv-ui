@@ -137,8 +137,10 @@ export function ContentRail<T extends CardItem = CardItem>(props: ContentRailPro
       </For>
     </List>
   );
-  const rail = (x: number | undefined, y: number | undefined) => (
-    <Box direction="column" gap={theme.spacing.xs} x={x} y={y} width={props.width} height={titleHeight() + rowHeight()}>
+  // Its place is read where it is drawn: read as the rail is made, one from the theme (`x={theme.spacing.xl}`) made every
+  // card again on a theme switch.
+  const rail = (own: boolean) => (
+    <Box direction="column" gap={theme.spacing.xs} x={own ? props.x : 0} y={own ? props.y : 0} width={props.width} height={titleHeight() + rowHeight()}>
       <Show when={props.title}>
         <Text {...textOf(theme, "md", undefined, "heading")}>{props.title}</Text>
       </Show>
@@ -162,10 +164,10 @@ export function ContentRail<T extends CardItem = CardItem>(props: ContentRailPro
   );
   // With a scroll bar, a box holds the rail and the bar, which sits under the cards.
   return (
-    <Show when={bar()} fallback={rail(props.x, props.y)}>
+    <Show when={bar()} fallback={rail(true)}>
       {(feature) => (
         <Box x={props.x} y={props.y} width={props.width} height={titleHeight() + rowHeight()}>
-          {rail(0, 0)}
+          {rail(false)}
           {feature()({
             target: row,
             orientation: "horizontal",

@@ -151,7 +151,7 @@ function Item(props: { children: string }) {
 
 Phần thân của sheet giống của dialog: không bao giờ tràn ra ngoài màn hình. Phần thân lấy chỗ mà stage còn lại, trừ lề, padding, phần đầu và phần chân; nội dung cao hơn chỗ đó cuộn bên trong phần thân, còn tiêu đề, nút × và các nút bấm đứng yên, như modal của một trang web. Khi cuộn, nội dung chạy qua khoảng cách tới phần đầu và qua padding tới mép dưới của panel (hoặc tới phần chân), và khi cuộn hết, bằng phím, con lăn, kéo hay vuốt đều như nhau, thì chỉ cách mép đúng bằng padding. Bạn không phải đặt gì. Khi phần thân có control (các dòng cài đặt, một danh sách lựa chọn), **Up** và **Down** giữ thứ tự của chúng và phần thân cuộn để control đang focus hiện ra trọn vẹn, cả vòng focus. Khi chỉ có văn bản, phần thân là một điểm dừng focus mà **Down** và **Up** cuộn từng bước, rồi chuyển xuống phần chân. Con lăn và trackpad cuộn nó theo từng pixel, chuột hay ngón tay kéo được nó và nó trôi tiếp, và thanh cuộn nằm trong padding bên phải của panel, không bao giờ đè lên nội dung (trên TV là một thanh mảnh ở đó). Một List trong phần thân được phần thân cuộn: đừng đặt chiều cao riêng cho nó.
 
-Với `bodyHeight`, phần thân cuộn bằng **Up** và **Down**, con lăn và thao tác kéo:
+Với `bodyHeight`, phần thân luôn cao như vậy và cuộn phần dài hơn theo cùng cách, ở đây là văn bản cuộn bằng **Up** và **Down**, con lăn và thao tác kéo:
 
 <tv-preview name="component/sheet/help"></tv-preview>
 
@@ -296,7 +296,7 @@ Mọi prop của [Sheet base](/base/sheet#props) đều được nhận (`side`,
 | `footerAlign` | `"start" \| "center" \| "end"` | `"end"` | Vị trí các nút của phần chân. |
 | `closeButton` | `boolean` | `true` | Một nút × ở phần đầu. |
 | `closeLabel` | `string` | `"Close"` | Điều nút × đọc lên. |
-| `bodyHeight` | `number` | chỗ stage còn lại | Biến phần thân thành một điểm dừng focus cuộn được có chiều cao này. Không có nó, phần thân vừa với stage và cuộn phần vượt quá. |
+| `bodyHeight` | `number` | chỗ stage còn lại | Chiều cao của phần thân: nội dung dài hơn cuộn trong đó, mỗi control được đưa vào tầm nhìn, chỉ có văn bản thì là một điểm dừng focus. Không có nó, phần thân cao bằng nội dung, nhiều nhất là chỗ stage còn lại. |
 | `bodyLabel` | `string` | `title` | Điều phần thân cuộn đọc lên. |
 | `scrim` | `boolean` | `true` | Làm tối ứng dụng phía sau. |
 | `animated` | `boolean` | `true` | `false`: không trượt. |

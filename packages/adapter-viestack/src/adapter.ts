@@ -367,13 +367,16 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
   }
 
   /**
-   * Whether a list around `list` along its axis scrolls by its owner alone (`scroll="none"`), with no
-   * box between the two that clips (a list in a clip box of its own scrolls itself there).
+   * Whether a list lies around `list` along its axis, with no box between the two that clips (a list in
+   * a clip box of its own scrolls itself there), nor one `length` runs past (a rail longer than the page
+   * it is in, beside a menu), unless that list is its owner's to move (`scroll="none"`).
    */
-  function ownedAlong(list: Node, v: boolean): boolean {
+  function ownedAlong(list: Node, v: boolean, length: number): boolean {
+    let past = false;
     for (let p = list.parent; p && p !== stage.root; p = p.parent) {
       const m = metas.get(p);
-      if (m?.content && m.vertical === v && m.props.scroll === "none") return true;
+      if (m?.content && m.vertical === v) return !past || m.props.scroll === "none";
+      if (sizeOf(p, v) < length - 0.5) past = true;
       if (p._clip) return false;
     }
     return false;
@@ -388,7 +391,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const kids = content.children;
     const first = kids[0];
     const last = kids[kids.length - 1];
-    const start = first ? startOf(first, v) : 0;
+    // A virtual list's items not made yet are room before the first one that is.
+    const start = first ? startOf(first, v) - (m.virtual ? m.virtual.lead() : 0) : 0;
     const length = last ? startOf(last, v) + sizeOf(last, v) + content._padding[v ? 2 : 1] : 0;
     // The part that shows: the list's own box. Only when its children reach past the end that cuts
     // it (its nearest clipping ancestor's, else the stage's) is the view cut there, and it leaves
@@ -402,9 +406,9 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const end = clip ? placeOf(clip, o) + sizeOf(clip, v) : v ? stage.height : stage.width;
     const trail = Math.max(0, clip ? (v ? 0 : origin - end + sizeOf(clip, v)) : origin);
     const own = sizeOf(list, v);
-    // A list as long as its rows inside one that does not follow the focus (`scroll="none"`: a dialog's
-    // fitted body, a scrolling body) along its axis is that list's to scroll: it never cuts itself.
-    const owned = length <= own + 0.5 && ownedAlong(list, v);
+    // A list as long as its rows inside another along its axis (a grid in a page, the rows of a dialog's
+    // body) is that list's to scroll: it never cuts itself.
+    const owned = length <= own + 0.5 && ownedAlong(list, v, length);
     const fits = origin + length <= end + 0.5 || owned;
     const cutAt = end - origin - trail;
     const view = fits ? own : Math.min(own, cutAt);
@@ -413,13 +417,33 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
   }
 
   /**
-   * The part of `child` a list keeps in view for the focus, along the list's axis, in its content's
-   * coordinates: the child's own box, and the focused node inside it with its `reach` (its ring) on
-   * each side, so the whole ring shows.
+   * What `list` shows for the focus in `child`: the child, or where it is longer than the `view` (a grid with more
+   * rows than the stage shows) the row of it that holds the focus.
    */
-  function extentOf(list: Node, m: Meta, child: Node): [number, number] {
+  function aimOf(m: Meta, child: Node, view: number): Node {
     const v = m.vertical;
-    const at = startOf(child, v);
+    let aim = child;
+    while (sizeOf(aim, v) > view && focused && aim !== focused && contains(aim, focused)) {
+      let next: Node = focused;
+      for (let n = focused; n !== aim; n = n.parent!) {
+        const p = kitParent(n);
+        const list = p && metas.get(p);
+        if (p !== aim.parent && list && list.content && list.vertical === v && contains(aim, p)) next = n;
+      }
+      aim = next;
+    }
+    return aim;
+  }
+
+  /**
+   * The part of a list's child kept in view for the focus (`aim`: the child, or its row), along the list's axis, in
+   * its content's coordinates: its own box, and the focused node inside it with its `reach` (its ring) on each side,
+   * so the whole ring shows.
+   */
+  function extentOf(m: Meta, child: Node, aim: Node): [number, number] {
+    const v = m.vertical;
+    const at = startOf(child, v) + (aim === child ? 0 : placeOf(aim, v ? "vertical" : "horizontal") - placeOf(child, v ? "vertical" : "horizontal"));
+    child = aim;
     let lo = at;
     let hi = at + sizeOf(child, v);
     const f = focused;
@@ -442,7 +466,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const g = geometry(list);
     if (g.view <= 0) return null;
     const v = m.vertical;
-    const [lo, hi] = extentOf(list, m, child);
+    const aim = aimOf(m, child, g.view);
+    const [lo, hi] = extentOf(m, child, aim);
     // A list that fits never moves: a ring past its own box (a row of chips as wide as its chips) still
     // shows, up to where the list is cut.
     if (g.length <= g.view + 0.5 && hi <= g.room + 0.5) return 0;
@@ -453,11 +478,12 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
       // The first child rests the list at its start, the last at its end (its end padding after it);
       // a focus ring that would be cut there still shows whole, the list going that much further.
       const most = Math.max(g.max, hi - g.room);
-      if (lo < offset) offset = child === kids[0] ? 0 : lo;
-      else if (hi > offset + g.view) offset = child === kids[kids.length - 1] ? most : hi - g.view;
+      if (lo < offset) offset = child === kids[0] && lo <= at ? 0 : lo;
+      else if (hi > offset + g.view) offset = child === kids[kids.length - 1] && hi >= at + sizeOf(child, v) - 0.5 ? most : hi - g.view;
       return Math.min(Math.max(0, offset), most);
     }
-    offset = at - g.start;
+    // The child's start as long as the focus shows from there, else the focused row's.
+    offset = (aim === child || hi <= at - g.start + g.view ? at : lo) - g.start;
     return mode === "auto" ? Math.min(Math.max(0, offset), g.max) : offset;
   }
 
@@ -466,7 +492,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const m = metas.get(list)!;
     if ((m.props.scroll ?? "auto") === "none") return null;
     const g = geometry(list);
-    const [lo, hi] = extentOf(list, m, child);
+    const [lo, hi] = extentOf(m, child, aimOf(m, child, g.view));
     if (lo >= m.offset - 0.5 && hi <= m.offset + g.view + 0.5) return null;
     const next = offsetFor(list, m, child);
     return next === null || Math.abs(next - m.offset) < 0.5 ? null : next;
@@ -500,7 +526,8 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     if (!current) return false;
     const m = metas.get(current)!;
     let handled = !isDisabled(m) && call(() => m.props.onKeyDown?.(event)) === true;
-    if (!handled && event.key === "Enter" && m.kind === "focusable") {
+    if (!handled && hooks.key?.(event, current)) handled = true;
+    else if (!handled && event.key === "Enter" && m.kind === "focusable") {
       press(current);
       handled = true;
     } else if (!handled) {
@@ -1229,6 +1256,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
           createRenderEffect(() => [start(), stride(), all().length] as const, place);
           return {
             start,
+            lead: () => untrack(start) * untrack(stride),
             count: () => all().length,
             show(index) {
               const s = untrack(start);
@@ -1277,6 +1305,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
       clicking = false;
     },
     focusNode,
+    moveIn: (list, way) => move(list, way),
     entry: (node) => entry(node),
     kitParent,
     canTakeFocus,

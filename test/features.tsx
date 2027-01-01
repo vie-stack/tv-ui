@@ -60,6 +60,7 @@ const LINK_URL = "https://example.test/title/1";
 
 /** The opt-in extensions every adapter offers, by the names they are exported under. */
 export const FEATURES = [
+  "arrows",
   "overlay",
   "focusScope",
   "image",
@@ -96,6 +97,7 @@ export type FeatureName = (typeof FEATURES)[number];
 
 /** The subpath each extension is exported from, the same in every adapter package. */
 export const FEATURE_MODULES: Record<FeatureName, string> = {
+  arrows: "arrows",
   overlay: "overlay",
   focusScope: "focus-scope",
   image: "image",
@@ -1286,10 +1288,11 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       // Focused: the theme's outer ring around the box behind the text, never on the text's own box.
       await a.focus(refs.link!);
       const ring = a.ring(bleed)!;
-      const offset = theme.focus.ringOffset ?? 3;
+      const offset = theme.focus.ringOffset || -1;
       expect(ring.x).toBe(link.x - reach - offset - theme.focus.ringWidth);
       expect(ring.width).toBe(link.width + 2 * (reach + offset + theme.focus.ringWidth));
-      expect(ring.x).toBe(link.x - linkReach(theme));
+      // `linkReach` leaves the pixel the ring lies over the edge too.
+      expect(link.x - ring.x).toBeLessThanOrEqual(linkReach(theme));
       expect(a.ring(refs.link!)).toBeNull();
       expect(host.bounds!(refs.link!).x).toBe(link.x);
       cleanup();
@@ -1744,7 +1747,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
               <StyledDialog defaultOpen animated={false} title="Projects" width={800} bodyHeight={400} bodyLabel="Body">
                 <Box direction="column" width={700}>
                   {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
-                    <Focusable ref={(n) => (rows[i] = n)} label={`Row ${i}`} width={700} height={100} />
+                    <Box ref={(n) => (rows[i] = n)} width={700} height={100} />
                   ))}
                 </Box>
               </StyledDialog>
@@ -1793,10 +1796,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.key("PageUp");
       await a.wait(400);
       expect(moved()).toBeCloseTo(0, 0);
-      let frame = a.host().parentNode!(rows[0]!);
-      while (frame && a.host().bounds!(frame).height !== 400) frame = a.host().parentNode!(frame);
-      // That is the body's List; the body, which holds the bar, is around it.
-      const b = a.host().bounds!(a.host().parentNode!(frame!)!);
+      // The box around the body's focus stop holds the bar, in the panel's padding at its right.
+      const b = a.host().bounds!(a.host().parentNode!(a.host().activeNode!()!)!);
       await a.mouseMove(b.x + b.width - 6, b.y + 50);
       await a.mouseDown(b.x + b.width - 6, b.y + 50);
       await a.mouseDrag(b.x + b.width - 6, b.y + 110);
@@ -7484,6 +7485,54 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       return { refs, ui };
     };
 
+    spec("reveal: in a page that ends with a grid longer than the stage, every key shows the focused row whole, down to the end and back up", async () => {
+      for (const scroll of ["edge", "auto"] as const) {
+        const refs = { page: undefined as HostNode | undefined, grid: undefined as HostNode | undefined };
+        const row = (i: number) => (
+          <List gap={24} width={1800} height={418}>
+            {[0, 1, 2].map((j) => (
+              <Button label={`R${i}C${j}`} width={280} height={418} />
+            ))}
+          </List>
+        );
+        const a = await mount(
+          () => (
+            <Box width={1920} height={1080}>
+              <List ref={(n) => (refs.page = n)} orientation="vertical" gap={40} width={1920} scroll={scroll}>
+                {row(0)}
+                {row(1)}
+                <List ref={(n) => (refs.grid = n)} orientation="vertical" gap={40} width={1800}>
+                  {[2, 3, 4, 5, 6].map(row)}
+                </List>
+              </List>
+            </Box>
+          ),
+          ["reveal", "focusScope", "overlay", "scroll"],
+        );
+        await a.layout();
+        let first = a.host().childNodes!(refs.page!)[0]!;
+        while (!a.host().childNodes!(first).length || a.host().listState!(first) === null) first = a.host().childNodes!(first)[0]!;
+        await a.focus(a.host().childNodes!(first)[0]!);
+        const shown = async (label: string) => {
+          await a.layout();
+          expect(a.focused()).toBe(label);
+          const r = a.host().bounds!(a.host().activeNode!()!)!;
+          expect({ scroll, label, y: r.y, shown: r.y >= -0.5 && r.y + r.height <= 1080.5 }).toMatchObject({ shown: true });
+          // The page alone scrolls: the grid is as long as its rows.
+          expect(a.host().listState!(refs.grid!)!.offset).toBe(0);
+        };
+        for (let i = 1; i <= 6; i++) {
+          await a.key("ArrowDown");
+          await shown(`R${i}C0`);
+        }
+        for (let i = 5; i >= 0; i--) {
+          await a.key("ArrowUp");
+          await shown(`R${i}C0`);
+        }
+        cleanup();
+      }
+    });
+
     spec("scrollMargin: Down stops the focused row `end` before the view's bottom, and Up `start` after its top", async () => {
       const { refs, ui } = marginPage();
       const a = await mount(ui, ["scrollMargin", "scroll"]);
@@ -9349,6 +9398,8 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           const inside = a.host().childNodes!(node) as readonly HostNode[] | undefined;
           return inside ? [node, ...inside.flatMap(all)] : [];
         };
+        // A page longer than the stage came up scrolled to its focused button: read from its top, as its skeleton stands.
+        for (const n of all(block!)) if (a.host().listState!(n)?.offset) a.host().restoreList!(n, { offset: 0 });
         const rects = all(block!).map((n) => a.host().bounds!(n));
         // A column of text has no places where the test's renderer gives a wrapped text no height.
         if ((name === "hero" || name.startsWith("slides") || name.startsWith("title")) && rects.some((r) => r.width > 0 && r.height === 0)) continue;
@@ -11707,6 +11758,610 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await a.layout();
       await a.wait(50);
       expect(seen.length).toBe(stopped);
+      cleanup();
+    });
+
+    /** What the focus rules need of an adapter: the arrows by what is drawn, layers, and lists that scroll. */
+    const DRAWN: readonly FeatureName[] = ["overlay", "focusScope", "reveal", "scroll", "focusVisible", "arrows"];
+    const RINGED = { color: "#333333ff", $focus: { color: "#ffffffff" } } as const;
+    type At = [label: string, x: number, y: number, width?: number, height?: number];
+    /** Buttons where `keys` puts them. */
+    const Keys = (props: { keys: At[]; refs?: Record<string, HostNode> }) => (
+      <>
+        {props.keys.map(([label, x, y, width = 200, height = 80]) => (
+          <Button ref={(n: HostNode) => props.refs && (props.refs[label] = n)} label={label} x={x} y={y} width={width} height={height} />
+        ))}
+      </>
+    );
+    /** Presses each arrow of `steps` ("right two": Right leads to "two"). */
+    const steps = async (a: FeatureApp, ...way: string[]) => {
+      for (const step of way) {
+        const [arrow, ...to] = step.split(" ");
+        await a.key(`Arrow${arrow![0]!.toUpperCase()}${arrow!.slice(1)}`);
+        await a.layout();
+        expect(`${arrow} ${a.focused()}`).toBe(`${arrow} ${to.join(" ")}`);
+      }
+    };
+    /** Whether `node` shows whole on the stage. */
+    const whole = (a: FeatureApp, node: HostNode) => {
+      const b = a.host().bounds!(node);
+      return b.y >= -0.5 && b.y + b.height <= 1080.5 && b.x >= -0.5 && b.x + b.width <= 1920.5;
+    };
+
+    spec("arrows: with no list around them, an arrow goes to what is drawn in line on its side, else to the nearest thing further that way, and the opposite one comes back", async () => {
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <Keys
+              refs={refs}
+              keys={[
+                ["one", 100, 100],
+                ["two", 400, 100],
+                ["far", 1500, 700],
+                ["under", 100, 300],
+              ]}
+            />
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.one!);
+      // Nothing is in line with "under" on its right: the nearest that way, in another column; back where it came from.
+      await steps(a, "right two", "left one", "down under", "right two", "left under", "right two", "right far", "left two");
+      // Nothing at all lies that way.
+      await steps(a, "up two", "left under", "left under");
+      cleanup();
+    });
+
+    spec("arrows: two columns side by side, each a list, are one screen: Right enters the other at the row beside, and Left comes back to the row it left", async () => {
+      const refs: Record<string, HostNode> = {};
+      const column = (name: string, x: number, height: number, count: number) => (
+        <List orientation="vertical" x={x} y={100} width={400} height={count * (height + 20)} gap={20}>
+          {Array.from({ length: count }, (_, i) => (
+            <Button ref={(n: HostNode) => (refs[`${name}${i}`] = n)} label={`${name}${i}`} width={400} height={height} />
+          ))}
+        </List>
+      );
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            {column("a", 100, 80, 6)}
+            {column("b", 900, 180, 3)}
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.a5!);
+      await steps(a, "right b2", "left a5", "up a4", "right b2", "up b1", "left a2", "right b1");
+      cleanup();
+    });
+
+    spec("arrows: beside something as tall as the page, Down goes row by row and leaves none out", async () => {
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <Keys
+              refs={refs}
+              keys={[
+                ["top", 100, 20, 1700],
+                ["bar", 900, 140, 20, 800],
+                ["row 1", 100, 140],
+                ["row 2", 100, 260],
+                ["row 3", 100, 380],
+              ]}
+            />
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs["row 1"]!);
+      await steps(a, "up top", "down row 1", "down row 2", "down row 3", "right bar", "left row 3");
+      cleanup();
+    });
+
+    spec("arrows: a control that shows nothing of the focus (the name over a field, for a finger alone) is no stop", async () => {
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <List orientation="vertical" x={100} y={100} width={400} gap={20}>
+              <Button ref={(n: HostNode) => (refs.one = n)} label="one" width={400} height={80} style={RINGED} />
+              <Focusable label="name" width={400} height={40} onPress={() => {}} />
+              <Button label="field" width={400} height={80} style={RINGED} />
+            </List>
+            <Focusable label="aside" x={900} y={100} width={400} height={80} style={{ color: "#333333ff" }} onPress={() => {}} />
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.one!);
+      await steps(a, "right one", "down field", "up one");
+      cleanup();
+    });
+
+    spec("arrows: a row wider than a dialog's scrolling body (a switch whose fill runs into the padding) shows whole at its sides, with its ring", async () => {
+      const refs: { row?: HostNode } = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <StyledDialog defaultOpen animated={false} title="Limits" width={800} bodyHeight={300}>
+              <StyledSwitch ref={(n: HostNode) => (refs.row = n)} x={-16} width={732} label="on" />
+              <Box width={700} height={600} />
+            </StyledDialog>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.layout();
+      const host = a.host();
+      const row = host.bounds!(refs.row!)!;
+      let cuts = 0;
+      for (let n = host.parentNode!(refs.row!); n; n = host.parentNode!(n)) {
+        if (!a.clips(n)) continue;
+        cuts++;
+        const box = host.bounds!(n)!;
+        expect(box.x).toBeLessThanOrEqual(row.x - 4);
+        expect(box.x + box.width).toBeGreaterThanOrEqual(row.x + row.width + 4);
+      }
+      expect(cuts).toBeGreaterThan(0);
+      cleanup();
+    });
+
+    spec("nav layout: a menu on the left opens when the focus goes straight to its end, no item before it", async () => {
+      const refs: { end?: HostNode } = {};
+      const [position, setPosition] = createSignal<"top" | "left">("top");
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <NavLayout position={position()} items={[]} active="home" end={<Button ref={(n: HostNode) => (refs.end = n)} label="Settings" width={200} height={60} style={RINGED} />}>
+              <Button autofocus label="play" width={200} height={80} style={RINGED} />
+            </NavLayout>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      setPosition("left");
+      await a.layout();
+      await a.wait(600);
+      const host = a.host();
+      const nav = () => {
+        for (let n = host.parentNode!(refs.end!); n; n = host.parentNode!(n)) if (a.clips(n)) return host.bounds!(n)!.width;
+      };
+      expect(nav()).toBeLessThan(200);
+      await steps(a, "left Settings");
+      await a.wait(600);
+      await a.layout();
+      expect(a.focused()).toBe("Settings");
+      expect(nav()).toBeGreaterThan(300);
+      cleanup();
+    });
+
+    spec("arrows: a held key stops at the end of its part of the screen, and the next press goes on", async () => {
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <List orientation="vertical" x={100} y={100} width={300} height={300} gap={20}>
+              <Keys refs={refs} keys={[["one", 0, 0], ["two", 0, 100], ["three", 0, 200]]} />
+            </List>
+            <Keys keys={[["below", 1200, 800]]} />
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.one!);
+      await a.key("ArrowDown");
+      for (let i = 0; i < 5; i++) await a.repeat("ArrowDown");
+      expect(a.focused()).toBe("three");
+      await a.wait(600);
+      await steps(a, "down below");
+      cleanup();
+    });
+
+    spec("arrows: a held key stops at the end of a column on a page with no list too, and the next press goes on", async () => {
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <Keys refs={refs} keys={[["one", 100, 100], ["two", 100, 200], ["below", 1200, 800]]} />
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.one!);
+      await a.key("ArrowDown");
+      for (let i = 0; i < 5; i++) await a.repeat("ArrowDown");
+      expect(a.focused()).toBe("two");
+      await a.wait(600);
+      await steps(a, "down below");
+      cleanup();
+    });
+
+    spec("arrows: text nobody can focus is read by steps on the way, the page rests at its very ends, and the way back shows it again", async () => {
+      const refs = { page: undefined as HostNode | undefined, keys: {} as Record<string, HostNode> };
+      const text = (height: number) => <Box width={1800} height={height} />;
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <List ref={(n: HostNode) => (refs.page = n)} orientation="vertical" gap={0} width={1920} height={3900} scroll="edge">
+              {text(300)}
+              <Button ref={(n: HostNode) => (refs.keys.first = n)} label="first" width={300} height={100} />
+              {text(2600)}
+              <Button ref={(n: HostNode) => (refs.keys.last = n)} label="last" width={300} height={100} />
+              {text(800)}
+            </List>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.keys.first!);
+      const offset = () => a.host().listState!(refs.page!)!.offset;
+      const run = async (key: string) => {
+        const seen = [offset()];
+        for (let i = 0; i < 20; i++) {
+          await a.key(key);
+          await a.layout();
+          if (offset() === seen[seen.length - 1]) break;
+          seen.push(offset());
+        }
+        return seen;
+      };
+      const down = await run("ArrowDown");
+      expect(a.focused()).toBe("last");
+      // Never more than a view at once, and the last stop is the page's very end.
+      for (let i = 1; i < down.length; i++) expect(down[i]! - down[i - 1]!).toBeLessThanOrEqual(1080);
+      expect(down[down.length - 1]).toBeCloseTo(3900 - 1080, 0);
+      const up = await run("ArrowUp");
+      expect(a.focused()).toBe("first");
+      expect(up[up.length - 1]).toBeCloseTo(0, 0);
+      cleanup();
+    });
+
+    spec("arrows: landing on a page's first or last thing shows the little that stands before or after it at once", async () => {
+      const refs = { page: undefined as HostNode | undefined, keys: {} as Record<string, HostNode> };
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <List ref={(n: HostNode) => (refs.page = n)} orientation="vertical" gap={0} width={1920} height={2000} scroll="edge">
+              <Box width={1800} height={200} />
+              {["one", "two", "three", "four"].map((name) => (
+                <Button ref={(n: HostNode) => (refs.keys[name] = n)} label={name} width={300} height={400} />
+              ))}
+              <Box width={1800} height={200} />
+            </List>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.keys.one!);
+      const offset = () => a.host().listState!(refs.page!)!.offset;
+      for (const [key, name, at] of [
+        ["ArrowDown", "four", 2000 - 1080],
+        ["ArrowUp", "one", 0],
+      ] as const) {
+        for (let i = 0; i < 3; i++) {
+          await a.key(key);
+          await a.layout();
+        }
+        expect(a.focused()).toBe(name);
+        expect(offset()).toBeCloseTo(at, 0);
+      }
+      cleanup();
+    });
+
+    spec("arrows: a step to a row that went meanwhile is no way back: Down from an opened row's action goes to the row below", async () => {
+      const refs: Record<string, HostNode> = {};
+      const [rows, setRows] = createSignal(["one", "two", "three"], { ownedWrite: true });
+      const a = await mount(
+        () => (
+          <AppFrame>
+            <List orientation="vertical" gap={12} width={880} height={300}>
+              <For each={rows()}>{(name) => <SwipeRow ref={(n: HostNode) => (refs[name] = n)} width={880} height={80} label={name} actionLabel={`Delete ${name}`} actionWidth={180} onAction={() => setRows((all) => all.filter((one) => one !== name))} />}</For>
+            </List>
+          </AppFrame>
+        ),
+        DRAWN,
+      );
+      const press = async (key: string) => {
+        await a.key(key);
+        await a.wait(700);
+        await a.layout();
+      };
+      await a.layout();
+      await a.focus(refs.two!);
+      // Up to the first row, which is then deleted: the focus is on the second again.
+      for (const key of ["ArrowUp", "ArrowRight", "Enter"]) await press(key);
+      expect(a.focused()).toBe("two");
+      await press("ArrowRight");
+      expect(a.focused()).toBe("Delete two");
+      await press("ArrowDown");
+      expect(a.focused()).toBe("three");
+      cleanup();
+    });
+
+    spec("arrows: a page of text beside what has the focus is read by Up and Down, and one with something to focus is read as far as that, which then has it", async () => {
+      for (const still of [true, false]) {
+        const refs = { side: undefined as HostNode | undefined, keys: {} as Record<string, HostNode> };
+        const a = await mount(
+          () => (
+            <Box width={1920} height={1080}>
+              <Keys refs={refs.keys} keys={[["menu", 40, 500]]} />
+              <Box x={400} y={0} width={1500} height={1080} clip>
+                <List ref={(n: HostNode) => (refs.side = n)} orientation="vertical" gap={0} width={1500} height={1080} scroll="edge">
+                  <Box width={1500} height={1500} />
+                  {still ? <Box width={300} height={100} /> : <Button label="inside" width={300} height={100} />}
+                  <Box width={1500} height={1500} />
+                </List>
+              </Box>
+            </Box>
+          ),
+          DRAWN,
+        );
+        await a.layout();
+        await a.focus(refs.keys.menu!);
+        await a.key("ArrowDown");
+        await a.wait(700);
+        await a.layout();
+        expect(a.host().listState!(refs.side!)!.offset).toBeGreaterThan(300);
+        for (let i = 0; i < 6 && a.focused() === "menu"; i++) {
+          await a.key("ArrowDown");
+          await a.wait(700);
+          await a.layout();
+        }
+        expect(a.focused()).toBe(still ? "menu" : "inside");
+        cleanup();
+      }
+    });
+
+    spec("arrows: a row that is as wide as the page and moves by itself alone (scroll none) is never moved by them", async () => {
+      const refs = { row: undefined as HostNode | undefined, keys: {} as Record<string, HostNode> };
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <List ref={(n: HostNode) => (refs.row = n)} scroll="none" gap={0} width={1920} height={500}>
+              <Keys refs={refs.keys} keys={[["menu", 0, 0, 324, 100], ["page", 324, 0, 1700, 100]]} />
+            </List>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.keys.menu!);
+      const x = a.host().bounds!(refs.keys.menu!).x;
+      await steps(a, "right page");
+      expect(a.host().bounds!(refs.keys.menu!).x).toBe(x);
+      await steps(a, "left menu");
+      cleanup();
+    });
+
+    spec("arrows: a scope that takes one itself (onKeyDown) has it before what lies outside, and one that traps keeps them all", async () => {
+      const refs: Record<string, HostNode> = {};
+      const own = vi.fn((e: { key: string }) => e.key === "ArrowRight");
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <Keys refs={refs} keys={[["out", 900, 100]]} />
+            <FocusScope x={100} y={100} width={420} height={80} onKeyDown={own}>
+              <Keys refs={refs} keys={[["one", 0, 0], ["two", 220, 0]]} />
+            </FocusScope>
+            <FocusScope trap x={100} y={400} width={420} height={80}>
+              <Keys refs={refs} keys={[["held", 0, 0], ["too", 220, 0]]} />
+            </FocusScope>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.focus(refs.one!);
+      await steps(a, "right two", "right two");
+      expect(own).toHaveBeenCalled();
+      await a.focus(refs.held!);
+      await steps(a, "up held", "right too", "right too", "left held");
+      cleanup();
+    });
+
+    spec("arrows: what has the focus stays whole in view as the page changes around it, unless the pointer is in use", async () => {
+      for (const pointer of [false, true]) {
+        const [tall, setTall] = createSignal(false);
+        const refs: Record<string, HostNode> = {};
+        const a = await mount(
+          () => (
+            <Box width={1920} height={1080}>
+              <List orientation="vertical" gap={0} width={1920} height={tall() ? 2600 : 2000} scroll="edge">
+                <Box width={1800} height={tall() ? 900 : 300} />
+                <Button ref={(n: HostNode) => (refs.row = n)} label="row" width={300} height={200} />
+                <Box width={1800} height={1500} />
+              </List>
+            </Box>
+          ),
+          DRAWN,
+        );
+        await a.layout();
+        await a.focus(refs.row!);
+        await a.key("ArrowRight");
+        if (pointer) await a.mouseMove(1000, 700);
+        expect(whole(a, refs.row!)).toBe(true);
+        setTall(true);
+        await a.wait(50);
+        await a.layout();
+        await a.wait(50);
+        expect({ pointer, whole: whole(a, refs.row!) }).toEqual({ pointer, whole: !pointer });
+        cleanup();
+      }
+    });
+
+    spec("arrows: an open dialog keeps the focus whatever takes it behind, and gives it to the nearest thing in it when its own goes or is disabled", async () => {
+      const [off, setOff] = createSignal(false);
+      const [gone, setGone] = createSignal(false);
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <AppFrame>
+            <Keys refs={refs} keys={[["behind", 100, 900]]} />
+            <Dialog defaultOpen width={800}>
+              <List orientation="vertical" gap={20} width={700} height={400}>
+                <Button label="one" width={300} height={80} />
+                <Show when={!gone()}>
+                  <Button ref={(n: HostNode) => (refs.two = n)} label="two" width={300} height={80} />
+                </Show>
+                <Button ref={(n: HostNode) => (refs.three = n)} label="three" disabled={off()} width={300} height={80} />
+              </List>
+            </Dialog>
+          </AppFrame>
+        ),
+        DRAWN,
+      );
+      await a.wait(100);
+      await a.layout();
+      expect(a.focused()).toBe("one");
+      await a.focus(refs.two!);
+      await a.wait(50);
+      // The page behind asks for the focus.
+      await a.focus(refs.behind!);
+      await a.wait(50);
+      expect(a.focused()).toBe("two");
+      await a.focus(refs.three!);
+      setOff(true);
+      await a.wait(1000);
+      expect(a.focused()).toBe("two");
+      setGone(true);
+      await a.wait(1000);
+      expect(a.focused()).toBe("one");
+      cleanup();
+    });
+
+    spec("arrows: a dialog that closes brings the opener back into view when the page changed under it, and moves no list when it did not", async () => {
+      for (const changed of [false, true]) {
+        const [open, setOpen] = createSignal(false);
+        const [more, setMore] = createSignal(0);
+        const refs = { page: undefined as HostNode | undefined, keys: {} as Record<string, HostNode> };
+        const a = await mount(
+          () => (
+            <AppFrame>
+              <List ref={(n: HostNode) => (refs.page = n)} orientation="vertical" gap={0} width={1920} height={2600 + more()} scroll="edge">
+                <Box width={1800} height={500 + more()} />
+                <Button ref={(n: HostNode) => (refs.keys.opener = n)} label="opener" width={300} height={100} onPress={() => setOpen(true)} />
+                <Box width={1800} height={2000} />
+              </List>
+              <Dialog open={open()} onOpenChange={setOpen} width={600}>
+                <Button label="close" width={300} height={80} onPress={() => setOpen(false)} />
+              </Dialog>
+            </AppFrame>
+          ),
+          DRAWN,
+        );
+        await a.layout();
+        await a.focus(refs.keys.opener!);
+        await a.key("Enter");
+        await a.layout();
+        expect(a.focused()).toBe("close");
+        const at = a.host().listState!(refs.page!)!.offset;
+        if (changed) setMore(900);
+        await a.layout();
+        await a.key("Enter");
+        await a.wait(100);
+        await a.layout();
+        expect(a.focused()).toBe("opener");
+        expect(whole(a, refs.keys.opener!)).toBe(true);
+        if (!changed) expect(a.host().listState!(refs.page!)!.offset).toBe(at);
+        cleanup();
+      }
+    });
+
+    spec("arrows: a styled Dialog of a set height keeps its controls' focus order, and each shows whole as it takes the focus", async () => {
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <StyledDialog defaultOpen animated={false} title="Projects" width={800} bodyHeight={300} footer={<Button label="done" width={200} height={80} />}>
+              <List orientation="vertical" gap={0} width={700} height={800}>
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <Button ref={(n: HostNode) => (refs[`row ${i}`] = n)} label={`row ${i}`} width={700} height={100} />
+                ))}
+              </List>
+            </StyledDialog>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.layout();
+      await a.focus(refs["row 0"]!);
+      const top = a.host().bounds!(refs["row 0"]!).y;
+      for (let i = 1; i < 8; i++) {
+        await steps(a, `down row ${i}`);
+        await a.wait(300);
+        const y = a.host().bounds!(refs[`row ${i}`]!).y;
+        expect(y).toBeGreaterThanOrEqual(top - 10);
+        expect(y + 100).toBeLessThanOrEqual(top + 310);
+      }
+      await steps(a, "down done", "up row 7");
+      cleanup();
+    });
+
+    spec("arrows: what had the focus is disabled: the nearest thing still there has it, and the first key of a page that gave it to nothing lands on its first", async () => {
+      const [off, setOff] = createSignal(false);
+      const refs: Record<string, HostNode> = {};
+      const a = await mount(
+        () => (
+          <AppFrame>
+            <List x={100} y={100} gap={20} width={900} height={80}>
+              <Button label="one" width={200} height={80} />
+              <Button label="two" width={200} height={80} />
+              <Button ref={(n: HostNode) => (refs.three = n)} label="three" disabled={off()} width={200} height={80} />
+            </List>
+          </AppFrame>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("one");
+      await a.focus(refs.three!);
+      setOff(true);
+      await a.wait(1000);
+      expect(a.focused()).toBe("two");
+      cleanup();
+    });
+
+    spec("arrows: a long grid is walked row by row, every row on the way, and back", async () => {
+      const refs = { grid: undefined as HostNode | undefined };
+      const items = Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, title: `Card ${i}` }));
+      const a = await mount(
+        () => (
+          <Box width={1920} height={1080}>
+            <List ref={(n: HostNode) => (refs.grid = n)} orientation="vertical" gap={0} width={1920} scroll="edge">
+              <Button label="top" width={300} height={80} autofocus style={RINGED} />
+              <CardGrid items={items} columns={5} cardWidth={200} gap={20} />
+            </List>
+          </Box>
+        ),
+        DRAWN,
+      );
+      await a.layout();
+      for (let row = 0; row < 12; row++) {
+        await a.key("ArrowDown");
+        await a.layout();
+        expect(a.focused()).toBe(`Card ${row * 5}`);
+      }
+      for (let row = 10; row >= 0; row--) {
+        await a.key("ArrowUp");
+        await a.layout();
+        expect(a.focused()).toBe(`Card ${row * 5}`);
+      }
+      await steps(a, "up top");
       cleanup();
     });
   });

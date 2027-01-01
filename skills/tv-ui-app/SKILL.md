@@ -306,6 +306,8 @@ by default (owner rule 2):
   `liveViewport`, never while text is typed; screens then read `useViewport().height`. On a desktop a
   new size, zoom or pixel ratio (the window moved to another screen, told by a `resolution` media
   query that stops matching) starts it again, so the canvas is drawn sharp for it.
+- **The arrows** go by what is drawn (the start's `arrows`; docs `focus-rules.md`): an app writes none of its own, and
+  walks its pages with `testFocus` (`apps/ott/test`).
 - **Back to the remote**: the start adds `nearestVisible` (`@tv-ui/adapter-solidtv/focus-entry`,
   after `scroll`): after the mouse or a finger scrolled a rail, a key that enters that rail lands on
   the card that shows nearest the focus instead of scrolling back to the remembered one, and an

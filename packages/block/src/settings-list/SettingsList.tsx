@@ -98,8 +98,9 @@ export function SettingsList(props: SettingsListProps) {
     setList(node);
     if (typeof props.ref === "function") (props.ref as (node: HostNode) => void)(node);
   };
-  const rows = (x: number | undefined, y: number | undefined) => (
-    <List gap={theme.spacing.xs} scroll="auto" width={width()} {...rest} x={x} y={y} ref={ref} orientation="vertical">
+  // Its place is read where it is drawn: one from the theme (`x={theme.spacing.xl}`) then moves it and makes nothing again.
+  const rows = (own: boolean) => (
+    <List gap={theme.spacing.xs} scroll="auto" width={width()} {...rest} x={own ? props.x : 0} y={own ? props.y : 0} ref={ref} orientation="vertical">
       {/* Keyed by id: new item objects with the same ids (labels in another language) keep their rows and the focus. */}
       <For each={props.items} keyed={(item) => item.id}>
         {(entry) => {
@@ -174,10 +175,10 @@ export function SettingsList(props: SettingsListProps) {
   );
   // With a scroll bar, a box of the list's size holds the list and the bar, over the list's right edge.
   return (
-    <Show when={bar()} fallback={rows(props.x, props.y)}>
+    <Show when={bar()} fallback={rows(true)}>
       {(feature) => (
         <Box x={props.x} y={props.y} width={width()} height={height()}>
-          {rows(0, 0)}
+          {rows(false)}
           {feature()({
             target: list,
             orientation: "vertical",

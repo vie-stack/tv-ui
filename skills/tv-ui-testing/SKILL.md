@@ -262,6 +262,18 @@ probes if they cannot read the new thing yet. Do not test one adapter's internal
 rules of overlays belong there too: a Menu closed by a press outside takes focus off its items, and
 a Dialog, Sheet or Popover opened with `defaultOpen` gives focus to its trigger when it closes.
 
+## Focus walks
+
+`testFocus` (`@tv-ui/app/focus-test`, docs `focus-rules.md#the-test`) opens pages on
+`@tv-ui/adapter-viestack/headless`, a stage that draws nothing, with the starts' extensions, and checks the nine focus
+rules on every arrow of every control and on random walks from a seed. In this repository: every preview
+(`website/src/previews/focus-{base,component,block}.test.ts` over `walk.ts`, which holds the exceptions, each with its
+reason; a new preview is walked by itself), the kit's parts on one page (`packages/app/src/focus-test.test.tsx`) and
+the OTT app (`apps/ott/test`). `pnpm test` walks them short, `pnpm walks` long in both themes. Vitest's fake clock runs
+a walk (`wait: (ms) => vi.advanceTimersByTimeAsync(ms)`; fake `setInterval` too: the looks for a disabled focus run on
+it). One app, one window per test file. Keep `--silent` on long walks. A mended fault gets a spec in
+`test/features.tsx` (`arrows:`), which runs on both adapters: the walk itself runs on one.
+
 ## Live textures, live resize and motion per frame
 
 `test/live.tsx` holds `runLive(name, probe)`, run by each browser adapter's `test/live.test.ts` on its
