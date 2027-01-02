@@ -5084,6 +5084,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       const url = new URL(page.start ?? "/", "http://tv.test/");
       const stack: { state: unknown; href: string }[] = [{ state: null, href: url.href }];
       let at = 0;
+      let left = 0;
       const browser = {
         get state() {
           return stack[at]!.state;
@@ -5102,11 +5103,15 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
           stack[at] = { state, href: url.href };
         },
         go(n: number) {
-          const next = Math.max(0, Math.min(stack.length - 1, at + n));
-          if (next === at) return;
-          at = next;
-          url.href = stack[at]!.href;
-          setTimeout(() => (window as unknown as EventTarget).dispatchEvent(Object.assign(new Event("popstate"), { state: stack[at]!.state })), 0);
+          // As a browser: the step is taken later, with its popstate; past the last entry it does nothing, and before the app's first it leaves the page.
+          setTimeout(() => {
+            const next = at + n;
+            if (next < 0) left++;
+            if (next < 0 || next >= stack.length || !n) return;
+            at = next;
+            url.href = stack[at]!.href;
+            (window as unknown as EventTarget).dispatchEvent(Object.assign(new Event("popstate"), { state: stack[at]!.state }));
+          }, 5);
         },
         back() {
           this.go(-1);
@@ -5184,7 +5189,7 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
         target.dispatchEvent(e);
         return e.defaultPrevented;
       };
-      return { a, nav, browser, url, open, closedThenHome, keyDown, at: () => at };
+      return { a, nav, browser, url, open, closedThenHome, keyDown, at: () => at, left: () => left };
     };
 
     for (const [title, key, keyCode] of [
@@ -5391,6 +5396,133 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       await b.a.key("ArrowRight");
       await b.a.key("ArrowLeft");
       expect(b.a.focused()).toBe("Card 2");
+      cleanup();
+    });
+
+    for (const [title, key, keyCode] of [
+      ["LG webOS's Back", "GoBack", 461],
+      ["Samsung Tizen's Return", "XF86Back", 10009],
+      ["Escape, as an Android shell sends Back", "Escape", 27],
+      ["Android TV's BrowserBack", "BrowserBack", 0],
+    ] as const)
+      spec(`back: pressed again before the history has stepped it goes back one screen, never two and never out of the app (${title})`, async () => {
+        const exit = vi.fn(() => true);
+        const b = await backApp({ exit, confirmExit: false });
+        await b.a.wait(50);
+        await b.a.key("ArrowRight");
+        await b.a.key("Enter");
+        await b.a.wait(50);
+        b.nav.push("/title/3");
+        await b.a.wait(50);
+        expect(b.at()).toBe(2);
+        // Three presses at once, from the third screen: the one under it.
+        expect([1, 2, 3].map(() => b.keyDown(key, keyCode))).toEqual([true, true, true]);
+        await b.a.wait(50);
+        expect(b.url.pathname).toBe("/title/2");
+        expect(b.at()).toBe(1);
+        // From the second screen: the first, the card focused, and nothing asked or left.
+        expect([1, 2, 3].map(() => b.keyDown(key, keyCode))).toEqual([true, true, true]);
+        await b.a.wait(50);
+        expect(b.url.pathname).toBe("/");
+        expect(b.at()).toBe(0);
+        expect(b.a.focused()).toBe("Card 2");
+        expect(b.left()).toBe(0);
+        expect(exit).not.toHaveBeenCalled();
+        // The step has come: the next Back is the first screen's.
+        expect(b.keyDown(key, keyCode)).toBe(true);
+        expect(exit).toHaveBeenCalledTimes(1);
+        cleanup();
+      });
+
+    spec("back: pressed fast with a dialog open it closes the dialog, then goes back one screen", async () => {
+      const b = await backApp();
+      await b.open();
+      for (let i = 0; i < 4; i++) {
+        expect(b.keyDown("GoBack", 461)).toBe(true);
+        await b.a.wait(1);
+      }
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/");
+      expect(b.at()).toBe(0);
+      expect(b.left()).toBe(0);
+      expect(b.a.focused()).toBe("Card 2");
+      cleanup();
+    });
+
+    spec("back: pressed fast on the first screen it opens the exit question and closes it, and never leaves", async () => {
+      const exit = vi.fn(() => true);
+      const b = await backApp({ exit });
+      await b.a.wait(50);
+      for (let i = 0; i < 4; i++) {
+        expect(b.keyDown("GoBack", 461)).toBe(true);
+        await b.a.wait(1);
+      }
+      await b.a.wait(300);
+      expect(exit).not.toHaveBeenCalled();
+      expect(b.left()).toBe(0);
+      expect(b.a.focused()).toBe("Card 1");
+      expect(b.keyDown("GoBack", 461)).toBe(true);
+      await b.a.wait(50);
+      expect(b.a.focused()).toBe("Cancel");
+      cleanup();
+    });
+
+    spec("back: pressed while the browser's Back that closed a dialog is being undone it neither goes back nor exits; the next one goes back", async () => {
+      const exit = vi.fn(() => true);
+      const b = await backApp({ exit, confirmExit: false });
+      await b.open();
+      // The history is on Home's entry for a moment, before the router steps forward to the title again.
+      let taken: boolean | undefined;
+      const during = () => void setTimeout(() => (taken ??= b.keyDown("Escape", 27)), 1);
+      (window as unknown as EventTarget).addEventListener("popstate", during);
+      b.browser.back();
+      await b.a.wait(50);
+      (window as unknown as EventTarget).removeEventListener("popstate", during);
+      expect(taken).toBe(true);
+      expect(exit).not.toHaveBeenCalled();
+      expect(b.url.pathname).toBe("/title/2");
+      expect(b.at()).toBe(1);
+      expect(b.a.focused()).toBe("More");
+      expect(b.keyDown("Escape", 27)).toBe(true);
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/");
+      expect(b.a.focused()).toBe("Card 2");
+      expect(b.left()).toBe(0);
+      cleanup();
+    });
+
+    spec("back: a step the history never takes does not leave Back dead", async () => {
+      const b = await backApp();
+      await b.a.wait(50);
+      await b.a.key("Enter");
+      await b.a.wait(50);
+      const go = vi.spyOn(b.browser, "go").mockImplementation(() => {});
+      b.keyDown("GoBack", 461);
+      b.keyDown("GoBack", 461);
+      expect(go).toHaveBeenCalledTimes(1);
+      go.mockRestore();
+      await b.a.wait(2100);
+      b.keyDown("GoBack", 461);
+      await b.a.wait(50);
+      expect(b.url.pathname).toBe("/");
+      expect(b.left()).toBe(0);
+      cleanup();
+    });
+
+    spec("back: starting over (reset) while a step back is under way lands on the app's first entry, never before it", async () => {
+      const b = await backApp();
+      await b.a.wait(50);
+      for (const id of [1, 2]) {
+        b.nav.push(`/title/${id}`);
+        await b.a.wait(50);
+      }
+      b.nav.back();
+      b.nav.reset("/title/3");
+      b.nav.back();
+      await b.a.wait(100);
+      expect(b.url.pathname).toBe("/title/3");
+      expect(b.at()).toBe(0);
+      expect(b.left()).toBe(0);
       cleanup();
     });
 

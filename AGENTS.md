@@ -1995,7 +1995,10 @@ The focus model is described in the `tv-ui-focus-navigation` skill. In short:
   webOS, Tizen; or an `exit` of the app's own) and the adapter has `Overlay` (the starts turn `overlay`
   on by default); its texts come from `confirmExit` (an object or a function, for i18n), `false` exits
   unasked. A webOS package needs `disableBackHistoryAPI: true` (the `tvs` CLI's default), or
-  webOS goes back in the history as well. An app never calls `history.back()` itself. Specs `back:` in
+  webOS goes back in the history as well. A browser steps back a moment after it is asked,
+  so a Back pressed before that step's `popstate` (the app's own step, or the router's that undoes one a layer took) is
+  taken and does nothing (`stepping` in `packages/app/src/router.tsx`, given up after `STEP_WAIT`, 2 s), and `reset` waits
+  for it: fast presses go back one screen, never two nor out of the app. An app never calls `history.back()` itself. Specs `back:` in
   `test/features.tsx` (both adapters); its cost is in `app-router`.
 - The focus memory (`useFocusMemory`, `packages/app/src/focus-memory.ts`) reads the way to a new focus,
   and the lists around it, as the focus changes (in its effect's compute, before the update's nodes go

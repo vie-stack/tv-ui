@@ -28,6 +28,8 @@ Nothing to wire: `nav.Frame` does it. Nothing runs per frame, and a TV pays one 
 
 The browser's own Back (its button, a phone's gesture, its shortcuts) moves the history before the app hears it. The frame then sends Back down the same path: when a layer or a screen takes it, the router steps forward again, so the screen and its URL stay and only the layer closes; when it reaches `nav.back()`, the router shows the entry the browser went to. The mouse's back button and the desktop's shortcuts are taken before the browser acts on them, and a browser that goes back anyway is held for 500 ms, so one press is one step.
 
+A browser takes a step in its history a moment after it is asked to. A Back pressed again in that moment (on a slow TV, or by a bouncing remote) is taken and does nothing: presses faster than the history go back one screen, never two, and never leave the app. With a dialog open, the first press closes it and the next one goes back. Once the step has arrived, Back works as before, so on the first screen it asks or exits. A step that never arrives is given up after 2 seconds. An app calls `nav.back()`, never `history.back()`, which has none of this.
+
 ### LG webOS: `disableBackHistoryAPI`
 
 Set `"disableBackHistoryAPI": true` in the app's `appinfo.json` (the `tvs` CLI's webOS package does, unless `webos.disableBackHistoryAPI` is `false`). Without it webOS goes back in the page's history on Back by itself, beside the app's own Back: one press would go back twice, and on the first screen webOS would not hand the key to the app.

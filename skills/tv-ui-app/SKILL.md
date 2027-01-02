@@ -128,8 +128,9 @@ Rules the OTT app follows:
   `useBeforeLeave` and sent down the focus path as an Escape key (`sendBack`): an open layer that
   takes it keeps the entry (the router steps forward again), one that reaches `nav.back()` lets the
   router show the entry. The mouse's back button and Alt+Left / Cmd+[ (`listenBackButtons`, the
-  `backButtons` option) are taken before the browser acts and sent the same way. `own` counts the
-  steps `nav.back()` and `reset` asked of the history, so they are not sent again. A screen never
+  `backButtons` option) are taken before the browser acts and sent the same way. `own` marks the
+  step `nav.back()` or `reset` asked of the history, so it is not sent again. Until a step's `popstate`
+  arrives (`stepping`), another Back is taken and does nothing: fast presses go back one screen. A screen never
   calls `history.back()` itself. Specs `back:` in `test/features.tsx`, on both adapters. A webOS
   package sets `disableBackHistoryAPI: true`.
 - **A Back button where there is no menu bar** (a title's page on its full-bleed picture): render

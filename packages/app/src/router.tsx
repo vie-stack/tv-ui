@@ -83,6 +83,8 @@ export interface Navigation {
   /**
    * Back: the previous history entry while the app has added some; on the entry it was opened at,
    * the screen's parent (`info.parent`) in its place. Returns `false` on a screen without one.
+   * While a step back is still under way (the browser takes it a moment later) it does nothing and
+   * returns `true`: presses that come faster than the history never go further than one screen.
    */
   back(): boolean;
   /**
@@ -108,6 +110,9 @@ const entryKey = (pathname: string, depth: number) => `${depth} ${pathname}`;
 /** How long after the mouse's back button or a shortcut the browser's own Back for it is held back, in ms. */
 const BUTTON_ECHO = 500;
 
+/** How long a step in the history may take to arrive (its `popstate`) before Back is heard again without it, in ms. */
+const STEP_WAIT = 2000;
+
 /**
  * The screen stack of an app on @solidjs/router: `push`, `replace`, `reset` and `back` over the
  * router's `navigate`, which `Frame` binds. Create it next to the router; `match` is read only when
@@ -127,11 +132,22 @@ export function createNavigation(options: NavigationOptions): Navigation {
   };
   const replace = (to: string | { toString(): string }, at = depth()) => go(String(to), at, true);
   // Back that came from the browser's history (`popstate`), which has already gone back: `back()` then
-  // only says it would (`reached`). `own` counts the steps back the app itself asked of the history.
+  // only says it would (`reached`). `own`: the step under way is one the app itself asked of the history.
   let fromHistory = false;
   let reached = false;
-  let own = 0;
+  let own = false;
   let echoUntil = 0;
+  // The history steps later than it is asked to, and until then `depth()` reads the entry being left:
+  // while a step is under way (the app's own, or the router's that undoes one a layer took) another
+  // Back is taken and does nothing, or it would go one entry too far, out of the app from its second.
+  let stepUntil = 0;
+  let step: { readonly defaultPrevented: boolean } | undefined;
+  const stepping = () => performance.now() < stepUntil;
+  const stepBack = (steps: number) => {
+    own = true;
+    stepUntil = performance.now() + STEP_WAIT;
+    history.go(-steps);
+  };
 
   function Frame(props: NavigationFrameProps): Element {
     navigate = useNavigate();
@@ -158,8 +174,10 @@ export function createNavigation(options: NavigationOptions): Navigation {
     // Back down the focus path. A layer or a screen that takes it keeps the entry (the router steps
     // forward again); one that reaches back() lets the router show the entry the browser went to.
     useBeforeLeave((e) => {
-      if (typeof e.to !== "number" || e.to >= 0) return;
-      if (own > 0) return void own--;
+      if (typeof e.to !== "number") return;
+      step = e;
+      if (e.to >= 0) return;
+      if (own) return void (own = false);
       if (Date.now() < echoUntil) return e.preventDefault();
       fromHistory = true;
       reached = false;
@@ -169,6 +187,13 @@ export function createNavigation(options: NavigationOptions): Navigation {
         fromHistory = false;
       }
     });
+    // After the router's own listener, which was added first: a step it refused is being undone now.
+    const arrived = () => {
+      stepUntil = step?.defaultPrevented ? performance.now() + STEP_WAIT : 0;
+      step = undefined;
+    };
+    window.addEventListener("popstate", arrived);
+    onCleanup(() => window.removeEventListener("popstate", arrived));
     if (options.backButtons !== false)
       onCleanup(
         listenBackButtons(() => {
@@ -198,9 +223,9 @@ export function createNavigation(options: NavigationOptions): Navigation {
 
   function back(): boolean {
     if (fromHistory) return (reached = true);
+    if (stepping()) return true;
     if (depth() > 0) {
-      own++;
-      history.back();
+      stepBack(1);
       return true;
     }
     const matches = options.match(location.pathname);
@@ -212,18 +237,20 @@ export function createNavigation(options: NavigationOptions): Navigation {
   }
 
   const push = (to: string | { toString(): string }) => go(String(to), depth() + 1, false);
+  const reset = (to: string | { toString(): string }): void => {
+    // Counted from where a step under way lands, never from the entry it leaves.
+    if (stepping()) return window.addEventListener("popstate", () => reset(to), { once: true });
+    const steps = depth();
+    if (steps === 0) return replace(to, 0);
+    window.addEventListener("popstate", () => replace(to, 0), { once: true });
+    stepBack(steps);
+  };
   return {
     root,
     depth,
     push,
     replace,
-    reset(to) {
-      const steps = depth();
-      if (steps === 0) return replace(to, 0);
-      addEventListener("popstate", () => replace(to, 0), { once: true });
-      own++;
-      history.go(-steps);
-    },
+    reset,
     back,
     Frame,
   };
