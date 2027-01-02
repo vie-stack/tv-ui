@@ -61,6 +61,7 @@ test("gestureDebug writes the fingers, the layer that took a press, its axis and
     removeEventListener: (type: string, fn: EventListener, o?: AddEventListenerOptions) => of(o).removeEventListener(type, fn),
   });
   vi.stubGlobal("document", Object.assign(new EventTarget(), { createElement: () => box, body: { appendChild() {} } }));
+  vi.stubGlobal("PointerEvent", Event);
   vi.stubGlobal("requestAnimationFrame", (fn: (now: number) => void) => ((tick = fn), 1));
   vi.stubGlobal("cancelAnimationFrame", () => (tick = undefined));
   const tickers: ((time: number) => unknown)[] = [];

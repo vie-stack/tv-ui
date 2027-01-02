@@ -14,6 +14,7 @@ import { image } from "../src/image";
 import { clipboard } from "../src/clipboard";
 import { motion } from "../src/motion";
 import { hover } from "../src/hover";
+import { hoverFocus } from "../src/hover-focus";
 import { rightClick } from "../src/right-click";
 import { links } from "../src/links";
 import { pasteFiles } from "../src/paste-files";
@@ -38,7 +39,7 @@ import { pagePlace } from "../src/page-place";
 import { liveViewport } from "../src/live-viewport";
 import { scrolled } from "../src/view";
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, lineBreaks, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, hoverFocus, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, lineBreaks, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 const CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93 };
 
@@ -221,12 +222,12 @@ runFeatures("solidtv", {
       mouseUp: (x, y, time) => pointer.mouseUp(x, y, time),
       async click(x, y, options = {}) {
         const button = options.button ?? 0;
-        const mouse = (type: string) =>
+        const mouse = (type: string, [px, py] = type === "mousedown" ? [x, y] : (options.to ?? [x, y])) =>
           Object.assign(new Event(type, { cancelable: true }), {
-            clientX: x,
-            clientY: y,
-            pageX: x,
-            pageY: y,
+            clientX: px,
+            clientY: py,
+            pageX: px,
+            pageY: py,
             button,
             buttons: type === "mousedown" ? (button === 1 ? 4 : 1) : 0,
             detail: 1,

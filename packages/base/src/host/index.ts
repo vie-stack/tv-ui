@@ -4,6 +4,7 @@ export * from "./components";
 export * from "./dom";
 export * from "./desktop";
 export * from "./page-place";
+export * from "./hover-focus";
 export * from "./focus-fallback";
 export * from "./follow";
 export * from "./key-hold";

@@ -13,4 +13,9 @@ export const pressHooks: {
    * turns into a drag, a swipe or a scroll bar's (./drag-scroll, ./touch, ./scroll) and presses nothing.
    */
   cancel?: () => void;
+  /**
+   * What the press under way went down on (./press), until its click: a click presses that alone, as a
+   * page's does. Empty for nothing pressable, `undefined` for a click with no press before it.
+   */
+  from?: [node?: object];
 } = {};

@@ -6,7 +6,7 @@ import { flush } from "solid-js";
 import { Node } from "@js-stack/renderer";
 import { useHost, type HostAdapter } from "@tv-ui/base";
 import { numberToColor } from "@tv-ui/core";
-import { runFeatures, type FeatureName } from "../../../test/features";
+import { runFeatures, type FeatureName, type FeatureProbe } from "../../../test/features";
 import { metaOf, render, type Stage } from "../src";
 import { internalOf, type KitNode } from "../src/kit";
 import { overlay } from "../src/overlay";
@@ -15,6 +15,7 @@ import { image } from "../src/image";
 import { clipboard } from "../src/clipboard";
 import { motion } from "../src/motion";
 import { hover } from "../src/hover";
+import { hoverFocus } from "../src/hover-focus";
 import { rightClick } from "../src/right-click";
 import { links } from "../src/links";
 import { pasteFiles } from "../src/paste-files";
@@ -43,7 +44,7 @@ import { DOM, domWindow } from "./dom-stage";
 // Events on the canvas: under TV_RENDERER=dom it is the DOM renderer's root, a happy-dom element, which takes its own events.
 const CanvasEvent: typeof Event = DOM ? (domWindow().Event as unknown as typeof Event) : Event;
 
-const extensions = { overlay, focusScope, image, clipboard, motion, hover, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, lineBreaks, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
+const extensions = { overlay, focusScope, image, clipboard, motion, hover, hoverFocus, rightClick, links, pasteFiles, scroll, reveal, dragScroll, touch, nearestVisible, focusVisible, focusVisiblePointer: createFocusVisible({ pointer: true }), fixedFocus, scrollPastEnd, scrollMargin, truncate, lineBreaks, liveViewport, desktop, pointerTarget, gestures, pagePlace, springScroll: springScroll({ settle: 700 }), overscroll: overscroll(), overscrollTouch: overscroll({ input: "touch" }), pullToRefresh: pullToRefresh(), pullToRefreshTouch: pullToRefresh({ input: "touch" }) };
 
 /** A wheel event as a browser makes it: its fields are getters on the prototype, not own fields. */
 class FakeWheel extends CanvasEvent {
@@ -96,7 +97,8 @@ function labels(node: Node, out: string[] = []): string[] {
   return out;
 }
 
-runFeatures("viestack", {
+/** The adapter in a browser with pointer events, or (`mouseOnly`) in one without: Chrome before 55, LG webOS 4. */
+const probe = (mouseOnly: boolean): FeatureProbe => ({
   extensions,
   async mount(ui, names: readonly FeatureName[]) {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -113,6 +115,7 @@ runFeatures("viestack", {
       : Object.assign(new EventTarget(), { tagName: "CANVAS", style: { cursor: "", touchAction: "" } as Record<string, string> }, rect);
     const win = new EventTarget();
     vi.stubGlobal("window", win);
+    vi.stubGlobal("PointerEvent", mouseOnly ? undefined : CanvasEvent);
     // The page's document, whose window hears a key first (its capturing listeners: the app's own, such as
     // the focus keeper's), as a browser's does.
     const doc = Object.assign(new EventTarget(), { defaultView: win });
@@ -194,11 +197,16 @@ runFeatures("viestack", {
         } else isPrimary = false;
         if (type === "pointerup" || type === "pointercancel") down.delete(pointerId);
       }
-      return canvas.dispatchEvent(
-        Object.defineProperty(Object.assign(new CanvasEvent(type, { cancelable: true }), { clientX: x * css, clientY: y * css, button: 0, buttons, pointerId, pointerType, isPrimary, shiftKey: false }), "timeStamp", {
+      const send = (name: string, to: EventTarget, Kind: typeof Event = CanvasEvent) => to.dispatchEvent(
+        Object.defineProperty(Object.assign(new Kind(name, { cancelable: true }), { clientX: x * css, clientY: y * css, button: 0, buttons, pointerId, pointerType, isPrimary, shiftKey: false }), "timeStamp", {
           value: time ?? performance.now(),
         }),
       );
+      if (!mouseOnly) return send(type, canvas);
+      // The mouse's event, which bubbles from the canvas to the window.
+      const name = type.replace("pointer", "mouse");
+      send(name, canvas);
+      return send(name, win, Event);
     };
     return {
       host: () => host,
@@ -280,10 +288,11 @@ runFeatures("viestack", {
       },
       async click(x, y, options = {}) {
         const button = options.button ?? 0;
-        const event = (type: string, buttons: number) =>
-          Object.assign(new CanvasEvent(type, { cancelable: true }), {
-            clientX: x,
-            clientY: y,
+        const [toX, toY] = options.to ?? [x, y];
+        const event = (type: string, buttons: number, Kind: typeof Event = CanvasEvent) =>
+          Object.assign(new Kind(type, { cancelable: true }), {
+            clientX: buttons ? x : toX,
+            clientY: buttons ? y : toY,
             button,
             buttons,
             pointerId: 1,
@@ -293,12 +302,13 @@ runFeatures("viestack", {
             shiftKey: !!options.shift,
           });
         const down = event("pointerdown", button === 1 ? 4 : 1);
-        canvas.dispatchEvent(down);
+        if (!mouseOnly) canvas.dispatchEvent(down);
         const mouseDown = event("mousedown", button === 1 ? 4 : 1);
         canvas.dispatchEvent(mouseDown);
         flush();
-        canvas.dispatchEvent(event("pointerup", 0));
+        if (!mouseOnly) canvas.dispatchEvent(event("pointerup", 0));
         canvas.dispatchEvent(event("mouseup", 0));
+        win.dispatchEvent(event("mouseup", 0, Event));
         canvas.dispatchEvent(event(button === 0 ? "click" : "auxclick", 0));
         await wait(600);
         return down.defaultPrevented || mouseDown.defaultPrevented;
@@ -363,3 +373,7 @@ runFeatures("viestack", {
     };
   },
 });
+
+runFeatures("viestack", probe(false));
+// What a mouse does, driven by the mouse's own events.
+runFeatures("viestack, without pointer events", probe(true), { only: /^(click|hover|links: a middle click)/ });

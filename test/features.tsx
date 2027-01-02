@@ -66,6 +66,7 @@ export const FEATURES = [
   "clipboard",
   "motion",
   "hover",
+  "hoverFocus",
   "rightClick",
   "links",
   "pasteFiles",
@@ -102,6 +103,7 @@ export const FEATURE_MODULES: Record<FeatureName, string> = {
   clipboard: "clipboard",
   motion: "motion",
   hover: "hover",
+  hoverFocus: "hover-focus",
   rightClick: "right-click",
   links: "links",
   pasteFiles: "paste-files",
@@ -200,9 +202,10 @@ export interface FeatureApp {
   /**
    * A whole click at (x, y) as a browser sends it: the button goes down and up, then `click` (the main
    * button, 0) or `auxclick` (the middle one, 1), with the keys held (`ctrl`, `meta` for Cmd, `shift`).
-   * Resolves to whether the press's default was prevented (the middle button's scroll mode).
+   * With `to`, the button comes up there. Resolves to whether the press's default was prevented (the middle
+   * button's scroll mode).
    */
-  click(x: number, y: number, options?: { button?: number; ctrl?: boolean; meta?: boolean; shift?: boolean }): Promise<boolean>;
+  click(x: number, y: number, options?: { button?: number; ctrl?: boolean; meta?: boolean; shift?: boolean; to?: [x: number, y: number] }): Promise<boolean>;
   /** A right click at (x, y): the `contextmenu` event. Resolves to whether the page's own menu was kept away. */
   contextMenu(x: number, y: number): Promise<boolean>;
   /** Two clicks of the main button at (x, y), as fast as a double click. */
@@ -248,9 +251,14 @@ export interface FeatureProbe {
   mount(ui: () => Element, extensions: readonly FeatureName[]): Promise<FeatureApp>;
 }
 
-/** Registers the suite under `describe("features: <name>")`. `skip` names specs the adapter cannot pass yet. */
-export function runFeatures(name: string, probe: FeatureProbe, options: { skip?: readonly string[] } = {}): void {
-  const spec = (title: string, fn: () => Promise<void>) => (options.skip?.includes(title) ? test.skip : test)(title, fn);
+/**
+ * Registers the suite under `describe("features: <name>")`. `skip` names specs the adapter cannot pass yet;
+ * `only` runs the specs whose title matches, for a second probe (another kind of input) of the same adapter.
+ */
+export function runFeatures(name: string, probe: FeatureProbe, options: { skip?: readonly string[]; only?: RegExp } = {}): void {
+  const spec = (title: string, fn: () => Promise<void>) => {
+    if (!options.only || options.only.test(title)) (options.skip?.includes(title) ? test.skip : test)(title, fn);
+  };
   describe(`features: ${name}`, () => {
     let app: FeatureApp | undefined;
     // What a spec started that outlives it (a scroll watch): stopped with the app, even when the spec fails.
@@ -912,6 +920,96 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(await a.click(200, 150, { button: 1 })).toBe(false);
       expect(open).toHaveBeenCalledTimes(4);
       expect(a.host().links?.windows).toBe(true);
+      cleanup();
+    });
+
+    spec("links: a middle click, Ctrl+click or Shift+click that slips from one link onto another opens and presses neither", async () => {
+      const onPress = vi.fn(() => true);
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <List orientation="vertical" gap={0} width={400} height={200}>
+            <Link href={LINK_URL} label="One" text="One" width={400} height={100} onPress={onPress} />
+            <Link href={`${LINK_URL}/two`} label="Two" text="Two" y={100} width={400} height={100} onPress={onPress} />
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["links"]);
+      const open = opened();
+      for (const how of [{ button: 1 }, { ctrl: true }, { shift: true }, {}]) {
+        await a.click(200, 95, { ...how, to: [200, 105] });
+        await a.click(200, 105, { ...how, to: [200, 95] });
+        await a.click(200, 500, { ...how, to: [200, 95] });
+      }
+      expect(open).not.toHaveBeenCalled();
+      expect(onPress).not.toHaveBeenCalled();
+      // Within one link it is a click.
+      await a.click(200, 50, { button: 1, to: [200, 60] });
+      await a.click(200, 50, { ctrl: true, to: [200, 60] });
+      expect(open).toHaveBeenCalledTimes(2);
+      cleanup();
+    });
+
+    for (const feature of [[], ["overlay", "focusScope", "touch"]] as const)
+      spec(`click: a button that goes down on one card and comes up on another presses neither, as on a page${feature.length ? " (overlay, touch)" : ""}`, async () => {
+        const pressed: string[] = [];
+        const ui = () => (
+          <Box width={1920} height={1080}>
+            <List gap={0} width={600} height={100}>
+              {["One", "Two", "Three"].map((label, i) => (
+                <Button label={label} x={i * 200} width={200} height={100} onPress={() => pressed.push(label)} />
+              ))}
+            </List>
+          </Box>
+        );
+        const a = await mount(ui, feature);
+        await a.layout();
+        const slip = async (from: number, to: number) => {
+          await a.mouseDown(from, 50);
+          await a.mouseDrag(to, 50);
+          await a.mouseUp(to, 50);
+        };
+        await a.click(50, 50);
+        expect(pressed).toEqual(["One"]);
+        // From card 2 onto card 3, and back onto card 1: nothing opens, and the focus stays.
+        await slip(395, 405);
+        await slip(205, 195);
+        // From no card onto one, and off one.
+        await slip(700, 500);
+        await slip(500, 700);
+        expect(pressed).toEqual(["One"]);
+        expect(a.focused()).toBe("One");
+        // Within one card, also by way of another, it is a click, and presses once.
+        await slip(250, 350);
+        await a.mouseDown(250, 50);
+        await a.mouseDrag(450, 50);
+        await a.mouseDrag(260, 50);
+        await a.mouseUp(260, 50);
+        expect(pressed).toEqual(["One", "Two", "Two"]);
+        expect(a.focused()).toBe("Two");
+        // The slip before leaves nothing behind: the next click is its own.
+        await slip(395, 405);
+        await a.click(500, 50);
+        expect(pressed).toEqual(["One", "Two", "Two", "Three"]);
+        cleanup();
+      });
+
+    spec("touch: a finger that comes down on one button and lifts on the next, a few pixels away, presses neither", async () => {
+      const pressed: string[] = [];
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Button label="One" width={200} height={100} onPress={() => pressed.push("One")} />
+          <Button label="Two" x={200} width={200} height={100} onPress={() => pressed.push("Two")} />
+        </Box>
+      );
+      for (const features of [[], ["touch"]] as const) {
+        const a = await mount(ui, features);
+        await a.touchStart(197, 50);
+        await a.touchEnd(203, 50);
+        expect(pressed).toEqual([]);
+        await a.touchStart(203, 50);
+        await a.touchEnd(207, 50);
+        expect(pressed.splice(0)).toEqual(["Two"]);
+      }
       cleanup();
     });
 
@@ -6090,6 +6188,154 @@ export function runFeatures(name: string, probe: FeatureProbe, options: { skip?:
       expect(now).not.toBe(refs[0]);
       expect(a.focusLook(now)).toBe(true);
       expect(a.host().focusVisible!()).toBe(true);
+      cleanup();
+    });
+
+    spec("hoverFocus: a moving pointer focuses the control under it and scrolls nothing, not a chip the stage cuts; the next arrow goes on from there", async () => {
+      const onPress = vi.fn();
+      const { refs, ui } = chips(onPress);
+      const a = await mount(ui, ["scroll", "hoverFocus"]);
+      await a.layout();
+      await a.focus(refs.chips[0]!);
+      const m = metricsOf(a, refs.list!, "horizontal");
+      // The first event only says where the pointer is: one that was resting there as the app started.
+      await a.mouseMove(400, 40);
+      expect(a.focused()).toBe("Chip 0");
+      await a.mouseMove(410, 40);
+      expect(a.focused()).toBe("Chip 1");
+      expect(a.focusLook(refs.chips[1]!)).toBe(true);
+      // Chip 8 is cut at the stage's right edge: it takes the focus where it shows.
+      await a.mouseMove(1880, 40);
+      expect(a.focused()).toBe("Chip 8");
+      await a.wait(2500);
+      await a.layout();
+      expect(m.get().offset).toBe(0);
+      expect(shownOf(a, refs.chips[8]!).end).toBeCloseTo(64, 0);
+      // Over no control the focus stays where it is, and a click presses once.
+      await a.mouseMove(1880, 600);
+      expect(a.focused()).toBe("Chip 8");
+      expect(onPress).not.toHaveBeenCalled();
+      await a.mouseMove(450, 40);
+      await a.mouseDown(450, 40);
+      await a.mouseUp(450, 40);
+      expect(onPress).toHaveBeenCalledTimes(1);
+      await a.key("ArrowRight");
+      expect(a.focused()).toBe("Chip 2");
+      cleanup();
+    });
+
+    spec("hoverFocus: a resting pointer never takes the focus back from the arrows, also when the browser repeats its place or the page scrolls under it; a real move does", async () => {
+      const { refs, ui } = page();
+      const a = await mount(ui, ["scroll", "hoverFocus"]);
+      await a.layout();
+      await a.focus(refs.rows[0]!);
+      await a.mouseMove(600, 500);
+      await a.mouseMove(600, 510);
+      expect(a.focused()).toBe("Row 1");
+      await a.key("ArrowDown");
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Row 3");
+      await a.mouseMove(600, 510);
+      await a.wait(1000);
+      expect(a.focused()).toBe("Row 3");
+      await a.wheel(600, 510, 0, -300);
+      await a.mouseMove(600, 510);
+      expect(a.focused()).toBe("Row 3");
+      await a.mouseMove(601, 510);
+      expect(a.focused()).not.toBe("Row 3");
+      cleanup();
+    });
+
+    spec("hoverFocus: a row whose selected the app sets stays still under the pointer, and a click on a cut chip still brings it into view", async () => {
+      const { refs, ui, chosen } = choices();
+      const a = await mount(ui, ["scroll", "hoverFocus"]);
+      await a.layout();
+      await a.focus(refs.chips[0]!);
+      const m = metricsOf(a, refs.list!, "horizontal");
+      await a.mouseMove(1700, 40);
+      await a.mouseMove(1880, 40);
+      expect(a.focused()).toBe("Chip 8");
+      expect(chosen()).toBe(0);
+      await a.wait(1000);
+      expect(m.get().offset).toBe(0);
+      // The list is the app's again at once: a click on another cut chip chooses it and scrolls to it.
+      a.host().scroll!.scrollTo(refs.list!, "horizontal", 300);
+      await a.wait(1500);
+      await a.layout();
+      await a.mouseDown(100, 40);
+      await a.mouseUp(100, 40);
+      expect(chosen()).toBe(1);
+      await a.wait(1000);
+      expect(shownOf(a, refs.chips[1]!).start).toBeLessThanOrEqual(0.5);
+      cleanup();
+    });
+
+    spec("hoverFocus: a drag, a disabled control and one the remote never stops on take no focus", async () => {
+      const ui = () => (
+        <Box width={1920} height={1080}>
+          <Focusable label="Home" y={800} width={200} height={100} onPress={() => {}} {...({ skipFocus: true } as object)} />
+          <List orientation="horizontal" gap={0} width={800} height={100}>
+            <Button label="One" width={200} height={100} autofocus />
+            <Button label="Two" x={200} width={200} height={100} />
+            <Button label="Three" x={400} width={200} height={100} disabled />
+          </List>
+        </Box>
+      );
+      const a = await mount(ui, ["hoverFocus"]);
+      await a.layout();
+      await a.mouseMove(900, 500);
+      await a.mouseMove(500, 50);
+      expect(a.focused()).toBe("One");
+      await a.mouseMove(100, 850);
+      expect(a.focused()).toBe("One");
+      await a.mouseMove(300, 50);
+      expect(a.focused()).toBe("Two");
+      cleanup();
+    });
+
+    spec("hoverFocus: while a menu is open the pointer focuses its items, and nothing behind it", async () => {
+      const items = new Map<string, HostNode>();
+      const ui = () => (
+        <ThemeProvider theme={desktopDarkTheme}>
+          <Box width={1920} height={1080}>
+            <Button label="Behind" x={1200} y={700} width={200} height={100} />
+            <StyledMenu
+              open
+              x={400}
+              y={300}
+              width={200}
+              label="Layer"
+              onClose={() => {}}
+              items={[{ label: "Hide" }, { label: "Lock" }]}
+              item={(item) => <Box ref={(n) => items.set(item.label, n)} width={120} height={20} />}
+            />
+          </Box>
+        </ThemeProvider>
+      );
+      const a = await mount(ui, ["overlay", "focusScope", "hoverFocus"]);
+      await a.layout();
+      expect(a.focused()).toBe("Hide");
+      await a.mouseMove(1300, 740);
+      await a.mouseMove(1300, 750);
+      expect(a.focused()).toBe("Hide");
+      const b = a.host().bounds!(a.host().parentNode!(items.get("Lock")!)!);
+      await a.mouseMove(b.x + b.width / 2, b.y + b.height / 2);
+      expect(a.focused()).toBe("Lock");
+      cleanup();
+    });
+
+    spec("hoverFocus with focusVisible: the focus follows the pointer without its look, and the next key shows it from there", async () => {
+      const { refs, ui } = page();
+      const a = await mount(ui, ["focusVisible", "hoverFocus"]);
+      await a.focus(refs.rows[0]!);
+      await a.mouseMove(600, 490);
+      await a.mouseMove(600, 500);
+      expect(a.focused()).toBe("Row 1");
+      expect(a.focusLook(refs.rows[1]!)).toBe(false);
+      expect(a.hovered(refs.rows[1]!)).toBe(true);
+      await a.key("ArrowDown");
+      expect(a.focused()).toBe("Row 2");
+      expect(a.focusLook(refs.rows[2]!)).toBe(true);
       cleanup();
     });
 

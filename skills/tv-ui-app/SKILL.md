@@ -317,6 +317,8 @@ by default (owner rule 2):
   use and comes back at the next key, and on a desktop, a phone or a tablet it is hidden from the first
   frame (`startsWithPointer()`), so no ring flashes at start or on reload; on a TV, with no pointer, it never runs. Leave
   it out to keep the default (the remembered card, scrolled into place).
+- **The focus under a pointer remote** (a store that wants the selected look on what the pointer is over): `add: [hoverFocus]`
+  from `@tv-ui/adapter-<name>/hover-focus` with `off: ["focusVisible"]`; never `onHover` with a `focus` call.
 - **Touch** comes from the adapter's `touch` extension, after `scroll` and `dragScroll`
   (`startSolidTV`), and bars with `drag` and `show: "scroll"` (`defaultScrollBar`):
   a tap presses with no hover look, a swipe scrolls the list under it along its axis and glides,

@@ -49,6 +49,7 @@ import {
   metas,
   setInternal,
   type DomKey,
+  hasPointerEvents,
   type Kind,
   type ListGeometry,
   type Meta,
@@ -639,11 +640,13 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
   // The core's layers. A press a focusable takes (`onPointerDown`) is its, with the moves it keeps
   // (`onPointerMove` returns true) and its release; a move it does not keep goes on to the layers after
   // it (a vertical drag over a hero's swipe surface or a carousel scrolls the page through drag-scroll),
-  // and so does the release after one, as under adapter-solidtv. Any other press is a click, which focuses and presses what it lands on when it ends. The hover look
+  // and so does the release after one, as under adapter-solidtv. Any other press is a click, which focuses and presses what it went down on when it ends there. The hover look
   // follows the mouse; the wheel steps the lists as the arrows do.
   let lastClick = { node: null as Node | null, time: 0, clicks: 0 };
   let taken: { node: Node; clicks: number; handed?: boolean } | null = null;
   let clicking = false;
+  // What the press under way went down on: a click presses that alone, as a page's does.
+  let from: Node | null = null;
   let lastTouch = -Infinity;
   let hovered: Node | null = null;
   let hoverPoint: StagePoint | null = null;
@@ -681,6 +684,7 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     down(p) {
       if (p.type === "touch") lastTouch = Date.now();
       const node = pressableAt(p.x, p.y);
+      from = node ?? hooks.near?.() ?? null;
       if (!node) return;
       const m = metas.get(node)!;
       const now = Date.now();
@@ -724,10 +728,10 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
       if (!clicking) return;
       clicking = false;
       if (canceled) return;
-      // The click lands where the press ends, as a page's click does (in the layer it went down on,
-      // with the overlay extension): focused there, then pressed.
+      // The click lands where the press ends (in the layer it went down on, with the overlay
+      // extension), and only on what it went down on: one that slips onto another control presses neither.
       const node = hooks.click ? hooks.click(p.x, p.y) : pressableAt(p.x, p.y);
-      if (!node) return;
+      if (!node || node !== from) return;
       if (focused !== node) focusNode(node, "none");
       press(node);
     },
@@ -856,20 +860,36 @@ export function viestack(stage: Stage, options: VieStackOptions = {}): VieStackA
     const onMenu = (e: MouseEvent) => {
       if (enabled() && dispatch("menu", at(e, 2))) e.preventDefault();
     };
-    const events: [string, EventListener, AddEventListenerOptions?][] = [
-      ["pointerdown", onDown as EventListener],
-      ["pointermove", onMove as EventListener, { passive: true }],
-      ["pointerup", onUp as EventListener],
-      ["pointercancel", onUp as EventListener],
-      ["pointerleave", onLeave as EventListener],
-      ["wheel", onWheel as EventListener, { passive: true }],
-      ["contextmenu", onMenu as EventListener],
-    ];
-    for (const [name, fn, o] of events) canvas.addEventListener(name, fn, o);
-    onCleanup(() => {
-      for (const [name, fn] of events) canvas.removeEventListener(name, fn);
-      leave();
-    });
+    const on = (to: EventTarget, name: string, fn: (e: never) => void, o?: AddEventListenerOptions) => {
+      to.addEventListener(name, fn as EventListener, o);
+      onCleanup(() => to.removeEventListener(name, fn as EventListener, o));
+    };
+    onCleanup(leave);
+    if (hasPointerEvents()) {
+      on(canvas, "pointerdown", onDown);
+      on(canvas, "pointermove", onMove, { passive: true });
+      on(canvas, "pointerup", onUp);
+      on(canvas, "pointercancel", onUp);
+      on(canvas, "pointerleave", onLeave);
+    } else {
+      // The mouse's own events, which carry what the handlers read of a pointer's. Nothing captures the
+      // mouse: a press that leaves the canvas is followed on the window until its button comes up.
+      let held = false;
+      on(canvas, "mousedown", (e: PointerEvent) => {
+        if (e.button === 0) held = true;
+        onDown(e);
+      });
+      on(canvas, "mousemove", (e: PointerEvent) => held || onMove(e), { passive: true });
+      on(window, "mousemove", (e: PointerEvent) => held && onMove(e), { passive: true });
+      on(window, "mouseup", (e: PointerEvent) => {
+        if (!held || e.button !== 0) return;
+        held = false;
+        onUp(e);
+      });
+      on(canvas, "mouseleave", onLeave);
+    }
+    on(canvas, "wheel", onWheel, { passive: true });
+    on(canvas, "contextmenu", onMenu);
   }
 
   // --- layout callbacks ---

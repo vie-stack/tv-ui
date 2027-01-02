@@ -131,9 +131,12 @@ function useHoverAndClick(root: ElementNode, throttle: number, respectClipping: 
     if (e.isTrusted !== false) leave();
   };
   const onClick = (e: MouseEvent) => {
+    const from = pressHooks.from;
+    pressHooks.from = undefined;
     if (ignoreTarget?.(e.target) || pressHooks.click?.(e.clientX, e.clientY) === false) return;
     const node = pressableAt(root, e.clientX, e.clientY, respectClipping);
-    if (!node) return;
+    // One that slipped from one control onto another presses neither.
+    if (!node || (from && from[0] !== node)) return;
     runWithOwner(owner, () => {
       focusNode(node);
       if (typeof node.onMouseClick === "function") return void node.onMouseClick(e, node);

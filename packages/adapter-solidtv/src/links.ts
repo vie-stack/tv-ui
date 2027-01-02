@@ -34,13 +34,16 @@ export function createLinks(options: LinksOptions = {}): HostAdapterExtension {
       const open = (href: string, how: "tab" | "window") => host.open(resolveHref(href, globalScope.location?.href), how);
       const ignored = (e: Event) => pointer.ignoreTarget?.(e.target);
       // The middle button's press would start the browser's scroll mode over a link: not on one.
+      // The link a press went down on: released on another, it opens neither.
+      let pressed: string | undefined;
       const onDown = (e: MouseEvent) => {
-        if (!ignored(e) && e.button === 1 && windows && linkAt(e)) e.preventDefault();
+        pressed = ignored(e) ? undefined : linkAt(e)?.props.href;
+        if (pressed && e.button === 1 && windows) e.preventDefault();
       };
       const onAux = (e: MouseEvent) => {
         if (ignored(e) || e.button !== 1 || !windows) return;
         const hit = linkAt(e);
-        if (!hit) return;
+        if (!hit || hit.props.href !== pressed) return;
         e.preventDefault();
         open(hit.props.href!, "tab");
       };
@@ -50,7 +53,7 @@ export function createLinks(options: LinksOptions = {}): HostAdapterExtension {
         const how = windows ? clickOpen({ button: e.button ?? 0, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey }) : null;
         if (!how) return;
         const hit = linkAt(e);
-        if (!hit) return;
+        if (!hit || hit.props.href !== pressed) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         open(hit.props.href!, how);
